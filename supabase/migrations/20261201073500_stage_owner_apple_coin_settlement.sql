@@ -1,0 +1,81 @@
+-- Owner pilot settlement is isolated from general sales. No permission row is
+-- inserted or enabled here. Only the trusted signature-verifying server may
+-- call this function, once the complete purchase path is ready.
+ALTER TABLE public.apple_coin_owner_pilot
+  ADD COLUMN IF NOT EXISTS authorized_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS settled_transaction_id text;
+
+CREATE OR REPLACE FUNCTION public.settle_verified_apple_owner_pilot(
+  p_transaction_id text, p_original_transaction_id text, p_user_id uuid,
+  p_product_id text, p_purchase_date timestamptz
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+  v_pilot public.apple_coin_owner_pilot%ROWTYPE;
+  v_claim public.apple_purchase_claims%ROWTYPE;
+  v_event public.apple_iap_events%ROWTYPE;
+  v_rows integer;
+BEGIN
+  IF p_transaction_id IS NULL OR p_transaction_id !~ '^[0-9]{6,30}$'
+     OR p_original_transaction_id IS DISTINCT FROM p_transaction_id
+     OR p_user_id IS NULL OR p_product_id IS DISTINCT FROM 'mushiverse.coins.100'
+     OR p_purchase_date IS NULL OR p_purchase_date > pg_catalog.now() + interval '5 minutes'
+  THEN RAISE EXCEPTION 'invalid_owner_pilot_input'; END IF;
+
+  -- Serialize pilot permission, settlement, refunds and ordinary credits.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('apple-credit:' || p_transaction_id, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('apple-original:' || p_original_transaction_id, 0));
+  SELECT * INTO v_pilot FROM public.apple_coin_owner_pilot WHERE singleton IS TRUE FOR UPDATE;
+  IF NOT FOUND OR v_pilot.user_id IS DISTINCT FROM p_user_id
+     OR NOT public.is_apple_coin_owner_pilot_allowed(p_user_id,p_product_id)
+     OR p_purchase_date < v_pilot.authorized_at
+     OR p_purchase_date > v_pilot.expires_at
+     OR (v_pilot.settled_transaction_id IS NOT NULL AND v_pilot.settled_transaction_id <> p_transaction_id)
+  THEN RAISE EXCEPTION 'owner_pilot_not_authorized'; END IF;
+
+  SELECT * INTO v_claim FROM public.apple_purchase_claims
+   WHERE transaction_id=p_transaction_id FOR UPDATE;
+  IF NOT FOUND OR v_claim.user_id IS DISTINCT FROM p_user_id
+     OR v_claim.product_id IS DISTINCT FROM p_product_id
+     OR v_claim.original_transaction_id IS DISTINCT FROM p_original_transaction_id
+     OR v_claim.environment IS DISTINCT FROM 'Production'
+     OR v_claim.status NOT IN ('pending','verified')
+  THEN RAISE EXCEPTION 'owner_pilot_claim_mismatch'; END IF;
+  IF EXISTS (SELECT 1 FROM public.apple_purchase_claims c
+      WHERE c.original_transaction_id=p_original_transaction_id
+      AND (c.user_id IS DISTINCT FROM p_user_id OR c.transaction_id<>p_transaction_id OR c.product_id<>p_product_id))
+     OR EXISTS (SELECT 1 FROM public.apple_iap_events e
+      WHERE e.original_transaction_id=p_original_transaction_id AND e.user_id IS DISTINCT FROM p_user_id)
+  THEN RAISE EXCEPTION 'owner_pilot_original_conflict'; END IF;
+
+  SELECT * INTO v_event FROM public.apple_iap_events WHERE transaction_id=p_transaction_id FOR UPDATE;
+  IF FOUND AND (v_event.user_id IS DISTINCT FROM p_user_id
+     OR v_event.original_transaction_id IS DISTINCT FROM p_original_transaction_id
+     OR v_event.product_id IS DISTINCT FROM p_product_id
+     OR v_event.environment IS DISTINCT FROM 'Production'
+     OR v_event.purchase_date IS DISTINCT FROM p_purchase_date OR v_event.revocation_date IS NOT NULL)
+  THEN RAISE EXCEPTION 'owner_pilot_event_conflict'; END IF;
+  IF NOT FOUND THEN
+    INSERT INTO public.apple_iap_events(transaction_id,original_transaction_id,user_id,product_id,environment,purchase_date,verified_at)
+    VALUES(p_transaction_id,p_original_transaction_id,p_user_id,p_product_id,'Production',p_purchase_date,pg_catalog.now());
+  END IF;
+  UPDATE public.apple_purchase_claims SET status='verified',verified_at=COALESCE(verified_at,pg_catalog.now()) WHERE transaction_id=p_transaction_id;
+
+  INSERT INTO public.gacha_coin_purchase_credits(transaction_id,user_id,product_id,coins,verified_at)
+  VALUES(p_transaction_id,p_user_id,p_product_id,100,pg_catalog.now()) ON CONFLICT(transaction_id) DO NOTHING;
+  GET DIAGNOSTICS v_rows=ROW_COUNT;
+  IF v_rows=1 THEN
+    INSERT INTO public.gacha_coin_wallets(user_id,balance) VALUES(p_user_id,100)
+    ON CONFLICT(user_id) DO UPDATE SET balance=public.gacha_coin_wallets.balance+EXCLUDED.balance;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.gacha_coin_purchase_credits
+      WHERE transaction_id=p_transaction_id AND user_id=p_user_id AND product_id=p_product_id AND coins=100)
+  THEN RAISE EXCEPTION 'owner_pilot_credit_conflict'; END IF;
+  UPDATE public.apple_coin_owner_pilot SET settled_transaction_id=p_transaction_id WHERE singleton IS TRUE;
+  RETURN true;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.settle_verified_apple_owner_pilot(text,text,uuid,text,timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.settle_verified_apple_owner_pilot(text,text,uuid,text,timestamptz) TO service_role;
