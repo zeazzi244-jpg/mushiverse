@@ -1833,7 +1833,7 @@ function globalLang(){
 function normalizeGlobalLanguage(value){
   const tag=String(value||'').toLowerCase().replace(/_/g,'-');
   if(/^zh(?:-|$)/.test(tag))return /(?:^|-)hans(?:-|$)/.test(tag)?'zh-Hans':/(?:^|-)(?:hant|tw|hk|mo)(?:-|$)/.test(tag)?'zh-Hant':'zh-Hans';
-  const prefix=tag.split('-')[0];return ['ja','en','ko','es'].includes(prefix)?prefix:null;
+  const prefix=tag.split('-')[0];return ['ja','en','ko','es','fr','de'].includes(prefix)?prefix:null;
 }
 function globalPreferredLanguage(){
   try{const saved=normalizeGlobalLanguage(localStorage.getItem(GLOBAL_LANG_KEY));if(saved)return saved}catch{}
@@ -1841,7 +1841,7 @@ function globalPreferredLanguage(){
   return 'en';
 }
 function globalLanguageOptions(){
-  return [['ja','日本語'],['en','English'],['ko','한국어'],['zh-Hans','简体中文'],['zh-Hant','繁體中文'],['es','Español']];
+  return [['ja','日本語'],['en','English'],['ko','한국어'],['zh-Hans','简体中文'],['zh-Hant','繁體中文'],['es','Español'],['fr','Français'],['de','Deutsch']];
 }
 function configureGlobalLanguageSelect(select){
   if(!select)return;
@@ -1849,11 +1849,11 @@ function configureGlobalLanguageSelect(select){
   select.value=globalPreferredLanguage();
 }
 function translateGlobalNavigation(lang){
-  const labels={home:['ホーム','Home','홈','首页','首頁','Inicio'],post:['記録','Record','기록','记录','紀錄','Registro'],gacha:['ガチャ','Gacha','뽑기','抽卡','抽卡','Gacha'],collection:['図鑑','Collection','도감','图鉴','圖鑑','Colección'],map:['マップ','Map','지도','地图','地圖','Mapa'],profile:['マイページ','Profile','프로필','个人','個人','Perfil']};
+  const labels={home:['ホーム','Home','홈','首页','首頁','Inicio','Accueil','Startseite'],post:['記録','Record','기록','记录','紀錄','Registro','Observation','Beobachtung'],gacha:['ガチャ','Gacha','뽑기','抽卡','抽卡','Gacha','Tirage','Gacha'],collection:['図鑑','Collection','도감','图鉴','圖鑑','Colección','Collection','Sammlung'],map:['マップ','Map','지도','地图','地圖','Mapa','Carte','Karte'],profile:['マイページ','Profile','프로필','个人','個人','Perfil','Profil','Profil']};
   const index=Math.max(0,globalLanguageOptions().findIndex(([value])=>value===lang));
   const nav=document.querySelector('nav.nav');
   if(nav){
-    nav.setAttribute('aria-label',['メインメニュー','Main navigation','주 메뉴','主菜单','主選單','Navegación principal'][index]);nav.setAttribute('lang',lang);
+    nav.setAttribute('aria-label',['メインメニュー','Main navigation','주 메뉴','主菜单','主選單','Navegación principal','Navigation principale','Hauptnavigation'][index]);nav.setAttribute('lang',lang);
     for(const button of nav.querySelectorAll('button[data-tab]')){
       const pair=labels[button.dataset.tab];if(!pair)continue;
       // Preserve the icon, event handlers and live notification badge.
@@ -1862,24 +1862,24 @@ function translateGlobalNavigation(lang){
       button.setAttribute('aria-label',pair[index]);
     }
   }
-  const skip=document.querySelector('.skipLink');if(skip){skip.textContent=['メインコンテンツへ移動','Skip to main content','본문으로 이동','跳至主要内容','跳至主要內容','Ir al contenido principal'][index];skip.setAttribute?.('lang',lang)}
+  const skip=document.querySelector('.skipLink');if(skip){skip.textContent=['メインコンテンツへ移動','Skip to main content','본문으로 이동','跳至主要内容','跳至主要內容','Ir al contenido principal','Aller au contenu principal','Zum Hauptinhalt springen'][index];skip.setAttribute?.('lang',lang)}
 }
 function authText(ja,en){return globalLang()==='en'?en:ja}
 function translateGlobalAuth(){
   const lang=globalPreferredLanguage(),index=Math.max(0,globalLanguageOptions().findIndex(([value])=>value===lang));
-  const messages=user?['写真と昆虫の記録を公開できます。','You can publish photos and insect observations.','사진과 곤충 관찰 기록을 게시할 수 있습니다.','可以发布照片和昆虫观察记录。','可以發布照片和昆蟲觀察紀錄。','Puedes publicar fotos y observaciones de insectos.']:['発見を投稿するにはログインが必要です。','Sign in to publish your discoveries.','발견을 게시하려면 로그인하세요.','登录后发布你的发现。','登入後發布你的發現。','Inicia sesión para publicar tus descubrimientos.'];
+  const messages=user?['写真と昆虫の記録を公開できます。','You can publish photos and insect observations.','사진과 곤충 관찰 기록을 게시할 수 있습니다.','可以发布照片和昆虫观察记录。','可以發布照片和昆蟲觀察紀錄。','Puedes publicar fotos y observaciones de insectos.','Vous pouvez publier des photos et des observations d’insectes.','Du kannst Fotos und Insektenbeobachtungen veröffentlichen.']:['発見を投稿するにはログインが必要です。','Sign in to publish your discoveries.','발견을 게시하려면 로그인하세요.','登录后发布你的发现。','登入後發布你的發現。','Inicia sesión para publicar tus descubrimientos.','Connectez-vous pour publier vos découvertes.','Melde dich an, um deine Entdeckungen zu veröffentlichen.'];
   const message=$('postAuthMessage');if(message){message.textContent=messages[index];message.setAttribute?.('lang',lang)}
-  for(const id of ['mvPostSignIn','mvStartSignIn']){const button=$(id);if(button){button.textContent=['登録・ログイン','Create account / Sign in','가입 / 로그인','注册 / 登录','註冊 / 登入','Registrarse / Iniciar sesión'][index];button.setAttribute?.('lang',lang)}}
+  for(const id of ['mvPostSignIn','mvStartSignIn']){const button=$(id);if(button){button.textContent=['登録・ログイン','Create account / Sign in','가입 / 로그인','注册 / 登录','註冊 / 登入','Registrarse / Iniciar sesión','Créer un compte / Se connecter','Registrieren / Anmelden'][index];button.setAttribute?.('lang',lang)}}
   const copy={
-    '👤 Signed in':['👤 로그인 중','👤 已登录','👤 已登入','👤 Sesión iniciada'],
-    'Sign out':['로그아웃','退出登录','登出','Cerrar sesión'],
-    '👤 Create an account or sign in':['👤 가입 또는 로그인','👤 注册或登录','👤 註冊或登入','👤 Crear cuenta o iniciar sesión'],
-    'Email address':['이메일 주소','电子邮箱','電子郵件','Correo electrónico'],
-    'Password (at least 6 characters)':['비밀번호(6자 이상)','密码（至少6个字符）','密碼（至少6個字元）','Contraseña (mínimo 6 caracteres)'],
-    'Password':['비밀번호','密码','密碼','Contraseña'],
-    'Create account':['가입','注册','註冊','Crear cuenta'],
-    'Sign in':['로그인','登录','登入','Iniciar sesión'],
-    'After registering, open the confirmation link in your email before signing in.':['가입 후 이메일의 확인 링크를 열고 로그인하세요.','注册后，请打开邮件中的确认链接再登录。','註冊後，請開啟電子郵件中的確認連結再登入。','Después de registrarte, abre el enlace de confirmación del correo antes de iniciar sesión.']
+    '👤 Signed in':['👤 로그인 중','👤 已登录','👤 已登入','👤 Sesión iniciada','👤 Connecté','👤 Angemeldet'],
+    'Sign out':['로그아웃','退出登录','登出','Cerrar sesión','Se déconnecter','Abmelden'],
+    '👤 Create an account or sign in':['👤 가입 또는 로그인','👤 注册或登录','👤 註冊或登入','👤 Crear cuenta o iniciar sesión','👤 Créer un compte ou se connecter','👤 Registrieren oder anmelden'],
+    'Email address':['이메일 주소','电子邮箱','電子郵件','Correo electrónico','Adresse e-mail','E-Mail-Adresse'],
+    'Password (at least 6 characters)':['비밀번호(6자 이상)','密码（至少6个字符）','密碼（至少6個字元）','Contraseña (mínimo 6 caracteres)','Mot de passe (au moins 6 caractères)','Passwort (mindestens 6 Zeichen)'],
+    'Password':['비밀번호','密码','密碼','Contraseña','Mot de passe','Passwort'],
+    'Create account':['가입','注册','註冊','Crear cuenta','Créer un compte','Konto erstellen'],
+    'Sign in':['로그인','登录','登入','Iniciar sesión','Se connecter','Anmelden'],
+    'After registering, open the confirmation link in your email before signing in.':['가입 후 이메일의 확인 링크를 열고 로그인하세요.','注册后，请打开邮件中的确认链接再登录。','註冊後，請開啟電子郵件中的確認連結再登入。','Después de registrarte, abre el enlace de confirmación del correo antes de iniciar sesión.','Après votre inscription, ouvrez le lien de confirmation reçu par e-mail avant de vous connecter.','Öffne nach der Registrierung den Bestätigungslink in deiner E-Mail, bevor du dich anmeldest.']
   };
   const area=$('authArea');if(!area)return;
   for(const node of area.querySelectorAll('[data-en],[data-en-placeholder]')){

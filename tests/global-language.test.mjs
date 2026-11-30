@@ -20,11 +20,11 @@ test('global language uses device preference on first launch and preserves expli
   assert.equal(language('invalid',{language:'ja-JP'}),'ja');
   assert.equal(language(null,{language:'en-GB'},true),'en');
 });
-test('all six supported preferences are selected without mislabeling untranslated screens',()=>{
+test('all eight supported preferences are selected without mislabeling untranslated screens',()=>{
   const resolve=(saved,locale)=>runInNewContext(source+'\nglobalPreferredLanguage()',{
     GLOBAL_LANG_KEY:'language',navigator:{language:locale},localStorage:{getItem:()=>saved}
   });
-  for(const [tag,expected] of [['ja-JP','ja'],['en-GB','en'],['ko-KR','ko'],['zh-CN','zh-Hans'],['zh-TW','zh-Hant'],['zh-Hans-TW','zh-Hans'],['zh-Hant-CN','zh-Hant'],['es-MX','es'],['fr-FR','en']])assert.equal(resolve(null,tag),expected);
+  for(const [tag,expected] of [['ja-JP','ja'],['en-GB','en'],['ko-KR','ko'],['zh-CN','zh-Hans'],['zh-TW','zh-Hant'],['zh-Hans-TW','zh-Hans'],['zh-Hant-CN','zh-Hant'],['es-MX','es'],['fr-FR','fr'],['de-DE','de']])assert.equal(resolve(null,tag),expected);
   assert.equal(resolve('zh-Hant','ja-JP'),'zh-Hant');
   assert.equal(resolve('es','ja-JP'),'es');
   assert.equal(resolve('ja','ko-KR'),'ja');
@@ -47,7 +47,7 @@ test('English navigation preserves icons and badges and can switch back to Japan
   runInNewContext('translateGlobalNavigation("ja")',context);
   assert.equal(label.textContent,'ホーム');
   assert.equal(badge.textContent,'7');
-  for(const [lang,expected] of [['ko','홈'],['zh-Hans','首页'],['zh-Hant','首頁'],['es','Inicio'],['ja','ホーム']]){
+  for(const [lang,expected] of [['ko','홈'],['zh-Hans','首页'],['zh-Hant','首頁'],['es','Inicio'],['fr','Accueil'],['de','Startseite'],['ja','ホーム']]){
     runInNewContext(`translateGlobalNavigation("${lang}")`,context);
     assert.equal(label.textContent,expected);
     assert.equal(nav.lang,lang);
@@ -79,4 +79,8 @@ test('account language changes preserve login fields and existing authentication
   assert.equal(input.placeholder,'Correo electrónico');assert.equal(input.value,'KEEP');assert.equal(label.textContent,'Iniciar sesión');
   context.navigator.language='zh-TW';runInNewContext('translateGlobalAuth()',context);
   assert.equal(input.placeholder,'電子郵件');assert.equal(label.textContent,'登入');
+  context.navigator.language='fr-FR';runInNewContext('translateGlobalAuth()',context);
+  assert.equal(input.placeholder,'Adresse e-mail');assert.equal(label.textContent,'Se connecter');
+  context.navigator.language='de-DE';runInNewContext('translateGlobalAuth()',context);
+  assert.equal(input.placeholder,'E-Mail-Adresse');assert.equal(label.textContent,'Anmelden');
 });
