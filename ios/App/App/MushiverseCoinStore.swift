@@ -231,10 +231,10 @@ final class MushiverseCoinStore: ObservableObject {
                 CreditRequest(transactionID: String(transaction.id), signedTransaction: result.jwsRepresentation),
                 to: settlementEndpoint, token: token, timeout: 45
             )
-            // On Sandbox verification failure, re-read the existing unfinished
-            // transaction once. Never create a second StoreKit purchase, accept
-            // unsigned evidence, or finish before the server acknowledges credit.
-            if isSandbox && (response.statusCode == 422 || response.statusCode == 503) {
+            // Retry a transient settlement failure in either environment. Only
+            // Sandbox retries a 422, where refreshed signed evidence can help.
+            // Never initiate another purchase or finish before credit is confirmed.
+            if response.statusCode == 503 || (isSandbox && response.statusCode == 422) {
                 try await Task.sleep(nanoseconds: 1_000_000_000)
                 guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
                 guard try await appAccountToken() == expectedAccount else { throw PurchaseError.accountMismatch }
@@ -244,7 +244,7 @@ final class MushiverseCoinStore: ObservableObject {
                           retryTransaction.id == transaction.id,
                           retryTransaction.originalID == transaction.originalID,
                           retryTransaction.productID == transaction.productID,
-                          retryTransaction.environment == .sandbox,
+                          retryTransaction.environment == transaction.environment,
                           retryTransaction.appAccountToken == expectedAccount,
                           retryTransaction.revocationDate == nil else { continue }
                     (data, response) = try await post(
