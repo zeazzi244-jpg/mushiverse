@@ -50,17 +50,24 @@ const server = createServer(async (request, response) => {
   };
 
   if (request.method === 'GET' && request.url === '/healthz') return send(200, { ok: true });
+  const productionReady = request.method === 'GET' && request.url === '/ready-production';
   const productionTest = request.url === '/verify-production-test';
   const testNotification = productionTest || request.url === '/verify-sandbox-test';
   const productionPurchase = request.url === '/verify-production-purchase';
   const productionRefund = request.url === '/verify-production-refund';
-  if (request.method !== 'POST' || (!testNotification && !productionPurchase && !productionRefund && request.url !== '/verify')) return send(404, { error: 'not_found' });
+  if (!productionReady && (request.method !== 'POST' || (!testNotification && !productionPurchase && !productionRefund && request.url !== '/verify'))) return send(404, { error: 'not_found' });
   const provided = Buffer.from(request.headers.authorization ?? '');
-  const expectedAuthorization = (productionPurchase || productionRefund || productionTest)
+  const expectedAuthorization = (productionReady || productionPurchase || productionRefund || productionTest)
     ? productionAuthorization : authorization;
   if (!expectedAuthorization || provided.length !== expectedAuthorization.length ||
       !timingSafeEqual(provided, expectedAuthorization)) {
     return send(401, { error: 'unauthorized' });
+  }
+  // This authenticated, read-only check proves connectivity and configuration only.
+  // It never changes balances or serves as signed transaction evidence.
+  if (productionReady) {
+    response.writeHead(204);
+    return response.end();
   }
 
   try {

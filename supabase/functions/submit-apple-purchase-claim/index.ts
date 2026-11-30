@@ -89,6 +89,16 @@ Deno.serve(async(req)=>{
       const {data:verifierSecret,error:verifierError}=await admin.rpc("get_apple_production_verifier_secret");
       if(verifierError || typeof verifierSecret!=="string" || !/^[a-f0-9]{64}$/.test(verifierSecret))
         return json({error:"apple_verification_temporarily_unavailable"},503);
+      try {
+        const readiness=await fetch("https://mushiverse-apple-sandbox-verifier.onrender.com/ready-production", {
+          method:"GET", redirect:"error", signal:AbortSignal.timeout(12000),
+          headers:{authorization:"Bearer "+verifierSecret},
+        });
+        await readiness.body?.cancel();
+        if(readiness.status!==204) return json({error:"apple_verification_temporarily_unavailable"},503);
+      } catch {
+        return json({error:"apple_verification_temporarily_unavailable"},503);
+      }
       return json({ok:true,available:true,product_id:body.product_id,coins:appleCoinPacks[body.product_id as keyof typeof appleCoinPacks]});
     }
     const transactionId=body.transaction_id;

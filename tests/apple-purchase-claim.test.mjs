@@ -7,7 +7,7 @@ import {appleCoinPacks,isAppleCoinProduct} from '../supabase/functions/_shared/a
 // Supabase client. This checks request behavior without a real Apple purchase,
 // database writes, or a network dependency.
 const file = 'supabase/functions/submit-apple-purchase-claim/index.ts';
-function createHarness({productionEnabled=false,gateOverrides={},verifierConfigured=true,appAppleId=undefined}={}) {
+function createHarness({productionEnabled=false,gateOverrides={},verifierConfigured=true,appAppleId=undefined,readinessStatus=204,readinessThrows=false}={}) {
   const source = readFileSync(file, 'utf8')
     .replace(/^import .*;\s*$/gm, '')
     .replace('const json=(b:any,s=200)', 'const json=(b,s=200)')
@@ -83,7 +83,14 @@ function createHarness({productionEnabled=false,gateOverrides={},verifierConfigu
     env:{get:key=>key==='APPLE_IAP_APP_APPLE_ID'?appAppleId:'test-value'},
     serve:fn=>{handler=fn;}
   };
-  new Function('Deno','createClient','Response','isAppleCoinProduct','appleCoinPacks',source)(deno,()=>client,Response,isAppleCoinProduct,appleCoinPacks);
+  const fetchReadiness=async(url,options)=>{
+    assert.equal(url,'https://mushiverse-apple-sandbox-verifier.onrender.com/ready-production');
+    assert.equal(options.method,'GET');
+    assert.equal(options.redirect,'error');
+    if(readinessThrows) throw Error('network unavailable');
+    return new Response(null,{status:readinessStatus});
+  };
+  new Function('Deno','createClient','Response','isAppleCoinProduct','appleCoinPacks','fetch',source)(deno,()=>client,Response,isAppleCoinProduct,appleCoinPacks,fetchReadiness);
   assert.equal(typeof handler,'function','Deno.serve handler not registered');
   async function send(body,raw=false,bearer='Bearer test') {
     const req=new Request('https://example.invalid/claim',{
@@ -113,7 +120,7 @@ test('purchase availability is read-only and respects every production gate',asy
   assert.equal((await open.send(request)).status,403);
   assert.equal(open.rows.length,0);
   assert.equal(closed.rows.length,0);
-  for(const options of [{verifierConfigured:false},{appAppleId:"123"}]) {
+  for(const options of [{verifierConfigured:false},{appAppleId:"123"},{readinessStatus:401},{readinessStatus:503},{readinessThrows:true}]) {
     const unavailable=createHarness({productionEnabled:true,...options});
     assert.deepEqual(await unavailable.send(request),{status:503,data:{error:"apple_verification_temporarily_unavailable"}});
     assert.equal(unavailable.rows.length,0);
