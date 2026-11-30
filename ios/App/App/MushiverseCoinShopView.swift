@@ -8,9 +8,50 @@ struct MushiverseCoinShopView: View {
     private let forest = Color(red: 0.07, green: 0.17, blue: 0.13)
     private let gold = Color(red: 0.98, green: 0.84, blue: 0.49)
 
+    // English keys share the same translations for buttons and purchase statuses.
+    private static let shopTranslations: [String: [String]] = [
+        "MUSHIVERSE Shop": ["무시버스 상점", "MUSHIVERSE 商店", "MUSHIVERSE 商店", "Tienda MUSHIVERSE", "Boutique MUSHIVERSE", "MUSHIVERSE-Shop"],
+        "Sandbox test purchases do not affect your regular coin balance.": ["샌드박스 테스트 구매는 일반 코인 잔액에 반영되지 않습니다.", "沙盒测试购买不会影响正常金币余额。", "沙盒測試購買不會影響一般金幣餘額。", "Las compras de prueba no afectan a tu saldo normal.", "Les achats de test ne modifient pas votre solde habituel.", "Testkäufe verändern dein reguläres Münzguthaben nicht."],
+        "Purchases are not available yet.": ["아직 구매할 수 없습니다.", "暂未开放购买。", "尚未開放購買。", "Compras aún no disponibles.", "Achats bientôt disponibles.", "Käufe sind noch nicht verfügbar."],
+        "Prices are provided by Apple.": ["가격은 Apple에서 제공합니다.", "价格由 Apple 提供。", "價格由 Apple 提供。", "Precios proporcionados por Apple.", "Prix fournis par Apple.", "Preise von Apple."],
+        "Gacha Coins": ["뽑기 코인", "抽卡金币", "抽卡金幣", "Monedas de gacha", "Pièces de tirage", "Gacha-Münzen"],
+        "Reload Apple products": ["Apple 상품 새로고침", "重新加载 Apple 商品", "重新載入 Apple 商品", "Recargar productos de Apple", "Recharger les produits Apple", "Apple-Produkte neu laden"],
+        "Check unfinished purchases": ["미완료 구매 확인", "检查未完成的购买", "檢查未完成的購買", "Revisar compras pendientes", "Vérifier les achats en attente", "Offene Käufe prüfen"],
+        "Apple price unavailable": ["Apple 가격을 확인할 수 없음", "无法获取 Apple 价格", "無法取得 Apple 價格", "Precio de Apple no disponible", "Prix Apple indisponible", "Apple-Preis nicht verfügbar"],
+        "Test purchase": ["테스트 구매", "测试购买", "測試購買", "Compra de prueba", "Achat de test", "Testkauf"],
+        "Buy": ["구매", "购买", "購買", "Comprar", "Acheter", "Kaufen"],
+        "Coming soon": ["판매 준비 중", "即将开放", "即將開放", "Próximamente", "Bientôt disponible", "Demnächst"],
+        "Close": ["닫기", "关闭", "關閉", "Cerrar", "Fermer", "Schließen"],
+        "coins": ["코인", "金币", "金幣", "monedas", "pièces", "Münzen"],
+        "Checking unfinished purchases…": ["미완료 구매 확인 중…", "正在检查未完成的购买…", "正在檢查未完成的購買…", "Revisando compras pendientes…", "Vérification des achats en attente…", "Offene Käufe werden geprüft…"],
+        "Check complete. No unfinished purchases.": ["확인 완료. 미완료 구매가 없습니다.", "检查完成，没有未完成的购买。", "檢查完成，沒有未完成的購買。", "Revisión completa. No hay compras pendientes.", "Vérification terminée. Aucun achat en attente.", "Prüfung abgeschlossen. Keine offenen Käufe."],
+        "Apple did not return the 100-coin product.": ["Apple에서 100코인 상품을 반환하지 않았습니다.", "Apple 未返回100金币商品。", "Apple 未傳回100金幣商品。", "Apple no devolvió el producto de 100 monedas.", "Apple n’a pas fourni le produit de 100 pièces.", "Apple hat das Produkt mit 100 Münzen nicht geliefert."],
+        "Apple prices are available. Purchases remain disabled until production safety checks are complete.": ["Apple 가격을 확인했습니다. 본 서비스 안전 확인이 끝날 때까지 구매할 수 없습니다.", "已获取 Apple 价格。正式环境安全检查完成前无法购买。", "已取得 Apple 價格。正式環境安全檢查完成前無法購買。", "Precios disponibles. Las compras siguen desactivadas hasta completar las comprobaciones de seguridad.", "Prix disponibles. Les achats restent désactivés jusqu’à la fin des vérifications de sécurité.", "Preise verfügbar. Käufe bleiben bis zum Abschluss der Sicherheitsprüfung deaktiviert."],
+        "In-app purchases are disabled on this device.": ["이 기기에서 앱 내 구매가 제한되었습니다.", "此设备禁止应用内购买。", "此裝置已停用 App 內購買。", "Las compras integradas están desactivadas en este dispositivo.", "Les achats intégrés sont désactivés sur cet appareil.", "In-App-Käufe sind auf diesem Gerät deaktiviert."],
+        "Could not load product information.": ["상품 정보를 불러오지 못했습니다.", "无法加载商品信息。", "無法載入商品資訊。", "No se pudo cargar la información del producto.", "Impossible de charger les informations produit.", "Produktinformationen konnten nicht geladen werden."],
+        "Waiting for purchase approval.": ["구매 승인을 기다리는 중입니다.", "正在等待购买批准。", "正在等待購買批准。", "Esperando la aprobación de la compra.", "En attente d’approbation de l’achat.", "Warte auf Kaufgenehmigung."],
+        "Could not confirm the purchase result.": ["구매 결과를 확인하지 못했습니다.", "无法确认购买结果。", "無法確認購買結果。", "No se pudo confirmar el resultado de la compra.", "Impossible de confirmer le résultat de l’achat.", "Das Kaufergebnis konnte nicht bestätigt werden."],
+        "Could not complete the purchase.": ["구매를 완료하지 못했습니다.", "无法完成购买。", "無法完成購買。", "No se pudo completar la compra.", "Impossible de terminer l’achat.", "Der Kauf konnte nicht abgeschlossen werden."],
+        "Apple purchase verification failed.": ["Apple 구매 확인에 실패했습니다.", "Apple 购买验证失败。", "Apple 購買驗證失敗。", "Error al verificar la compra de Apple.", "La vérification de l’achat Apple a échoué.", "Apple-Kaufprüfung fehlgeschlagen."],
+        "Apple completed the test purchase, but server verification failed. Check unfinished purchases instead of buying again.": ["테스트 구매는 완료됐지만 서버 확인에 실패했습니다. 다시 구매하지 말고 미완료 구매를 확인하세요.", "测试购买已完成，但服务器验证失败。请检查未完成的购买，勿重复购买。", "測試購買已完成，但伺服器驗證失敗。請檢查未完成的購買，勿重複購買。", "La compra de prueba se completó, pero falló la verificación. Revisa las compras pendientes sin volver a comprar.", "L’achat de test a réussi, mais la vérification a échoué. Vérifiez les achats en attente sans racheter.", "Testkauf abgeschlossen, aber Serverprüfung fehlgeschlagen. Prüfe offene Käufe und kaufe nicht erneut."],
+        "Sandbox signature verified. Test balance credit is not available yet.": ["샌드박스 서명 확인 완료. 테스트 잔액 지급은 아직 준비 중입니다.", "沙盒签名已验证，测试余额入账尚未开放。", "沙盒簽名已驗證，測試餘額入帳尚未開放。", "Firma de prueba verificada. El abono de prueba aún no está disponible.", "Signature de test vérifiée. Le crédit de test n’est pas encore disponible.", "Testsignatur geprüft. Testguthaben ist noch nicht verfügbar."],
+        "Sandbox transaction verified. 100 coins credited to the test balance.": ["샌드박스 거래 확인 완료. 테스트 잔액에 100코인이 반영되었습니다.", "沙盒交易已验证，测试余额已增加100金币。", "沙盒交易已驗證，測試餘額已增加100金幣。", "Transacción de prueba verificada. 100 monedas abonadas al saldo de prueba.", "Transaction de test vérifiée. 100 pièces créditées au solde de test.", "Testtransaktion geprüft. 100 Münzen wurden dem Testguthaben gutgeschrieben."],
+        "Could not confirm the credit. Check unfinished purchases.": ["코인 지급을 확인하지 못했습니다. 미완료 구매를 확인하세요.", "无法确认入账，请检查未完成的购买。", "無法確認入帳，請檢查未完成的購買。", "No se pudo confirmar el abono. Revisa las compras pendientes.", "Impossible de confirmer le crédit. Vérifiez les achats en attente.", "Gutschrift konnte nicht bestätigt werden. Prüfe offene Käufe."],
+    ]
+
     static func localized(_ japanese: String, _ english: String) -> String {
-        let language = Locale.preferredLanguages.first ?? "ja"
-        return language.lowercased().split(separator: "-").first == "ja" ? japanese : english
+        let language = (Locale.preferredLanguages.first ?? "ja").lowercased().replacingOccurrences(of: "_", with: "-")
+        let parts = language.split(separator: "-")
+        let preferred: String
+        if parts.first == "zh" {
+            preferred = parts.contains("hans") ? "zh-hans" : (parts.contains("hant") || parts.contains("tw") || parts.contains("hk") || parts.contains("mo") ? "zh-hant" : "zh-hans")
+        } else {
+            preferred = String(parts.first ?? "en")
+        }
+        if preferred == "ja" { return japanese }
+        guard let index = ["ko", "zh-hans", "zh-hant", "es", "fr", "de"].firstIndex(of: preferred),
+              let translations = shopTranslations[english] else { return english }
+        return translations[index]
     }
 
     private func localizedStatus(_ message: String) -> String {
@@ -89,7 +130,7 @@ struct MushiverseCoinShopView: View {
         let product = store.products.first { $0.id == id }
         let available = store.canOffer(id) && product != nil
         return VStack(alignment: .leading, spacing: 8) {
-            Text(Self.localized("\(coins) コイン", "\(coins) coins")).font(.headline)
+            Text("\(coins.formatted()) \(Self.localized("コイン", "coins"))").font(.headline)
             if let product {
                 Text(product.displayPrice).font(.subheadline.weight(.semibold))
             } else {

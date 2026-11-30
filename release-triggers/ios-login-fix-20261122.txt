@@ -32,3 +32,5 @@ Production IAP readiness TestFlight candidate (2026-11-22 JST): main 8021a77dcc3
 2026-11-24 individual free coin grant support: independently acknowledge a server-controlled 10000-coin gift once per local wallet, retaining earlier receipts. All 303 release tests passed. No paid balance or billing gate change.
 
 2026-11-27 TestFlight candidate: use a bounded 45-second settlement request timeout to accommodate the 33-second Apple verifier deadline; ordinary requests remain at 20 seconds. All 304 release tests passed. Production sales remain disabled.
+
+2026-11-30 GLOBAL TestFlight candidate: eight-language native shop and purchase status translations, French and German navigation and sign-in. All 308 release tests passed. Production sales remain disabled. Build and upload for TestFlight only.

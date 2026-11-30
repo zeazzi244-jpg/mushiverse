@@ -23,6 +23,11 @@ test('international shop translates every current purchase status without changi
   for(const [,message] of store.matchAll(/lastError = "([^"\n]+)"/g)) {
     assert.ok(shop.includes(`"${message}": "`),`missing English status: ${message}`);
   }
+  const translations = new Map([...shop.matchAll(/^\s*"([^"\n]+)": (\[.*\]),$/gm)].map(([,key,values])=>[key,JSON.parse(values)]));
+  for(const [,english] of shop.matchAll(/(?:Self\.localized\("[^"\n]+", |^\s*"[^"\n]+": )"([^"\n]+)"/gm)) {
+    assert.equal(translations.get(english)?.length,6,`missing six localizations: ${english}`);
+  }
+  assert.equal(translations.get('Close')?.length,6);
   assert.match(shop,/Locale\.preferredLanguages\.first/);
   assert.match(shop,/Text\(product\.displayPrice\)/);
   assert.match(shop,/Sandbox test purchases do not affect your regular coin balance/);
