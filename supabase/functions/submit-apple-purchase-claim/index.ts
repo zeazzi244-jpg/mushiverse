@@ -71,6 +71,17 @@ Deno.serve(async(req)=>{
         admin.from("apple_coin_pack_catalog").select("coins,is_sale_enabled").eq("product_id",productId).single(),
       ]);
       if(billingError||gateError||packError) return json({error:"production_claim_unavailable"},503);
+      // The owner pilot is isolated from general sales; authorization is server-side.
+      if(productId==="mushiverse.coins.100" && pack?.coins===100 &&
+         billing?.billing_mode==="off" && billing?.checkout_enabled===false &&
+         billing?.ios_iap_ready===false && pack?.is_sale_enabled===false &&
+         gate?.sandbox_purchase_proven===true){
+        const {data:allowed,error:pilotError}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
+          p_user_id:user.id,p_product_id:productId
+        });
+        if(pilotError) return json({error:"production_claim_unavailable"},503);
+        if(allowed===true) return null;
+      }
       if(!billing||billing.billing_mode!=="live"||billing.checkout_enabled!==true||billing.ios_iap_ready!==true||
          !gate||gate.server_jws_verified!==true||gate.sandbox_purchase_proven!==true||
          !pack||pack.coins!==appleCoinPacks[productId as keyof typeof appleCoinPacks]||pack.is_sale_enabled!==true)
