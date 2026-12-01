@@ -63,7 +63,7 @@ Deno.serve(async(req)=>{
     try{body=JSON.parse(rawBody)}catch{return json({error:"invalid_json"},400)}
     if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"invalid_body"},400);
     // Use the same read-only release checks before payment and before claim staging.
-    async function productionGate(productId: string) {
+    async function productionGate(productId: string, stagingClaim = false) {
       if(!isAppleCoinProduct(productId)) return json({error:"production_product_not_approved"},403);
       const [{data:billing,error:billingError},{data:gate,error:gateError},{data:pack,error:packError}]=await Promise.all([
         admin.from("billing_settings").select("billing_mode,checkout_enabled,ios_iap_ready").eq("singleton",true).single(),
@@ -81,6 +81,14 @@ Deno.serve(async(req)=>{
         });
         if(pilotError) return json({error:"production_claim_unavailable"},503);
         if(allowed===true) return null;
+        // Claim staging is not purchase authorization. An expired pilot may
+        // report an unfinished transaction; only verified settlement can credit it.
+        if(stagingClaim){
+          const {data:pilot,error:recoveryError}=await admin.from("apple_coin_owner_pilot")
+            .select("user_id,enabled").eq("singleton",true).maybeSingle();
+          if(recoveryError) return json({error:"production_claim_unavailable"},503);
+          if(pilot?.user_id===user.id && pilot?.enabled===true) return null;
+        }
       }
       if(!billing||billing.billing_mode!=="live"||billing.checkout_enabled!==true||billing.ios_iap_ready!==true||
          !gate||gate.server_jws_verified!==true||gate.sandbox_purchase_proven!==true||
@@ -138,7 +146,7 @@ Deno.serve(async(req)=>{
     if(environment==="Production"){
       // Production claims may be staged only after every independent release
       // gate is open. This must not be a client-controlled feature switch.
-      const denied=await productionGate(productId);
+      const denied=await productionGate(productId, true);
       if(denied) return denied;
     }
 
