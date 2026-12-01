@@ -172,7 +172,9 @@ Deno.serve(async (request: Request) => {
     if (currentBillingError || currentGateError || (!ownerPilot && (
         currentBilling?.billing_mode !== "live" || currentBilling?.checkout_enabled !== true ||
         currentBilling?.ios_iap_ready !== true || currentGate?.server_jws_verified !== true ||
-        currentGate?.sandbox_purchase_proven !== true)))
+        currentGate?.sandbox_purchase_proven !== true)) || (ownerPilot && (
+        currentBilling?.billing_mode !== "off" || currentBilling?.checkout_enabled !== false ||
+        currentBilling?.ios_iap_ready !== false || currentGate?.sandbox_purchase_proven !== true)))
       return reply({error:"production_fulfillment_disabled"},503);
 
     // A single Postgres transaction records verified evidence, locks the Apple
