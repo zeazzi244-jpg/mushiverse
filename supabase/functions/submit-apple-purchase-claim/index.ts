@@ -80,14 +80,14 @@ Deno.serve(async(req)=>{
           p_user_id:user.id,p_product_id:productId
         });
         if(pilotError) return json({error:"production_claim_unavailable"},503);
-        if(allowed===true) return null;
+        if(allowed===true && !stagingClaim) return null;
         // Claim staging is not purchase authorization. An expired pilot may
         // report an unfinished transaction; only verified settlement can credit it.
         if(stagingClaim){
           const {data:pilot,error:recoveryError}=await admin.from("apple_coin_owner_pilot")
-            .select("user_id,enabled").eq("singleton",true).maybeSingle();
+            .select("user_id,enabled,checkout_reserved_at").eq("singleton",true).maybeSingle();
           if(recoveryError) return json({error:"production_claim_unavailable"},503);
-          if(pilot?.user_id===user.id && pilot?.enabled===true) return null;
+          if(pilot?.user_id===user.id && pilot?.enabled===true && pilot?.checkout_reserved_at) return null;
         }
       }
       if(!billing||billing.billing_mode!=="live"||billing.checkout_enabled!==true||billing.ios_iap_ready!==true||
