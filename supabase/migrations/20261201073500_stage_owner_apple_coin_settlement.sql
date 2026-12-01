@@ -40,7 +40,7 @@ BEGIN
   IF NOT FOUND OR v_claim.user_id IS DISTINCT FROM p_user_id
      OR v_claim.product_id IS DISTINCT FROM p_product_id
      OR v_claim.original_transaction_id IS DISTINCT FROM p_original_transaction_id
-     OR v_claim.environment IS DISTINCT FROM 'Production'
+     OR (v_claim.environment IS NOT NULL AND v_claim.environment IS DISTINCT FROM 'Production')
      OR v_claim.status NOT IN ('pending','verified')
   THEN RAISE EXCEPTION 'owner_pilot_claim_mismatch'; END IF;
   IF EXISTS (SELECT 1 FROM public.apple_purchase_claims c
@@ -61,7 +61,7 @@ BEGIN
     INSERT INTO public.apple_iap_events(transaction_id,original_transaction_id,user_id,product_id,environment,purchase_date,verified_at)
     VALUES(p_transaction_id,p_original_transaction_id,p_user_id,p_product_id,'Production',p_purchase_date,pg_catalog.now());
   END IF;
-  UPDATE public.apple_purchase_claims SET status='verified',verified_at=COALESCE(verified_at,pg_catalog.now()) WHERE transaction_id=p_transaction_id;
+  UPDATE public.apple_purchase_claims SET status='verified',environment='Production',verified_at=COALESCE(verified_at,pg_catalog.now()) WHERE transaction_id=p_transaction_id;
 
   INSERT INTO public.gacha_coin_purchase_credits(transaction_id,user_id,product_id,coins,verified_at)
   VALUES(p_transaction_id,p_user_id,p_product_id,100,pg_catalog.now()) ON CONFLICT(transaction_id) DO NOTHING;
