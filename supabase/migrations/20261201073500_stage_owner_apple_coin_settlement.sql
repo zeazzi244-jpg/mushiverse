@@ -32,6 +32,22 @@ $function$;
 REVOKE ALL ON FUNCTION public.is_apple_coin_owner_pilot_allowed(uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.is_apple_coin_owner_pilot_allowed(uuid,text) TO service_role;
 
+-- Consume the pilot's one-time checkout authorization atomically.
+ALTER TABLE public.apple_coin_owner_pilot ADD COLUMN IF NOT EXISTS checkout_reserved_at timestamptz;
+CREATE OR REPLACE FUNCTION public.reserve_apple_coin_owner_pilot(p_user_id uuid,p_product_id text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $function$
+DECLARE v_rows integer;
+BEGIN
+  UPDATE public.apple_coin_owner_pilot p SET checkout_reserved_at=pg_catalog.now()
+  WHERE p.singleton IS TRUE AND p.user_id=p_user_id AND p.checkout_reserved_at IS NULL
+    AND public.is_apple_coin_owner_pilot_allowed(p_user_id,p_product_id);
+  GET DIAGNOSTICS v_rows=ROW_COUNT;
+  RETURN v_rows=1;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.reserve_apple_coin_owner_pilot(uuid,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_apple_coin_owner_pilot(uuid,text) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.settle_verified_apple_owner_pilot(
   p_transaction_id text, p_original_transaction_id text, p_user_id uuid,
   p_product_id text, p_purchase_date timestamptz
