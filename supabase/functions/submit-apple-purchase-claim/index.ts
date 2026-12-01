@@ -118,6 +118,20 @@ Deno.serve(async(req)=>{
       } catch {
         return json({error:"apple_verification_temporarily_unavailable"},503);
       }
+      // Recheck release mode after remote readiness and atomically consume
+      // the one-time owner authorization before allowing StoreKit checkout.
+      const {data:mode,error:modeError}=await admin.from("billing_settings")
+        .select("billing_mode").eq("singleton",true).single();
+      if(modeError) return json({error:"production_claim_unavailable"},503);
+      if(mode?.billing_mode==="off"){
+        const {data:reserved,error:reserveError}=await admin.rpc("reserve_apple_coin_owner_pilot",{
+          p_user_id:user.id,p_product_id:body.product_id
+        });
+        if(reserveError||reserved!==true) return json({error:"owner_checkout_not_available"},409);
+      }else{
+        const recheck=await productionGate(body.product_id);
+        if(recheck) return recheck;
+      }
       return json({ok:true,available:true,product_id:body.product_id,coins:appleCoinPacks[body.product_id as keyof typeof appleCoinPacks]});
     }
     const transactionId=body.transaction_id;
