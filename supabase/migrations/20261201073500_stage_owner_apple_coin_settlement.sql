@@ -29,7 +29,11 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('apple-original:' || p_original_transaction_id, 0));
   SELECT * INTO v_pilot FROM public.apple_coin_owner_pilot WHERE singleton IS TRUE FOR UPDATE;
   IF NOT FOUND OR v_pilot.user_id IS DISTINCT FROM p_user_id
-     OR NOT public.is_apple_coin_owner_pilot_allowed(p_user_id,p_product_id)
+     OR NOT EXISTS (SELECT 1 FROM public.apple_iap_verification_gate g WHERE g.singleton IS TRUE AND g.sandbox_purchase_proven IS TRUE)
+     OR NOT EXISTS (SELECT 1 FROM public.billing_settings b WHERE b.singleton IS TRUE AND b.billing_mode = 'off' AND b.checkout_enabled IS FALSE AND b.ios_iap_ready IS FALSE)
+     OR EXISTS (SELECT 1 FROM public.apple_coin_pack_catalog c WHERE c.is_sale_enabled IS TRUE)
+     OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user_id AND COALESCE(u.raw_app_meta_data->'kid_mode','false'::jsonb) <> 'true'::jsonb AND COALESCE(u.raw_app_meta_data->'minor','false'::jsonb) <> 'true'::jsonb AND COALESCE(u.raw_app_meta_data->'iap_disabled','false'::jsonb) <> 'true'::jsonb)
+     OR v_pilot.enabled IS NOT TRUE
      OR p_purchase_date < v_pilot.authorized_at
      OR p_purchase_date > v_pilot.expires_at
      OR (v_pilot.settled_transaction_id IS NOT NULL AND v_pilot.settled_transaction_id <> p_transaction_id)
