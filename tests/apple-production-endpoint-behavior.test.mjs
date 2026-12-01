@@ -203,3 +203,21 @@ test('owner pilot rejects invalid signatures without credit',async()=>{
   assert.equal((await h.send()).status,422);
   assert.equal(h.calls.settle,0);
 });
+
+
+test('owner pilot settlement failure never acknowledges a completed purchase',async()=>{
+  const h=harness({pilotEnabled:true,settled:false});
+  const result=await h.send();
+  assert.equal(result.status,503);
+  assert.equal(result.body.error,'settlement_unavailable');
+  assert.notEqual(result.body.credited_or_previously_credited,true);
+  assert.equal(h.calls.verify,1);
+  assert.equal(h.calls.settle,1);
+});
+test('owner pilot verifier outage leaves the purchase retryable without credit',async()=>{
+  const h=harness({pilotEnabled:true,transientSignatureFailure:true});
+  const result=await h.send();
+  assert.equal(result.status,503);
+  assert.equal(result.body.error,'apple_verification_temporarily_unavailable');
+  assert.equal(h.calls.settle,0);
+});
