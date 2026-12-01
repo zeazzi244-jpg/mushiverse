@@ -13,7 +13,7 @@ const source=readFileSync(new URL('../supabase/functions/apple-refund-notificati
  .replace(' as keyof typeof appleCoinPacks','');
 
 function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a456-426614174000',
-  product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,revocationDate=Date.now()-10000}={}){
+  product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
   const calls={verify:0,verifyTransaction:0,credits:0,holds:0};
   let handler;
   let remoteChecks = 0;
@@ -47,13 +47,20 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
     from:(table)=>{
       assert.equal(table,'gacha_coin_purchase_credits');
       return {select:()=>({eq:()=>({limit:async()=>{
-        calls.credits++;return {data:[{user_id:creditOwner,product_id:product,coins:creditCoins}],error:null};
+        calls.credits++;return {data:missingCredit?[]:[{user_id:creditOwner,product_id:product,coins:creditCoins}],error:null};
       }})})};
     },
     rpc:async(name,args)=>{
       if (name === 'get_apple_production_verifier_secret') return {data:remoteProduction ? '2'.repeat(64) : null,error:null};
       if (name === 'get_apple_sandbox_verifier_secret') {
         return {data: '1'.repeat(64),error:null};
+      }
+      if(name==='record_apple_owner_pilot_refund'){
+        assert.equal(args.p_transaction_id,purchase.transactionId);
+        assert.equal(args.p_user_id,purchase.appAccountToken);
+        assert.equal(args.p_purchase_date,new Date(purchase.purchaseDate).toISOString());
+        assert.equal(args.p_revocation_date,new Date(purchase.revocationDate).toISOString());
+        calls.holds++;return {data:pilotRefund,error:null};
       }
       assert.equal(name,'record_apple_refund_after_verified_jws');
       assert.equal(args.p_transaction_id,purchase.transactionId);
@@ -256,4 +263,16 @@ test('remote Production signature verification is required before refund quarant
     assert.equal(h.remoteChecks,1);
     assert.equal(h.calls.holds,status === 200 ? 1 : 0);
   }
+});
+
+test('signed owner refund arriving before fulfillment is persisted or retried', async()=>{
+  const persisted=await harness({missingCredit:true,pilotRefund:true}).send();
+  assert.equal(persisted.status,200);
+  assert.equal(persisted.body.refund_quarantined,true);
+  const unmatched=await harness({missingCredit:true}).send();
+  assert.equal(unmatched.status,503);
+  assert.equal(unmatched.body.error,'credit_not_found');
+  const unverified=harness({missingCredit:true,pilotRefund:true,verified:false});
+  assert.equal((await unverified.send()).status,422);
+  assert.equal(unverified.calls.holds,0);
 });

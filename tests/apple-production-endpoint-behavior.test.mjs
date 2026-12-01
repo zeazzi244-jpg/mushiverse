@@ -15,7 +15,7 @@ const source = readFileSync(new URL('../supabase/functions/settle-apple-producti
   .replace('claim.product_id as keyof typeof appleCoinPacks', 'claim.product_id')
   .replace('request.headers.get("authorization")!', 'request.headers.get("authorization")');
 
-function harness({enabled=false,owner='user-1',validSignature=true,transientSignatureFailure=false,settled=true,claimStatus='pending',claimEnvironment=null,productID='mushiverse.coins.100',appMetadata={}}={}) {
+function harness({enabled=false,pilotEnabled=false,pilotUser='user-1',owner='user-1',validSignature=true,transientSignatureFailure=false,settled=true,claimStatus='pending',claimEnvironment=null,productID='mushiverse.coins.100',appMetadata={}}={}) {
   const calls={auth:0, verify:0, settle:0};
   let handler;
   const Deno={env:{get(key){
@@ -28,7 +28,7 @@ function harness({enabled=false,owner='user-1',validSignature=true,transientSign
   const mockUser={auth:{getUser:async()=>{calls.auth++;return {data:{user:{id:'user-1',app_metadata:appMetadata}},error:null};}}};
   const tables={
     billing_settings: {billing_mode:enabled?'live':'off',checkout_enabled:enabled,ios_iap_ready:enabled},
-    apple_iap_verification_gate: {server_jws_verified:enabled,sandbox_purchase_proven:enabled},
+    apple_iap_verification_gate: {server_jws_verified:enabled,sandbox_purchase_proven:enabled||pilotEnabled},
     apple_coin_pack_catalog: {coins:appleCoinPacks[productID],is_sale_enabled:enabled},
   };
   const admin={
@@ -40,14 +40,14 @@ function harness({enabled=false,owner='user-1',validSignature=true,transientSign
               original_transaction_id:'123456789',product_id:productID,status:claimStatus,
               environment:claimEnvironment}],error:null})};
           }
-          return {single:async()=>({data:tables[table],error:null})};
+          return {single:async()=>({data:tables[table],error:null}),maybeSingle:async()=>({data:pilotEnabled?{user_id:pilotUser,enabled:true}:null,error:null})};
         }};}
       };
     },
     rpc:async(name,args)=>{
       if (name === 'get_apple_production_verifier_secret') return {data:'1'.repeat(64),error:null};
       calls.settle++;
-      assert.equal(name,'settle_verified_apple_coin_production');
+      assert.equal(name,enabled?'settle_verified_apple_coin_production':'settle_verified_apple_owner_pilot');
       assert.equal(args.p_transaction_id,'123456789');
       assert.equal(args.p_original_transaction_id,'123456789');
       assert.equal(args.p_user_id,'user-1');
@@ -179,5 +179,45 @@ for(const flag of ['kid_mode','minor','iap_disabled']) {
 test('editable metadata cannot turn off a server-managed purchase restriction',async()=>{
   const h=harness({enabled:true,appMetadata:{minor:true}});
   assert.equal((await h.send()).status,403);
+  assert.equal(h.calls.settle,0);
+});
+
+ test('owner pilot uses only the dedicated settlement RPC for the 100 pack',async()=>{
+  const h=harness({pilotEnabled:true});
+  const r=await h.send();
+  assert.equal(r.status,200);
+  assert.equal(r.body.coins,100);
+  assert.equal(h.calls.verify,1);
+  assert.equal(h.calls.settle,1);
+});
+test('owner pilot denies other accounts and other packs before verification',async()=>{
+  for(const options of [{pilotUser:'other'},{productID:'mushiverse.coins.300'}]){
+    const h=harness({pilotEnabled:true,...options});
+    assert.equal((await h.send()).status,503);
+    assert.equal(h.calls.verify,0);
+    assert.equal(h.calls.settle,0);
+  }
+});
+test('owner pilot rejects invalid signatures without credit',async()=>{
+  const h=harness({pilotEnabled:true,validSignature:false});
+  assert.equal((await h.send()).status,422);
+  assert.equal(h.calls.settle,0);
+});
+
+
+test('owner pilot settlement failure never acknowledges a completed purchase',async()=>{
+  const h=harness({pilotEnabled:true,settled:false});
+  const result=await h.send();
+  assert.equal(result.status,503);
+  assert.equal(result.body.error,'settlement_unavailable');
+  assert.notEqual(result.body.credited_or_previously_credited,true);
+  assert.equal(h.calls.verify,1);
+  assert.equal(h.calls.settle,1);
+});
+test('owner pilot verifier outage leaves the purchase retryable without credit',async()=>{
+  const h=harness({pilotEnabled:true,transientSignatureFailure:true});
+  const result=await h.send();
+  assert.equal(result.status,503);
+  assert.equal(result.body.error,'apple_verification_temporarily_unavailable');
   assert.equal(h.calls.settle,0);
 });

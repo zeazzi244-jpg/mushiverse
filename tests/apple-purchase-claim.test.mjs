@@ -7,7 +7,7 @@ import {appleCoinPacks,isAppleCoinProduct} from '../supabase/functions/_shared/a
 // Supabase client. This checks request behavior without a real Apple purchase,
 // database writes, or a network dependency.
 const file = 'supabase/functions/submit-apple-purchase-claim/index.ts';
-function createHarness({productionEnabled=false,gateOverrides={},verifierConfigured=true,appAppleId=undefined,readinessStatus=204,readinessThrows=false}={}) {
+function createHarness({productionEnabled=false,gateOverrides={},verifierConfigured=true,appAppleId=undefined,readinessStatus=204,readinessThrows=false,ownerPilot=false}={}) {
   const source = readFileSync(file, 'utf8')
     .replace(/^import .*;\s*$/gm, '')
     .replace('const json=(b:any,s=200)', 'const json=(b,s=200)')
@@ -20,6 +20,7 @@ function createHarness({productionEnabled=false,gateOverrides={},verifierConfigu
     .replace(/Deno\.env\.get\(("SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)")\)!/g, 'Deno.env.get($1)');
   let handler;
   const rows = [];
+  let reserved = false;
   let currentUser = 'user-a';
   let accountFlags = {};
   let insertRace = null;
@@ -40,7 +41,7 @@ function createHarness({productionEnabled=false,gateOverrides={},verifierConfigu
       single() {
         const data={
           billing_settings:{billing_mode:productionEnabled?'live':'off',checkout_enabled:productionEnabled,ios_iap_ready:productionEnabled},
-          apple_iap_verification_gate:{server_jws_verified:productionEnabled,sandbox_purchase_proven:productionEnabled},
+          apple_iap_verification_gate:{server_jws_verified:productionEnabled,sandbox_purchase_proven:productionEnabled||ownerPilot},
           apple_coin_pack_catalog:{coins:100,is_sale_enabled:productionEnabled},
         }[table];
         const effective=data ? {...data,...(gateOverrides[table]??{})} : null;
@@ -54,7 +55,15 @@ function createHarness({productionEnabled=false,gateOverrides={},verifierConfigu
     return q;
   };
   const client = {
-    rpc:async name=>{
+    rpc:async (name,args)=>{
+      if(name==="is_apple_coin_owner_pilot_allowed")
+        return {data:ownerPilot && currentUser==="user-a" && args.p_user_id==="user-a" && args.p_product_id==="mushiverse.coins.100" && !reserved,error:null};
+      if(name==="reserve_apple_coin_owner_pilot"){
+        const allowed = ownerPilot && currentUser==="user-a" && args.p_user_id==="user-a" &&
+          args.p_product_id==="mushiverse.coins.100" && !reserved;
+        if(allowed) reserved = true;
+        return {data:allowed,error:null};
+      }
       assert.equal(name,"get_apple_production_verifier_secret");
       return {data:verifierConfigured?"1".repeat(64):null,error:null};
     },
@@ -280,4 +289,28 @@ test('staged Production packs require the exact catalog amount and an enabled sa
     assert.equal(result.status,200,product);
     assert.equal(h.rows[0].product_id,product);
   }
+});
+
+test('only the owner can check and reserve the 100-coin pilot once', async()=>{
+  const h=createHarness({ownerPilot:true});
+  const availability={action:'owner_pilot_availability',product_id:'mushiverse.coins.100'};
+  const checkout={...availability,action:'owner_pilot_checkout'};
+  h.setUser('other-account');
+  assert.equal((await h.send(availability)).status,403);
+  assert.equal((await h.send(checkout)).status,403);
+  h.setUser('user-a');
+  assert.equal((await h.send({...checkout,product_id:'mushiverse.coins.500'})).status,403);
+  assert.equal((await h.send(availability)).data.available,true);
+  assert.equal((await h.send(availability)).data.available,true);
+  const results=await Promise.all([h.send(checkout),h.send(checkout)]);
+  assert.equal(results.filter(r=>r.status===200 && r.data.coins===100).length,1);
+  assert.equal((await h.send(availability)).status,403);
+  assert.equal(h.rows.length,0);
+});
+
+test('owner checkout leaves the reservation available if the verifier is offline', async()=>{
+  const h=createHarness({ownerPilot:true,readinessStatus:503});
+  const request={action:'owner_pilot_checkout',product_id:'mushiverse.coins.100'};
+  assert.equal((await h.send(request)).status,503);
+  assert.equal((await h.send({...request,action:'owner_pilot_availability'})).data.available,true);
 });

@@ -72,9 +72,12 @@ Deno.serve(async (request: Request) => {
       admin.from("apple_iap_verification_gate").select("server_jws_verified,sandbox_purchase_proven").eq("singleton",true).single(),
     ]);
     if (billingError || gateError) return reply({error:"unavailable"},503);
-    if (billing.billing_mode !== "live" || billing.checkout_enabled !== true || billing.ios_iap_ready !== true ||
-        gate.server_jws_verified !== true || gate.sandbox_purchase_proven !== true)
-      return reply({error:"production_fulfillment_disabled"},503);
+    const generalReady = billing?.billing_mode === "live" && billing?.checkout_enabled === true && billing?.ios_iap_ready === true && gate?.server_jws_verified === true && gate?.sandbox_purchase_proven === true;
+    // Settlement may retry after the purchase authorization expires. The signed
+    // purchase date is checked atomically by the owner settlement RPC.
+    const {data:pilot,error:pilotError} = generalReady ? {data:null,error:null} : await admin.from("apple_coin_owner_pilot").select("user_id,enabled").eq("singleton",true).maybeSingle();
+    if (!generalReady && (pilotError || pilot?.user_id !== user.id || pilot?.enabled !== true || billing?.billing_mode !== "off" || billing?.checkout_enabled !== false || billing?.ios_iap_ready !== false || gate?.sandbox_purchase_proven !== true)) return reply({error:"production_fulfillment_disabled"},503);
+    const ownerPilot = !generalReady;
 
     let body: Record<string,unknown>;
     try { body = await boundedBody(request); }
@@ -106,7 +109,7 @@ Deno.serve(async (request: Request) => {
     // Never use a client-supplied product or amount for settlement.
     const {data:catalog,error:catalogError} = await admin.from("apple_coin_pack_catalog")
       .select("coins,is_sale_enabled").eq("product_id",claim.product_id).single();
-    if (catalogError || !catalog || catalog.is_sale_enabled !== true ||
+    if (catalogError || !catalog || (ownerPilot ? (claim.product_id !== "mushiverse.coins.100" || catalog.is_sale_enabled !== false) : catalog.is_sale_enabled !== true) ||
         catalog.coins !== appleCoinPacks[claim.product_id as keyof typeof appleCoinPacks])
       return reply({error:"production_fulfillment_disabled"},503);
 
@@ -166,16 +169,18 @@ Deno.serve(async (request: Request) => {
       admin.from("billing_settings").select("billing_mode,checkout_enabled,ios_iap_ready").eq("singleton",true).single(),
       admin.from("apple_iap_verification_gate").select("server_jws_verified,sandbox_purchase_proven").eq("singleton",true).single(),
     ]);
-    if (currentBillingError || currentGateError ||
+    if (currentBillingError || currentGateError || (!ownerPilot && (
         currentBilling?.billing_mode !== "live" || currentBilling?.checkout_enabled !== true ||
         currentBilling?.ios_iap_ready !== true || currentGate?.server_jws_verified !== true ||
-        currentGate?.sandbox_purchase_proven !== true)
+        currentGate?.sandbox_purchase_proven !== true)) || (ownerPilot && (
+        currentBilling?.billing_mode !== "off" || currentBilling?.checkout_enabled !== false ||
+        currentBilling?.ios_iap_ready !== false || currentGate?.sandbox_purchase_proven !== true)))
       return reply({error:"production_fulfillment_disabled"},503);
 
     // A single Postgres transaction records verified evidence, locks the Apple
     // transaction, and inserts exactly one credit and wallet delta. No client
     // ever receives service-role credentials or calls this RPC directly.
-    const {data:settled,error:settleError} = await admin.rpc("settle_verified_apple_coin_production", {
+    const {data:settled,error:settleError} = await admin.rpc(ownerPilot ? "settle_verified_apple_owner_pilot" : "settle_verified_apple_coin_production", {
       p_transaction_id: verified.transactionId,
       p_original_transaction_id: verified.originalTransactionId,
       p_user_id:user.id,

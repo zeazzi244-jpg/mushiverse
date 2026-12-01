@@ -12,7 +12,7 @@ test('native Production transactions use dedicated settlement endpoint and do no
   assert.match(store, /transaction\.environment == \.sandbox/);
   assert.match(store, /appendingPathComponent\("settle-apple-production-coins"\)/);
   assert.match(store, /settlementEndpoint = !isSandbox/);
-  assert.match(store, /transaction\.environment == \.production && Self\.purchasesEnabled/);
+  assert.match(store, /transaction\.environment == \.production &&\s*\(Self\.purchasesEnabled \|\| transaction\.productID == Self\.sandboxProductID\)/);
   assert.match(store, /if isSandbox \{/);
   assert.match(store, /receipt\.creditedOrPreviouslyCredited, receipt\.ok/);
   assert.match(nativePlugin, /credit-apple-gacha-coins/);
@@ -41,7 +41,7 @@ test('failed server settlement leaves StoreKit transaction unfinished for retry'
 
 test('native production payment requires current server availability before StoreKit',()=>{
   const purchase=store.slice(store.indexOf('func purchase('),store.indexOf('private func process('));
-  assert.ok(purchase.indexOf('guard try await productionAvailable(product.id)') < purchase.indexOf('product.purchase(options:'));
+  assert.ok(purchase.indexOf('guard try await productionAvailable(product.id, action: action)') < purchase.indexOf('product.purchase(options:'));
   assert.match(purchase,/app\.environment == \.production/);
   assert.match(purchase,/guard try await appAccountToken\(\) == accountID/);
   assert.match(store,/availability\.productID == productID && availability\.coins == Self\.productionCoinAmounts\[productID\]/);
@@ -69,4 +69,11 @@ test('settlement leaves time for upstream verification while ordinary requests r
   assert.ok(settlement.every(seconds=>seconds*1000>upstream&&seconds<=60));
   assert.match(store,/timeout: TimeInterval = 20/);
   assert.match(store,/request\.timeoutInterval = timeout/);
+});
+
+test('owner pilot UI reads permission separately from one-time checkout', () => {
+  assert.match(store, /action: "owner_pilot_availability"/);
+  assert.match(store, /ownerCheckout \? "owner_pilot_checkout" : "production_availability"/);
+  assert.match(store, /ownerPilotAvailable && productID == Self.sandboxProductID/);
+  assert.match(store, /case \.userCancelled:[\s\S]*?購入をキャンセルしました/);
 });

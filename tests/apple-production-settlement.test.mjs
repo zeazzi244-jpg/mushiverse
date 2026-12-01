@@ -13,8 +13,10 @@ test('Production endpoint requires auth, closed release gates, and Apple JWS val
   assert.match(api,/auth\.getUser\(\)/);
   assert.match(api,/production_fulfillment_disabled/);
   assert.match(api,/verifyAppleProductionCoinJws\(signed/);
-  assert.match(api,/admin\.rpc\("settle_verified_apple_coin_production"/);
-  assert.ok(api.indexOf('verifyAppleProductionCoinJws(signed')<api.indexOf('admin.rpc("settle_verified_apple_coin_production"'));
+  const settlement = 'admin.rpc(ownerPilot ? "settle_verified_apple_owner_pilot" : "settle_verified_apple_coin_production"';
+  assert.ok(api.includes(settlement));
+  assert.ok(api.indexOf('verifyAppleProductionCoinJws(signed') >= 0);
+  assert.ok(api.indexOf('verifyAppleProductionCoinJws(signed') < api.indexOf(settlement));
   assert.match(api,/claim\.user_id !== user\.id/);
   assert.match(api,/claim\.original_transaction_id !== transactionID/);
   assert.match(api,/appAccountToken:user\.id/);

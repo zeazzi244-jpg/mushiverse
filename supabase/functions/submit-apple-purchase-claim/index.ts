@@ -63,7 +63,7 @@ Deno.serve(async(req)=>{
     try{body=JSON.parse(rawBody)}catch{return json({error:"invalid_json"},400)}
     if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"invalid_body"},400);
     // Use the same read-only release checks before payment and before claim staging.
-    async function productionGate(productId: string) {
+    async function productionGate(productId: string, stagingClaim = false) {
       if(!isAppleCoinProduct(productId)) return json({error:"production_product_not_approved"},403);
       const [{data:billing,error:billingError},{data:gate,error:gateError},{data:pack,error:packError}]=await Promise.all([
         admin.from("billing_settings").select("billing_mode,checkout_enabled,ios_iap_ready").eq("singleton",true).single(),
@@ -71,6 +71,25 @@ Deno.serve(async(req)=>{
         admin.from("apple_coin_pack_catalog").select("coins,is_sale_enabled").eq("product_id",productId).single(),
       ]);
       if(billingError||gateError||packError) return json({error:"production_claim_unavailable"},503);
+      // The owner pilot is isolated from general sales; authorization is server-side.
+      if(productId==="mushiverse.coins.100" && pack?.coins===100 &&
+         billing?.billing_mode==="off" && billing?.checkout_enabled===false &&
+         billing?.ios_iap_ready===false && pack?.is_sale_enabled===false &&
+         gate?.sandbox_purchase_proven===true){
+        const {data:allowed,error:pilotError}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
+          p_user_id:user.id,p_product_id:productId
+        });
+        if(pilotError) return json({error:"production_claim_unavailable"},503);
+        if(allowed===true && !stagingClaim) return null;
+        // Claim staging is not purchase authorization. An expired pilot may
+        // report an unfinished transaction; only verified settlement can credit it.
+        if(stagingClaim){
+          const {data:pilot,error:recoveryError}=await admin.from("apple_coin_owner_pilot")
+            .select("user_id,enabled,checkout_reserved_at").eq("singleton",true).maybeSingle();
+          if(recoveryError) return json({error:"production_claim_unavailable"},503);
+          if(pilot?.user_id===user.id && pilot?.enabled===true && pilot?.checkout_reserved_at) return null;
+        }
+      }
       if(!billing||billing.billing_mode!=="live"||billing.checkout_enabled!==true||billing.ios_iap_ready!==true||
          !gate||gate.server_jws_verified!==true||gate.sandbox_purchase_proven!==true||
          !pack||pack.coins!==appleCoinPacks[productId as keyof typeof appleCoinPacks]||pack.is_sale_enabled!==true)
@@ -78,8 +97,19 @@ Deno.serve(async(req)=>{
       return null;
     }
     if(body.action!==undefined){
-      if(body.action!=="production_availability"||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
+      if(!["production_availability","owner_pilot_availability","owner_pilot_checkout"].includes(String(body.action))||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
         return json({error:"invalid_availability_request"},400);
+      const ownerOnly=body.action!=="production_availability";
+      if(ownerOnly){
+        if(body.product_id!=="mushiverse.coins.100") return json({error:"owner_checkout_not_available"},403);
+        const {data:allowed,error}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
+          p_user_id:user.id,p_product_id:body.product_id
+        });
+        if(error) return json({error:"production_claim_unavailable"},503);
+        if(allowed!==true) return json({error:"owner_checkout_not_available"},403);
+        if(body.action==="owner_pilot_availability")
+          return json({ok:true,available:true,product_id:body.product_id,coins:100});
+      }
       const denied=await productionGate(body.product_id);
       if(denied) return denied;
       // Check the same fixed app identity and verifier credential as settlement
@@ -98,6 +128,21 @@ Deno.serve(async(req)=>{
         if(readiness.status!==204) return json({error:"apple_verification_temporarily_unavailable"},503);
       } catch {
         return json({error:"apple_verification_temporarily_unavailable"},503);
+      }
+      // Recheck release mode after remote readiness and atomically consume
+      // the one-time owner authorization before allowing StoreKit checkout.
+      const {data:mode,error:modeError}=await admin.from("billing_settings")
+        .select("billing_mode").eq("singleton",true).single();
+      if(modeError) return json({error:"production_claim_unavailable"},503);
+      if(ownerOnly && mode?.billing_mode!=="off") return json({error:"owner_checkout_not_available"},409);
+      if(mode?.billing_mode==="off"){
+        const {data:reserved,error:reserveError}=await admin.rpc("reserve_apple_coin_owner_pilot",{
+          p_user_id:user.id,p_product_id:body.product_id
+        });
+        if(reserveError||reserved!==true) return json({error:"owner_checkout_not_available"},409);
+      }else{
+        const recheck=await productionGate(body.product_id);
+        if(recheck) return recheck;
       }
       return json({ok:true,available:true,product_id:body.product_id,coins:appleCoinPacks[body.product_id as keyof typeof appleCoinPacks]});
     }
@@ -127,7 +172,7 @@ Deno.serve(async(req)=>{
     if(environment==="Production"){
       // Production claims may be staged only after every independent release
       // gate is open. This must not be a client-controlled feature switch.
-      const denied=await productionGate(productId);
+      const denied=await productionGate(productId, true);
       if(denied) return denied;
     }
 
