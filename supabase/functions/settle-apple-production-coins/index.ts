@@ -73,8 +73,10 @@ Deno.serve(async (request: Request) => {
     ]);
     if (billingError || gateError) return reply({error:"unavailable"},503);
     const generalReady = billing?.billing_mode === "live" && billing?.checkout_enabled === true && billing?.ios_iap_ready === true && gate?.server_jws_verified === true && gate?.sandbox_purchase_proven === true;
-    const {data:pilotAllowed,error:pilotError} = generalReady ? {data:false,error:null} : await admin.rpc("is_apple_coin_owner_pilot_allowed",{p_user_id:user.id,p_product_id:"mushiverse.coins.100"});
-    if (!generalReady && (pilotError || pilotAllowed !== true)) return reply({error:"production_fulfillment_disabled"},503);
+    // Settlement may retry after the purchase authorization expires. The signed
+    // purchase date is checked atomically by the owner settlement RPC.
+    const {data:pilot,error:pilotError} = generalReady ? {data:null,error:null} : await admin.from("apple_coin_owner_pilot").select("user_id,enabled").eq("singleton",true).maybeSingle();
+    if (!generalReady && (pilotError || pilot?.user_id !== user.id || pilot?.enabled !== true || billing?.billing_mode !== "off" || billing?.checkout_enabled !== false || billing?.ios_iap_ready !== false || gate?.sandbox_purchase_proven !== true)) return reply({error:"production_fulfillment_disabled"},503);
     const ownerPilot = !generalReady;
 
     let body: Record<string,unknown>;
