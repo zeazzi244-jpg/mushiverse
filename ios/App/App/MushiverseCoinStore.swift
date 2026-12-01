@@ -27,13 +27,15 @@ final class MushiverseCoinStore: ObservableObject {
 
     func canOffer(_ productID: String) -> Bool {
         (Self.purchasesEnabled && Self.productIDs.contains(productID)) ||
-            (sandboxPurchasesEnabled && productID == Self.sandboxProductID)
+            (sandboxPurchasesEnabled && productID == Self.sandboxProductID) ||
+            (ownerPilotAvailable && productID == Self.sandboxProductID)
     }
 
     @Published private(set) var sandboxPurchasesEnabled = false
+    @Published private(set) var ownerPilotAvailable = false
 
     var canPurchase: Bool {
-        (Self.purchasesEnabled || sandboxPurchasesEnabled) && AppStore.canMakePayments && !isPurchasing && !isRetrying
+        (Self.purchasesEnabled || sandboxPurchasesEnabled || ownerPilotAvailable) && AppStore.canMakePayments && !isPurchasing && !isRetrying
     }
 
     @Published private(set) var products: [Product] = []
@@ -99,6 +101,7 @@ final class MushiverseCoinStore: ObservableObject {
     func stop() {
         isStarted = false
         sandboxPurchasesEnabled = false
+        ownerPilotAvailable = false
         lifecycleGeneration += 1
         productLoadGeneration += 1
         updatesTask?.cancel()
@@ -118,16 +121,21 @@ final class MushiverseCoinStore: ObservableObject {
                 lastError = "Appleから100コインの商品情報が返りませんでした。"
                 return
             }
-            if #available(iOS 16.0, *), !Self.purchasesEnabled, !sandboxPurchasesEnabled {
-                if let appResult = try? await AppTransaction.shared,
-                   case .verified(let app) = appResult,
-                   app.bundleID == "com.rikuto.mushiverse", app.environment == .sandbox,
-                   isStarted, productLoadGeneration == generation, !Task.isCancelled {
+            if #available(iOS 16.0, *), !Self.purchasesEnabled,
+               let appResult = try? await AppTransaction.shared,
+               case .verified(let app) = appResult,
+               app.bundleID == "com.rikuto.mushiverse" {
+                if app.environment == .sandbox {
+                    guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
                     sandboxPurchasesEnabled = true
+                } else if app.environment == .production {
+                    let available = (try? await productionAvailable(Self.sandboxProductID, action: "owner_pilot_availability")) == true
+                    guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
+                    ownerPilotAvailable = available
                 }
-                guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
             }
-            if !Self.purchasesEnabled && !sandboxPurchasesEnabled {
+            guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
+            if !Self.purchasesEnabled && !sandboxPurchasesEnabled && !ownerPilotAvailable {
                 // A production App Store install is expected to be non-Sandbox. The real
                 // blocker is the still-disabled production fulfillment path, not a
                 // missing Apple test account or a product metadata failure.
@@ -152,22 +160,34 @@ final class MushiverseCoinStore: ObservableObject {
         guard isStarted, !Task.isCancelled, canPurchase, Self.expectedType(product.id) == .consumable,
               product.type == .consumable, products.contains(where: { $0.id == product.id }) else { return }
         let generation = lifecycleGeneration
+        let ownerCheckout = ownerPilotAvailable && !Self.purchasesEnabled
         isPurchasing = true
         lastError = nil
         defer { isPurchasing = false }
         do {
             let accountID = try await appAccountToken()
             guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
-            if Self.purchasesEnabled {
+            if Self.purchasesEnabled || ownerCheckout {
                 guard #available(iOS 16.0, *),
                       case .verified(let app) = try await AppTransaction.shared,
                       app.bundleID == "com.rikuto.mushiverse" else { throw PurchaseError.serverRejected }
                 if app.environment == .production {
-                    guard try await productionAvailable(product.id) else {
+                    if ownerCheckout {
+                        guard product.id == Self.sandboxProductID, product.price == Decimal(160),
+                              let storefront = await Storefront.current, storefront.countryCode == "JPN",
+                              isStarted, lifecycleGeneration == generation, !Task.isCancelled else {
+                            throw PurchaseError.serverRejected
+                        }
+                        // Disable checkout before the reservation request. A lost response
+                        // can mean the server already reserved this one-time checkout.
+                        ownerPilotAvailable = false
+                    }
+                    let action = ownerCheckout ? "owner_pilot_checkout" : "production_availability"
+                    guard try await productionAvailable(product.id, action: action) else {
                         lastError = "現在は販売準備中です。購入はできません。"
                         return
                     }
-                } else if app.environment != .sandbox || product.id != Self.sandboxProductID {
+                } else if ownerCheckout || app.environment != .sandbox || product.id != Self.sandboxProductID {
                     throw PurchaseError.serverRejected
                 }
                 guard try await appAccountToken() == accountID else { throw PurchaseError.accountMismatch }
@@ -179,7 +199,11 @@ final class MushiverseCoinStore: ObservableObject {
             case .pending:
                 lastError = "購入の承認を待っています"
             case .userCancelled:
-                break
+                if ownerCheckout {
+                    // Keep the server reservation. Cancellation seen on this
+                    // device does not prove there is no outstanding charge.
+                    lastError = "購入をキャンセルしました。再購入には購入状況の確認が必要です。"
+                }
             @unknown default:
                 lastError = "購入結果を確認できませんでした"
             }
@@ -197,7 +221,8 @@ final class MushiverseCoinStore: ObservableObject {
         }
         guard #available(iOS 16.0, *) else { return }
         let isSandbox = transaction.environment == .sandbox
-        guard isSandbox || (transaction.environment == .production && Self.purchasesEnabled) else { return }
+        guard isSandbox || (transaction.environment == .production &&
+            (Self.purchasesEnabled || transaction.productID == Self.sandboxProductID)) else { return }
         guard Self.expectedType(transaction.productID) == .consumable,
               transaction.productType == .consumable,
               transaction.revocationDate == nil else { return }
@@ -303,14 +328,14 @@ final class MushiverseCoinStore: ObservableObject {
         }
     }
 
-    private func productionAvailable(_ productID: String) async throws -> Bool {
+    private func productionAvailable(_ productID: String, action: String) async throws -> Bool {
         guard creditEndpoint.scheme == "https", creditEndpoint.host?.lowercased() == "jhowxtdemlsmetcwhekr.supabase.co", creditEndpoint.path == "/functions/v1/credit-apple-gacha-coins" else {
             throw PurchaseError.serverRejected
         }
         let token = try await accessToken()
         guard !token.isEmpty else { throw PurchaseError.unauthorized }
         let endpoint = creditEndpoint.deletingLastPathComponent().appendingPathComponent("submit-apple-purchase-claim")
-        let (data, response) = try await post(["action": "production_availability", "product_id": productID], to: endpoint, token: token)
+        let (data, response) = try await post(["action": action, "product_id": productID], to: endpoint, token: token)
         guard response.statusCode == 200,
               let availability = try? JSONDecoder().decode(ProductionAvailability.self, from: data) else { return false }
         return availability.ok && availability.available && availability.productID == productID && availability.coins == Self.productionCoinAmounts[productID]

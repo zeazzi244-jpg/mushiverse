@@ -29,6 +29,7 @@ struct MushiverseCoinShopView: View {
         "Apple prices are available. Purchases remain disabled until production safety checks are complete.": ["Apple 가격을 확인했습니다. 본 서비스 안전 확인이 끝날 때까지 구매할 수 없습니다.", "已获取 Apple 价格。正式环境安全检查完成前无法购买。", "已取得 Apple 價格。正式環境安全檢查完成前無法購買。", "Precios disponibles. Las compras siguen desactivadas hasta completar las comprobaciones de seguridad.", "Prix disponibles. Les achats restent désactivés jusqu’à la fin des vérifications de sécurité.", "Preise verfügbar. Käufe bleiben bis zum Abschluss der Sicherheitsprüfung deaktiviert."],
         "In-app purchases are disabled on this device.": ["이 기기에서 앱 내 구매가 제한되었습니다.", "此设备禁止应用内购买。", "此裝置已停用 App 內購買。", "Las compras integradas están desactivadas en este dispositivo.", "Les achats intégrés sont désactivés sur cet appareil.", "In-App-Käufe sind auf diesem Gerät deaktiviert."],
         "Could not load product information.": ["상품 정보를 불러오지 못했습니다.", "无法加载商品信息。", "無法載入商品資訊。", "No se pudo cargar la información del producto.", "Impossible de charger les informations produit.", "Produktinformationen konnten nicht geladen werden."],
+        "Purchase canceled. Check the purchase status before trying again.": ["구매를 취소했습니다. 다시 시도하기 전에 구매 상태를 확인하세요.", "购买已取消。重试前请确认购买状态。", "購買已取消。重試前請確認購買狀態。", "Compra cancelada. Comprueba su estado antes de volver a intentarlo.", "Achat annulé. Vérifiez son état avant de réessayer.", "Kauf abgebrochen. Prüfe den Kaufstatus, bevor du es erneut versuchst."],
         "Waiting for purchase approval.": ["구매 승인을 기다리는 중입니다.", "正在等待购买批准。", "正在等待購買批准。", "Esperando la aprobación de la compra.", "En attente d’approbation de l’achat.", "Warte auf Kaufgenehmigung."],
         "Could not confirm the purchase result.": ["구매 결과를 확인하지 못했습니다.", "无法确认购买结果。", "無法確認購買結果。", "No se pudo confirmar el resultado de la compra.", "Impossible de confirmer le résultat de l’achat.", "Das Kaufergebnis konnte nicht bestätigt werden."],
         "Could not complete the purchase.": ["구매를 완료하지 못했습니다.", "无法完成购买。", "無法完成購買。", "No se pudo completar la compra.", "Impossible de terminer l’achat.", "Der Kauf konnte nicht abgeschlossen werden."],
@@ -63,6 +64,7 @@ struct MushiverseCoinShopView: View {
             "この端末の設定ではアプリ内購入が許可されていません。": "In-app purchases are disabled on this device.",
             "商品情報を読み込めませんでした": "Could not load product information.",
             "現在は販売準備中です。購入はできません。": "Purchases are not available yet.",
+            "購入をキャンセルしました。再購入には購入状況の確認が必要です。": "Purchase canceled. Check the purchase status before trying again.",
             "購入の承認を待っています": "Waiting for purchase approval.",
             "購入結果を確認できませんでした": "Could not confirm the purchase result.",
             "購入を完了できませんでした": "Could not complete the purchase.",
@@ -81,7 +83,7 @@ struct MushiverseCoinShopView: View {
             if store.sandboxPurchasesEnabled {
                 Text(Self.localized("Sandbox購入テスト · 通常のコイン残高には反映されません。", "Sandbox test purchases do not affect your regular coin balance."))
                     .foregroundStyle(gold)
-            } else if !purchasesEnabled {
+            } else if !purchasesEnabled && !store.ownerPilotAvailable {
                 Text(Self.localized("現在は販売準備中です。", "Purchases are not available yet."))
                     .foregroundStyle(gold)
             }

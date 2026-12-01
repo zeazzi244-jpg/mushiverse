@@ -246,8 +246,19 @@ Deno.serve(async (request: Request) => {
     const {data:credits,error:creditError}=await admin.from("gacha_coin_purchase_credits")
       .select("user_id,product_id,coins").eq("transaction_id",purchase.transactionId).limit(2);
     if(creditError) return response({error:"unavailable"},503);
-    // A valid Apple refund may arrive before a credit. Retry rather than
-    // erroneously acknowledging it as reconciled. Never invent an account.
+    // For the owner pilot, persist a signed revocation even if settlement
+    // has not happened. A previously signed purchase must then stay uncredited.
+    if(credits?.length===0 && purchase.productId==="mushiverse.coins.100"){
+      const {data:recorded,error:recordError}=await admin.rpc("record_apple_owner_pilot_refund",{
+        p_transaction_id:purchase.transactionId,
+        p_user_id:purchase.appAccountToken,
+        p_purchase_date:new Date(purchase.purchaseDate).toISOString(),
+        p_revocation_date:new Date(purchase.revocationDate).toISOString(),
+      });
+      if(recordError) return response({error:"refund_hold_unavailable"},503);
+      if(recorded===true) return response({ok:true,refund_quarantined:true});
+    }
+    // Other unmatched refunds retain Apple's retry response.
     if(!credits || credits.length!==1) return response({error:"credit_not_found"},503);
     const credit=credits[0];
     if(credit.user_id.toLowerCase()!==purchase.appAccountToken.toLowerCase() ||

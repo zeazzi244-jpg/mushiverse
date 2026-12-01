@@ -131,3 +131,53 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.settle_verified_apple_owner_pilot(text,text,uuid,text,timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.settle_verified_apple_owner_pilot(text,text,uuid,text,timestamptz) TO service_role;
+
+-- Preserve verified revocation evidence even if StoreKit has not finished
+-- settlement. This serializes with settlement using the same account and
+-- transaction locks, and delegates existing credits to the refund ledger.
+CREATE OR REPLACE FUNCTION public.record_apple_owner_pilot_refund(
+  p_transaction_id text, p_user_id uuid, p_purchase_date timestamptz,
+  p_revocation_date timestamptz
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+  v_pilot public.apple_coin_owner_pilot%ROWTYPE;
+  v_event public.apple_iap_events%ROWTYPE;
+BEGIN
+  IF p_transaction_id IS NULL OR p_transaction_id !~ '^[0-9]{6,30}$'
+     OR p_user_id IS NULL OR p_purchase_date IS NULL OR p_revocation_date IS NULL
+     OR p_revocation_date < p_purchase_date
+     OR p_revocation_date > pg_catalog.now() + interval '5 minutes'
+  THEN RETURN false; END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('apple-credit:' || p_transaction_id, 0));
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('apple-original:' || p_transaction_id, 0));
+  SELECT * INTO v_pilot FROM public.apple_coin_owner_pilot WHERE singleton IS TRUE FOR UPDATE;
+  IF NOT FOUND OR v_pilot.user_id IS DISTINCT FROM p_user_id
+     OR v_pilot.checkout_reserved_at IS NULL OR p_purchase_date < v_pilot.checkout_reserved_at
+     OR p_purchase_date < v_pilot.authorized_at OR p_purchase_date > v_pilot.expires_at
+     OR (v_pilot.settled_transaction_id IS NOT NULL AND v_pilot.settled_transaction_id <> p_transaction_id)
+  THEN RETURN false; END IF;
+
+  IF EXISTS (SELECT 1 FROM public.gacha_coin_purchase_credits WHERE transaction_id=p_transaction_id)
+  THEN RETURN public.record_apple_refund_after_verified_jws(p_transaction_id,p_user_id,p_revocation_date); END IF;
+
+  SELECT * INTO v_event FROM public.apple_iap_events WHERE transaction_id=p_transaction_id FOR UPDATE;
+  IF FOUND THEN
+    RETURN v_event.user_id IS NOT DISTINCT FROM p_user_id
+       AND v_event.original_transaction_id IS NOT DISTINCT FROM p_transaction_id
+       AND v_event.product_id IS NOT DISTINCT FROM 'mushiverse.coins.100'
+       AND v_event.environment IS NOT DISTINCT FROM 'Production'
+       AND v_event.purchase_date IS NOT DISTINCT FROM p_purchase_date
+       AND v_event.revocation_date IS NOT DISTINCT FROM p_revocation_date;
+  END IF;
+
+  INSERT INTO public.apple_iap_events(transaction_id,original_transaction_id,user_id,product_id,environment,purchase_date,revocation_date,verified_at)
+  VALUES(p_transaction_id,p_transaction_id,p_user_id,'mushiverse.coins.100','Production',p_purchase_date,p_revocation_date,pg_catalog.now());
+  RETURN true;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.record_apple_owner_pilot_refund(text,uuid,timestamptz,timestamptz) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_apple_owner_pilot_refund(text,uuid,timestamptz,timestamptz) TO service_role;

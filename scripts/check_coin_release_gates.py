@@ -16,13 +16,14 @@ checks = {
     "sandbox gate requires verified Apple app transaction": all(fragment in store for fragment in (
         "let appResult = try? await AppTransaction.shared",
         "case .verified(let app) = appResult",
-        'app.bundleID == "com.rikuto.mushiverse", app.environment == .sandbox',
+        'app.bundleID == "com.rikuto.mushiverse"',
+        "if app.environment == .sandbox {",
         "transaction.environment == .sandbox",
     )) and store.count("sandboxPurchasesEnabled = true") == 1,
     "shop shows preparation notice": "現在は販売準備中です" in shop,
     "sandbox shop is limited to the submitted 100-coin product": 'sandboxPurchasesEnabled && productID == Self.sandboxProductID' in store
         and 'productRow(id: MushiverseCoinStore.sandboxProductID, coins: 100)' in shop and not any(label in shop for label in ('月額プレミアム', '冒険パス')),
-    "payments stay disabled": "static let purchasesEnabled = false" in store,
+    "general sales stay disabled": "static let purchasesEnabled = false" in store,
     "honor Apple payment restrictions": "AppStore.canMakePayments" in store,
     "purchase requires active shop": "guard isStarted, !Task.isCancelled" in store,
     "credit requests use signed transaction": "result.jwsRepresentation" in store,

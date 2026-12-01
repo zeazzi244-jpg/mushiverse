@@ -97,8 +97,19 @@ Deno.serve(async(req)=>{
       return null;
     }
     if(body.action!==undefined){
-      if(body.action!=="production_availability"||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
+      if(!["production_availability","owner_pilot_availability","owner_pilot_checkout"].includes(String(body.action))||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
         return json({error:"invalid_availability_request"},400);
+      const ownerOnly=body.action!=="production_availability";
+      if(ownerOnly){
+        if(body.product_id!=="mushiverse.coins.100") return json({error:"owner_checkout_not_available"},403);
+        const {data:allowed,error}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
+          p_user_id:user.id,p_product_id:body.product_id
+        });
+        if(error) return json({error:"production_claim_unavailable"},503);
+        if(allowed!==true) return json({error:"owner_checkout_not_available"},403);
+        if(body.action==="owner_pilot_availability")
+          return json({ok:true,available:true,product_id:body.product_id,coins:100});
+      }
       const denied=await productionGate(body.product_id);
       if(denied) return denied;
       // Check the same fixed app identity and verifier credential as settlement
@@ -123,6 +134,7 @@ Deno.serve(async(req)=>{
       const {data:mode,error:modeError}=await admin.from("billing_settings")
         .select("billing_mode").eq("singleton",true).single();
       if(modeError) return json({error:"production_claim_unavailable"},503);
+      if(ownerOnly && mode?.billing_mode!=="off") return json({error:"owner_checkout_not_available"},409);
       if(mode?.billing_mode==="off"){
         const {data:reserved,error:reserveError}=await admin.rpc("reserve_apple_coin_owner_pilot",{
           p_user_id:user.id,p_product_id:body.product_id
