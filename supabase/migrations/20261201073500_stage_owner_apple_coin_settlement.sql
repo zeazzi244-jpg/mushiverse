@@ -77,6 +77,8 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.apple_coin_pack_catalog c WHERE c.is_sale_enabled IS TRUE)
      OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = p_user_id AND COALESCE(u.raw_app_meta_data->'kid_mode','false'::jsonb) <> 'true'::jsonb AND COALESCE(u.raw_app_meta_data->'minor','false'::jsonb) <> 'true'::jsonb AND COALESCE(u.raw_app_meta_data->'iap_disabled','false'::jsonb) <> 'true'::jsonb)
      OR v_pilot.enabled IS NOT TRUE
+     OR v_pilot.checkout_reserved_at IS NULL
+     OR p_purchase_date < v_pilot.checkout_reserved_at
      OR p_purchase_date < v_pilot.authorized_at
      OR p_purchase_date > v_pilot.expires_at
      OR (v_pilot.settled_transaction_id IS NOT NULL AND v_pilot.settled_transaction_id <> p_transaction_id)
