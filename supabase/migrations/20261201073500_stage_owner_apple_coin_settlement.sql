@@ -5,6 +5,8 @@ ALTER TABLE public.apple_coin_owner_pilot
   ADD COLUMN IF NOT EXISTS authorized_at timestamptz NOT NULL DEFAULT now(),
   ADD COLUMN IF NOT EXISTS settled_transaction_id text;
 
+ALTER TABLE public.apple_coin_owner_pilot ADD COLUMN IF NOT EXISTS checkout_reserved_at timestamptz;
+
 -- A completed pilot must not authorize another purchase. Recovery is handled
 -- separately by the claim and verified settlement endpoints.
 CREATE OR REPLACE FUNCTION public.is_apple_coin_owner_pilot_allowed(
@@ -20,6 +22,7 @@ AS $function$
     WHERE p.singleton IS TRUE AND p.enabled IS TRUE
       AND p.user_id = p_user_id AND p.expires_at > pg_catalog.now()
       AND p.settled_transaction_id IS NULL
+      AND p.checkout_reserved_at IS NULL
       AND g.sandbox_purchase_proven IS TRUE
       AND b.billing_mode = 'off' AND b.checkout_enabled IS FALSE
       AND b.ios_iap_ready IS FALSE
@@ -33,7 +36,7 @@ REVOKE ALL ON FUNCTION public.is_apple_coin_owner_pilot_allowed(uuid,text) FROM 
 GRANT EXECUTE ON FUNCTION public.is_apple_coin_owner_pilot_allowed(uuid,text) TO service_role;
 
 -- Consume the pilot's one-time checkout authorization atomically.
-ALTER TABLE public.apple_coin_owner_pilot ADD COLUMN IF NOT EXISTS checkout_reserved_at timestamptz;
+
 CREATE OR REPLACE FUNCTION public.reserve_apple_coin_owner_pilot(p_user_id uuid,p_product_id text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $function$
 DECLARE v_rows integer;
