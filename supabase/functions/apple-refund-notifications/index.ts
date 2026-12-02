@@ -1,7 +1,6 @@
 import { isAppleCoinProduct } from "../_shared/apple-coin-transaction-policy.mjs";
 import { Buffer } from "node:buffer";
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { X509Certificate } from "node:crypto";
 import { Environment, SignedDataVerifier, VerificationException, VerificationStatus } from "npm:@apple/app-store-server-library@3.1.0";
 import { APPLE_G3_ROOT_DER_BASE64 } from "../_shared/apple-production-coin-verifier.ts";
@@ -26,7 +25,7 @@ const accountId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 // toString() and verify() methods. Some hosted Deno/Edge versions expose the
 // class but throw ERR_NOT_IMPLEMENTED for these operations. Treat that as a
 // retryable infrastructure failure, never as a valid or invalid Apple signature.
-function supportsAppleCertificateVerification(der) {
+function supportsAppleCertificateVerification(der: Uint8Array) {
   try {
     const certificate=new X509Certificate(der);
     const pem=certificate.toString();
@@ -63,7 +62,7 @@ async function readBounded(request: Request): Promise<string> {
 
 // Non-authorizing diagnostics: only report trusted-root match and safe error
 // categories. Never echo the untrusted JWS header, certificates or account data.
-async function rootCategory(signedPayload) {
+async function rootCategory(signedPayload: string) {
   try {
     const header=JSON.parse(atob(signedPayload.split(".")[0].replace(/-/g,"+").replace(/_/g,"/")));
     const chain=header?.x5c;
@@ -77,7 +76,7 @@ async function rootCategory(signedPayload) {
     return "unrecognized";
   }catch{return "unreadable";}
 }
-function verificationCauseCategory(error) {
+function verificationCauseCategory(error: unknown) {
   if(!(error instanceof VerificationException))return "non_verification_error";
   const cause=error.cause;
   const name=cause && typeof cause==="object" && "name" in cause ? String(cause.name) : "";
@@ -86,7 +85,7 @@ function verificationCauseCategory(error) {
 
 // Route only a possible TEST. Decoding is never authorization.
 // The authenticated Node verifier independently checks the signed values.
-function possibleTestEnvironment(signedPayload) {
+function possibleTestEnvironment(signedPayload: string) {
   try {
     const payload = JSON.parse(Buffer.from(signedPayload.split(".")[1], "base64url").toString("utf-8"));
     const data = payload.data;
@@ -100,7 +99,7 @@ function possibleTestEnvironment(signedPayload) {
   }
 }
 
-async function verifyTestRemotely(signedPayload, endpoint, service, production) {
+async function verifyTestRemotely(signedPayload: string, endpoint: string, service: string, production: boolean) {
   try {
     const admin = createClient(endpoint, service);
     const {data: secret, error} = await admin.rpc(production
@@ -218,14 +217,14 @@ Deno.serve(async (request: Request) => {
             return response({error:"notification_verification_temporarily_unavailable"},503);
           // Log only verification failure categories, never JWS, certificates,
           // transaction data, user identifiers or notification contents.
-          const code = (e) => e instanceof VerificationException ? String(e.status) : "exception";
+          const code = (e: unknown) => e instanceof VerificationException ? String(e.status) : "exception";
           console.warn("Apple notification verification categories", code(error), code(sandboxError), "root", await rootCategory(signedPayload), "causes", verificationCauseCategory(error), verificationCauseCategory(sandboxError));
           return response({error:"notification_verification_failed"},422);
         }
       }
       // A signed CONSUMPTION_REQUEST is only a refund request, not a confirmed
       // refund. REFUND_DECLINED is also never authorization to revoke coins.
-      if(!["REFUND","REFUND_REVERSED"].includes(notification.notificationType))
+      if(!["REFUND","REFUND_REVERSED"].includes(notification.notificationType ?? ""))
         return response({ok:true,ignored:true});
       disposition=notification.notificationType;
       signedAt=notification.signedDate;

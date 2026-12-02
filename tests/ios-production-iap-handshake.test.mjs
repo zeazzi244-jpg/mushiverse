@@ -87,3 +87,13 @@ test('general products require an exclusive server reservation and use Apple pri
   assert.match(store, /case \.userCancelled:[\s\S]*?cancelProductionCheckout\(checkoutToken\)/);
   assert.match(store, /signedToken != expectedAccount \? signedToken : nil/);
 });
+
+test('only durable evidence that StoreKit did not open survives for automatic cancellation', ()=>{
+  const payment=store.slice(store.indexOf('func purchase('),store.indexOf('private func process('));
+  assert.ok(payment.indexOf('try persistUnlaunchedCheckout') < payment.indexOf('"start_production_checkout"'));
+  assert.ok(payment.indexOf('try FileManager.default.removeItem(at: journalURL)') < payment.indexOf('product.purchase(options:'));
+  assert.match(store,/await reconcileUnlaunchedCheckouts\(generation: generation\)/);
+  assert.match(store,/accountDirectory = directory.appendingPathComponent\(account.uuidString/);
+  assert.match(store,/if await cancelProductionCheckout\(token\)/);
+  assert.match(store,/options: \[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/);
+});

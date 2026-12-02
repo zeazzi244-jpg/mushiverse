@@ -17,6 +17,6 @@ Keep the 1.0.3 (8141) submission and its runtime configuration independent of th
 
 ## Recovery and refunds
 
-An unstarted authorization can expire. Once started, a purchase may remain pending across devices until a signed transaction settles, or the device confirms that the sheet was cancelled or never opened. If the device dies at activation and Apple has no transaction result, keep the slot blocked until operator reconciliation; do not initiate another payment just to clear it.
+An unstarted authorization can expire. Once started, a purchase may remain pending across devices until a signed transaction settles, or the device confirms that the sheet was cancelled or never opened. The account-scoped device journal can clear a reservation after relaunch only when it records that StoreKit never opened or explicitly reported cancellation. If the device dies after crossing that boundary and Apple has no transaction result, keep the slot blocked until operator reconciliation; do not initiate another payment just to clear it.
 
 A verified refund blocks unpaid credit and retains the existing paid-spending hold for an already credited purchase. A later verified reversal clears only the corresponding hold. It never adds the purchase amount a second time or removes any unrelated hold. Older or repeated notifications cannot supersede the latest recorded disposition. Free coins, cards and posts are outside this operation.

@@ -41,3 +41,17 @@ jobs:
         run: python3 scripts/check_coin_release_gates.py
       - name: Build offline web bundle and run release tests
         run: npm run test:release
+      - name: Type-check Apple Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_dir="$RUNNER_TEMP/mushiverse-edge-check"
+          mkdir -p "$check_dir"
+          npm install --prefix "$check_dir" --ignore-scripts --no-audit --no-fund \
+            @supabase/supabase-js@2.120.0 @apple/app-store-server-library@3.1.0 @types/node@22
+          cp -R supabase/functions "$check_dir/"
+          cd "$check_dir"
+          npm exec --yes --package=deno@2.9.6 -- deno check --node-modules-dir=manual --no-lock \
+            functions/submit-apple-purchase-claim/index.ts \
+            functions/settle-apple-production-coins/index.ts \
+            functions/apple-refund-notifications/index.ts

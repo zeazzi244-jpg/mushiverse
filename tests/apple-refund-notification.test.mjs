@@ -10,7 +10,8 @@ const source=readFileSync(new URL('../supabase/functions/apple-refund-notificati
  .replace('const chunks: Uint8Array[]=[]','const chunks=[]')
  .replace('Deno.serve(async (request: Request)','Deno.serve(async (request)')
  .replace('let signedPayload: string;','let signedPayload;')
- .replace(' as keyof typeof appleCoinPacks','');
+ .replace(' as keyof typeof appleCoinPacks','')
+ .replace(/\b(der|signedPayload|error|endpoint|service|production|e): (?:Uint8Array|string|unknown|boolean)\b/g,'$1');
 
 function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a456-426614174000',
   product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
@@ -277,4 +278,19 @@ test('verified refund reversal is sent with its signed ordering date and no debi
   const invalid=harness({type:'REFUND_REVERSED',verified:false});
   assert.equal((await invalid.send()).status,422);
   assert.equal(invalid.calls.holds,0);
+});
+
+test('each of the seven verified purchases can receive a remote pre-credit refund or refund reversal',async()=>{
+  for(const product of Object.keys(appleCoinPacks)){
+    for(const type of ['REFUND','REFUND_REVERSED']){
+      const payload=Buffer.from(JSON.stringify({notificationType:type,data:{environment:'Production'}})).toString('base64url');
+      const remote=harness({type,product,missingCredit:true,pilotRefund:true,
+        runtimeUnsupported:true,remoteProduction:true,remoteStatus:200});
+      const result=await remote.send(`aaa.${payload}.ccc`);
+      assert.equal(result.status,200);
+      assert.equal(result.body[type==='REFUND'?'refund_quarantined':'refund_reversed'],true);
+      assert.equal(remote.calls.holds,1);
+      assert.equal(remote.calls.credits,0);
+    }
+  }
 });

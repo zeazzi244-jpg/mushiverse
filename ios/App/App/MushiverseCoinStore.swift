@@ -88,6 +88,7 @@ final class MushiverseCoinStore: ObservableObject {
         let generation = lifecycleGeneration
         lastError = "未完了の購入を再確認しています…"
         defer { isRetrying = false }
+        await reconcileUnlaunchedCheckouts(generation: generation)
         var foundUnfinished = false
         for await result in Transaction.unfinished {
             if Task.isCancelled || !isStarted || lifecycleGeneration != generation { break }
@@ -212,19 +213,23 @@ final class MushiverseCoinStore: ObservableObject {
                 guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
             }
             if let checkoutToken {
+                let journalURL = try persistUnlaunchedCheckout(checkoutToken, account: accountID)
                 do {
                     let (_, started) = try await checkoutAPI(["action": "start_production_checkout",
                                                               "checkout_token": checkoutToken.uuidString])
                     guard started.statusCode == 200 else { throw PurchaseError.serverRejected }
                 } catch {
                     // StoreKit has not been called, so it is safe to release this slot.
-                    await cancelProductionCheckout(checkoutToken)
+                    await clearUnlaunchedCheckout(checkoutToken, at: journalURL)
                     throw error
                 }
                 guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else {
-                    await cancelProductionCheckout(checkoutToken)
+                    await clearUnlaunchedCheckout(checkoutToken, at: journalURL)
                     return
                 }
+                // Remove proof of non-launch before entering StoreKit. On an
+                // ambiguous crash after this point the server keeps the slot.
+                try FileManager.default.removeItem(at: journalURL)
             }
             switch try await product.purchase(options: [.appAccountToken(checkoutToken ?? accountID)]) {
             case .success(let verification):
@@ -233,7 +238,11 @@ final class MushiverseCoinStore: ObservableObject {
                 lastError = "購入の承認を待っています"
             case .userCancelled:
                 if let checkoutToken {
-                    await cancelProductionCheckout(checkoutToken)
+                    if let journalURL = try? persistUnlaunchedCheckout(checkoutToken, account: accountID) {
+                        await clearUnlaunchedCheckout(checkoutToken, at: journalURL)
+                    } else {
+                        _ = await cancelProductionCheckout(checkoutToken)
+                    }
                 }
                 if ownerCheckout {
                     // Keep the server reservation. Cancellation seen on this
@@ -390,9 +399,51 @@ final class MushiverseCoinStore: ObservableObject {
         return Set(catalog.products).intersection(Self.productIDs)
     }
 
-    private func cancelProductionCheckout(_ checkoutToken: UUID) async {
-        _ = try? await checkoutAPI(["action": "cancel_production_checkout",
-                                    "checkout_token": checkoutToken.uuidString])
+    private func cancelProductionCheckout(_ checkoutToken: UUID) async -> Bool {
+        guard let (_, response) = try? await checkoutAPI(["action": "cancel_production_checkout",
+                                                         "checkout_token": checkoutToken.uuidString])
+        else { return false }
+        return response.statusCode == 200
+    }
+
+    private func journalDirectory(account: UUID) throws -> URL {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                               appropriateFor: nil, create: true)
+        var directory = root.appendingPathComponent("AppleCheckoutJournal", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        let accountDirectory = directory.appendingPathComponent(account.uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: accountDirectory, withIntermediateDirectories: true)
+        return accountDirectory
+    }
+
+    private func persistUnlaunchedCheckout(_ token: UUID, account: UUID) throws -> URL {
+        let url = try journalDirectory(account: account).appendingPathComponent(token.uuidString)
+        try Data([1]).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return url
+    }
+
+    private func clearUnlaunchedCheckout(_ token: UUID, at url: URL) async {
+        if await cancelProductionCheckout(token) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private func reconcileUnlaunchedCheckouts(generation: Int) async {
+        guard let account = try? await appAccountToken(),
+              let directory = try? journalDirectory(account: account),
+              let journal = try? FileManager.default.contentsOfDirectory(at: directory,
+                                                                          includingPropertiesForKeys: nil,
+                                                                          options: [.skipsHiddenFiles])
+        else { return }
+        for url in journal {
+            guard isStarted, lifecycleGeneration == generation, !Task.isCancelled,
+                  (try? await appAccountToken()) == account else { return }
+            guard let token = UUID(uuidString: url.lastPathComponent) else { continue }
+            await clearUnlaunchedCheckout(token, at: url)
+        }
     }
 
     private func checkoutAPI(_ body: [String: String]) async throws -> (Data, HTTPURLResponse) {

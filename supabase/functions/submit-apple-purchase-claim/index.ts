@@ -1,5 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { appleCoinPacks, isAppleCoinProduct } from "../_shared/apple-coin-transaction-policy.mjs";
 const premiumProducts = new Set(["jp.mushiverse.premium.monthly", "jp.mushiverse.premium.annual"]);
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST,OPTIONS"};
@@ -17,6 +16,7 @@ Deno.serve(async(req)=>{
     const admin=createClient(url,service);
     const {data:{user},error:uerr}=await userClient.auth.getUser();
     if(uerr||!user) return json({error:"unauthorized"},401);
+    const userId = user.id;
     // Match the Production verifier and both paid-draw endpoints: permission
     // to purchase must come from server-controlled app_metadata, not a
     // client-side kids-mode switch or user-editable profile fields.
@@ -77,7 +77,7 @@ Deno.serve(async(req)=>{
          billing?.ios_iap_ready===false && pack?.is_sale_enabled===false &&
          gate?.sandbox_purchase_proven===true){
         const {data:allowed,error:pilotError}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
-          p_user_id:user.id,p_product_id:productId
+          p_user_id:userId,p_product_id:productId
         });
         if(pilotError) return json({error:"production_claim_unavailable"},503);
         if(allowed===true && !stagingClaim) return null;
@@ -87,7 +87,7 @@ Deno.serve(async(req)=>{
           const {data:pilot,error:recoveryError}=await admin.from("apple_coin_owner_pilot")
             .select("user_id,enabled,checkout_reserved_at").eq("singleton",true).maybeSingle();
           if(recoveryError) return json({error:"production_claim_unavailable"},503);
-          if(pilot?.user_id===user.id && pilot?.enabled===true && pilot?.checkout_reserved_at) return null;
+          if(pilot?.user_id===userId && pilot?.enabled===true && pilot?.checkout_reserved_at) return null;
         }
       }
       if(!billing||billing.billing_mode!=="live"||billing.checkout_enabled!==true||billing.ios_iap_ready!==true||
