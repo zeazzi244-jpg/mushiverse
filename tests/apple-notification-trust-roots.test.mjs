@@ -20,6 +20,6 @@ test('notification verification remains cryptographic and revocation-checked',()
   assert.match(notification,/const roots=\[g2Root,root\]/);
   assert.match(notification,/new SignedDataVerifier\(roots,true,Environment\.PRODUCTION,bundleId,appId\)/);
   assert.match(notification,/new SignedDataVerifier\(roots,true,Environment\.SANDBOX,bundleId\)/);
-  assert.match(notification,/notification\.notificationType!=="REFUND"/);
+  assert.match(notification,/\["REFUND","REFUND_REVERSED"\]\.includes\(notification\.notificationType\)/);
   assert.match(notification,/verifier\.verifyAndDecodeTransaction\(data\.signedTransactionInfo\)/);
 });

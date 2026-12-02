@@ -12,7 +12,7 @@ test('native Production transactions use dedicated settlement endpoint and do no
   assert.match(store, /transaction\.environment == \.sandbox/);
   assert.match(store, /appendingPathComponent\("settle-apple-production-coins"\)/);
   assert.match(store, /settlementEndpoint = !isSandbox/);
-  assert.match(store, /transaction\.environment == \.production &&\s*\(Self\.purchasesEnabled \|\| transaction\.productID == Self\.sandboxProductID\)/);
+  assert.match(store, /guard isSandbox \|\| transaction\.environment == \.production/);
   assert.match(store, /if isSandbox \{/);
   assert.match(store, /receipt\.creditedOrPreviouslyCredited, receipt\.ok/);
   assert.match(nativePlugin, /credit-apple-gacha-coins/);
@@ -53,7 +53,7 @@ test('Settlement retries the same verified unfinished purchase once without char
   assert.match(process,/for await retryResult in Transaction\.unfinished/);
   assert.match(process,/case \.verified\(let retryTransaction\) = retryResult/);
   assert.match(process,/retryTransaction\.id == transaction\.id/);
-  assert.match(process,/retryTransaction\.appAccountToken == expectedAccount/);
+  assert.match(process,/retryTransaction\.appAccountToken == signedToken/);
   assert.match(process,/retryTransaction\.environment == transaction\.environment/);
   assert.match(process,/signedTransaction: retryResult\.jwsRepresentation/);
   assert.match(process,/break\s*\}\s*\}/);
@@ -76,4 +76,14 @@ test('owner pilot UI reads permission separately from one-time checkout', () => 
   assert.match(store, /ownerCheckout \? "owner_pilot_checkout" : "production_availability"/);
   assert.match(store, /ownerPilotAvailable && productID == Self.sandboxProductID/);
   assert.match(store, /case \.userCancelled:[\s\S]*?購入をキャンセルしました/);
+});
+
+test('general products require an exclusive server reservation and use Apple price metadata', () => {
+  const shop = readFileSync(new URL('../ios/App/App/MushiverseCoinShopView.swift',import.meta.url),'utf8');
+  assert.match(shop, /product\.displayPrice/);
+  assert.match(store, /generalProductionProducts\.contains\(productID\)/);
+  assert.match(store, /let permit = try await productionOffer\(product.id, action: "production_checkout"\)/);
+  assert.match(store, /appAccountToken\(checkoutToken \?\? accountID\)/);
+  assert.match(store, /case \.userCancelled:[\s\S]*?cancelProductionCheckout\(checkoutToken\)/);
+  assert.match(store, /signedToken != expectedAccount \? signedToken : nil/);
 });

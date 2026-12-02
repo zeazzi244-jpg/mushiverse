@@ -15,6 +15,7 @@ const source=readFileSync(new URL('../supabase/functions/apple-refund-notificati
 function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a456-426614174000',
   product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
   const calls={verify:0,verifyTransaction:0,credits:0,holds:0};
+  const signedDate=Date.now()-1000;
   let handler;
   let remoteChecks = 0;
   const purchase={bundleId:'com.rikuto.mushiverse',environment,productId:product,
@@ -32,7 +33,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       if(!verified)throw Error('signature_invalid');
       if(sandboxNotification && this.verifierEnvironment!=='Sandbox') throw Error('wrong_environment');
       if(!sandboxNotification && this.verifierEnvironment!=='Production') throw Error('wrong_environment');
-      return {notificationType:type,data:{
+      return {notificationType:type,signedDate,data:{
         bundleId:'com.rikuto.mushiverse',environment:'Production',
         appAppleId:6826061606,signedTransactionInfo:'aaa.bbb.ccc'
       }};
@@ -44,28 +45,20 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
     }
   }
   const createClient=()=>({
-    from:(table)=>{
-      assert.equal(table,'gacha_coin_purchase_credits');
-      return {select:()=>({eq:()=>({limit:async()=>{
-        calls.credits++;return {data:missingCredit?[]:[{user_id:creditOwner,product_id:product,coins:creditCoins}],error:null};
-      }})})};
-    },
     rpc:async(name,args)=>{
       if (name === 'get_apple_production_verifier_secret') return {data:remoteProduction ? '2'.repeat(64) : null,error:null};
       if (name === 'get_apple_sandbox_verifier_secret') {
         return {data: '1'.repeat(64),error:null};
       }
-      if(name==='record_apple_owner_pilot_refund'){
-        assert.equal(args.p_transaction_id,purchase.transactionId);
-        assert.equal(args.p_user_id,purchase.appAccountToken);
-        assert.equal(args.p_purchase_date,new Date(purchase.purchaseDate).toISOString());
-        assert.equal(args.p_revocation_date,new Date(purchase.revocationDate).toISOString());
-        calls.holds++;return {data:pilotRefund,error:null};
-      }
-      assert.equal(name,'record_apple_refund_after_verified_jws');
+      assert.equal(name,'record_verified_apple_coin_disposition');
       assert.equal(args.p_transaction_id,purchase.transactionId);
-      assert.equal(args.p_user_id,creditOwner);
-      calls.holds++;return {data:held,error:null};
+      assert.equal(args.p_token,purchase.appAccountToken);
+      assert.equal(args.p_product_id,product);
+      assert.equal(args.p_signed_at,new Date(signedDate).toISOString());
+      assert.equal(args.p_refunded,type==='REFUND');
+      assert.equal(args.p_revocation_date,type==='REFUND'?new Date(purchase.revocationDate).toISOString():null);
+      calls.holds++;
+      return {data:held&&(!missingCredit||pilotRefund)&&creditOwner===purchase.appAccountToken&&creditCoins===appleCoinPacks[product],error:null};
     }
   });
   const Deno={env:{get(key){return ({
@@ -85,7 +78,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       assert.match(url, new RegExp(JSON.parse(options.body).signedPayload === productionTestPayload
         ? "/verify-production-test$" : "/verify-production-refund$"));
       assert.equal(options.headers.authorization, 'Bearer ' + '2'.repeat(64));
-      return remoteStatus === 200 ? Response.json({verified:purchase}) : new Response(null,{status:remoteStatus});
+      return remoteStatus === 200 ? Response.json({verified:purchase,notificationType:type,signedDate}) : new Response(null,{status:remoteStatus});
     }
     assert.match(url, /onrender\.com\/verify-sandbox-test$/);
     assert.equal(options.redirect, 'error');
@@ -178,14 +171,14 @@ test('Apple-signed matching refund records a server-only quarantine',async()=>{
   assert.equal(r.status,200);
   assert.equal(r.body.refund_quarantined,true);
   assert.equal(h.calls.verifyTransaction,1);
-  assert.equal(h.calls.credits,1);
+  assert.equal(h.calls.credits,0);
   assert.equal(h.calls.holds,1);
 });
 
-test('a verified refund for a different wallet owner never enters the refund RPC',async()=>{
+test('the refund RPC must accept the signed account before a successful response',async()=>{
   const h=harness({creditOwner:'123e4567-e89b-42d3-a456-426614174001'});
-  assert.equal((await h.send()).status,422);
-  assert.equal(h.calls.holds,0);
+  assert.equal((await h.send()).status,503);
+  assert.equal(h.calls.holds,1);
 });
 
 test('a Sandbox or different-product signed transaction cannot quarantine Production coins',async()=>{
@@ -249,8 +242,8 @@ test('refunds match the approved pack amount against the original credit', async
     assert.equal((await matching.send()).status, 200);
     assert.equal(matching.calls.holds, 1);
     const mismatched = harness({product, creditCoins: 100});
-    assert.equal((await mismatched.send()).status, 422);
-    assert.equal(mismatched.calls.holds, 0);
+    assert.equal((await mismatched.send()).status, 503);
+    assert.equal(mismatched.calls.holds, 1);
   }
 });
 
@@ -271,8 +264,17 @@ test('signed owner refund arriving before fulfillment is persisted or retried', 
   assert.equal(persisted.body.refund_quarantined,true);
   const unmatched=await harness({missingCredit:true}).send();
   assert.equal(unmatched.status,503);
-  assert.equal(unmatched.body.error,'credit_not_found');
+  assert.equal(unmatched.body.error,'refund_hold_unavailable');
   const unverified=harness({missingCredit:true,pilotRefund:true,verified:false});
   assert.equal((await unverified.send()).status,422);
   assert.equal(unverified.calls.holds,0);
+});
+
+test('verified refund reversal is sent with its signed ordering date and no debit',async()=>{
+  const reversed=harness({type:'REFUND_REVERSED',revocationDate:undefined});
+  assert.deepEqual(await reversed.send(),{status:200,body:{ok:true,refund_reversed:true}});
+  assert.equal(reversed.calls.holds,1);
+  const invalid=harness({type:'REFUND_REVERSED',verified:false});
+  assert.equal((await invalid.send()).status,422);
+  assert.equal(invalid.calls.holds,0);
 });

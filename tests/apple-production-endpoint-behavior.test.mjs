@@ -15,7 +15,8 @@ const source = readFileSync(new URL('../supabase/functions/settle-apple-producti
   .replace('claim.product_id as keyof typeof appleCoinPacks', 'claim.product_id')
   .replace('request.headers.get("authorization")!', 'request.headers.get("authorization")');
 
-function harness({enabled=false,pilotEnabled=false,pilotUser='user-1',owner='user-1',validSignature=true,transientSignatureFailure=false,settled=true,claimStatus='pending',claimEnvironment=null,productID='mushiverse.coins.100',appMetadata={}}={}) {
+const token="123e4567-e89b-42d3-a456-426614174000";
+function harness({reservation=false,reservationOwner="user-1",reservationTransaction=null,enabled=false,pilotEnabled=false,pilotUser='user-1',owner='user-1',validSignature=true,transientSignatureFailure=false,settled=true,claimStatus='pending',claimEnvironment=null,productID='mushiverse.coins.100',appMetadata={}}={}) {
   const calls={auth:0, verify:0, settle:0};
   let handler;
   const Deno={env:{get(key){
@@ -35,6 +36,10 @@ function harness({enabled=false,pilotEnabled=false,pilotUser='user-1',owner='use
     from(table) {
       return {
         select(){return {eq(){
+          if(table==='apple_coin_checkout_authorizations'){
+            return {maybeSingle:async()=>({data:reservation?{user_id:reservationOwner,product_id:productID,
+              transaction_id:reservationTransaction}:null,error:null})};
+          }
           if(table==='apple_purchase_claims'){
             return {limit:async()=>({data:[{user_id:owner,transaction_id:'123456789',
               original_transaction_id:'123456789',product_id:productID,status:claimStatus,
@@ -47,9 +52,10 @@ function harness({enabled=false,pilotEnabled=false,pilotUser='user-1',owner='use
     rpc:async(name,args)=>{
       if (name === 'get_apple_production_verifier_secret') return {data:'1'.repeat(64),error:null};
       calls.settle++;
-      assert.equal(name,enabled?'settle_verified_apple_coin_production':'settle_verified_apple_owner_pilot');
+      assert.equal(name,reservation?'settle_authorized_apple_coin_checkout':enabled?'settle_verified_apple_coin_production':'settle_verified_apple_owner_pilot');
       assert.equal(args.p_transaction_id,'123456789');
-      assert.equal(args.p_original_transaction_id,'123456789');
+      if(reservation) assert.equal(args.p_token,token);
+      else assert.equal(args.p_original_transaction_id,'123456789');
       assert.equal(args.p_user_id,'user-1');
       assert.equal(args.p_product_id,productID);
       assert.equal(args.p_purchase_date,'2024-10-27T03:33:20.000Z');
@@ -62,7 +68,7 @@ function harness({enabled=false,pilotEnabled=false,pilotUser='user-1',owner='use
     assert.equal(signed,'abc.def.ghi');
     assert.equal(appID,6826061606);
     assert.deepEqual(expected,{environment:'Production',productId:productID,
-      transactionId:'123456789',originalTransactionId:'123456789',appAccountToken:'user-1'});
+      transactionId:'123456789',originalTransactionId:'123456789',appAccountToken:reservation?token:'user-1'});
     if(transientSignatureFailure) throw new VerificationException(VerificationStatus.RETRYABLE_VERIFICATION_FAILURE);
     if(!validSignature) throw Error('bad_signature');
     return {transactionId:'123456789',originalTransactionId:'123456789',productId:productID,coins:appleCoinPacks[productID],purchaseDate:1730000000000};
@@ -73,7 +79,7 @@ function harness({enabled=false,pilotEnabled=false,pilotUser='user-1',owner='use
     Deno,createClient,verifier,Response,appleCoinPacks,isAppleCoinProduct,VerificationException,VerificationStatus
   );
   assert.equal(typeof handler,'function');
-  const send=async({bearer='Bearer token',method='POST',body={transaction_id:'123456789',signed_transaction:'abc.def.ghi'}}={})=>{
+  const send=async({bearer='Bearer token',method='POST',body={transaction_id:'123456789',signed_transaction:'abc.def.ghi',...(reservation?{checkout_token:token}:{})}}={})=>{
     const req=new Request('https://test.supabase.co/functions/v1/settle-apple-production-coins',{
       method,
       headers:{...(bearer?{authorization:bearer}:{}),'content-type':'application/json'},
@@ -220,4 +226,27 @@ test('owner pilot verifier outage leaves the purchase retryable without credit',
   assert.equal(result.status,503);
   assert.equal(result.body.error,'apple_verification_temporarily_unavailable');
   assert.equal(h.calls.settle,0);
+});
+
+test('a seven-pack paid transaction can settle after the sale switches off', async()=>{
+  for(const productID of Object.keys(appleCoinPacks)){
+    const h=harness({reservation:true,productID});
+    const result=await h.send();
+    assert.equal(result.status,200);
+    assert.equal(result.body.coins,appleCoinPacks[productID]);
+    assert.equal(h.calls.verify,1);
+    assert.equal(h.calls.settle,1);
+  }
+});
+
+test('a reservation cannot recover a transaction on another account or another transaction', async()=>{
+  for(const options of [{reservationOwner:'another-user'},{reservationTransaction:'456789000'}]){
+    const h=harness({reservation:true,...options});
+    assert.equal((await h.send()).status,403);
+    assert.equal(h.calls.verify,0);
+    assert.equal(h.calls.settle,0);
+  }
+  const invalid=harness({reservation:true,validSignature:false});
+  assert.equal((await invalid.send()).status,422);
+  assert.equal(invalid.calls.settle,0);
 });
