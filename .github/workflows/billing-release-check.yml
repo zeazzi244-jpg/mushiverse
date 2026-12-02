@@ -54,4 +54,5 @@ jobs:
           npm exec --yes --package=deno@2.9.6 -- deno check --node-modules-dir=manual --no-lock \
             functions/submit-apple-purchase-claim/index.ts \
             functions/settle-apple-production-coins/index.ts \
-            functions/apple-refund-notifications/index.ts
+            functions/apple-refund-notifications/index.ts \
+            functions/paid-gacha-wallet/index.ts

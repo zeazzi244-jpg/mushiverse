@@ -71,3 +71,45 @@ test('an unfinished draw survives relaunch, preserves legacy requests and stays 
   reopened.pendingSave({...pending,balance:999});
   assert.equal(persistent.get(key),JSON.stringify(pending));
 });
+
+test('a receipt during a refund hold or sales pause is read-only and scoped to the signed-in owner',async()=>{
+  const src=api.replace(/^import .*;\s*$/gm,'')
+    .replace('body: Record<string,unknown>','body')
+    .replace('request: Request','request')
+    .replace('const chunks: Uint8Array[]','const chunks')
+    .replace(' as Record<string,unknown>','')
+    .replace('request: Request','request')
+    .replace('let body:Record<string,unknown>','let body')
+    .replace('body.count as number','body.count')
+    .replace('(c:unknown)','(c)')
+    .replaceAll(' as Record<string,unknown>','')
+    .replaceAll(' as number','');
+  const id='12345678-1234-4123-a456-426614174000';
+  let handler,user='alice',auth=true;
+  const calls=[];
+  const Deno={serve(f){handler=f},env:{get:()=>'test'}};
+  const client={auth:{getUser:async()=>({data:{user:auth?{id:user}:null}})},from(table){
+    calls.push(table);
+    assert.ok(['gacha_paid_draws','gacha_coin_wallets'].includes(table));
+    const filters={};
+    const q={select(){return q},eq(k,v){filters[k]=v;return q},async maybeSingle(){
+      assert.equal(filters.user_id,user);
+      if(table==='gacha_coin_wallets') return {data:{balance:50}};
+      return {data:user==='alice'&&filters.draw_id===id?{draw_id:id,draw_count:1,results:[{card_id:1}]}:null};
+    }};
+    return q;
+  },rpc(){throw Error('receipt must never mutate')}};
+  new Function('Deno','createClient',src)(Deno,()=>client);
+  const request=async(body)=>{const response=await handler(new Request('https://example.invalid',{
+    method:'POST',headers:{authorization:'Bearer mock'},body:JSON.stringify(body)
+  }));return [response.status,await response.json()]};
+  assert.deepEqual(await request({action:'receipt',draw_id:id}),[200,{ok:true,draw_id:id,results:[{card_id:1}],balance:50}]);
+  user='bob';
+  assert.deepEqual(await request({action:'receipt',draw_id:id}),[200,{ok:false,error:'draw_receipt_not_found'}]);
+  assert.equal((await request({action:'receipt',draw_id:id,user_id:'alice'}))[0],400);
+  auth=false;
+  assert.equal((await request({action:'receipt',draw_id:id}))[0],401);
+  assert.deepEqual(calls,['gacha_paid_draws','gacha_coin_wallets','gacha_paid_draws']);
+  assert.match(ui,/retry && !drawsEnabled\s*\? \{action:'receipt'/);
+  assert.match(ui,/if\(receipt.error==='draw_receipt_not_found'\)\s*\{[^}]+return;/);
+});
