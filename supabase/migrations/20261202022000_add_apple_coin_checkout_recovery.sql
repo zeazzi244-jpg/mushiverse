@@ -5,6 +5,7 @@ CREATE TABLE public.apple_coin_checkout_authorizations (
   product_id text NOT NULL REFERENCES public.apple_coin_pack_catalog(product_id),
   reserved_at timestamptz NOT NULL,
   checkout_until timestamptz NOT NULL,
+  started_at timestamptz,
   cancelled_at timestamptz,
   transaction_id text UNIQUE,
   CHECK (checkout_until > reserved_at)
@@ -63,12 +64,37 @@ BEGIN
   IF NOT FOUND THEN RETURN NULL; END IF;
   IF NOT coalesce(p_product_id=ANY(public.list_apple_coin_checkout_products(p_user_id)),false)
     OR EXISTS (SELECT 1 FROM public.apple_coin_checkout_authorizations a WHERE a.user_id = p_user_id
-      AND a.checkout_until > v_now AND a.cancelled_at IS NULL AND a.transaction_id IS NULL)
+      AND (a.started_at IS NOT NULL OR a.checkout_until > v_now) AND a.cancelled_at IS NULL AND a.transaction_id IS NULL)
   THEN RETURN NULL; END IF;
 
   INSERT INTO public.apple_coin_checkout_authorizations (user_id,product_id,reserved_at,checkout_until)
   VALUES (p_user_id,p_product_id,v_now,v_now+interval '20 minutes') RETURNING token INTO v_token;
   RETURN v_token;
+END;
+$body$;
+
+-- Unused reservations expire. Once the device may have entered StoreKit,
+-- keep the account locked until verified settlement or an explicit cancellation.
+CREATE FUNCTION public.start_apple_coin_checkout(p_user_id uuid,p_token uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $body$
+DECLARE v_product_id text;
+BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text,0));
+  SELECT product_id INTO v_product_id FROM public.apple_coin_checkout_authorizations WHERE token=p_token AND user_id=p_user_id;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM public.billing_settings WHERE singleton AND billing_mode='live' AND checkout_enabled AND ios_iap_ready FOR SHARE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM public.apple_iap_verification_gate WHERE singleton AND server_jws_verified AND sandbox_purchase_proven FOR SHARE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM 1 FROM public.apple_coin_pack_catalog WHERE product_id=v_product_id AND is_sale_enabled FOR SHARE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  UPDATE public.apple_coin_checkout_authorizations a
+    SET started_at=pg_catalog.date_trunc('milliseconds',pg_catalog.clock_timestamp())
+    WHERE a.token=p_token AND a.user_id=p_user_id AND a.cancelled_at IS NULL
+      AND a.transaction_id IS NULL AND a.started_at IS NULL
+      AND a.checkout_until>pg_catalog.clock_timestamp()
+      AND a.product_id=ANY(public.list_apple_coin_checkout_products(p_user_id));
+  RETURN FOUND;
 END;
 $body$;
 
@@ -99,7 +125,7 @@ BEGIN
 
   SELECT * INTO v_auth FROM public.apple_coin_checkout_authorizations WHERE token=p_token FOR UPDATE;
   IF NOT FOUND OR v_auth.user_id IS DISTINCT FROM p_user_id OR v_auth.product_id IS DISTINCT FROM p_product_id
-    OR p_purchase_date < v_auth.reserved_at
+    OR v_auth.started_at IS NULL OR p_purchase_date < v_auth.started_at
     OR (v_auth.transaction_id IS NOT NULL AND v_auth.transaction_id <> p_transaction_id)
   THEN RETURN false; END IF;
 
@@ -167,7 +193,7 @@ BEGIN
 
   SELECT * INTO v_auth FROM public.apple_coin_checkout_authorizations WHERE token=p_token FOR UPDATE;
   IF FOUND AND (v_auth.user_id IS DISTINCT FROM v_user_id OR v_auth.product_id IS DISTINCT FROM p_product_id
-     OR p_purchase_date < v_auth.reserved_at OR (v_auth.transaction_id IS NOT NULL AND v_auth.transaction_id<>p_transaction_id))
+     OR v_auth.started_at IS NULL OR p_purchase_date < v_auth.started_at OR (v_auth.transaction_id IS NOT NULL AND v_auth.transaction_id<>p_transaction_id))
   THEN RETURN false; END IF;
 
   SELECT * INTO v_event FROM public.apple_iap_events WHERE transaction_id=p_transaction_id FOR UPDATE;
@@ -222,11 +248,11 @@ BEGIN
 END;
 $body$;
 
-REVOKE ALL ON FUNCTION public.list_apple_coin_checkout_products(uuid), public.begin_apple_coin_checkout(uuid,text), public.cancel_apple_coin_checkout(uuid,uuid),
+REVOKE ALL ON FUNCTION public.list_apple_coin_checkout_products(uuid), public.begin_apple_coin_checkout(uuid,text), public.start_apple_coin_checkout(uuid,uuid), public.cancel_apple_coin_checkout(uuid,uuid),
   public.settle_authorized_apple_coin_checkout(uuid,uuid,text,text,timestamptz),
   public.record_verified_apple_coin_disposition(uuid,text,text,timestamptz,timestamptz,timestamptz,boolean)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.list_apple_coin_checkout_products(uuid), public.begin_apple_coin_checkout(uuid,text), public.cancel_apple_coin_checkout(uuid,uuid),
+GRANT EXECUTE ON FUNCTION public.list_apple_coin_checkout_products(uuid), public.begin_apple_coin_checkout(uuid,text), public.start_apple_coin_checkout(uuid,uuid), public.cancel_apple_coin_checkout(uuid,uuid),
   public.settle_authorized_apple_coin_checkout(uuid,uuid,text,text,timestamptz),
   public.record_verified_apple_coin_disposition(uuid,text,text,timestamptz,timestamptz,timestamptz,boolean)
   TO service_role;

@@ -114,9 +114,9 @@ Deno.serve(async (request: Request) => {
 
     if (authorizedCheckout) {
       const {data:permit,error}=await admin.from("apple_coin_checkout_authorizations")
-        .select("user_id,product_id,transaction_id").eq("token",checkoutToken).maybeSingle();
+        .select("user_id,product_id,transaction_id,started_at").eq("token",checkoutToken).maybeSingle();
       if(error) return reply({error:"unavailable"},503);
-      if(permit?.user_id!==user.id || permit?.product_id!==claim.product_id ||
+      if(permit?.user_id!==user.id || permit?.product_id!==claim.product_id || !permit.started_at ||
         (permit.transaction_id!==null && permit.transaction_id!==transactionID))
         return reply({error:"checkout_token_mismatch"},403);
     }

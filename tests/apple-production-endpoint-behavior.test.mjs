@@ -38,7 +38,7 @@ function harness({reservation=false,reservationOwner="user-1",reservationTransac
         select(){return {eq(){
           if(table==='apple_coin_checkout_authorizations'){
             return {maybeSingle:async()=>({data:reservation?{user_id:reservationOwner,product_id:productID,
-              transaction_id:reservationTransaction}:null,error:null})};
+              transaction_id:reservationTransaction,started_at:"2024-10-27T03:33:19.000Z"}:null,error:null})};
           }
           if(table==='apple_purchase_claims'){
             return {limit:async()=>({data:[{user_id:owner,transaction_id:'123456789',

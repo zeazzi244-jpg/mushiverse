@@ -7,7 +7,8 @@ import {appleCoinPacks,isAppleCoinProduct} from '../supabase/functions/_shared/a
 // Supabase client. This checks request behavior without a real Apple purchase,
 // database writes, or a network dependency.
 const file = 'supabase/functions/submit-apple-purchase-claim/index.ts';
-function createHarness({productionEnabled=false,gateOverrides={},verifierConfigured=true,appAppleId=undefined,readinessStatus=204,readinessThrows=false,ownerPilot=false}={}) {
+const checkoutToken="123e4567-e89b-42d3-a456-426614174000";
+function createHarness({generalReady=false,existingPermit=null,productionEnabled=false,gateOverrides={},verifierConfigured=true,appAppleId=undefined,readinessStatus=204,readinessThrows=false,ownerPilot=false}={}) {
   const source = readFileSync(file, 'utf8')
     .replace(/^import .*;\s*$/gm, '')
     .replace('const json=(b:any,s=200)', 'const json=(b,s=200)')
@@ -38,6 +39,10 @@ function createHarness({productionEnabled=false,gateOverrides={},verifierConfigu
         return q;
       },
       limit(n) { return Promise.resolve({data: rows.filter(r=>filters.every(f=>f(r))).slice(0,n),error:null}); },
+      maybeSingle() {
+        const row=existingPermit?{token:checkoutToken,...existingPermit}:null;
+        return Promise.resolve({data:table==='apple_coin_checkout_authorizations' && row && filters.every(f=>f(row))?row:null,error:null});
+      },
       single() {
         const data={
           billing_settings:{billing_mode:productionEnabled?'live':'off',checkout_enabled:productionEnabled,ios_iap_ready:productionEnabled},
@@ -56,6 +61,12 @@ function createHarness({productionEnabled=false,gateOverrides={},verifierConfigu
   };
   const client = {
     rpc:async (name,args)=>{
+      if(name==="list_apple_coin_checkout_products")
+        return {data:generalReady?Object.keys(appleCoinPacks):[],error:null};
+      if(name==="begin_apple_coin_checkout")
+        return {data:generalReady&&args.p_user_id==="user-a"?checkoutToken:null,error:null};
+      if(name==="start_apple_coin_checkout"||name==="cancel_apple_coin_checkout")
+        return {data:generalReady&&args.p_token===checkoutToken&&args.p_user_id==="user-a",error:null};
       if(name==="is_apple_coin_owner_pilot_allowed")
         return {data:ownerPilot && currentUser==="user-a" && args.p_user_id==="user-a" && args.p_product_id==="mushiverse.coins.100" && !reserved,error:null};
       if(name==="reserve_apple_coin_owner_pilot"){
@@ -313,4 +324,25 @@ test('owner checkout leaves the reservation available if the verifier is offline
   const request={action:'owner_pilot_checkout',product_id:'mushiverse.coins.100'};
   assert.equal((await h.send(request)).status,503);
   assert.equal((await h.send({...request,action:'owner_pilot_availability'})).data.available,true);
+});
+
+test('general checkout never advertises products before authorization allows it', async()=>{
+  const h=createHarness({productionEnabled:true});
+  assert.deepEqual((await h.send({action:'production_catalog'})).data.products,[]);
+  assert.equal((await h.send({action:'production_checkout',product_id:'mushiverse.coins.100'})).status,409);
+  const open=createHarness({productionEnabled:true,generalReady:true});
+  assert.equal((await open.send({action:'production_catalog'})).data.products.length,7);
+  assert.equal((await open.send({action:'production_checkout',product_id:'mushiverse.coins.100'})).data.checkout_token,checkoutToken);
+  assert.equal((await open.send({action:'start_production_checkout',checkout_token:checkoutToken})).status,200);
+  assert.equal((await open.send({action:'cancel_production_checkout',checkout_token:checkoutToken})).status,200);
+});
+
+test('an activated general permit stages an unfinished Production claim while sales are off', async()=>{
+  const h=createHarness({existingPermit:{user_id:'user-a',product_id:'mushiverse.coins.12000',transaction_id:null,started_at:'2026-12-02T01:00:00Z'}});
+  const body={...coin('123456789','mushiverse.coins.12000'),environment:'Production',checkout_token:checkoutToken};
+  h.setUser('other-account');
+  assert.equal((await h.send(body)).status,403);
+  h.setUser('user-a');
+  assert.equal((await h.send(body)).status,200);
+  assert.equal(h.rows[0].environment,null);
 });

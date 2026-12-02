@@ -97,14 +97,15 @@ Deno.serve(async(req)=>{
       return null;
     }
     const checkoutTokenPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if(body.action==="cancel_production_checkout"){
+    if(body.action==="cancel_production_checkout"||body.action==="start_production_checkout"){
       if(typeof body.checkout_token!=="string" || !checkoutTokenPattern.test(body.checkout_token))
         return json({error:"invalid_checkout_token"},400);
-      const {data:cancelled,error}=await admin.rpc("cancel_apple_coin_checkout",{
+      const rpc=body.action==="start_production_checkout"?"start_apple_coin_checkout":"cancel_apple_coin_checkout";
+      const {data:updated,error}=await admin.rpc(rpc,{
         p_user_id:user.id,p_token:body.checkout_token
       });
       if(error) return json({error:"production_claim_unavailable"},503);
-      return json({ok:cancelled===true},cancelled===true?200:409);
+      return json({ok:updated===true},updated===true?200:409);
     }
     if(body.action==="production_catalog"){
       const {data:products,error}=await admin.rpc("list_apple_coin_checkout_products",{p_user_id:user.id});
@@ -199,9 +200,9 @@ Deno.serve(async(req)=>{
       if(environment!=="Production"||typeof body.checkout_token!=="string"||!checkoutTokenPattern.test(body.checkout_token))
         return json({error:"invalid_checkout_token"},400);
       const {data:permit,error}=await admin.from("apple_coin_checkout_authorizations")
-        .select("user_id,product_id,transaction_id").eq("token",body.checkout_token).maybeSingle();
+        .select("user_id,product_id,transaction_id,started_at").eq("token",body.checkout_token).maybeSingle();
       if(error) return json({error:"production_claim_unavailable"},503);
-      if(permit?.user_id!==user.id||permit?.product_id!==productId||
+      if(permit?.user_id!==user.id||permit?.product_id!==productId||!permit.started_at||
         (permit.transaction_id!==null&&permit.transaction_id!==transactionId))
         return json({error:"checkout_token_mismatch"},403);
     }else if(environment==="Production"){

@@ -36,7 +36,15 @@ BEGIN
     THEN RAISE EXCEPTION 'two active permits for one account'; END IF;
     IF public.cancel_apple_coin_checkout(other_id,permit)
     THEN RAISE EXCEPTION 'non-owner cancelled purchase'; END IF;
-    SELECT reserved_at+interval '1 millisecond' INTO paid_at FROM public.apple_coin_checkout_authorizations WHERE token=permit;
+    IF NOT public.start_apple_coin_checkout(buyer_id,permit)
+    THEN RAISE EXCEPTION 'could not activate reserved checkout'; END IF;
+    IF public.start_apple_coin_checkout(buyer_id,permit)
+    THEN RAISE EXCEPTION 'could activate the same checkout twice'; END IF;
+    UPDATE public.apple_coin_checkout_authorizations SET reserved_at=reserved_at-interval '2 hours',
+      checkout_until=checkout_until-interval '2 hours' WHERE token=permit;
+    IF public.begin_apple_coin_checkout(buyer_id,sku) IS NOT NULL
+    THEN RAISE EXCEPTION 'pending StoreKit payment did not hold the checkout slot'; END IF;
+    SELECT started_at+interval '1 millisecond' INTO paid_at FROM public.apple_coin_checkout_authorizations WHERE token=permit;
     refund_at:=paid_at+interval '1 second';
     reversed_at:=refund_at+interval '1 second';
     IF public.record_verified_apple_coin_disposition(permit,'mushiverse.coins.999999',tx,paid_at,refund_at,refund_at,true)

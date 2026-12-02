@@ -211,6 +211,21 @@ final class MushiverseCoinStore: ObservableObject {
                 guard try await appAccountToken() == accountID else { throw PurchaseError.accountMismatch }
                 guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
             }
+            if let checkoutToken {
+                do {
+                    let (_, started) = try await checkoutAPI(["action": "start_production_checkout",
+                                                              "checkout_token": checkoutToken.uuidString])
+                    guard started.statusCode == 200 else { throw PurchaseError.serverRejected }
+                } catch {
+                    // StoreKit has not been called, so it is safe to release this slot.
+                    await cancelProductionCheckout(checkoutToken)
+                    throw error
+                }
+                guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else {
+                    await cancelProductionCheckout(checkoutToken)
+                    return
+                }
+            }
             switch try await product.purchase(options: [.appAccountToken(checkoutToken ?? accountID)]) {
             case .success(let verification):
                 await process(verification)
