@@ -11,7 +11,7 @@ Keep the 1.0.3 (8141) submission and its runtime configuration independent of th
 ## Rollout dependencies
 
 1. Complete the 8141 owner-only purchase and verify exactly one signed Production credit of 100 coins for the configured account. Keep the owner's settled authorization as evidence, then disable the pilot. Leave general checkout off.
-2. After the next-version tests are clear, deploy the Render verifier with verified outer refund notification type/date, apply the new Supabase migration, and deploy the claim, settlement and refund Edge Functions. Confirm signed TEST delivery and auth boundaries with checkout still off.
+2. After the next-version tests are clear, deploy the Render verifier with verified outer refund notification type/date, apply the new Supabase migration, and deploy the claim, settlement, refund and paid-gacha-wallet Edge Functions. Confirm signed TEST delivery and auth boundaries with checkout still off.
 3. Confirm distribution of the new client and validate prices and checkout for each pack in a no-charge environment before opening sales. Review the seven catalog entries and release gates before enabling them. A signed owner payment and a disabled pilot are required to issue general reservations.
 4. To pause sales, disable new checkout. Keep the recovery API, authorization records and signed notification processing live. Do not disable those services or clear pending permits to make the storefront appear stopped.
 
