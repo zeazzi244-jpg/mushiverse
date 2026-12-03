@@ -33,3 +33,18 @@ test('individual 10000-coin grant is independent from the earlier campaign',()=>
   f.run('applyFreeCoinGrant();applyFreeCoinGrant()');assert.equal(f.run('state.coins'),12000);assert.equal(f.run('state.freeCoinGrantV3'),true);
   const previous=fixture({mushiverse_free_coin_grant_v3:10000},{coins:3000,freeCoinGrantV3:true});previous.run('applyFreeCoinGrant()');assert.equal(previous.run('state.coins'),3000);
 });
+
+test('individual 100000-coin gift is independent of the previous gift and survives wallet reload',()=>{
+  const metadata={mushiverse_free_coin_grant_v3:10000,mushiverse_free_coin_grant_v4:100000};
+  const f=fixture(metadata,{coins:12000,freeCoinGrantV3:true});
+  f.run('applyFreeCoinGrant();applyFreeCoinGrant()');
+  assert.equal(f.run('state.coins'),112000);
+  assert.equal(f.run('state.freeCoinGrantV4'),true);
+  const restored=fixture(metadata,JSON.parse(f.run('JSON.stringify(state)')));
+  restored.run('applyFreeCoinGrant()');
+  assert.equal(restored.run('state.coins'),112000);
+  const failed=fixture(metadata,{coins:12000,freeCoinGrantV3:true},true);
+  failed.run('applyFreeCoinGrant()');
+  assert.equal(failed.run('state.coins'),12000);
+  assert.equal(failed.run('state.freeCoinGrantV4'),false);
+});
