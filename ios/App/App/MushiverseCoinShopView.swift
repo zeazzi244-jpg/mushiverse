@@ -83,7 +83,7 @@ struct MushiverseCoinShopView: View {
             if store.sandboxPurchasesEnabled {
                 Text(Self.localized("Sandbox購入テスト · 通常のコイン残高には反映されません。", "Sandbox test purchases do not affect your regular coin balance."))
                     .foregroundStyle(gold)
-            } else if !purchasesEnabled && !store.ownerPilotAvailable {
+            } else if !purchasesEnabled && !store.ownerPilotAvailable && store.generalProductionProducts.isEmpty {
                 Text(Self.localized("現在は販売準備中です。", "Purchases are not available yet."))
                     .foregroundStyle(gold)
             }

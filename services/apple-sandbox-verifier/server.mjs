@@ -89,14 +89,17 @@ const server = createServer(async (request, response) => {
       if (header?.alg !== 'ES256') return send(422, { error: 'invalid_notification' });
       if (productionRefund) {
         const notification = await productionVerifier.verifyAndDecodeNotification(signedPayload);
-        if (notification.notificationType !== 'REFUND' || notification.data?.environment !== Environment.PRODUCTION ||
+        if (!['REFUND', 'REFUND_REVERSED'].includes(notification.notificationType) ||
+            notification.data?.environment !== Environment.PRODUCTION || notification.data?.bundleId !== 'com.rikuto.mushiverse' ||
+            notification.data?.appAppleId !== 6826061606 || !Number.isSafeInteger(notification.signedDate) ||
             typeof notification.data.signedTransactionInfo !== 'string') {
           return send(422, {error:'invalid_notification'});
         }
         const transaction = await productionVerifier.verifyAndDecodeTransaction(notification.data.signedTransactionInfo);
         const {bundleId, environment, productId, type, quantity, inAppOwnershipType, transactionId,
           originalTransactionId, appAccountToken, purchaseDate, revocationDate} = transaction;
-        return send(200, {verified:{bundleId, environment, productId, type, quantity, inAppOwnershipType,
+        return send(200, {notificationType:notification.notificationType,signedDate:notification.signedDate,
+          verified:{bundleId, environment, productId, type, quantity, inAppOwnershipType,
           transactionId, originalTransactionId, appAccountToken, purchaseDate, revocationDate}});
       }
       const notification = await (productionTest ? productionVerifier : testVerifier)

@@ -75,7 +75,7 @@
     byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || balance < 50 || storageFailed || !!pending;
     byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || balance < 450 || storageFailed || !!pending;
     byID('mvPaidCoinRetry').hidden = !pending;
-    byID('mvPaidCoinRetry').disabled = !drawsEnabled || busy;
+    byID('mvPaidCoinRetry').disabled = busy || storageFailed;
     byID('mvPaidCoinMore').hidden = !hasMore;
     const list = byID('mvPaidCoinHistory');
     list.replaceChildren();
@@ -125,7 +125,7 @@
   }
 
   async function draw(count, retry=false) {
-    if(busy || kids() || !account || !drawsEnabled) return;
+    if(busy || kids() || !account || (!drawsEnabled && !retry)) return;
     const user=await sessionUser();
     if(busy) return;
     if(!user || user.id!==account) { account='';render();return; }
@@ -141,8 +141,14 @@
     if(![1,10].includes(pending.count) || typeof pending.id!=='string') { pendingSave(null);return; }
     busy=true;render();
     try {
-      const receipt=await invoke({action:'draw',draw_id:pending.id,count:pending.count});
+      const receipt=await invoke(retry && !drawsEnabled
+        ? {action:'receipt',draw_id:pending.id}
+        : {action:'draw',draw_id:pending.id,count:pending.count});
       if ((await sessionUser())?.id !== user.id || account !== user.id) { account=''; render(); return; }
+      if(receipt.error==='draw_receipt_not_found') {
+        message('確定した抽選結果はまだありません。再確認は残高を消費しません。');
+        return;
+      }
       if(receipt.error==='insufficient_balance') {
         pendingSave(null); message('購入コインが不足しています。'); return;
       }

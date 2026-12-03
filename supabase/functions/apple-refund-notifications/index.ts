@@ -1,7 +1,6 @@
-import { appleCoinPacks, isAppleCoinProduct } from "../_shared/apple-coin-transaction-policy.mjs";
+import { isAppleCoinProduct } from "../_shared/apple-coin-transaction-policy.mjs";
 import { Buffer } from "node:buffer";
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { X509Certificate } from "node:crypto";
 import { Environment, SignedDataVerifier, VerificationException, VerificationStatus } from "npm:@apple/app-store-server-library@3.1.0";
 import { APPLE_G3_ROOT_DER_BASE64 } from "../_shared/apple-production-coin-verifier.ts";
@@ -26,7 +25,7 @@ const accountId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 // toString() and verify() methods. Some hosted Deno/Edge versions expose the
 // class but throw ERR_NOT_IMPLEMENTED for these operations. Treat that as a
 // retryable infrastructure failure, never as a valid or invalid Apple signature.
-function supportsAppleCertificateVerification(der) {
+function supportsAppleCertificateVerification(der: Uint8Array) {
   try {
     const certificate=new X509Certificate(der);
     const pem=certificate.toString();
@@ -63,7 +62,7 @@ async function readBounded(request: Request): Promise<string> {
 
 // Non-authorizing diagnostics: only report trusted-root match and safe error
 // categories. Never echo the untrusted JWS header, certificates or account data.
-async function rootCategory(signedPayload) {
+async function rootCategory(signedPayload: string) {
   try {
     const header=JSON.parse(atob(signedPayload.split(".")[0].replace(/-/g,"+").replace(/_/g,"/")));
     const chain=header?.x5c;
@@ -77,7 +76,7 @@ async function rootCategory(signedPayload) {
     return "unrecognized";
   }catch{return "unreadable";}
 }
-function verificationCauseCategory(error) {
+function verificationCauseCategory(error: unknown) {
   if(!(error instanceof VerificationException))return "non_verification_error";
   const cause=error.cause;
   const name=cause && typeof cause==="object" && "name" in cause ? String(cause.name) : "";
@@ -86,7 +85,7 @@ function verificationCauseCategory(error) {
 
 // Route only a possible TEST. Decoding is never authorization.
 // The authenticated Node verifier independently checks the signed values.
-function possibleTestEnvironment(signedPayload) {
+function possibleTestEnvironment(signedPayload: string) {
   try {
     const payload = JSON.parse(Buffer.from(signedPayload.split(".")[1], "base64url").toString("utf-8"));
     const data = payload.data;
@@ -100,7 +99,7 @@ function possibleTestEnvironment(signedPayload) {
   }
 }
 
-async function verifyTestRemotely(signedPayload, endpoint, service, production) {
+async function verifyTestRemotely(signedPayload: string, endpoint: string, service: string, production: boolean) {
   try {
     const admin = createClient(endpoint, service);
     const {data: secret, error} = await admin.rpc(production
@@ -159,12 +158,14 @@ Deno.serve(async (request: Request) => {
     // This check is NOT authentication. Only a working cryptographic runtime
     // is allowed to reach Apple's fully enabled JWS + OCSP verifier.
     let purchase;
+    let disposition;
+    let signedAt;
     if (!supportsAppleCertificateVerification(root)) {
       let routing;
       try { routing = JSON.parse(Buffer.from(signedPayload.split(".")[1], "base64url").toString("utf-8")); }
       catch { routing = null; }
       const admin = createClient(endpoint, service);
-      const {data: secret, error} = routing?.notificationType === "REFUND" &&
+      const {data: secret, error} = ["REFUND","REFUND_REVERSED"].includes(routing?.notificationType) &&
         routing.data?.environment === Environment.PRODUCTION
         ? await admin.rpc("get_apple_production_verifier_secret") : {data:null,error:null};
       if (!error && typeof secret === "string" && /^[a-f0-9]{64}$/.test(secret)) {
@@ -177,8 +178,12 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({signedPayload}),
             signal: AbortSignal.timeout(33000),
           });
-          if (result.status === 200) purchase = (await result.json())?.verified;
-          else await result.body?.cancel();
+          if(result.status===200){
+            const evidence=await result.json();
+            purchase=evidence?.verified;
+            disposition=evidence?.notificationType;
+            signedAt=evidence?.signedDate;
+          }else await result.body?.cancel();
         } catch {
           return response({error:"notification_verification_temporarily_unavailable"},503);
         }
@@ -212,14 +217,17 @@ Deno.serve(async (request: Request) => {
             return response({error:"notification_verification_temporarily_unavailable"},503);
           // Log only verification failure categories, never JWS, certificates,
           // transaction data, user identifiers or notification contents.
-          const code = (e) => e instanceof VerificationException ? String(e.status) : "exception";
+          const code = (e: unknown) => e instanceof VerificationException ? String(e.status) : "exception";
           console.warn("Apple notification verification categories", code(error), code(sandboxError), "root", await rootCategory(signedPayload), "causes", verificationCauseCategory(error), verificationCauseCategory(sandboxError));
           return response({error:"notification_verification_failed"},422);
         }
       }
       // A signed CONSUMPTION_REQUEST is only a refund request, not a confirmed
       // refund. REFUND_DECLINED is also never authorization to revoke coins.
-      if(notification.notificationType!=="REFUND") return response({ok:true,ignored:true});
+      if(!["REFUND","REFUND_REVERSED"].includes(notification.notificationType ?? ""))
+        return response({ok:true,ignored:true});
+      disposition=notification.notificationType;
+      signedAt=notification.signedDate;
       const data=notification.data;
       if(!data || data.bundleId!==bundleId ||
          data.environment!=="Production" || data.appAppleId!==appId ||
@@ -227,53 +235,34 @@ Deno.serve(async (request: Request) => {
         return response({error:"invalid_app_notification"},422);
       purchase=await verifier.verifyAndDecodeTransaction(data.signedTransactionInfo);
     }
-    // A signed refund does not authorize another product, app, family owner,
-    // Sandbox transaction or account. Revocation must have a signed date.
-    if(purchase.bundleId!==bundleId || purchase.environment!=="Production" ||
+    // Only verified outer notification metadata sets the disposition and ordering.
+    const refunded=disposition==="REFUND";
+    if((!refunded && disposition!=="REFUND_REVERSED") ||
+       purchase.bundleId!==bundleId || purchase.environment!=="Production" ||
        !isAppleCoinProduct(purchase.productId) ||
        purchase.type!=="Consumable" || purchase.quantity!==1 ||
        purchase.inAppOwnershipType!=="PURCHASED" ||
        typeof purchase.transactionId!=="string" || !txId.test(purchase.transactionId) ||
        purchase.originalTransactionId!==purchase.transactionId ||
-       typeof purchase.appAccountToken!=="string" ||
-       !accountId.test(purchase.appAccountToken) ||
-       typeof purchase.purchaseDate!=="number" || !Number.isSafeInteger(purchase.purchaseDate) ||
-       typeof purchase.revocationDate!=="number" || !Number.isSafeInteger(purchase.revocationDate) ||
-       purchase.revocationDate < purchase.purchaseDate ||
-       purchase.revocationDate > Date.now()+300000)
+       typeof purchase.appAccountToken!=="string" || !accountId.test(purchase.appAccountToken) ||
+       !Number.isSafeInteger(purchase.purchaseDate) || purchase.purchaseDate<=0 ||
+       !Number.isSafeInteger(signedAt) || signedAt<purchase.purchaseDate || signedAt>Date.now()+300000 ||
+       (refunded && (!Number.isSafeInteger(purchase.revocationDate) ||
+         purchase.revocationDate<purchase.purchaseDate || purchase.revocationDate>signedAt)))
       return response({error:"invalid_refunded_transaction"},422);
+
     const admin=createClient(endpoint,service);
-    const {data:credits,error:creditError}=await admin.from("gacha_coin_purchase_credits")
-      .select("user_id,product_id,coins").eq("transaction_id",purchase.transactionId).limit(2);
-    if(creditError) return response({error:"unavailable"},503);
-    // For the owner pilot, persist a signed revocation even if settlement
-    // has not happened. A previously signed purchase must then stay uncredited.
-    if(credits?.length===0 && purchase.productId==="mushiverse.coins.100"){
-      const {data:recorded,error:recordError}=await admin.rpc("record_apple_owner_pilot_refund",{
-        p_transaction_id:purchase.transactionId,
-        p_user_id:purchase.appAccountToken,
-        p_purchase_date:new Date(purchase.purchaseDate).toISOString(),
-        p_revocation_date:new Date(purchase.revocationDate).toISOString(),
-      });
-      if(recordError) return response({error:"refund_hold_unavailable"},503);
-      if(recorded===true) return response({ok:true,refund_quarantined:true});
-    }
-    // Other unmatched refunds retain Apple's retry response.
-    if(!credits || credits.length!==1) return response({error:"credit_not_found"},503);
-    const credit=credits[0];
-    if(credit.user_id.toLowerCase()!==purchase.appAccountToken.toLowerCase() ||
-       credit.product_id!==purchase.productId || credit.coins!==appleCoinPacks[purchase.productId as keyof typeof appleCoinPacks])
-      return response({error:"refund_owner_mismatch"},422);
-    const {data:held,error:holdError}=await admin.rpc("record_apple_refund_after_verified_jws",{
+    const {data:recorded,error}=await admin.rpc("record_verified_apple_coin_disposition",{
+      p_token:purchase.appAccountToken,
+      p_product_id:purchase.productId,
       p_transaction_id:purchase.transactionId,
-      p_user_id:credit.user_id,
-      p_revocation_date:new Date(purchase.revocationDate).toISOString(),
+      p_purchase_date:new Date(purchase.purchaseDate).toISOString(),
+      p_signed_at:new Date(signedAt).toISOString(),
+      p_revocation_date:refunded?new Date(purchase.revocationDate).toISOString():null,
+      p_refunded:refunded,
     });
-    if(holdError||held!==true) {
-      console.warn("Apple refund quarantine: atomic hold unavailable");
-      return response({error:"refund_hold_unavailable"},503);
-    }
-    return response({ok:true,refund_quarantined:true});
+    if(error || recorded!==true) return response({error:"refund_hold_unavailable"},503);
+    return response(refunded?{ok:true,refund_quarantined:true}:{ok:true,refund_reversed:true});
   } catch (error) {
     // Retry transient Apple verifier failures, including nested signed
     // transactions, without acknowledging or modifying a wallet.

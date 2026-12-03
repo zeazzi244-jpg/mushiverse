@@ -1,5 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { appleCoinPacks, isAppleCoinProduct } from "../_shared/apple-coin-transaction-policy.mjs";
 const premiumProducts = new Set(["jp.mushiverse.premium.monthly", "jp.mushiverse.premium.annual"]);
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST,OPTIONS"};
@@ -17,6 +16,7 @@ Deno.serve(async(req)=>{
     const admin=createClient(url,service);
     const {data:{user},error:uerr}=await userClient.auth.getUser();
     if(uerr||!user) return json({error:"unauthorized"},401);
+    const userId = user.id;
     // Match the Production verifier and both paid-draw endpoints: permission
     // to purchase must come from server-controlled app_metadata, not a
     // client-side kids-mode switch or user-editable profile fields.
@@ -63,7 +63,7 @@ Deno.serve(async(req)=>{
     try{body=JSON.parse(rawBody)}catch{return json({error:"invalid_json"},400)}
     if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"invalid_body"},400);
     // Use the same read-only release checks before payment and before claim staging.
-    async function productionGate(productId: string, stagingClaim = false) {
+    async function productionGate(productId: string, stagingClaim = false, generalOnly = false) {
       if(!isAppleCoinProduct(productId)) return json({error:"production_product_not_approved"},403);
       const [{data:billing,error:billingError},{data:gate,error:gateError},{data:pack,error:packError}]=await Promise.all([
         admin.from("billing_settings").select("billing_mode,checkout_enabled,ios_iap_ready").eq("singleton",true).single(),
@@ -72,12 +72,12 @@ Deno.serve(async(req)=>{
       ]);
       if(billingError||gateError||packError) return json({error:"production_claim_unavailable"},503);
       // The owner pilot is isolated from general sales; authorization is server-side.
-      if(productId==="mushiverse.coins.100" && pack?.coins===100 &&
+      if(!generalOnly && productId==="mushiverse.coins.100" && pack?.coins===100 &&
          billing?.billing_mode==="off" && billing?.checkout_enabled===false &&
          billing?.ios_iap_ready===false && pack?.is_sale_enabled===false &&
          gate?.sandbox_purchase_proven===true){
         const {data:allowed,error:pilotError}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
-          p_user_id:user.id,p_product_id:productId
+          p_user_id:userId,p_product_id:productId
         });
         if(pilotError) return json({error:"production_claim_unavailable"},503);
         if(allowed===true && !stagingClaim) return null;
@@ -87,7 +87,7 @@ Deno.serve(async(req)=>{
           const {data:pilot,error:recoveryError}=await admin.from("apple_coin_owner_pilot")
             .select("user_id,enabled,checkout_reserved_at").eq("singleton",true).maybeSingle();
           if(recoveryError) return json({error:"production_claim_unavailable"},503);
-          if(pilot?.user_id===user.id && pilot?.enabled===true && pilot?.checkout_reserved_at) return null;
+          if(pilot?.user_id===userId && pilot?.enabled===true && pilot?.checkout_reserved_at) return null;
         }
       }
       if(!billing||billing.billing_mode!=="live"||billing.checkout_enabled!==true||billing.ios_iap_ready!==true||
@@ -96,10 +96,27 @@ Deno.serve(async(req)=>{
         return json({error:"production_fulfillment_disabled"},503);
       return null;
     }
+    const checkoutTokenPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if(body.action==="cancel_production_checkout"||body.action==="start_production_checkout"){
+      if(typeof body.checkout_token!=="string" || !checkoutTokenPattern.test(body.checkout_token))
+        return json({error:"invalid_checkout_token"},400);
+      const rpc=body.action==="start_production_checkout"?"start_apple_coin_checkout":"cancel_apple_coin_checkout";
+      const {data:updated,error}=await admin.rpc(rpc,{
+        p_user_id:user.id,p_token:body.checkout_token
+      });
+      if(error) return json({error:"production_claim_unavailable"},503);
+      return json({ok:updated===true},updated===true?200:409);
+    }
+    if(body.action==="production_catalog"){
+      const {data:products,error}=await admin.rpc("list_apple_coin_checkout_products",{p_user_id:user.id});
+      if(error||!Array.isArray(products)) return json({error:"production_claim_unavailable"},503);
+      return json({ok:true,products:products.filter(isAppleCoinProduct)});
+    }
     if(body.action!==undefined){
-      if(!["production_availability","owner_pilot_availability","owner_pilot_checkout"].includes(String(body.action))||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
+      if(!["production_availability","production_checkout","owner_pilot_availability","owner_pilot_checkout"].includes(String(body.action))||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
         return json({error:"invalid_availability_request"},400);
-      const ownerOnly=body.action!=="production_availability";
+      const generalCheckout=body.action==="production_checkout";
+      const ownerOnly=body.action==="owner_pilot_availability"||body.action==="owner_pilot_checkout";
       if(ownerOnly){
         if(body.product_id!=="mushiverse.coins.100") return json({error:"owner_checkout_not_available"},403);
         const {data:allowed,error}=await admin.rpc("is_apple_coin_owner_pilot_allowed",{
@@ -110,7 +127,7 @@ Deno.serve(async(req)=>{
         if(body.action==="owner_pilot_availability")
           return json({ok:true,available:true,product_id:body.product_id,coins:100});
       }
-      const denied=await productionGate(body.product_id);
+      const denied=await productionGate(body.product_id,false,generalCheckout);
       if(denied) return denied;
       // Check the same fixed app identity and verifier credential as settlement
       // before StoreKit can charge the user. Never return the credential.
@@ -128,6 +145,16 @@ Deno.serve(async(req)=>{
         if(readiness.status!==204) return json({error:"apple_verification_temporarily_unavailable"},503);
       } catch {
         return json({error:"apple_verification_temporarily_unavailable"},503);
+      }
+      if(generalCheckout){
+        const {data:checkoutToken,error}=await admin.rpc("begin_apple_coin_checkout",{
+          p_user_id:user.id,p_product_id:body.product_id
+        });
+        if(error) return json({error:"production_claim_unavailable"},503);
+        if(typeof checkoutToken!=="string"||!checkoutTokenPattern.test(checkoutToken))
+          return json({error:"production_checkout_not_available"},409);
+        return json({ok:true,available:true,product_id:body.product_id,
+          coins:appleCoinPacks[body.product_id as keyof typeof appleCoinPacks],checkout_token:checkoutToken});
       }
       // Recheck release mode after remote readiness and atomically consume
       // the one-time owner authorization before allowing StoreKit checkout.
@@ -169,10 +196,17 @@ Deno.serve(async(req)=>{
     // crediting anything. Keep Xcode/local StoreKit claims rejected.
     if(environment!==null&&environment!=="Sandbox"&&environment!=="Production")
       return json({error:"unsupported_environment"},400);
-    if(environment==="Production"){
-      // Production claims may be staged only after every independent release
-      // gate is open. This must not be a client-controlled feature switch.
-      const denied=await productionGate(productId, true);
+    if(body.checkout_token!==undefined){
+      if(environment!=="Production"||typeof body.checkout_token!=="string"||!checkoutTokenPattern.test(body.checkout_token))
+        return json({error:"invalid_checkout_token"},400);
+      const {data:permit,error}=await admin.from("apple_coin_checkout_authorizations")
+        .select("user_id,product_id,transaction_id,started_at").eq("token",body.checkout_token).maybeSingle();
+      if(error) return json({error:"production_claim_unavailable"},503);
+      if(permit?.user_id!==user.id||permit?.product_id!==productId||!permit.started_at||
+        (permit.transaction_id!==null&&permit.transaction_id!==transactionId))
+        return json({error:"checkout_token_mismatch"},403);
+    }else if(environment==="Production"){
+      const denied=await productionGate(productId,true);
       if(denied) return denied;
     }
 

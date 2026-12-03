@@ -28,14 +28,16 @@ final class MushiverseCoinStore: ObservableObject {
     func canOffer(_ productID: String) -> Bool {
         (Self.purchasesEnabled && Self.productIDs.contains(productID)) ||
             (sandboxPurchasesEnabled && productID == Self.sandboxProductID) ||
-            (ownerPilotAvailable && productID == Self.sandboxProductID)
+            (ownerPilotAvailable && productID == Self.sandboxProductID) ||
+            generalProductionProducts.contains(productID)
     }
 
     @Published private(set) var sandboxPurchasesEnabled = false
     @Published private(set) var ownerPilotAvailable = false
+    @Published private(set) var generalProductionProducts: Set<String> = []
 
     var canPurchase: Bool {
-        (Self.purchasesEnabled || sandboxPurchasesEnabled || ownerPilotAvailable) && AppStore.canMakePayments && !isPurchasing && !isRetrying
+        (Self.purchasesEnabled || sandboxPurchasesEnabled || ownerPilotAvailable || !generalProductionProducts.isEmpty) && AppStore.canMakePayments && !isPurchasing && !isRetrying
     }
 
     @Published private(set) var products: [Product] = []
@@ -86,6 +88,7 @@ final class MushiverseCoinStore: ObservableObject {
         let generation = lifecycleGeneration
         lastError = "未完了の購入を再確認しています…"
         defer { isRetrying = false }
+        await reconcileUnlaunchedCheckouts(generation: generation)
         var foundUnfinished = false
         for await result in Transaction.unfinished {
             if Task.isCancelled || !isStarted || lifecycleGeneration != generation { break }
@@ -102,6 +105,7 @@ final class MushiverseCoinStore: ObservableObject {
         isStarted = false
         sandboxPurchasesEnabled = false
         ownerPilotAvailable = false
+        generalProductionProducts = []
         lifecycleGeneration += 1
         productLoadGeneration += 1
         updatesTask?.cancel()
@@ -110,6 +114,8 @@ final class MushiverseCoinStore: ObservableObject {
 
     func loadProducts() async {
         guard !isPurchasing, !isRetrying, !Task.isCancelled else { return }
+        generalProductionProducts = []
+        ownerPilotAvailable = false
         productLoadGeneration += 1
         let generation = productLoadGeneration
         do {
@@ -130,12 +136,14 @@ final class MushiverseCoinStore: ObservableObject {
                     sandboxPurchasesEnabled = true
                 } else if app.environment == .production {
                     let available = (try? await productionAvailable(Self.sandboxProductID, action: "owner_pilot_availability")) == true
+                    let generalProducts = (try? await productionCatalog()) ?? []
                     guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
                     ownerPilotAvailable = available
+                    generalProductionProducts = available ? [] : generalProducts
                 }
             }
             guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
-            if !Self.purchasesEnabled && !sandboxPurchasesEnabled && !ownerPilotAvailable {
+            if !Self.purchasesEnabled && !sandboxPurchasesEnabled && !ownerPilotAvailable && generalProductionProducts.isEmpty {
                 // A production App Store install is expected to be non-Sandbox. The real
                 // blocker is the still-disabled production fulfillment path, not a
                 // missing Apple test account or a product metadata failure.
@@ -161,13 +169,15 @@ final class MushiverseCoinStore: ObservableObject {
               product.type == .consumable, products.contains(where: { $0.id == product.id }) else { return }
         let generation = lifecycleGeneration
         let ownerCheckout = ownerPilotAvailable && !Self.purchasesEnabled
+        let generalCheckout = generalProductionProducts.contains(product.id)
         isPurchasing = true
         lastError = nil
         defer { isPurchasing = false }
         do {
             let accountID = try await appAccountToken()
+            var checkoutToken: UUID?
             guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
-            if Self.purchasesEnabled || ownerCheckout {
+            if Self.purchasesEnabled || ownerCheckout || generalCheckout {
                 guard #available(iOS 16.0, *),
                       case .verified(let app) = try await AppTransaction.shared,
                       app.bundleID == "com.rikuto.mushiverse" else { throw PurchaseError.serverRejected }
@@ -183,22 +193,57 @@ final class MushiverseCoinStore: ObservableObject {
                         ownerPilotAvailable = false
                     }
                     let action = ownerCheckout ? "owner_pilot_checkout" : "production_availability"
-                    guard try await productionAvailable(product.id, action: action) else {
-                        lastError = "現在は販売準備中です。購入はできません。"
-                        return
+                    if generalCheckout {
+                        guard let permit = try await productionOffer(product.id, action: "production_checkout"),
+                              let token = permit.checkoutToken, token != accountID else {
+                            lastError = "現在は販売準備中です。購入はできません。"
+                            return
+                        }
+                        checkoutToken = token
+                    } else {
+                        guard try await productionAvailable(product.id, action: action) else {
+                            lastError = "現在は販売準備中です。購入はできません。"
+                            return
+                        }
                     }
-                } else if ownerCheckout || app.environment != .sandbox || product.id != Self.sandboxProductID {
+                } else if ownerCheckout || generalCheckout || app.environment != .sandbox || product.id != Self.sandboxProductID {
                     throw PurchaseError.serverRejected
                 }
                 guard try await appAccountToken() == accountID else { throw PurchaseError.accountMismatch }
                 guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
             }
-            switch try await product.purchase(options: [.appAccountToken(accountID)]) {
+            if let checkoutToken {
+                let journalURL = try persistUnlaunchedCheckout(checkoutToken, account: accountID)
+                do {
+                    let (_, started) = try await checkoutAPI(["action": "start_production_checkout",
+                                                              "checkout_token": checkoutToken.uuidString])
+                    guard started.statusCode == 200 else { throw PurchaseError.serverRejected }
+                } catch {
+                    // StoreKit has not been called, so it is safe to release this slot.
+                    await clearUnlaunchedCheckout(checkoutToken, at: journalURL)
+                    throw error
+                }
+                guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else {
+                    await clearUnlaunchedCheckout(checkoutToken, at: journalURL)
+                    return
+                }
+                // Remove proof of non-launch before entering StoreKit. On an
+                // ambiguous crash after this point the server keeps the slot.
+                try FileManager.default.removeItem(at: journalURL)
+            }
+            switch try await product.purchase(options: [.appAccountToken(checkoutToken ?? accountID)]) {
             case .success(let verification):
                 await process(verification)
             case .pending:
                 lastError = "購入の承認を待っています"
             case .userCancelled:
+                if let checkoutToken {
+                    if let journalURL = try? persistUnlaunchedCheckout(checkoutToken, account: accountID) {
+                        await clearUnlaunchedCheckout(checkoutToken, at: journalURL)
+                    } else {
+                        _ = await cancelProductionCheckout(checkoutToken)
+                    }
+                }
                 if ownerCheckout {
                     // Keep the server reservation. Cancellation seen on this
                     // device does not prove there is no outstanding charge.
@@ -221,8 +266,7 @@ final class MushiverseCoinStore: ObservableObject {
         }
         guard #available(iOS 16.0, *) else { return }
         let isSandbox = transaction.environment == .sandbox
-        guard isSandbox || (transaction.environment == .production &&
-            (Self.purchasesEnabled || transaction.productID == Self.sandboxProductID)) else { return }
+        guard isSandbox || transaction.environment == .production else { return }
         guard Self.expectedType(transaction.productID) == .consumable,
               transaction.productType == .consumable,
               transaction.revocationDate == nil else { return }
@@ -233,7 +277,11 @@ final class MushiverseCoinStore: ObservableObject {
             let token = try await accessToken()
             let expectedAccount = try await appAccountToken()
             guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
-            guard transaction.appAccountToken == expectedAccount else { throw PurchaseError.accountMismatch }
+            guard let signedToken = transaction.appAccountToken,
+                  !isSandbox || signedToken == expectedAccount else { throw PurchaseError.accountMismatch }
+            // A general reservation UUID is mapped to the signed-in account on
+            // the server. Recovery does not depend on this device retaining it.
+            let checkoutToken = !isSandbox && signedToken != expectedAccount ? signedToken : nil
             guard !token.isEmpty else { throw PurchaseError.unauthorized }
             // Never send an Apple transaction or access token to an untrusted endpoint.
             guard creditEndpoint.scheme == "https", creditEndpoint.host?.lowercased() == "jhowxtdemlsmetcwhekr.supabase.co", creditEndpoint.path == "/functions/v1/credit-apple-gacha-coins" else {
@@ -244,7 +292,8 @@ final class MushiverseCoinStore: ObservableObject {
                 ClaimRequest(transactionID: String(transaction.id),
                              originalTransactionID: String(transaction.originalID),
                              productID: transaction.productID,
-                             environment: isSandbox ? "Sandbox" : "Production"),
+                             environment: isSandbox ? "Sandbox" : "Production",
+                             checkoutToken: checkoutToken),
                 to: claimEndpoint, token: token
             )
             guard claimResponse.statusCode == 200 else { throw PurchaseError.serverRejected }
@@ -253,7 +302,7 @@ final class MushiverseCoinStore: ObservableObject {
                 ? creditEndpoint.deletingLastPathComponent().appendingPathComponent("settle-apple-production-coins")
                 : creditEndpoint
             var (data, response) = try await post(
-                CreditRequest(transactionID: String(transaction.id), signedTransaction: result.jwsRepresentation),
+                CreditRequest(transactionID: String(transaction.id), signedTransaction: result.jwsRepresentation, checkoutToken: checkoutToken),
                 to: settlementEndpoint, token: token, timeout: 45
             )
             // Retry a transient settlement failure in either environment. Only
@@ -270,10 +319,10 @@ final class MushiverseCoinStore: ObservableObject {
                           retryTransaction.originalID == transaction.originalID,
                           retryTransaction.productID == transaction.productID,
                           retryTransaction.environment == transaction.environment,
-                          retryTransaction.appAccountToken == expectedAccount,
+                          retryTransaction.appAccountToken == signedToken,
                           retryTransaction.revocationDate == nil else { continue }
                     (data, response) = try await post(
-                        CreditRequest(transactionID: String(retryTransaction.id), signedTransaction: retryResult.jwsRepresentation),
+                        CreditRequest(transactionID: String(retryTransaction.id), signedTransaction: retryResult.jwsRepresentation, checkoutToken: checkoutToken),
                         to: settlementEndpoint, token: token, timeout: 45
                     )
                     break
@@ -329,16 +378,86 @@ final class MushiverseCoinStore: ObservableObject {
     }
 
     private func productionAvailable(_ productID: String, action: String) async throws -> Bool {
-        guard creditEndpoint.scheme == "https", creditEndpoint.host?.lowercased() == "jhowxtdemlsmetcwhekr.supabase.co", creditEndpoint.path == "/functions/v1/credit-apple-gacha-coins" else {
-            throw PurchaseError.serverRejected
+        try await productionOffer(productID, action: action) != nil
+    }
+
+    private func productionOffer(_ productID: String, action: String) async throws -> ProductionAvailability? {
+        let (data, response) = try await checkoutAPI(["action": action, "product_id": productID])
+        guard response.statusCode == 200,
+              let availability = try? JSONDecoder().decode(ProductionAvailability.self, from: data),
+              availability.ok, availability.available,
+              availability.productID == productID && availability.coins == Self.productionCoinAmounts[productID]
+        else { return nil }
+        return availability
+    }
+
+    private func productionCatalog() async throws -> Set<String> {
+        let (data, response) = try await checkoutAPI(["action": "production_catalog"])
+        guard response.statusCode == 200,
+              let catalog = try? JSONDecoder().decode(ProductionCatalog.self, from: data),
+              catalog.ok else { return [] }
+        return Set(catalog.products).intersection(Self.productIDs)
+    }
+
+    private func cancelProductionCheckout(_ checkoutToken: UUID) async -> Bool {
+        guard let (_, response) = try? await checkoutAPI(["action": "cancel_production_checkout",
+                                                         "checkout_token": checkoutToken.uuidString])
+        else { return false }
+        return response.statusCode == 200
+    }
+
+    private func journalDirectory(account: UUID) throws -> URL {
+        let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                               appropriateFor: nil, create: true)
+        var directory = root.appendingPathComponent("AppleCheckoutJournal", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        let accountDirectory = directory.appendingPathComponent(account.uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: accountDirectory, withIntermediateDirectories: true)
+        return accountDirectory
+    }
+
+    private func persistUnlaunchedCheckout(_ token: UUID, account: UUID) throws -> URL {
+        let url = try journalDirectory(account: account).appendingPathComponent(token.uuidString)
+        try Data([1]).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return url
+    }
+
+    private func clearUnlaunchedCheckout(_ token: UUID, at url: URL) async {
+        if await cancelProductionCheckout(token) {
+            try? FileManager.default.removeItem(at: url)
         }
+    }
+
+    private func reconcileUnlaunchedCheckouts(generation: Int) async {
+        guard let account = try? await appAccountToken(),
+              let directory = try? journalDirectory(account: account),
+              let journal = try? FileManager.default.contentsOfDirectory(at: directory,
+                                                                          includingPropertiesForKeys: nil,
+                                                                          options: [.skipsHiddenFiles])
+        else { return }
+        for url in journal {
+            guard isStarted, lifecycleGeneration == generation, !Task.isCancelled,
+                  (try? await appAccountToken()) == account else { return }
+            guard let token = UUID(uuidString: url.lastPathComponent) else { continue }
+            await clearUnlaunchedCheckout(token, at: url)
+        }
+    }
+
+    private func checkoutAPI(_ body: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        guard creditEndpoint.scheme == "https", creditEndpoint.host?.lowercased() == "jhowxtdemlsmetcwhekr.supabase.co",
+              creditEndpoint.path == "/functions/v1/credit-apple-gacha-coins" else { throw PurchaseError.serverRejected }
         let token = try await accessToken()
         guard !token.isEmpty else { throw PurchaseError.unauthorized }
         let endpoint = creditEndpoint.deletingLastPathComponent().appendingPathComponent("submit-apple-purchase-claim")
-        let (data, response) = try await post(["action": action, "product_id": productID], to: endpoint, token: token)
-        guard response.statusCode == 200,
-              let availability = try? JSONDecoder().decode(ProductionAvailability.self, from: data) else { return false }
-        return availability.ok && availability.available && availability.productID == productID && availability.coins == Self.productionCoinAmounts[productID]
+        return try await post(body, to: endpoint, token: token)
+    }
+
+    private struct ProductionCatalog: Decodable {
+        let ok: Bool
+        let products: [String]
     }
 
     private struct ProductionAvailability: Decodable {
@@ -346,9 +465,11 @@ final class MushiverseCoinStore: ObservableObject {
         let available: Bool
         let productID: String
         let coins: Int
+        let checkoutToken: UUID?
         enum CodingKeys: String, CodingKey {
             case ok, available, coins
             case productID = "product_id"
+            case checkoutToken = "checkout_token"
         }
     }
 
@@ -373,20 +494,24 @@ final class MushiverseCoinStore: ObservableObject {
         let productID: String
         // Routing hint only. The backend must verify Apple's signed JWS.
         let environment: String
+        let checkoutToken: UUID?
         enum CodingKeys: String, CodingKey {
             case transactionID = "transaction_id"
             case originalTransactionID = "original_transaction_id"
             case productID = "product_id"
             case environment
+            case checkoutToken = "checkout_token"
         }
     }
 
     private struct CreditRequest: Encodable {
         let transactionID: String
         let signedTransaction: String
+        let checkoutToken: UUID?
         enum CodingKeys: String, CodingKey {
             case transactionID = "transaction_id"
             case signedTransaction = "signed_transaction"
+            case checkoutToken = "checkout_token"
         }
     }
 

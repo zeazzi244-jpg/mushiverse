@@ -1,5 +1,4 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 // All spendable paid coins and paid card receipts live in Postgres.
 // The browser never supplies an account ID or an earned coin balance.
@@ -53,6 +52,24 @@ Deno.serve(async(request: Request)=>{
     let body:Record<string,unknown>;
     try{body=await parseBody(request);}catch{return respond({error:"invalid_request"},400);}
     const admin=createClient(url,service);
+    // Retrieve a committed draw during a sale pause or refund hold. This
+    // branch deliberately never calls a mutation or relies on paid draw gates.
+    if(body.action==="receipt"){
+      if(typeof body.draw_id!=="string"||!uuid.test(body.draw_id)||
+         Object.keys(body).some(key=>!["action","draw_id"].includes(key)))
+        return respond({error:"invalid_draw"},400);
+      const {data:receipt,error}=await admin.from("gacha_paid_draws")
+        .select("draw_id,draw_count,results").eq("user_id",user.id)
+        .eq("draw_id",body.draw_id).maybeSingle();
+      if(error)return respond({error:"draw_receipt_unavailable"},503);
+      if(!receipt)return respond({ok:false,error:"draw_receipt_not_found"});
+      const {data:wallet,error:walletError}=await admin.from("gacha_coin_wallets")
+        .select("balance").eq("user_id",user.id).maybeSingle();
+      const balance=Number(wallet?.balance);
+      if(walletError||!Number.isSafeInteger(balance)||balance<0)
+        return respond({error:"wallet_unavailable"},503);
+      return respond({ok:true,draw_id:receipt.draw_id,results:receipt.results,balance});
+    }
     const [{data:billing,error:billingError},{data:proof,error:proofError},
            {data:pack,error:packError}] = await Promise.all([
       admin.from("billing_settings")
