@@ -123,6 +123,53 @@ async function verifyIgnoredNotificationRemotely(signedPayload: string, endpoint
   }
 }
 
+async function recordSandboxRefund(signedPayload: string, endpoint: string, service: string) {
+  try {
+    const admin = createClient(endpoint, service);
+    const {data: secret, error} = await admin.rpc("get_apple_sandbox_verifier_secret");
+    if (error || typeof secret !== "string" || !/^[a-f0-9]{64}$/.test(secret))
+      return response({error:"sandbox_refund_verifier_unavailable"},503);
+    const result = await fetch("https://mushiverse-apple-sandbox-verifier.onrender.com/verify-sandbox-refund", {
+      method:"POST", redirect:"error", signal:AbortSignal.timeout(33000),
+      headers:{"content-type":"application/json", authorization:"Bearer " + secret},
+      body:JSON.stringify({signedPayload}),
+    });
+    if (result.status !== 200) {
+      await result.body?.cancel();
+      return result.status === 422
+        ? response({error:"notification_verification_failed"},422)
+        : response({error:"sandbox_refund_verifier_unavailable"},503);
+    }
+    const {verified: tx, notificationType, signedDate} = await result.json();
+    const refunded = notificationType === "REFUND";
+    if ((!refunded && notificationType !== "REFUND_REVERSED") ||
+        tx?.environment !== "Sandbox" || tx.bundleId !== bundleId ||
+        tx.productId !== "mushiverse.coins.100" || tx.type !== "Consumable" ||
+        tx.quantity !== 1 || tx.inAppOwnershipType !== "PURCHASED" ||
+        typeof tx.transactionId !== "string" || !txId.test(tx.transactionId) ||
+        tx.originalTransactionId !== tx.transactionId ||
+        typeof tx.appAccountToken !== "string" || !accountId.test(tx.appAccountToken) ||
+        !Number.isSafeInteger(tx.purchaseDate) || tx.purchaseDate <= 0 ||
+        !Number.isSafeInteger(signedDate) || signedDate < tx.purchaseDate || signedDate > Date.now()+300000 ||
+        (refunded && (!Number.isSafeInteger(tx.revocationDate) ||
+          tx.revocationDate < tx.purchaseDate || tx.revocationDate > signedDate))) {
+      return response({error:"invalid_sandbox_refund"},422);
+    }
+    const {data: recorded, error: writeError} = await admin.rpc("record_apple_sandbox_coin_disposition", {
+      p_transaction_id:tx.transactionId,
+      p_user_id:tx.appAccountToken,
+      p_signed_at:new Date(signedDate).toISOString(),
+      p_refunded:refunded,
+    });
+    if (writeError || recorded !== true) return response({error:"sandbox_refund_credit_not_matched"},503);
+    console.info(refunded ? "Apple Sandbox refund signature verified and recorded" :
+      "Apple Sandbox refund reversal signature verified and recorded");
+    return response({ok:true,sandbox_disposition_recorded:true});
+  } catch {
+    return response({error:"sandbox_refund_verification_unavailable"},503);
+  }
+}
+
 Deno.serve(async (request: Request) => {
   if(request.method!=="POST") return response({error:"method_not_allowed"},405);
   const endpoint=Deno.env.get("SUPABASE_URL");
@@ -150,6 +197,14 @@ Deno.serve(async (request: Request) => {
     return response({error:status === 503 ? "notification_verification_temporarily_unavailable" :
       "notification_verification_failed"}, status);
   }
+  let routing;
+  try { routing = JSON.parse(Buffer.from(signedPayload.split(".")[1], "base64url").toString("utf-8")); }
+  catch { routing = null; }
+  // Unverified metadata only chooses the signing verifier, never a wallet mutation.
+  const refund = ["REFUND","REFUND_REVERSED"].includes(routing?.notificationType);
+  if (refund && routing?.data?.environment === Environment.SANDBOX)
+    return recordSandboxRefund(signedPayload, endpoint, service);
+
   try {
     const root=Buffer.from(APPLE_G3_ROOT_DER_BASE64,"base64");
     const g2Root=Buffer.from(APPLE_G2_ROOT_DER_BASE64,"base64");
@@ -161,14 +216,8 @@ Deno.serve(async (request: Request) => {
     let disposition;
     let signedAt;
     if (!supportsAppleCertificateVerification(root)) {
-      let routing;
-      try { routing = JSON.parse(Buffer.from(signedPayload.split(".")[1], "base64url").toString("utf-8")); }
-      catch { routing = null; }
-      // Unverified fields select a verifier only. Only a verified result can
-      // acknowledge a notification or reach the refund RPC.
       const environment = (routing?.data ?? routing?.summary ?? routing?.appData)?.environment;
       const production = environment === Environment.PRODUCTION;
-      const refund = ["REFUND","REFUND_REVERSED"].includes(routing?.notificationType);
       if (environment === Environment.SANDBOX || (production && !refund)) {
         const status = await verifyIgnoredNotificationRemotely(signedPayload, endpoint, service, production, false);
         if (status === 200) return response(production ? {ok:true,ignored:true} : {ok:true,ignored_sandbox:true});

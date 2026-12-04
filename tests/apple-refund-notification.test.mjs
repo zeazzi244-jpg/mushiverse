@@ -17,6 +17,7 @@ const source=readFileSync(new URL('../supabase/functions/apple-refund-notificati
 function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a456-426614174000',
   product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,remotePath,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
   const calls={verify:0,verifyTransaction:0,credits:0,holds:0};
+  const sandboxWrites=[];
   const signedDate=Date.now()-1000;
   let handler;
   let remoteChecks = 0;
@@ -52,6 +53,10 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       if (name === 'get_apple_sandbox_verifier_secret') {
         return {data: '1'.repeat(64),error:null};
       }
+      if (name === 'record_apple_sandbox_coin_disposition') {
+        sandboxWrites.push(args);
+        return {data:held,error:null};
+      }
       assert.equal(name,'record_verified_apple_coin_disposition');
       assert.equal(args.p_transaction_id,purchase.transactionId);
       assert.equal(args.p_token,purchase.appAccountToken);
@@ -80,6 +85,8 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       assert.equal(new URL(url).pathname,remotePath);
       assert.equal(options.redirect,'error');
       assert.equal(options.headers.authorization,'Bearer '+(remoteProduction?'2':'1').repeat(64));
+      if (remotePath === '/verify-sandbox-refund' && remoteStatus === 200)
+        return Response.json({verified:purchase,notificationType:type,signedDate});
       return new Response(null,{status:remoteStatus});
     }
     if (remoteProduction) {
@@ -102,7 +109,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       body:JSON.stringify({signedPayload}),headers:{'content-type':'application/json'}}));
     return {status:result.status,body:await result.json()};
   };
-  return {send,calls,get remoteChecks(){return remoteChecks;}};
+  return {send,calls,sandboxWrites,get remoteChecks(){return remoteChecks;}};
 }
 
 test('unsupported Supabase Edge X509 runtime returns retryable 503 without verifying or writing',async()=>{
@@ -250,7 +257,7 @@ function notificationEnvelope(notificationType, environment) {
 }
 
 test('Edge can acknowledge a verified forwarded Sandbox notification without a wallet write',async()=>{
-  for (const type of ['ONE_TIME_CHARGE','REFUND','REFUND_REVERSED']) {
+  for (const type of ['ONE_TIME_CHARGE','CONSUMPTION_REQUEST']) {
     const h=harness({runtimeUnsupported:true,remoteStatus:204,remotePath:'/verify-sandbox-notification'});
     assert.deepEqual(await h.send(notificationEnvelope(type,'Sandbox')),{status:200,body:{ok:true,ignored_sandbox:true}});
     assert.equal(h.remoteChecks,1);
@@ -272,7 +279,7 @@ test('Edge acknowledges Production non-refunds only on a verified response',asyn
 const renderSource=readFileSync(new URL('../services/apple-sandbox-verifier/server.mjs',import.meta.url),'utf8')
   .replace(/^import .*;$/gm,'');
 
-function renderNotificationHarness({type,environment,signatureValid=true}) {
+function renderNotificationHarness({type,environment,signatureValid=true,nestedSignatureValid=true}) {
   let handler;
   let verifications=0;
   const createServer=fn=>{handler=fn;return {listen(){}};};
@@ -282,7 +289,13 @@ function renderNotificationHarness({type,environment,signatureValid=true}) {
     async verifyAndDecodeNotification(){
       verifications++;
       assert.ok(signatureValid && this.environment===environment);
-      return {notificationType:type};
+      return {notificationType:type,signedDate:Date.now(),data:{
+        environment,bundleId:'com.rikuto.mushiverse',appAppleId:6826061606,signedTransactionInfo:'abc.def.ghi',
+      }};
+    }
+    async verifyAndDecodeTransaction(){
+      assert.ok(nestedSignatureValid);
+      return {environment,productId:'mushiverse.coins.100',bundleId:'com.rikuto.mushiverse'};
     }
   }
   const env={APPLE_SANDBOX_VERIFIER_SECRET:'1'.repeat(64),APPLE_PRODUCTION_VERIFIER_SECRET:'2'.repeat(64)};
@@ -373,4 +386,36 @@ test('each of the seven verified purchases can receive a remote pre-credit refun
       assert.equal(remote.calls.credits,0);
     }
   }
+});
+
+test('only signed Sandbox 100-coin refunds and reversals can record a test disposition', async()=>{
+  for (const type of ['REFUND','REFUND_REVERSED']) {
+    const h=harness({type,environment:'Sandbox',remotePath:'/verify-sandbox-refund',remoteStatus:200});
+    const result=await h.send(notificationEnvelope(type,'Sandbox'));
+    assert.deepEqual(result,{status:200,body:{ok:true,sandbox_disposition_recorded:true}});
+    assert.equal(h.sandboxWrites.length,1);
+    assert.equal(h.sandboxWrites[0].p_refunded,type==='REFUND');
+    assert.equal(h.calls.holds,0);
+  }
+});
+test('Sandbox refunds reject Production evidence, invalid signatures, and missing test credits', async()=>{
+  for (const [environment,remoteStatus,held,status,writes] of [
+    ['Production',200,true,422,0],['Sandbox',422,true,422,0],['Sandbox',200,false,503,1]
+  ]) {
+    const h=harness({environment,held,remoteStatus,remotePath:'/verify-sandbox-refund'});
+    assert.equal((await h.send(notificationEnvelope('REFUND','Sandbox'))).status,status);
+    assert.equal(h.sandboxWrites.length,writes);
+    assert.equal(h.calls.holds,0);
+  }
+});
+
+test('Render authenticates Sandbox refunds and verifies both notification and transaction signatures',async()=>{
+  const url='/verify-sandbox-refund';
+  const valid=renderNotificationHarness({type:'REFUND',environment:'Sandbox'});
+  assert.deepEqual(await valid(url,'Bearer '+'2'.repeat(64)),{status:401,verifications:0});
+  assert.deepEqual(await valid(url,'Bearer '+'1'.repeat(64)),{status:200,verifications:1});
+  const invalid=renderNotificationHarness({type:'REFUND',environment:'Sandbox',nestedSignatureValid:false});
+  assert.deepEqual(await invalid(url,'Bearer '+'1'.repeat(64)),{status:422,verifications:1});
+  const foreign=renderNotificationHarness({type:'REFUND',environment:'Production'});
+  assert.deepEqual(await foreign(url,'Bearer '+'1'.repeat(64)),{status:422,verifications:1});
 });

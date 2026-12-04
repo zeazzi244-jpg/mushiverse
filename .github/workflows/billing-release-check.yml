@@ -87,7 +87,10 @@ jobs:
             supabase/migrations/20261202022000_add_apple_coin_checkout_recovery.sql \
             tests/sql/apple-general-checkout-recovery.sql \
             supabase/migrations/20261204042000_prepare_seven_pack_catalog_guard.sql \
-            tests/sql/apple-seven-pack-catalog-guard.sql
+            tests/sql/apple-seven-pack-catalog-guard.sql \
+            supabase/migrations/20261120031622_apple_sandbox_coin_credits_v24.sql \
+            supabase/migrations/20261204050000_track_apple_sandbox_coin_dispositions.sql \
+            tests/sql/apple-sandbox-refund-dispositions.sql
           do
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
               -U postgres -d apple_checkout_test < "$sql"

@@ -57,7 +57,8 @@ const server = createServer(async (request, response) => {
   const ignoredNotification = productionNotification || request.url === '/verify-sandbox-notification';
   const productionPurchase = request.url === '/verify-production-purchase';
   const productionRefund = request.url === '/verify-production-refund';
-  const notificationRequest = testNotification || ignoredNotification || productionRefund;
+  const sandboxRefund = request.url === '/verify-sandbox-refund';
+  const notificationRequest = testNotification || ignoredNotification || productionRefund || sandboxRefund;
   if (!productionReady && (request.method !== 'POST' || (!notificationRequest && !productionPurchase && request.url !== '/verify'))) return send(404, { error: 'not_found' });
   const provided = Buffer.from(request.headers.authorization ?? '');
   const expectedAuthorization = (productionReady || productionPurchase || productionRefund || productionTest || productionNotification)
@@ -90,15 +91,18 @@ const server = createServer(async (request, response) => {
       }
       const header = JSON.parse(Buffer.from(signedPayload.split('.')[0], 'base64url'));
       if (header?.alg !== 'ES256') return send(422, { error: 'invalid_notification' });
-      if (productionRefund) {
-        const notification = await productionVerifier.verifyAndDecodeNotification(signedPayload);
+      if (productionRefund || sandboxRefund) {
+        const refundVerifier = productionRefund ? productionVerifier : testVerifier;
+        const refundEnvironment = productionRefund ? Environment.PRODUCTION : Environment.SANDBOX;
+        const notification = await refundVerifier.verifyAndDecodeNotification(signedPayload);
         if (!['REFUND', 'REFUND_REVERSED'].includes(notification.notificationType) ||
-            notification.data?.environment !== Environment.PRODUCTION || notification.data?.bundleId !== 'com.rikuto.mushiverse' ||
-            notification.data?.appAppleId !== 6826061606 || !Number.isSafeInteger(notification.signedDate) ||
+            notification.data?.environment !== refundEnvironment || notification.data?.bundleId !== 'com.rikuto.mushiverse' ||
+            ((productionRefund || notification.data.appAppleId != null) && notification.data.appAppleId !== 6826061606) ||
+            !Number.isSafeInteger(notification.signedDate) ||
             typeof notification.data.signedTransactionInfo !== 'string') {
           return send(422, {error:'invalid_notification'});
         }
-        const transaction = await productionVerifier.verifyAndDecodeTransaction(notification.data.signedTransactionInfo);
+        const transaction = await refundVerifier.verifyAndDecodeTransaction(notification.data.signedTransactionInfo);
         const {bundleId, environment, productId, type, quantity, inAppOwnershipType, transactionId,
           originalTransactionId, appAccountToken, purchaseDate, revocationDate} = transaction;
         return send(200, {notificationType:notification.notificationType,signedDate:notification.signedDate,
