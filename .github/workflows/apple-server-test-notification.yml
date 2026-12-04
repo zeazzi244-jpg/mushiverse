@@ -2,8 +2,16 @@ name: Apple App Store Server TEST delivery
 on:
   workflow_dispatch:
     inputs:
+      operation:
+        description: 'Apple TEST delivery or read-only signed notification history'
+        required: true
+        default: 'Test'
+        type: choice
+        options:
+          - Test
+          - History
       environment:
-        description: 'Apple TEST delivery environment (not a purchase)'
+        description: 'Apple notification environment (no purchase)'
         required: true
         default: 'Sandbox'
         type: choice
@@ -14,6 +22,7 @@ permissions:
   contents: read
 jobs:
   apple-test-notification:
+    if: github.ref == 'refs/heads/main' || inputs.operation != 'History'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -44,4 +53,11 @@ jobs:
             exit 1
           fi
       - name: Run Apple TEST notification check
+        if: inputs.operation != 'History'
         run: node scripts/check-apple-server-notification.mjs
+      - name: Install locked Apple verifier dependencies
+        if: inputs.operation == 'History'
+        run: npm ci --prefix services/apple-sandbox-verifier --ignore-scripts --no-audit --no-fund
+      - name: Read and verify signed Apple notification history
+        if: inputs.operation == 'History'
+        run: node scripts/check-apple-notification-history.mjs
