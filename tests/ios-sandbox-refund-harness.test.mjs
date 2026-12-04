@@ -12,7 +12,7 @@ test('the refund harness can only use a server-acknowledged, account-matched San
   assert.match(store, /transaction.appAccountToken == account/);
   assert.match(store, /#if MUSHIVERSE_SANDBOX_REFUND_TEST\s+return sandboxPurchasesEnabled && AppStore.canMakePayments/);
   assert.match(store, /proof.fulfillment == "sandbox_test_wallet"[\s\S]+?#if MUSHIVERSE_SANDBOX_REFUND_TEST[\s\S]+?sandboxRefundTransaction = transaction/);
-  assert.match(shop, /#if MUSHIVERSE_SANDBOX_REFUND_TEST\s+if store.sandboxPurchasesEnabled && store.canRequestSandboxRefund/);
+  assert.match(shop, /#if MUSHIVERSE_SANDBOX_REFUND_TEST[\s\S]+?if store.sandboxPurchasesEnabled && store.canRequestSandboxRefund/);
 });
 
 test('the main-only signing workflow uploads the harness as TestFlight Internal Only', () => {

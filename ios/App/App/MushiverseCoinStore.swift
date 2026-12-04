@@ -52,6 +52,7 @@ final class MushiverseCoinStore: ObservableObject {
     @Published private(set) var lastError: String?
     #if MUSHIVERSE_SANDBOX_REFUND_TEST
     @Published private(set) var canRequestSandboxRefund = false
+    @Published private(set) var sandboxRefundMessage: String?
     private var sandboxRefundTransaction: Transaction?
 
     func requestSandboxRefund(in scene: UIWindowScene) async {
@@ -60,17 +61,18 @@ final class MushiverseCoinStore: ObservableObject {
               let account = try? await appAccountToken(), transaction.appAccountToken == account,
               isStarted, canRequestSandboxRefund else { return }
         canRequestSandboxRefund = false
+        sandboxRefundMessage = nil
         do {
             let status = try await transaction.beginRefundRequest(in: scene)
             if status == .success {
                 sandboxRefundTransaction = nil
-                lastError = "Sandboxの返金申請を送信しました。"
+                sandboxRefundMessage = "Sandboxの返金申請を送信しました。"
             } else {
                 canRequestSandboxRefund = isStarted && sandboxRefundTransaction?.id == transaction.id
             }
         } catch {
             canRequestSandboxRefund = isStarted && sandboxRefundTransaction?.id == transaction.id
-            lastError = "Sandboxの返金申請を開始できませんでした。"
+            sandboxRefundMessage = "Sandboxの返金申請を開始できませんでした。"
         }
     }
     #endif
@@ -135,6 +137,7 @@ final class MushiverseCoinStore: ObservableObject {
     func stop() {
         #if MUSHIVERSE_SANDBOX_REFUND_TEST
         sandboxRefundTransaction = nil
+        sandboxRefundMessage = nil
         canRequestSandboxRefund = false
         #endif
         isStarted = false

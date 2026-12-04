@@ -102,6 +102,9 @@ struct MushiverseCoinShopView: View {
             }
 
             #if MUSHIVERSE_SANDBOX_REFUND_TEST
+            if let message = store.sandboxRefundMessage {
+                Text(message).font(.footnote).foregroundStyle(gold)
+            }
             if store.sandboxPurchasesEnabled && store.canRequestSandboxRefund {
                 Button("Sandbox返金テストを開く") {
                     guard let scene = UIApplication.shared.connectedScenes
