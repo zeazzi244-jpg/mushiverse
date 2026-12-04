@@ -14,12 +14,15 @@ BEGIN
   THEN RAISE EXCEPTION 'sandbox refund owner/transaction mismatch'; END IF;
   IF NOT public.record_apple_sandbox_coin_disposition('701000',owner_id,signed_at,true)
     OR NOT public.record_apple_sandbox_coin_disposition('701000',owner_id,signed_at,true)
-    OR public.get_apple_sandbox_coin_balance(owner_id) <> 100
-  THEN RAISE EXCEPTION 'sandbox refund did not debit exactly one credit'; END IF;
+  THEN RAISE EXCEPTION 'sandbox refund or duplicate not acknowledged'; END IF;
+  IF public.get_apple_sandbox_coin_balance(owner_id) <> 100
+    OR (SELECT balance FROM public.gacha_coin_wallets WHERE user_id=owner_id) <> 100
+  THEN RAISE EXCEPTION 'sandbox refund did not debit exactly one test credit'; END IF;
   IF NOT public.record_apple_sandbox_coin_disposition('701000',owner_id,signed_at+interval '1 second',false)
     OR NOT public.record_apple_sandbox_coin_disposition('701000',owner_id,signed_at,true)
     OR NOT public.record_apple_sandbox_coin_disposition('701000',owner_id,signed_at+interval '1 second',false)
-    OR public.get_apple_sandbox_coin_balance(owner_id) <> 200
+  THEN RAISE EXCEPTION 'sandbox reversal, duplicate or stale refund not acknowledged'; END IF;
+  IF public.get_apple_sandbox_coin_balance(owner_id) <> 200
     OR (SELECT balance FROM public.gacha_coin_wallets WHERE user_id=owner_id) <> 100
   THEN RAISE EXCEPTION 'sandbox reversal or regular-wallet isolation failed'; END IF;
   IF has_function_privilege('authenticated','public.get_apple_sandbox_coin_balance(uuid)','EXECUTE')
