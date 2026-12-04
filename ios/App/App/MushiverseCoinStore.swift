@@ -56,6 +56,7 @@ final class MushiverseCoinStore: ObservableObject {
     private var sandboxRefundTransaction: Transaction?
 
     func requestSandboxRefund(in scene: UIWindowScene) async {
+        guard #available(iOS 16.0, *) else { return }
         guard canRequestSandboxRefund, sandboxPurchasesEnabled, let transaction = sandboxRefundTransaction,
               transaction.environment == .sandbox, transaction.productID == Self.sandboxProductID,
               let account = try? await appAccountToken(), transaction.appAccountToken == account,
