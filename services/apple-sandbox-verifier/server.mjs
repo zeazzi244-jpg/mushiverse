@@ -53,11 +53,14 @@ const server = createServer(async (request, response) => {
   const productionReady = request.method === 'GET' && request.url === '/ready-production';
   const productionTest = request.url === '/verify-production-test';
   const testNotification = productionTest || request.url === '/verify-sandbox-test';
+  const productionNotification = request.url === '/verify-production-notification';
+  const ignoredNotification = productionNotification || request.url === '/verify-sandbox-notification';
   const productionPurchase = request.url === '/verify-production-purchase';
   const productionRefund = request.url === '/verify-production-refund';
-  if (!productionReady && (request.method !== 'POST' || (!testNotification && !productionPurchase && !productionRefund && request.url !== '/verify'))) return send(404, { error: 'not_found' });
+  const notificationRequest = testNotification || ignoredNotification || productionRefund;
+  if (!productionReady && (request.method !== 'POST' || (!notificationRequest && !productionPurchase && request.url !== '/verify'))) return send(404, { error: 'not_found' });
   const provided = Buffer.from(request.headers.authorization ?? '');
-  const expectedAuthorization = (productionReady || productionPurchase || productionRefund || productionTest)
+  const expectedAuthorization = (productionReady || productionPurchase || productionRefund || productionTest || productionNotification)
     ? productionAuthorization : authorization;
   if (!expectedAuthorization || provided.length !== expectedAuthorization.length ||
       !timingSafeEqual(provided, expectedAuthorization)) {
@@ -75,11 +78,11 @@ const server = createServer(async (request, response) => {
     let length = 0;
     for await (const chunk of request) {
       length += chunk.length;
-      if (length > ((testNotification || productionRefund) ? 45000 : 18000)) return send(413, { error: 'request_too_large' });
+      if (length > (notificationRequest ? 45000 : 18000)) return send(413, { error: 'request_too_large' });
       parts.push(chunk);
     }
     const input = JSON.parse(Buffer.concat(parts).toString('utf8'));
-    if (testNotification || productionRefund) {
+    if (notificationRequest) {
       const signedPayload = input?.signedPayload;
       if (typeof signedPayload !== 'string' || signedPayload.length > 44000 ||
           !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(signedPayload)) {
@@ -102,8 +105,18 @@ const server = createServer(async (request, response) => {
           verified:{bundleId, environment, productId, type, quantity, inAppOwnershipType,
           transactionId, originalTransactionId, appAccountToken, purchaseDate, revocationDate}});
       }
-      const notification = await (productionTest ? productionVerifier : testVerifier)
+      const notification = await (productionTest || productionNotification ? productionVerifier : testVerifier)
         .verifyAndDecodeNotification(signedPayload);
+      if (ignoredNotification) {
+        // A Production refund must return verified nested evidence to Edge.
+        // A generic acknowledgement must never swallow a balance-changing event.
+        if (typeof notification.notificationType !== 'string' ||
+            (productionNotification && ['REFUND', 'REFUND_REVERSED'].includes(notification.notificationType))) {
+          return send(422, { error: 'invalid_notification' });
+        }
+        response.writeHead(204);
+        return response.end();
+      }
       const expectedEnvironment = productionTest ? Environment.PRODUCTION : Environment.SANDBOX;
       if (notification.notificationType !== 'TEST' ||
           notification.data?.environment !== expectedEnvironment ||

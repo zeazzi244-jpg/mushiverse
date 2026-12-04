@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash, timingSafeEqual} from 'node:crypto';
 import {appleCoinPacks, isAppleCoinProduct} from '../supabase/functions/_shared/apple-coin-transaction-policy.mjs';
 
 const source=readFileSync(new URL('../supabase/functions/apple-refund-notifications/index.ts',import.meta.url),'utf8')
@@ -11,10 +12,10 @@ const source=readFileSync(new URL('../supabase/functions/apple-refund-notificati
  .replace('Deno.serve(async (request: Request)','Deno.serve(async (request)')
  .replace('let signedPayload: string;','let signedPayload;')
  .replace(' as keyof typeof appleCoinPacks','')
- .replace(/\b(der|signedPayload|error|endpoint|service|production|e): (?:Uint8Array|string|unknown|boolean)\b/g,'$1');
+ .replace(/\b(der|signedPayload|error|endpoint|service|production|test|e): (?:Uint8Array|string|unknown|boolean)\b/g,'$1');
 
 function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a456-426614174000',
-  product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
+  product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,remotePath,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
   const calls={verify:0,verifyTransaction:0,credits:0,holds:0};
   const signedDate=Date.now()-1000;
   let handler;
@@ -75,6 +76,12 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
   const Environment={PRODUCTION:'Production',SANDBOX:'Sandbox'};
   const fetch = async (url, options) => {
     remoteChecks++;
+    if (remotePath) {
+      assert.equal(new URL(url).pathname,remotePath);
+      assert.equal(options.redirect,'error');
+      assert.equal(options.headers.authorization,'Bearer '+(remoteProduction?'2':'1').repeat(64));
+      return new Response(null,{status:remoteStatus});
+    }
     if (remoteProduction) {
       assert.match(url, new RegExp(JSON.parse(options.body).signedPayload === productionTestPayload
         ? "/verify-production-test$" : "/verify-production-refund$"));
@@ -235,6 +242,79 @@ test('a Production refund cannot use the Sandbox TEST verifier', async()=>{
   assert.equal((await h.send(`aaa.${payload}.ccc`)).status,503);
   assert.equal(h.remoteChecks,0);
   assert.equal(h.calls.holds,0);
+});
+
+function notificationEnvelope(notificationType, environment) {
+  const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url');
+  return `${encode({alg:'ES256'})}.${encode({notificationType,data:{environment}})}.ccc`;
+}
+
+test('Edge can acknowledge a verified forwarded Sandbox notification without a wallet write',async()=>{
+  for (const type of ['ONE_TIME_CHARGE','REFUND','REFUND_REVERSED']) {
+    const h=harness({runtimeUnsupported:true,remoteStatus:204,remotePath:'/verify-sandbox-notification'});
+    assert.deepEqual(await h.send(notificationEnvelope(type,'Sandbox')),{status:200,body:{ok:true,ignored_sandbox:true}});
+    assert.equal(h.remoteChecks,1);
+    assert.equal(h.calls.holds,0);
+  }
+});
+
+test('Edge acknowledges Production non-refunds only on a verified response',async()=>{
+  for (const [remoteStatus,status] of [[204,200],[422,422],[404,503],[503,503],[200,503]]) {
+    const h=harness({runtimeUnsupported:true,remoteStatus,remoteProduction:true,remotePath:'/verify-production-notification'});
+    const result=await h.send(notificationEnvelope('ONE_TIME_CHARGE','Production'));
+    assert.equal(result.status,status);
+    if(status===200) assert.deepEqual(result.body,{ok:true,ignored:true});
+    assert.equal(h.remoteChecks,1);
+    assert.equal(h.calls.holds,0);
+  }
+});
+
+const renderSource=readFileSync(new URL('../services/apple-sandbox-verifier/server.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;$/gm,'');
+
+function renderNotificationHarness({type,environment,signatureValid=true}) {
+  let handler;
+  let verifications=0;
+  const createServer=fn=>{handler=fn;return {listen(){}};};
+  class VerificationException extends Error {}
+  class SignedDataVerifier {
+    constructor(_roots,online,env){assert.equal(online,true);this.environment=env;}
+    async verifyAndDecodeNotification(){
+      verifications++;
+      assert.ok(signatureValid && this.environment===environment);
+      return {notificationType:type};
+    }
+  }
+  const env={APPLE_SANDBOX_VERIFIER_SECRET:'1'.repeat(64),APPLE_PRODUCTION_VERIFIER_SECRET:'2'.repeat(64)};
+  new Function('createServer','createHash','timingSafeEqual','Environment','SignedDataVerifier','VerificationException','VerificationStatus','process','console',renderSource)(
+    createServer,createHash,timingSafeEqual,{SANDBOX:'Sandbox',PRODUCTION:'Production'},SignedDataVerifier,VerificationException,{},
+    {env},{warn(){}});
+  return async(url,authorization)=>{
+    const request={method:'POST',url,headers:{authorization},async *[Symbol.asyncIterator](){
+      yield Buffer.from(JSON.stringify({signedPayload:notificationEnvelope(type,environment)}));
+    }};
+    let status;
+    await handler(request,{setHeader(){},writeHead(code){status=code;},end(){}});
+    return {status,verifications};
+  };
+}
+
+test('Render validates credentials and signed environment before ignoring any notification',async()=>{
+  const sandbox='/verify-sandbox-notification';
+  const h=renderNotificationHarness({type:'REFUND',environment:'Sandbox'});
+  assert.deepEqual(await h(sandbox,'Bearer '+'2'.repeat(64)),{status:401,verifications:0});
+  assert.deepEqual(await h(sandbox,'Bearer '+'1'.repeat(64)),{status:204,verifications:1});
+  const invalid=renderNotificationHarness({type:'ONE_TIME_CHARGE',environment:'Sandbox',signatureValid:false});
+  assert.deepEqual(await invalid(sandbox,'Bearer '+'1'.repeat(64)),{status:422,verifications:1});
+  const wrong=renderNotificationHarness({type:'ONE_TIME_CHARGE',environment:'Production'});
+  assert.deepEqual(await wrong(sandbox,'Bearer '+'1'.repeat(64)),{status:422,verifications:1});
+});
+
+test('Render generic Production route cannot acknowledge a refund or reversal',async()=>{
+  for (const [type,status] of [['REFUND',422],['REFUND_REVERSED',422],['ONE_TIME_CHARGE',204]]) {
+    const h=renderNotificationHarness({type,environment:'Production'});
+    assert.deepEqual(await h('/verify-production-notification','Bearer '+'2'.repeat(64)),{status,verifications:1});
+  }
 });
 
 test('refunds match the approved pack amount against the original credit', async () => {

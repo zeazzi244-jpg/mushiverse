@@ -8,6 +8,7 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - 'package.json'
       - '.github/workflows/billing-release-check.yml'
   pull_request:
@@ -17,6 +18,7 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - 'package.json'
       - '.github/workflows/billing-release-check.yml'
   workflow_dispatch:
@@ -56,3 +58,35 @@ jobs:
             functions/settle-apple-production-coins/index.ts \
             functions/apple-refund-notifications/index.ts \
             functions/paid-gacha-wallet/index.ts
+
+  apple-checkout-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated-test-only
+          POSTGRES_DB: apple_checkout_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d apple_checkout_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise the Apple checkout migration on isolated PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for sql in \
+            tests/sql/apple-general-checkout-fixture.sql \
+            supabase/migrations/20261112045500_enforce_verified_apple_coin_credit.sql \
+            supabase/migrations/20261202022000_add_apple_coin_checkout_recovery.sql \
+            tests/sql/apple-general-checkout-recovery.sql
+          do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
+              -U postgres -d apple_checkout_test < "$sql"
+          done

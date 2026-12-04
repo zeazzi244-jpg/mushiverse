@@ -99,15 +99,15 @@ function possibleTestEnvironment(signedPayload: string) {
   }
 }
 
-async function verifyTestRemotely(signedPayload: string, endpoint: string, service: string, production: boolean) {
+async function verifyIgnoredNotificationRemotely(signedPayload: string, endpoint: string, service: string, production: boolean, test: boolean) {
   try {
     const admin = createClient(endpoint, service);
     const {data: secret, error} = await admin.rpc(production
       ? "get_apple_production_verifier_secret" : "get_apple_sandbox_verifier_secret");
     if (error || typeof secret !== "string" || !/^[a-f0-9]{64}$/.test(secret)) return 503;
-    const url = production
-      ? "https://mushiverse-apple-sandbox-verifier.onrender.com/verify-production-test"
-      : "https://mushiverse-apple-sandbox-verifier.onrender.com/verify-sandbox-test";
+    const environment = production ? "production" : "sandbox";
+    const purpose = test ? "test" : "notification";
+    const url = `https://mushiverse-apple-sandbox-verifier.onrender.com/verify-${environment}-${purpose}`;
     const result = await fetch(url, {
       method: "POST",
       redirect: "error",
@@ -142,7 +142,7 @@ Deno.serve(async (request: Request) => {
   const testEnvironment = possibleTestEnvironment(signedPayload);
   if (testEnvironment) {
     const production = testEnvironment === Environment.PRODUCTION;
-    const status = await verifyTestRemotely(signedPayload, endpoint, service, production);
+    const status = await verifyIgnoredNotificationRemotely(signedPayload, endpoint, service, production, true);
     if (status === 200) {
       console.info(production ? "Apple Production TEST signature verified" : "Apple Sandbox TEST signature verified");
       return response(production ? {ok:true,ignored:true} : {ok:true,ignored_sandbox:true});
@@ -164,9 +164,19 @@ Deno.serve(async (request: Request) => {
       let routing;
       try { routing = JSON.parse(Buffer.from(signedPayload.split(".")[1], "base64url").toString("utf-8")); }
       catch { routing = null; }
+      // Unverified fields select a verifier only. Only a verified result can
+      // acknowledge a notification or reach the refund RPC.
+      const environment = (routing?.data ?? routing?.summary ?? routing?.appData)?.environment;
+      const production = environment === Environment.PRODUCTION;
+      const refund = ["REFUND","REFUND_REVERSED"].includes(routing?.notificationType);
+      if (environment === Environment.SANDBOX || (production && !refund)) {
+        const status = await verifyIgnoredNotificationRemotely(signedPayload, endpoint, service, production, false);
+        if (status === 200) return response(production ? {ok:true,ignored:true} : {ok:true,ignored_sandbox:true});
+        return response({error:status === 503 ? "notification_verification_temporarily_unavailable" :
+          "notification_verification_failed"}, status);
+      }
       const admin = createClient(endpoint, service);
-      const {data: secret, error} = ["REFUND","REFUND_REVERSED"].includes(routing?.notificationType) &&
-        routing.data?.environment === Environment.PRODUCTION
+      const {data: secret, error} = refund && routing?.data?.environment === Environment.PRODUCTION
         ? await admin.rpc("get_apple_production_verifier_secret") : {data:null,error:null};
       if (!error && typeof secret === "string" && /^[a-f0-9]{64}$/.test(secret)) {
         let result;
