@@ -101,6 +101,22 @@ struct MushiverseCoinShopView: View {
                 }
             }
 
+            #if MUSHIVERSE_SANDBOX_REFUND_TEST
+            if let message = store.sandboxRefundMessage {
+                Text(message).font(.footnote).foregroundStyle(gold)
+            }
+            if store.sandboxPurchasesEnabled && store.canRequestSandboxRefund {
+                Button("Sandbox返金テストを開く") {
+                    guard let scene = UIApplication.shared.connectedScenes
+                        .compactMap({ $0 as? UIWindowScene })
+                        .first(where: { $0.activationState == .foregroundActive }) else { return }
+                    Task { await store.requestSandboxRefund(in: scene) }
+                }
+                .foregroundStyle(gold)
+                .frame(minHeight: 44)
+                .disabled(store.isPurchasing || store.isRetrying)
+            }
+            #endif
             Button(Self.localized("Appleの商品情報を再読み込み", "Reload Apple products")) {
                 Task { await store.loadProducts() }
             }

@@ -1,6 +1,9 @@
 import Foundation
 import StoreKit
 import Combine
+#if MUSHIVERSE_SANDBOX_REFUND_TEST
+import UIKit
+#endif
 
 /// StoreKit 2 coin store used by the Capacitor native shop.
 /// The backend endpoint must verify Apple's signed transaction before crediting coins.
@@ -37,12 +40,42 @@ final class MushiverseCoinStore: ObservableObject {
     @Published private(set) var generalProductionProducts: Set<String> = []
 
     var canPurchase: Bool {
-        (Self.purchasesEnabled || sandboxPurchasesEnabled || ownerPilotAvailable || !generalProductionProducts.isEmpty) && AppStore.canMakePayments && !isPurchasing && !isRetrying
+        #if MUSHIVERSE_SANDBOX_REFUND_TEST
+        return sandboxPurchasesEnabled && AppStore.canMakePayments && !isPurchasing && !isRetrying
+        #else
+        return (Self.purchasesEnabled || sandboxPurchasesEnabled || ownerPilotAvailable || !generalProductionProducts.isEmpty) && AppStore.canMakePayments && !isPurchasing && !isRetrying
+        #endif
     }
 
     @Published private(set) var products: [Product] = []
     @Published private(set) var isPurchasing = false
     @Published private(set) var lastError: String?
+    #if MUSHIVERSE_SANDBOX_REFUND_TEST
+    @Published private(set) var canRequestSandboxRefund = false
+    @Published private(set) var sandboxRefundMessage: String?
+    private var sandboxRefundTransaction: Transaction?
+
+    func requestSandboxRefund(in scene: UIWindowScene) async {
+        guard canRequestSandboxRefund, sandboxPurchasesEnabled, let transaction = sandboxRefundTransaction,
+              transaction.environment == .sandbox, transaction.productID == Self.sandboxProductID,
+              let account = try? await appAccountToken(), transaction.appAccountToken == account,
+              isStarted, canRequestSandboxRefund else { return }
+        canRequestSandboxRefund = false
+        sandboxRefundMessage = nil
+        do {
+            let status = try await transaction.beginRefundRequest(in: scene)
+            if status == .success {
+                sandboxRefundTransaction = nil
+                sandboxRefundMessage = "Sandboxの返金申請を送信しました。"
+            } else {
+                canRequestSandboxRefund = isStarted && sandboxRefundTransaction?.id == transaction.id
+            }
+        } catch {
+            canRequestSandboxRefund = isStarted && sandboxRefundTransaction?.id == transaction.id
+            sandboxRefundMessage = "Sandboxの返金申請を開始できませんでした。"
+        }
+    }
+    #endif
     private var updatesTask: Task<Void, Never>?
     // A purchase can arrive through both purchase() and Transaction.updates.
     private var processingTransactionIDs = Set<UInt64>()
@@ -102,6 +135,11 @@ final class MushiverseCoinStore: ObservableObject {
     }
 
     func stop() {
+        #if MUSHIVERSE_SANDBOX_REFUND_TEST
+        sandboxRefundTransaction = nil
+        sandboxRefundMessage = nil
+        canRequestSandboxRefund = false
+        #endif
         isStarted = false
         sandboxPurchasesEnabled = false
         ownerPilotAvailable = false
@@ -356,6 +394,12 @@ final class MushiverseCoinStore: ObservableObject {
                       proof.productID == Self.sandboxProductID,
                       proof.coins == 100 else { throw PurchaseError.serverRejected }
                 await transaction.finish()
+                #if MUSHIVERSE_SANDBOX_REFUND_TEST
+                if isStarted && lifecycleGeneration == generation {
+                    sandboxRefundTransaction = transaction
+                    canRequestSandboxRefund = true
+                }
+                #endif
                 lastError = "Sandbox取引を確認しました。テスト残高に100コイン反映済みです。"
                 return
             }

@@ -12,6 +12,10 @@ for(let attempt=0;attempt<18;attempt++){
   console.log(JSON.stringify({buildNumber:version,buildID:build.id,processingState:state}));
   if(state==='FAILED'||state==='INVALID')throw Error('Apple processing rejected this build');
   if(state==='VALID'){
+   const audience=build.attributes.buildAudienceType;
+   if(process.env.SANDBOX_REFUND_INTERNAL==='true' && audience!=='INTERNAL_ONLY')
+    throw Error('Apple did not confirm the refund build is internal only');
+   console.log(JSON.stringify({buildNumber:version,buildAudienceType:audience}));
    const detail=await apple('builds/'+build.id+'/buildBetaDetail');
    console.log(JSON.stringify({buildNumber:version,betaState:detail.data?.attributes,deviceInstallationVerified:false}));
    // This key may read builds/beta details while beta group listing is forbidden.
@@ -27,4 +31,5 @@ for(let attempt=0;attempt<18;attempt++){
  }else console.log('Build '+version+' not yet visible in App Store Connect');
  await new Promise(resolve=>setTimeout(resolve,20000));
 }
+if(process.env.SANDBOX_REFUND_INTERNAL==='true') throw Error('Apple internal-only build confirmation pending');
 console.log('Upload submitted; processing still pending after observation window.');
