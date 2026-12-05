@@ -127,12 +127,12 @@ const coin=(id,product='mushiverse.coins.100',original=id)=>({
   transaction_id:id,original_transaction_id:original,product_id:product,
   environment:'Sandbox'
 });
-test('purchase availability is read-only and respects every production gate',async()=>{
+test('legacy availability is read-only and cannot authorize a general purchase',async()=>{
   const request={action:'production_availability',product_id:'mushiverse.coins.100'};
   const closed=createHarness();
   assert.equal((await closed.send(request)).status,503);
   const open=createHarness({productionEnabled:true});
-  assert.deepEqual(await open.send(request),{status:200,data:{ok:true,available:true,product_id:request.product_id,coins:100}});
+  assert.deepEqual(await open.send(request),{status:409,data:{error:'app_update_required'}});
   assert.equal((await open.send(request,false,'')).status,401);
   assert.equal((await open.send({...request,product_id:'unknown'})).status,403);
   assert.equal((await open.send({...request,transaction_id:'123456789'})).status,400);
