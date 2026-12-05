@@ -242,6 +242,11 @@
     const finish = () => cue(time => {
       noise(time, 2270, 0.14, 0.17);
       for (const [hz, offset] of notes) bell(time + offset, hz, notes.length > 4 ? 0.65 : 0.38, 0.18);
+      if (detail?.count === 10) {
+        const tail = notes.at(-1)[1] + 0.12;
+        bell(time + tail, 783.99, 0.34, 0.11);
+        bell(time + tail + 0.08, 1046.50, 0.44, 0.09);
+      }
     });
     if (audio?.state === 'running') finish();
     else if (audio && volume()) {

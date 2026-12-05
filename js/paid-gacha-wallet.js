@@ -7,6 +7,23 @@
     localStorage.getItem('mushiverse-display-mode-v1') === 'kids';
   let busy = false, account = '', balance = 0, page = 0, hasMore = false, draws = [], drawsEnabled = false, refundHeld = false;
 
+  let accountEpoch = 0;
+  let refreshAfterSwitch = false;
+  function resetAccountView() {
+    account=''; balance=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
+    message('');
+    render();
+  }
+  const isCurrent = (id, epoch) => epoch === accountEpoch && window.user?.id === id && !kids();
+  function finishRequest() {
+    busy=false;
+    render();
+    if(refreshAfterSwitch) {
+      refreshAfterSwitch=false;
+      void refresh();
+    }
+  }
+
   function pendingKey() { return STORAGE + account; }
   function pendingRead() {
     const key = pendingKey();
@@ -48,17 +65,20 @@
     const id = Number(card?.card_id);
     const rarity = String(card?.rarity || 'N');
     const roster = window.mushiverseClassicCards || [];
-    const name = id === 101 ? '創世の白蝶・アルバセラフ' : roster[id-1]?.name;
+    const isLR = id === 101 && rarity === 'LR';
+    const edition = card?.edition;
+    const name = isLR && Number.isInteger(edition) && edition >= 1 && edition <= 3
+      ? '創世の白蝶・アルバセラフ' : roster[id-1]?.name;
     const row = document.createElement('li');
     row.className = 'mvPaidCoinCard';
-    if (!name || !['N','R','SR','SSR','LR'].includes(rarity)) {
+    if (!name || (rarity === 'LR' && !isLR) || !['N','R','SR','SSR','LR'].includes(rarity)) {
       row.textContent = 'カード情報を取得できません';
       return row;
     }
     const art = window.mushiverseCardArt?.(name,rarity);
     if (art instanceof Element) row.append(art);
     const label = document.createElement('span');
-    label.textContent = '['+rarity+'] '+name+(card.edition ? ' · 第'+card.edition+'号' : '');
+    label.textContent = '['+rarity+'] '+name+(isLR ? ' · #'+String(edition).padStart(2,'0')+' / 03' : '');
     row.append(label);
     return row;
   }
@@ -94,11 +114,11 @@
 
   async function refresh(reset=true) {
     if (busy) return;
-    const user = await sessionUser();
-    if (busy) return;
-    if(!user) {
-      account=''; balance=0; draws=[]; drawsEnabled=false; refundHeld=false; render(); return;
-    }
+    const epoch=accountEpoch;
+    const user=await sessionUser();
+    if (busy || epoch!==accountEpoch) return;
+    if(!user) { resetAccountView(); return; }
+    if(!isCurrent(user.id,epoch)) return;
     if(account !== user.id) { account=user.id; balance=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
@@ -107,7 +127,7 @@
       if(!result.ok || !Number.isSafeInteger(result.balance) || result.balance<0 || !Array.isArray(result.draws))
         throw Error('残高情報を確認できませんでした。');
       // Never show one user's wallet after an asynchronous account switch.
-      if((await sessionUser())?.id!==user.id) { account=''; balance=0; draws=[]; drawsEnabled=false; refundHeld=false; return; }
+      if((await sessionUser())?.id!==user.id || !isCurrent(user.id,epoch)) return;
       balance=result.balance;
       drawsEnabled=result.draws_enabled===true;
       refundHeld=result.refund_reconciliation_required===true;
@@ -120,15 +140,16 @@
         : drawsEnabled
           ? '購入コインはサーバーで管理されます。無料コインとは別残高です。'
           : '購入コインの残高と獲得履歴は確認できます。有料ガチャは現在停止中です。');
-    } catch(error) { message(error?.message || '残高情報を取得できませんでした。'); }
-    finally { busy=false; render(); }
+    } catch(error) { if(isCurrent(user.id,epoch))message(error?.message || '残高情報を取得できませんでした。'); }
+    finally { finishRequest(); }
   }
 
   async function draw(count, retry=false) {
     if(busy || kids() || !account || (!drawsEnabled && !retry)) return;
+    const epoch=accountEpoch;
     const user=await sessionUser();
-    if(busy) return;
-    if(!user || user.id!==account) { account='';render();return; }
+    if(busy || epoch!==accountEpoch) return;
+    if(!user || user.id!==account || !isCurrent(user.id,epoch)) { resetAccountView();return; }
     let pending;
     try { pending=pendingRead(); } catch { message('未完了の抽選を確認できません。アプリを開き直してください。'); return; }
     if(pending && !retry) { message('未確認の購入コインガチャがあります。再確認を押してください。');render();return; }
@@ -144,7 +165,7 @@
       const receipt=await invoke(retry && !drawsEnabled
         ? {action:'receipt',draw_id:pending.id}
         : {action:'draw',draw_id:pending.id,count:pending.count});
-      if ((await sessionUser())?.id !== user.id || account !== user.id) { account=''; render(); return; }
+      if ((await sessionUser())?.id !== user.id || account !== user.id || !isCurrent(user.id,epoch)) return;
       if(receipt.error==='draw_receipt_not_found') {
         message('確定した抽選結果はまだありません。再確認は残高を消費しません。');
         return;
@@ -160,9 +181,9 @@
       balance=receipt.balance;
       message('購入コインガチャ '+pending.count+'回の結果を確認しました。');
     } catch(error) {
-      message(error?.message || '結果を確認できませんでした。再確認してください。');
-    } finally { busy=false;render(); }
-    await refresh();
+      if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
+    } finally { finishRequest(); }
+    if(isCurrent(user.id,epoch))await refresh();
   }
 
   function mount() {
@@ -200,7 +221,14 @@
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
-  document.addEventListener('mushiverse:profile-account',()=>{void refresh();});
+  document.addEventListener('mushiverse:profile-account',()=>{
+    if(window.user?.id!==account || kids()) {
+      accountEpoch++;
+      resetAccountView();
+    }
+    if(busy)refreshAfterSwitch=true;
+    else void refresh();
+  });
   document.addEventListener('click',event=>{
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
