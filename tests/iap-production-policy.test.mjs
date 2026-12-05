@@ -41,3 +41,16 @@ test('tampered purchase semantics fail closed', () => {
   for (const mutation of mutations)
     assert.throws(() => validateProductionAppleCoinTransaction({...signed(id),...mutation},expected(id)), JSON.stringify(mutation));
 });
+
+
+test('only net-capable authorized recovery can pass independently signed proportional purchase evidence', () => {
+  const id='mushiverse.coins.300';
+  const prorated={...signed(id),revocationDate:now-3000,revocationType:'REFUND_PRORATED',revocationPercentage:50000};
+  assert.throws(()=>validateProductionAppleCoinTransaction(prorated,expected(id)),/revoked/);
+  const opts={...expected(id),allowNetRecovery:true};
+  assert.equal(validateProductionAppleCoinTransaction(prorated,opts).coins,300);
+  assert.throws(()=>validateProductionAppleCoinTransaction({...prorated,revocationType:'REFUND_FULL'},opts),/revoked/);
+  assert.throws(()=>validateProductionAppleCoinTransaction({...prorated,revocationPercentage:100000},opts),/revoked/);
+  assert.throws(()=>validateProductionAppleCoinTransaction({...prorated,revocationDate:now},opts),/revoked/);
+  assert.throws(()=>validateProductionAppleCoinTransaction({...prorated,appAccountToken:'00000000-0000-4000-8000-000000000000'},opts),/app_account_token_mismatch/);
+});

@@ -63,7 +63,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
         incompleteAmountHolds.push(args);
         return {data:held && creditOwner===purchase.appAccountToken,error:null};
       }
-      assert.equal(name,'apply_verified_apple_coin_refund');
+      assert.equal(name,'apply_verified_apple_coin_refund_and_recover_checkout');
       assert.equal(args.p_transaction_id,purchase.transactionId);
       assert.equal(args.p_token,purchase.appAccountToken);
       assert.equal(args.p_product_id,product);

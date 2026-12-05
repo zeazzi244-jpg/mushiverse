@@ -18,6 +18,7 @@ export async function verifyAppleProductionCoinJws(
     originalTransactionId: string;
     appAccountToken: string;
     environment: "Production";
+    allowNetRecovery?: boolean;
   },
   appAppleId: number,
   configuredSecret?: string,
@@ -121,5 +122,6 @@ export async function verifyAppleProductionCoinJws(
   const validated = validateProductionAppleCoinTransaction(transaction, expected);
   // Settlement records the exact Apple-signed purchase timestamp, not a
   // client value or the current server time. Preserve it after validation.
-  return Object.freeze({ ...validated, purchaseDate: transaction.purchaseDate as number });
+  return Object.freeze({ ...validated, purchaseDate: transaction.purchaseDate as number,
+    revocationDate: transaction.revocationDate as number | undefined });
 }

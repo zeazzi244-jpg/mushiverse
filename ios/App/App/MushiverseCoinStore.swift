@@ -308,7 +308,7 @@ final class MushiverseCoinStore: ObservableObject {
         guard isSandbox || transaction.environment == .production else { return }
         guard Self.expectedType(transaction.productID) == .consumable,
               transaction.productType == .consumable,
-              transaction.revocationDate == nil else { return }
+              (!isSandbox || transaction.revocationDate == nil) else { return }
         // Do not send concurrent credit requests for the same transaction.
         guard processingTransactionIDs.insert(transaction.id).inserted else { return }
         defer { processingTransactionIDs.remove(transaction.id) }
@@ -321,6 +321,7 @@ final class MushiverseCoinStore: ObservableObject {
             // A general reservation UUID is mapped to the signed-in account on
             // the server. Recovery does not depend on this device retaining it.
             let checkoutToken = !isSandbox && signedToken != expectedAccount ? signedToken : nil
+            guard transaction.revocationDate == nil || checkoutToken != nil else { return }
             guard !token.isEmpty else { throw PurchaseError.unauthorized }
             // Never send an Apple transaction or access token to an untrusted endpoint.
             guard creditEndpoint.scheme == "https", creditEndpoint.host?.lowercased() == "jhowxtdemlsmetcwhekr.supabase.co", creditEndpoint.path == "/functions/v1/credit-apple-gacha-coins" else {
@@ -341,7 +342,7 @@ final class MushiverseCoinStore: ObservableObject {
                 ? creditEndpoint.deletingLastPathComponent().appendingPathComponent("settle-apple-production-coins")
                 : creditEndpoint
             var (data, response) = try await post(
-                CreditRequest(transactionID: String(transaction.id), signedTransaction: result.jwsRepresentation, checkoutToken: checkoutToken),
+                CreditRequest(transactionID: String(transaction.id), signedTransaction: result.jwsRepresentation, checkoutToken: checkoutToken, acceptNetCredit: checkoutToken == nil ? nil : true),
                 to: settlementEndpoint, token: token, timeout: 45
             )
             // Retry a transient settlement failure in either environment. Only
@@ -359,9 +360,9 @@ final class MushiverseCoinStore: ObservableObject {
                           retryTransaction.productID == transaction.productID,
                           retryTransaction.environment == transaction.environment,
                           retryTransaction.appAccountToken == signedToken,
-                          retryTransaction.revocationDate == nil else { continue }
+                          (checkoutToken != nil || retryTransaction.revocationDate == nil) else { continue }
                     (data, response) = try await post(
-                        CreditRequest(transactionID: String(retryTransaction.id), signedTransaction: retryResult.jwsRepresentation, checkoutToken: checkoutToken),
+                        CreditRequest(transactionID: String(retryTransaction.id), signedTransaction: retryResult.jwsRepresentation, checkoutToken: checkoutToken, acceptNetCredit: checkoutToken == nil ? nil : true),
                         to: settlementEndpoint, token: token, timeout: 45
                     )
                     break
@@ -411,11 +412,13 @@ final class MushiverseCoinStore: ObservableObject {
                   receipt.transactionID == String(transaction.id),
                   receipt.originalTransactionID == String(transaction.originalID),
                   receipt.productID == transaction.productID,
-                  receipt.coins == Self.productionCoinAmounts[transaction.productID] else {
+                  let packCoins = Self.productionCoinAmounts[transaction.productID],
+                  (receipt.coins == packCoins || (checkoutToken != nil && receipt.packCoins == packCoins &&
+                    receipt.coins > 0 && receipt.coins < packCoins)) else {
                 throw PurchaseError.serverRejected
             }
             await transaction.finish()
-            lastError = nil
+            lastError = receipt.coins < packCoins ? "一部返金後の残り\(receipt.coins)コインを反映しました。" : nil
         } catch {
             // Deliberately leave the StoreKit transaction unfinished for retry.
             lastError = "購入の反映を確認できませんでした。未完了の購入を再確認してください。"
@@ -553,10 +556,12 @@ final class MushiverseCoinStore: ObservableObject {
         let transactionID: String
         let signedTransaction: String
         let checkoutToken: UUID?
+        let acceptNetCredit: Bool?
         enum CodingKeys: String, CodingKey {
             case transactionID = "transaction_id"
             case signedTransaction = "signed_transaction"
             case checkoutToken = "checkout_token"
+            case acceptNetCredit = "accept_net_credit"
         }
     }
 
@@ -589,8 +594,10 @@ final class MushiverseCoinStore: ObservableObject {
         let originalTransactionID: String
         let productID: String
         let coins: Int
+        let packCoins: Int?
         enum CodingKeys: String, CodingKey {
             case ok, verification, environment, coins
+            case packCoins = "pack_coins"
             case creditedOrPreviouslyCredited = "credited_or_previously_credited"
             case transactionID = "transaction_id"
             case originalTransactionID = "original_transaction_id"

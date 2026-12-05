@@ -346,7 +346,7 @@ Deno.serve(async (request: Request) => {
       }
       return response({error:"refund_percentage_unavailable"},503);
     }
-    const {data:recorded,error}=await admin.rpc("apply_verified_apple_coin_refund",{
+    const {data:recorded,error}=await admin.rpc("apply_verified_apple_coin_refund_and_recover_checkout",{
       ...verifiedDisposition,
       p_percentage:percentage,
     });

@@ -23,7 +23,10 @@ test('StoreKit transaction is finished only for exact owner, product, original a
   assert.match(store, /receipt\.environment == "Production"/);
   assert.match(store, /receipt\.originalTransactionID == String\(transaction\.originalID\)/);
   assert.match(store, /receipt\.transactionID == String\(transaction\.id\)/);
-  assert.match(store, /receipt\.coins == Self\.productionCoinAmounts\[transaction\.productID\]/);
+  assert.match(store, /let packCoins = Self\.productionCoinAmounts\[transaction\.productID\]/);
+  assert.match(store, /receipt\.coins == packCoins/);
+  assert.match(store, /checkoutToken != nil && receipt\.packCoins == packCoins/);
+  assert.match(store, /receipt\.coins > 0 && receipt\.coins < packCoins/);
   assert.match(store, /receipt\.creditedOrPreviouslyCredited/);
   assert.match(store, /await transaction\.finish\(\)/);
   assert.match(endpoint, /verification:"production_signature_verified"/);

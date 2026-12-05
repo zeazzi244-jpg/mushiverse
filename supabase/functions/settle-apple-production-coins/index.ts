@@ -70,6 +70,7 @@ Deno.serve(async (request: Request) => {
     catch { return reply({error:"invalid_request"},400); }
     const checkoutToken=body.checkout_token;
     const authorizedCheckout=typeof checkoutToken==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(checkoutToken);
+    const netRecovery=authorizedCheckout && body.accept_net_credit===true;
     if (checkoutToken!==undefined && !authorizedCheckout)
       return reply({error:"invalid_checkout_token"},400);
     let ownerPilot = false;
@@ -146,6 +147,7 @@ Deno.serve(async (request: Request) => {
         transactionId:transactionID,
         originalTransactionId:claim.original_transaction_id,
         appAccountToken:authorizedCheckout ? checkoutToken : user.id,
+        ...(netRecovery ? {allowNetRecovery:true} : {}),
       },Number(appIDRaw),verifierSecret);
     } catch (error) {
       // A transient Apple certificate/OCSP failure is not evidence of a bad
@@ -196,7 +198,13 @@ Deno.serve(async (request: Request) => {
     // A single Postgres transaction records verified evidence, locks the Apple
     // transaction, and inserts exactly one credit and wallet delta. No client
     // ever receives service-role credentials or calls this RPC directly.
-    const {data:settled,error:settleError} = authorizedCheckout
+    const {data:settled,error:settleError} = netRecovery
+      ? await admin.rpc("settle_authorized_apple_coin_net_checkout",{
+          p_user_id:user.id,p_token:checkoutToken,p_product_id:verified.productId,
+          p_transaction_id:verified.transactionId,p_purchase_date:new Date(verified.purchaseDate).toISOString(),
+          p_signed_revocation_date:verified.revocationDate==null ? null : new Date(verified.revocationDate).toISOString(),
+        })
+      : authorizedCheckout
       ? await admin.rpc("settle_authorized_apple_coin_checkout",{
           p_user_id:user.id,p_token:checkoutToken,p_product_id:verified.productId,
           p_transaction_id:verified.transactionId,p_purchase_date:new Date(verified.purchaseDate).toISOString(),
@@ -208,7 +216,8 @@ Deno.serve(async (request: Request) => {
       p_product_id:verified.productId,
       p_purchase_date:new Date(verified.purchaseDate).toISOString(),
     });
-    if (settleError || settled !== true) {
+    const validNet=typeof settled==="number" && Number.isSafeInteger(settled) && settled>0 && settled<=verified.coins;
+    if (settleError || (netRecovery ? !validNet : settled !== true)) {
       console.warn("Apple Production credit settlement rejected",settleError?.code ?? "unavailable");
       return reply({error:"settlement_unavailable"},503);
     }
@@ -217,7 +226,8 @@ Deno.serve(async (request: Request) => {
       verification:"production_signature_verified",
       transaction_id:verified.transactionId,
       original_transaction_id:verified.originalTransactionId,
-      product_id:verified.productId, environment:"Production",coins:verified.coins,
+      product_id:verified.productId, environment:"Production",coins:netRecovery ? settled : verified.coins,
+      ...(netRecovery ? {pack_coins:verified.coins} : {}),
     });
   } catch {
     return reply({error:"unavailable"},503);
