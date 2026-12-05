@@ -17,7 +17,7 @@ const roots = {
 const knownTypes = new Set(['REFUND', 'REFUND_REVERSED', 'TEST', 'ONE_TIME_CHARGE',
   'REFUND_DECLINED', 'CONSUMPTION_REQUEST']);
 
-export async function checkNotificationHistory({environment, authorization, verifier, fetchImpl=fetch, now=Date.now()}) {
+export async function checkNotificationHistory({environment, authorization, verifier, fetchImpl=fetch, onVerifiedCoinDisposition, now=Date.now()}) {
   if (!Object.hasOwn(hosts, environment)) throw Error('invalid_environment');
   const summary = {verified: {}, coinRefunds: 0, coinReversals: 0, failedDeliveries: {}, rejected: 0};
   const request = {startDate: now - 3 * 86400000, endDate: now};
@@ -51,6 +51,9 @@ export async function checkNotificationHistory({environment, authorization, veri
         if (type === 'REFUND' || type === 'REFUND_REVERSED') {
           const tx = await verifier.verifyAndDecodeTransaction(notification.data?.signedTransactionInfo);
           if (tx.bundleId !== bundleId || tx.environment !== environment || !isAppleCoinProduct(tx.productId)) continue;
+          if (onVerifiedCoinDisposition) {
+            onVerifiedCoinDisposition({notification, tx, signedPayload:item.signedPayload});
+          }
           if (type === 'REFUND') summary.coinRefunds++;
           else summary.coinReversals++;
         }
@@ -67,6 +70,41 @@ export async function checkNotificationHistory({environment, authorization, veri
     seenTokens.add(token);
   }
   throw Error('history_page_limit_exceeded');
+}
+
+export async function replaySandboxRefund({environment, fingerprint, authorization, verifier, fetchImpl=fetch}) {
+  if (environment !== 'Sandbox' || !/^[0-9a-f]{64}$/.test(fingerprint ?? '')) {
+    throw Error('sandbox_refund_replay_invalid_selection');
+  }
+  const matching = [];
+  const summary = await checkNotificationHistory({environment,authorization,verifier,fetchImpl,
+    onVerifiedCoinDisposition({notification,tx,signedPayload}) {
+      if (notification.data?.environment !== 'Sandbox' || tx.productId !== 'mushiverse.coins.100' ||
+          tx.type !== 'Consumable' || tx.quantity !== 1 || tx.inAppOwnershipType !== 'PURCHASED' ||
+          !/^[0-9]{6,30}$/.test(tx.transactionId ?? '') || tx.originalTransactionId !== tx.transactionId ||
+          typeof tx.appAccountToken !== 'string' || !Number.isSafeInteger(notification.signedDate)) return;
+      const match = createHash('sha256').update(tx.transactionId + ':' + tx.appAccountToken.toLowerCase()).digest('hex');
+      if (match === fingerprint) matching.push({notification,signedPayload});
+    },
+  });
+  if (summary.rejected || !matching.length) throw Error('sandbox_refund_replay_evidence_missing');
+  matching.sort((a,b)=>b.notification.signedDate-a.notification.signedDate);
+  const [latest, second] = matching;
+  if (latest.notification.notificationType !== 'REFUND' ||
+      (second?.notification.signedDate === latest.notification.signedDate && second.signedPayload !== latest.signedPayload)) {
+    throw Error('sandbox_refund_replay_evidence_conflict');
+  }
+  // Forward the original Apple-signed message. The webhook independently
+  // verifies both signatures and the Sandbox wallet applies it idempotently.
+  const response = await fetchImpl('https://jhowxtdemlsmetcwhekr.supabase.co/functions/v1/apple-refund-notifications',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({signedPayload:latest.signedPayload}),
+  });
+  const result = await response.json().catch(()=>null);
+  if (result?.error === 'refund_percentage_unavailable') throw Error('sandbox_refund_replay_amount_unavailable');
+  if (!response.ok || result?.sandbox_disposition_recorded !== true) throw Error('sandbox_refund_replay_webhook_rejected');
+  return {environment,matchedSignedRefund:1,replayed:1};
 }
 
 async function main() {
@@ -88,6 +126,12 @@ async function main() {
   const authorization = 'Bearer ' + tokenForApple({keyId, issuerId, privateKey:parseApplePrivateKey({rawKey,keyBase64})});
   const verifier = new SignedDataVerifier(certificates, true, environment, bundleId,
     environment === 'Production' ? appId : undefined);
+  if (process.env.APPLE_IAP_OPERATION === 'Replay Sandbox refund') {
+    const result = await replaySandboxRefund({environment,authorization,verifier,
+      fingerprint:process.env.APPLE_IAP_SANDBOX_REFUND_FINGERPRINT});
+    console.log(JSON.stringify(result));
+    return;
+  }
   const summary = await checkNotificationHistory({environment, authorization, verifier});
   console.log(JSON.stringify({environment, ...summary}));
   if (summary.rejected) process.exitCode = 1;
@@ -96,7 +140,7 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
     const code = error?.message;
-    console.error(typeof code === 'string' && /^apple_history_http_[1-5][0-9]{2}$/.test(code)
+    console.error(typeof code === 'string' && /^(?:apple_history_http_[1-5][0-9]{2}|sandbox_refund_replay_[a-z_]+)$/.test(code)
       ? code : 'apple_notification_history_check_failed');
     process.exitCode = 1;
   });
