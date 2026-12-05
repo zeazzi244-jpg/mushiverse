@@ -3,6 +3,49 @@ BEGIN;
 ALTER TABLE public.gacha_coin_purchase_credits ADD COLUMN initial_granted_coins integer
   CHECK (initial_granted_coins BETWEEN 1 AND coins);
 
+CREATE OR REPLACE FUNCTION public.assert_verified_apple_coin_credit()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE matched boolean;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1 FROM public.apple_iap_events e
+    JOIN public.apple_coin_pack_catalog p ON p.product_id=e.product_id
+    WHERE e.transaction_id=NEW.transaction_id
+      AND e.user_id=NEW.user_id
+      AND e.product_id=NEW.product_id
+      AND e.verified_at IS NOT NULL
+      AND p.coins=NEW.coins
+      AND (
+        (e.revocation_date IS NULL AND NEW.initial_granted_coins IS NULL)
+        OR (
+          NEW.initial_granted_coins IS NOT NULL AND e.environment='Production'
+          AND e.original_transaction_id=e.transaction_id
+          AND EXISTS (
+            SELECT 1 FROM public.apple_coin_refund_wallet_adjustments a
+            JOIN public.apple_coin_refund_dispositions d USING(transaction_id,notification_signed_at)
+            WHERE a.transaction_id=e.transaction_id AND d.refunded
+              AND e.revocation_date BETWEEN e.purchase_date AND d.notification_signed_at
+              AND a.debited_coins=0 AND NEW.initial_granted_coins=p.coins-a.target_coins
+          )
+          AND EXISTS (
+            SELECT 1 FROM public.apple_coin_checkout_authorizations a
+            WHERE a.transaction_id=e.transaction_id AND a.user_id=e.user_id
+              AND a.product_id=e.product_id AND a.started_at<=e.purchase_date
+          )
+        )
+      )
+  ) INTO matched;
+  IF NOT matched THEN
+    RAISE EXCEPTION 'apple_coin_credit_requires_verified_transaction' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$function$
+;
+
 -- The service has independently verified the purchase JWS. The database still
 -- requires an applied, signed, proportional refund disposition for net credit.
 CREATE FUNCTION public.settle_authorized_apple_coin_net_checkout(
