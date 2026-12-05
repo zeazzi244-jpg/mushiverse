@@ -36,14 +36,22 @@
     return found;
   }
 
+  let boundaryTimer;
   function render() {
+    window.clearTimeout(boundaryTimer);
     const mount = document.getElementById('mvWinterFieldEvent');
     if (!mount) return;
     const key = eventKey + (window.user?.id ? 'user:'+window.user.id : 'guest');
     const deck = progress(localStorage, key);
-    const active = isOpen(Date.now());
+    const now = Date.now();
+    const active = isOpen(now);
+    const nextBoundary = now < starts ? starts : active ? ends : null;
+    if (nextBoundary !== null) {
+      // Long timeouts overflow on some browsers. Resume events also recheck the clock.
+      boundaryTimer = window.setTimeout(render, Math.min(nextBoundary - now, 2_147_483_647));
+    }
     const earned = deck.size === markerIds.length;
-    mount.hidden = (!active && !earned && Date.now() >= ends);
+    mount.hidden = (!active && !earned && now >= ends);
     if (mount.hidden) return;
     const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const [title, intro, ...labels] = copy[lang] ?? copy.en;
