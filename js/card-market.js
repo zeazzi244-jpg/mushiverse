@@ -7,6 +7,9 @@
   let pendingAction = false;
   let page = 0;
   let query = '';
+  let rarity = '';
+  let sort = 'recent';
+  let watched = false;
 
   function node(tag, value) {
     const element = document.createElement(tag);
@@ -42,7 +45,7 @@
     content.replaceChildren(node('p', owner ? '確認中…' : 'ログインが必要です。'));
     if (!owner) return;
     try {
-      const state = await request('market_snapshot',{p_query:query,p_offset:page*25},owner);
+      const state = await request('market_snapshot',{p_query:query,p_offset:page*25,p_rarity:rarity||null,p_sort:sort,p_watched:watched},owner);
       if (generation !== accountGeneration || !mount.open) return;
       if (!state.allowed) { content.replaceChildren(node('p','参加資格の確認が必要です。')); return; }
       render(state, owner, generation);
@@ -71,11 +74,37 @@
     input.type='search'; input.value=query; input.maxLength=80; input.placeholder='名前または図鑑ID';
     input.setAttribute('aria-label','出品を検索');
     const submit = node('button','検索'); submit.type='submit';
-    find.append(input,submit);
-    find.addEventListener('submit',event=>{event.preventDefault();query=input.value.trim();page=0;void load();});
+    const tier=options(node('select'),[['','全レア度'],...['N','R','SR','SSR'].map(value=>[value,value])],'レア度');
+    tier.value=rarity;
+    const order=options(node('select'),[['recent','新着順'],['points','価格の低い順']],'並び順');
+    order.value=sort;
+    const onlySaved=node('label','お気に入り・希望のみ');
+    const saved=node('input');saved.type='checkbox';saved.checked=watched;onlySaved.prepend(saved);
+    find.append(input,tier,order,onlySaved,submit);
+    find.addEventListener('submit',event=>{
+      event.preventDefault();query=input.value.trim();rarity=tier.value;sort=order.value;watched=saved.checked;page=0;void load();
+    });
+    const toggleWatch=(id,value)=>async()=>{
+      if(generation!==accountGeneration)return;
+      try{await request('market_watch',{p_species:id,p_state:value},owner);if(generation===accountGeneration)await load();}
+      catch{if(generation===accountGeneration)status.textContent='保存できませんでした。';}
+    };
+    const editionLabel=edition=>({first:'初版',limited:'限定版',standard:'通常版'}[edition]??'');
+    const subscriptions=node('ul');
+    for(const saved of state.watch){
+      const item=node('li',saved.title+' · '+(saved.wanted?'希望':'お気に入り'));
+      item.append(button('削除',toggleWatch(saved.id,'remove')));subscriptions.append(item);
+    }
+    const wantedForm=node('form');
+    const wantedId=node('input');wantedId.required=true;wantedId.maxLength=80;wantedId.placeholder='希望カードの図鑑ID';
+    wantedId.setAttribute('aria-label','希望カードの図鑑ID');
+    const wantedSubmit=node('button','希望に登録');wantedSubmit.type='submit';
+    wantedForm.append(wantedId,wantedSubmit);
+    wantedForm.addEventListener('submit',event=>{event.preventDefault();void toggleWatch(wantedId.value.trim(),'wanted')();});
+
     const inventory = node('ul');
     for (const card of state.owned) {
-      const item = node('li', card.title+' · No.'+card.serial+' ／発行上限 '+card.max_issued);
+      const item = node('li', card.title+' · '+card.rarity+' · '+editionLabel(card.edition)+' · No.'+card.serial+' ／発行 '+card.issued+' / '+card.max_issued);
       item.append(button('証明書を確認', async () => {
         try {
           const proof = await request('market_verify_certificate',{p_id:card.id,p_revision:card.revision},owner);
@@ -89,7 +118,7 @@
     const listings = node('ul');
     for (const listing of state.listings) {
       const terms = listing.points ?? listing.wanted_title;
-      const item=node('li',listing.title+' · No.'+listing.serial+' ／ '+terms+(listing.points?'ポイント':'と交換'));
+      const item=node('li',listing.title+' · '+listing.species_id+' · '+listing.rarity+' · '+editionLabel(listing.edition)+' · No.'+listing.serial+' ／ '+terms+(listing.points?'ポイント':'と交換'));
       if (listing.own) item.append(button('取り下げ',modify('cancel',{p_id:listing.id})));
       else if (state.enabled && listing.points) {
         item.append(button(listing.points+'ポイントで交換',()=> {
@@ -103,6 +132,11 @@
             if(window.confirm(listing.title+'と選択したカードを交換します。'))void modify('accept',{p_id:listing.id,p_card:offered.value})();
           }));
         }
+      }
+      if(!listing.own){
+        const saved=state.watch.find(w=>w.id===listing.species_id);
+        if(!saved)item.append(button('お気に入り',toggleWatch(listing.species_id,'favorite')));
+        if(!saved?.wanted)item.append(button('希望に登録',toggleWatch(listing.species_id,'wanted')));
       }
       listings.append(item);
     }
@@ -142,7 +176,14 @@
     const trades=node('ul');
     for(const entry of state.history) trades.append(node('li',entry.title+' No.'+entry.serial+' · '+(entry.received?'受取':'譲渡')+' · '+new Date(entry.completed_at).toLocaleDateString('ja-JP')+(entry.points?' · '+entry.points+'ポイント':'')));
     const prices=node('ul');
-    for(const entry of state.prices) prices.append(node('li',entry.title+' · 成立中央値 '+entry.median_points+'ポイント ('+entry.sales+'件)'));
+    for(const entry of state.prices) prices.append(node('li',entry.title+' · 30日中央値 '+entry.median_points+'ポイント ('+entry.sales+'件)'+
+      (entry.last_week_points!==null?' · 直近7日 '+entry.last_week_points+'ポイント':'')));
+    const popularity=node('ol');
+    for(const item of state.popularity)popularity.append(node('li',item.title+' · '+item.completed+'件成立'));
+    const alerts=node('ul');
+    for(const event of state.alerts)alerts.append(node('li',(event.kind==='trade'?'取引成立':'希望カードの出品')+' · '+event.title+' · '+new Date(event.happened_at).toLocaleDateString('ja-JP')));
+    content.append(node('h3','お気に入り・希望カード'),subscriptions,wantedForm,node('h3','お知らせ'),alerts);
+    if(popularity.children.length)content.append(node('h3','成立件数ランキング（30日）'),popularity);
     content.append(node('h3','取引履歴'),trades,node('h3','過去30日の成立相場'),prices);
     if(!state.prices.length)content.append(node('p','公開基準を満たす成立価格はありません。'));
   }
@@ -155,7 +196,7 @@
     try {
       const state=await request('market_admin',{},owner);
       if(generation!==accountGeneration || !mount.open)return;
-      display.append(node('h3','市場管理'),node('p','公開出品 '+state.open_listings+'件 · 24時間の取引 '+state.trades_24h+'件'));
+      display.append(node('h3','市場管理'),node('p','公開出品 '+state.open_listings+'件 · 24時間の取引 '+state.trades_24h+'件 · 反復取引の要確認ペア '+state.repeated_pairs_24h+'件'));
       for(const [market,enabled] of Object.entries(state.controls)){
         const row=node('p',market+(enabled?' · 稼働中':' · 停止中'));
         if(enabled)row.append(button('停止',async()=>{
@@ -179,7 +220,7 @@
   mount.querySelector('summary').after(button('市場管理を確認',monitor));
   mount.addEventListener('toggle',()=>{if(mount.open)void load();else{accountGeneration++;content.replaceChildren();}});
   document.addEventListener('mushiverse:profile-account',()=>{
-    accountGeneration++;page=0;query='';content.replaceChildren();
+    accountGeneration++;page=0;query='';rarity='';sort='recent';watched=false;content.replaceChildren();
     if(mount.open)void load();
   });
 })();

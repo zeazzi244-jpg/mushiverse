@@ -14,11 +14,11 @@ begin
   assert (select count(*) from mushiverse_market.cards)=0;
   assert (select count(*) from mushiverse_market.controls where enabled)=0;
   assert not has_function_privilege('anon','public.market_write(text,uuid,uuid,text,integer)','execute');
-  assert not has_function_privilege('authenticated','public.market_issue_card(uuid,text,uuid)','execute');
+  assert not has_function_privilege('authenticated','public.market_issue_card(uuid,text,uuid,text)','execute');
   assert not has_function_privilege('authenticated','public.market_grant_free_points(uuid,uuid,integer,text)','execute');
   assert not has_schema_privilege('authenticated','mushiverse_market','usage');
-  assert public.market_issue_card('20000000-0000-4000-8000-000000000001','pilot-one','10000000-0000-4000-8000-000000000001')=1;
-  assert public.market_issue_card('20000000-0000-4000-8000-000000000001','pilot-one','10000000-0000-4000-8000-000000000001')=1;
+  assert public.market_issue_card('20000000-0000-4000-8000-000000000001','pilot-one','10000000-0000-4000-8000-000000000001','first')=1;
+  assert public.market_issue_card('20000000-0000-4000-8000-000000000001','pilot-one','10000000-0000-4000-8000-000000000001','first')=1;
   begin
     perform public.market_issue_card('20000000-0000-4000-8000-000000000002','pilot-one','10000000-0000-4000-8000-000000000002');
     raise exception 'duplicate_issue_succeeded';
@@ -34,6 +34,9 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 do $$ begin
   assert public.market_verify_certificate('20000000-0000-4000-8000-000000000001',1)->>'your_card'='true';
+  assert public.market_verify_certificate('20000000-0000-4000-8000-000000000001',1)->>'edition'='first';
+  perform public.market_watch('pilot-one','wanted');
+  assert public.market_snapshot()->'watch'->0->>'wanted'='true';
   assert public.market_write('list','30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',null,50)->>'replayed'='false';
   assert public.market_write('list','30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',null,50)->>'replayed'='true';
   begin
@@ -54,6 +57,8 @@ do $$ begin
   assert public.market_write('accept','30000000-0000-4000-8000-000000000001')->>'replayed'='false';
   assert public.market_write('accept','30000000-0000-4000-8000-000000000001')->>'replayed'='true';
   assert public.market_snapshot()->>'points'='30';
+  assert public.market_snapshot()->'alerts'->0->>'kind'='trade';
+  assert jsonb_array_length(public.market_snapshot('',0,'SSR','points',false)->'listings')=0;
   assert jsonb_array_length(public.market_snapshot()->'history')=1;
   assert jsonb_array_length(public.market_snapshot()->'prices')=0;
   assert public.market_verify_certificate('20000000-0000-4000-8000-000000000001',1)->>'current'='false';

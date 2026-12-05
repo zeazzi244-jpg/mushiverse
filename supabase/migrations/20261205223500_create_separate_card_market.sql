@@ -22,6 +22,7 @@ create table mushiverse_market.species (
   id text primary key check (id ~ '^[a-zA-Z0-9-]{1,80}$'),
   title text not null check (length(title) between 1 and 80),
   max_issued integer not null check (max_issued between 1 and 1000000),
+  rarity text not null default 'N' check (rarity in ('N','R','SR','SSR')),
   issued integer not null default 0 check (issued >= 0 and issued <= max_issued)
 );
 create table mushiverse_market.cards (
@@ -30,6 +31,7 @@ create table mushiverse_market.cards (
   owner_id uuid not null references mushiverse_market.members(user_id),
   serial integer not null check (serial > 0),
   revision integer not null default 1 check (revision > 0),
+  edition text not null default 'standard' check (edition in ('first','limited','standard')),
   issued_at timestamptz not null default now(),
   unique (species_id, serial)
 );
@@ -87,28 +89,29 @@ $$;
 
 -- Operations issue inventory only through this function. A retried issuance
 -- reuses its ID, and row locking plus the serial constraint enforce the cap.
-create function public.market_issue_card(p_id uuid, p_species text, p_owner uuid) returns integer
+create function public.market_issue_card(p_id uuid, p_species text, p_owner uuid, p_edition text default 'standard') returns integer
 language plpgsql security definer set search_path = '' as $$
 declare existing mushiverse_market.cards; next_serial integer;
 begin
-  if p_id is null or p_species is null or not mushiverse_market.allowed_member(p_owner)
+  if p_id is null or p_species is null or p_edition is null or p_edition not in ('first','limited','standard')
+    or not mushiverse_market.allowed_member(p_owner)
     then raise exception 'issuance_denied'; end if;
   perform pg_catalog.pg_advisory_xact_lock(107006, 1);
   select * into existing from mushiverse_market.cards where id=p_id;
   if found then
-    if existing.species_id<>p_species or existing.owner_id<>p_owner or existing.revision<>1
+    if existing.species_id<>p_species or existing.owner_id<>p_owner or existing.revision<>1 or existing.edition<>p_edition
       then raise exception 'issuance_conflict'; end if;
     return existing.serial;
   end if;
   update mushiverse_market.species set issued=issued+1
     where id=p_species and issued<max_issued returning issued into next_serial;
   if not found then raise exception 'issue_limit'; end if;
-  insert into mushiverse_market.cards(id,species_id,owner_id,serial) values(p_id,p_species,p_owner,next_serial);
+  insert into mushiverse_market.cards(id,species_id,owner_id,serial,edition) values(p_id,p_species,p_owner,next_serial,p_edition);
   return next_serial;
 end;
 $$;
-revoke all on function public.market_issue_card(uuid,text,uuid) from public, anon, authenticated;
-grant execute on function public.market_issue_card(uuid,text,uuid) to service_role;
+revoke all on function public.market_issue_card(uuid,text,uuid,text) from public, anon, authenticated;
+grant execute on function public.market_issue_card(uuid,text,uuid,text) to service_role;
 
 create function public.market_write(p_action text, p_id uuid, p_card uuid default null,
   p_wanted text default null, p_points integer default null) returns jsonb
@@ -197,7 +200,39 @@ $$;
 revoke all on function public.market_write(text,uuid,uuid,text,integer) from public, anon;
 grant execute on function public.market_write(text,uuid,uuid,text,integer) to authenticated;
 
-create function public.market_snapshot(p_query text default '', p_offset integer default 0)
+create table mushiverse_market.watch (
+  user_id uuid not null references mushiverse_market.members(user_id),
+  species_id text not null references mushiverse_market.species(id),
+  wanted boolean not null default false,
+  saved_at timestamptz not null default now(),
+  primary key(user_id,species_id)
+);
+alter table mushiverse_market.watch enable row level security;
+create function public.market_watch(p_species text,p_state text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare actor uuid := auth.uid();
+begin
+  if not mushiverse_market.allowed_member(actor) then raise exception 'market_access_denied'; end if;
+  if p_state is null or p_state not in ('favorite','wanted','remove') then raise exception 'invalid_watch'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(107006,1);
+  if p_state='remove' then
+    delete from mushiverse_market.watch where user_id=actor and species_id=p_species;
+  else
+    if not exists(select 1 from mushiverse_market.watch where user_id=actor and species_id=p_species)
+      and (select count(*) from mushiverse_market.watch where user_id=actor)>=100
+      then raise exception 'watch_limit'; end if;
+    insert into mushiverse_market.watch(user_id,species_id,wanted)
+      values(actor,p_species,p_state='wanted')
+      on conflict(user_id,species_id) do update set wanted=excluded.wanted,
+        saved_at=case when watch.wanted=excluded.wanted then watch.saved_at else excluded.saved_at end;
+  end if;
+end;
+$$;
+revoke all on function public.market_watch(text,text) from public,anon;
+grant execute on function public.market_watch(text,text) to authenticated;
+
+create function public.market_snapshot(p_query text default '', p_offset integer default 0,
+  p_rarity text default null,p_sort text default 'recent',p_watched boolean default false)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   actor uuid := auth.uid();
@@ -212,13 +247,13 @@ begin
     'allowed',true,'enabled',active,
     'points',coalesce((select points from mushiverse_market.accounts where user_id=actor),0),
     'owned',coalesce((select jsonb_agg(to_jsonb(c)) from (
-      select a.id,a.species_id,s.title,a.serial,a.revision,a.issued_at,s.issued,s.max_issued,
+      select a.id,a.species_id,s.title,s.rarity,a.edition,a.serial,a.revision,a.issued_at,s.issued,s.max_issued,
         exists(select 1 from mushiverse_market.listings l where l.card_id=a.id and l.closed_at is null) as listed
       from mushiverse_market.cards a join mushiverse_market.species s on s.id=a.species_id
       where owner_id=actor order by a.id limit 100
     ) c),'[]'::jsonb),
     'listings',coalesce((select jsonb_agg(to_jsonb(l)) from (
-      select offer.id,s.title,a.species_id,a.serial,offer.wanted_species,wanted.title as wanted_title,
+      select offer.id,s.title,s.rarity,a.edition,a.species_id,a.serial,offer.wanted_species,wanted.title as wanted_title,
         offer.points,offer.opened_at,offer.seller_id=actor as own
       from mushiverse_market.listings offer
       join mushiverse_market.cards a on a.id=offer.card_id
@@ -227,7 +262,10 @@ begin
       where offer.closed_at is null
         and (offer.seller_id=actor or (active and mushiverse_market.allowed_member(offer.seller_id)))
         and (search='' or strpos(lower(s.title),lower(search))>0 or lower(a.species_id)=lower(search))
-      order by offer.opened_at desc,offer.id offset offset_rows limit 25
+        and (p_rarity is null or s.rarity=p_rarity)
+        and (p_watched is not true or exists(select 1 from mushiverse_market.watch w where w.user_id=actor and w.species_id=s.id))
+      order by case when p_sort='points' then offer.points end asc nulls last,offer.opened_at desc,offer.id
+        offset offset_rows limit 25
     ) l),'[]'::jsonb),
     'history',coalesce((select jsonb_agg(to_jsonb(h)) from (
       select t.listing_id,s.title,c.serial,t.completed_at,l.points,t.buyer_id=actor as received
@@ -235,9 +273,39 @@ begin
       join mushiverse_market.cards c on c.id=l.card_id join mushiverse_market.species s on s.id=c.species_id
       where t.buyer_id=actor or l.seller_id=actor order by t.completed_at desc,t.listing_id limit 25
     ) h),'[]'::jsonb),
+    'watch',coalesce((select jsonb_agg(jsonb_build_object('id',w.species_id,'title',s.title,'wanted',w.wanted) order by s.title)
+      from mushiverse_market.watch w join mushiverse_market.species s on s.id=w.species_id where w.user_id=actor),'[]'::jsonb),
+    'alerts',coalesce((select jsonb_agg(to_jsonb(event) order by event.happened_at desc) from (
+      select l.id,s.title,l.opened_at as happened_at,'wanted_listing' as kind
+      from mushiverse_market.watch w join mushiverse_market.species s on s.id=w.species_id
+      join mushiverse_market.cards c on c.species_id=s.id join mushiverse_market.listings l on l.card_id=c.id
+      where w.user_id=actor and w.wanted and active and l.closed_at is null and l.seller_id<>actor
+        and l.opened_at>greatest(w.saved_at,now()-interval '14 days') and mushiverse_market.allowed_member(l.seller_id)
+      union all
+      select l.id,s.title,t.completed_at,'trade'
+      from mushiverse_market.trades t join mushiverse_market.listings l on l.id=t.listing_id
+      join mushiverse_market.cards c on c.id=l.card_id join mushiverse_market.species s on s.id=c.species_id
+      where (l.seller_id=actor or t.buyer_id=actor) and t.completed_at>now()-interval '14 days'
+      order by happened_at desc limit 25
+    ) event),'[]'::jsonb),
+    'popularity',coalesce((select jsonb_agg(to_jsonb(r) order by r.completed desc,r.title) from (
+      select s.title,count(*) as completed
+      from mushiverse_market.trades t join mushiverse_market.listings l on l.id=t.listing_id
+      join mushiverse_market.cards c on c.id=l.card_id join mushiverse_market.species s on s.id=c.species_id
+      where t.completed_at>now()-interval '30 days'
+        and mushiverse_market.allowed_member(t.buyer_id) and mushiverse_market.allowed_member(l.seller_id)
+      group by s.id,s.title having count(distinct t.buyer_id)>=3 and count(distinct l.seller_id)>=3
+        and count(distinct l.card_id)>=3
+      order by completed desc,s.title limit 15
+    ) r),'[]'::jsonb),
     'prices',coalesce((select jsonb_agg(to_jsonb(p)) from (
       select s.id,s.title,count(*) as sales,
-        round((percentile_cont(0.5) within group(order by l.points))::numeric,1) as median_points
+        round((percentile_cont(0.5) within group(order by l.points))::numeric,1) as median_points,
+        case when count(distinct t.buyer_id) filter(where t.completed_at>now()-interval '7 days')>=3
+          and count(distinct l.seller_id) filter(where t.completed_at>now()-interval '7 days')>=3
+          and count(distinct l.card_id) filter(where t.completed_at>now()-interval '7 days')>=3
+        then round((percentile_cont(0.5) within group(order by l.points)
+          filter(where t.completed_at>now()-interval '7 days'))::numeric,1) end as last_week_points
       from mushiverse_market.trades t join mushiverse_market.listings l on l.id=t.listing_id
       join mushiverse_market.cards c on c.id=l.card_id join mushiverse_market.species s on s.id=c.species_id
       where l.points is not null and t.completed_at>now()-interval '30 days'
@@ -251,8 +319,8 @@ begin
   );
 end;
 $$;
-revoke all on function public.market_snapshot(text,integer) from public, anon;
-grant execute on function public.market_snapshot(text,integer) to authenticated;
+revoke all on function public.market_snapshot(text,integer,text,text,boolean) from public, anon;
+grant execute on function public.market_snapshot(text,integer,text,text,boolean) to authenticated;
 
 create function public.market_verify_certificate(p_id uuid, p_revision integer)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -260,7 +328,7 @@ declare actor uuid := auth.uid(); response jsonb;
 begin
   if not mushiverse_market.allowed_member(actor) then raise exception 'market_access_denied'; end if;
   select jsonb_build_object('species',s.title,'serial',c.serial,'issued',s.issued,'maximum',s.max_issued,
-    'current',c.revision=p_revision,'your_card',c.owner_id=actor)
+    'current',c.revision=p_revision,'your_card',c.owner_id=actor,'edition',c.edition,'rarity',s.rarity,'issued_at',c.issued_at)
   into response from mushiverse_market.cards c join mushiverse_market.species s on s.id=c.species_id
   where c.id=p_id;
   return coalesce(response,'{"current":false,"your_card":false}'::jsonb);
@@ -287,6 +355,12 @@ begin
     'open_listings',(select count(*) from mushiverse_market.listings where closed_at is null),
     'trades_24h',(select count(*) from mushiverse_market.trades where completed_at>now()-interval '1 day'),
     'suspended_members',(select count(*) from mushiverse_market.members where suspended),
+    'repeated_pairs_24h',(select count(*) from (
+      select least(l.seller_id,t.buyer_id),greatest(l.seller_id,t.buyer_id)
+      from mushiverse_market.trades t join mushiverse_market.listings l on l.id=t.listing_id
+      where t.completed_at>now()-interval '1 day'
+      group by 1,2 having count(*)>=3
+    ) pairs),
     'audit',(select coalesce(jsonb_agg(to_jsonb(a)),'[]'::jsonb) from
       (select action,subject,at from mushiverse_market.audit order by id desc limit 100) a)
   );
