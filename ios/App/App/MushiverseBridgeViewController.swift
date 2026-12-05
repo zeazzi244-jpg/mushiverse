@@ -5,6 +5,7 @@ import UIKit
 final class MushiverseBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MushiverseCoinPlugin())
+        bridge?.registerPluginInstance(MushiverseHapticsPlugin())
     }
 }
 
@@ -72,6 +73,37 @@ final class MushiverseCoinPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresent
     @objc func closeShop(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in
             self?.dismissShop()
+            call.resolve()
+        }
+    }
+}
+
+
+@objc(MushiverseHapticsPlugin)
+final class MushiverseHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "MushiverseHapticsPlugin"
+    let jsName = "MushiverseHaptics"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "impact", returnType: CAPPluginReturnPromise)
+    ]
+    private var lastImpact: TimeInterval = 0
+
+    @objc func impact(_ call: CAPPluginCall) {
+        let style: UIImpactFeedbackGenerator.FeedbackStyle
+        switch call.getString("kind") {
+        case "light": style = .light
+        case "medium": style = .medium
+        case "heavy": style = .heavy
+        default: call.reject("Unknown feedback kind"); return
+        }
+        DispatchQueue.main.async {
+            let now = ProcessInfo.processInfo.systemUptime
+            if !UIAccessibility.isReduceMotionEnabled,
+               UIApplication.shared.applicationState == .active,
+               now - self.lastImpact >= 0.18 {
+                self.lastImpact = now
+                UIImpactFeedbackGenerator(style: style).impactOccurred()
+            }
             call.resolve()
         }
     }

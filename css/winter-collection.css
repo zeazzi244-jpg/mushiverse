@@ -1,0 +1,47 @@
+#mvWinterFieldEvent {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #6f9383;
+  border-radius: 1rem;
+  background: #132d25;
+  color: #eef7f0;
+}
+#mvWinterFieldEvent[hidden] { display: none; }
+#mvWinterFieldEvent :is(h2, p) { color: inherit; }
+#mvWinterFieldEvent img { width: min(100%, 360px); height: auto; border-radius: .75rem; }
+.mvWinterActions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mvWinterActions button { min-height: 44px; padding: .5rem .75rem; }
+#mv90Search { width: min(100%, 18rem); min-height: 44px; }
+#mv88Reveal[data-count="10"] .mv88Results:not([hidden]) .mv88Card {
+  animation: mvTenArrival 280ms ease-out both;
+  animation-delay: calc(var(--position, 0) * 38ms);
+}
+@keyframes mvTenArrival {
+  from { opacity: .2; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mv88Reveal[data-count="10"] .mv88Results:not([hidden]) .mv88Card { animation: none; }
+}
+.mv90ArtPlaceholder { display: block; width: 100%; aspect-ratio: 1; }
+body.forceReduce #mv88Reveal[data-count="10"] .mv88Results .mv88Card { animation: none; }
+.mvLegendaryCertificate {
+  max-width: min(calc(100% - 2rem), 480px);
+  border: 3px solid #ecd6a1;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  color: #fff7df;
+  background: #202a28;
+  box-shadow: 0 0 30px #ead49666;
+  overflow-wrap: anywhere;
+  animation: mvLegendaryEntrance 700ms ease-out;
+}
+.mvLegendaryCertificate::backdrop { background: #081610dc; }
+.mvLegendaryCertificate h2 { color: inherit; }
+.mvLegendaryCertificate button { min-height: 44px; }
+@keyframes mvLegendaryEntrance {
+  from { transform: scale(.94); opacity: .4; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .mvLegendaryCertificate { animation: none; } }
+body.forceReduce .mvLegendaryCertificate { animation: none; }
