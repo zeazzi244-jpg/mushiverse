@@ -97,7 +97,12 @@ Deno.serve(async(req)=>{
       return null;
     }
     const checkoutTokenPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    // A capability hint keeps older shipped clients from opening new purchases
+    // whose net receipts they cannot finish. It grants no authorization.
+    const netReceiptSupported=body.receipt_protocol==="net-v1";
     if(body.action==="cancel_production_checkout"||body.action==="start_production_checkout"){
+      if(body.action==="start_production_checkout"&&!netReceiptSupported)
+        return json({error:"app_update_required"},409);
       if(typeof body.checkout_token!=="string" || !checkoutTokenPattern.test(body.checkout_token))
         return json({error:"invalid_checkout_token"},400);
       const rpc=body.action==="start_production_checkout"?"start_apple_coin_checkout":"cancel_apple_coin_checkout";
@@ -108,14 +113,17 @@ Deno.serve(async(req)=>{
       return json({ok:updated===true},updated===true?200:409);
     }
     if(body.action==="production_catalog"){
+      if(!netReceiptSupported) return json({ok:true,products:[]});
       const {data:products,error}=await admin.rpc("list_apple_coin_checkout_products",{p_user_id:user.id});
       if(error||!Array.isArray(products)) return json({error:"production_claim_unavailable"},503);
       return json({ok:true,products:products.filter(isAppleCoinProduct)});
     }
     if(body.action!==undefined){
-      if(!["production_availability","production_checkout","owner_pilot_availability","owner_pilot_checkout"].includes(String(body.action))||Object.keys(body).some(key=>key!=="action"&&key!=="product_id")||typeof body.product_id!=="string")
-        return json({error:"invalid_availability_request"},400);
       const generalCheckout=body.action==="production_checkout";
+      if(!["production_availability","production_checkout","owner_pilot_availability","owner_pilot_checkout"].includes(String(body.action))||
+         Object.keys(body).some(key=>key!=="action"&&key!=="product_id"&&!(generalCheckout&&key==="receipt_protocol"))||typeof body.product_id!=="string")
+        return json({error:"invalid_availability_request"},400);
+      if(generalCheckout&&!netReceiptSupported) return json({error:"app_update_required"},409);
       const ownerOnly=body.action==="owner_pilot_availability"||body.action==="owner_pilot_checkout";
       if(ownerOnly){
         if(body.product_id!=="mushiverse.coins.100") return json({error:"owner_checkout_not_available"},403);
@@ -168,8 +176,7 @@ Deno.serve(async(req)=>{
         });
         if(reserveError||reserved!==true) return json({error:"owner_checkout_not_available"},409);
       }else{
-        const recheck=await productionGate(body.product_id);
-        if(recheck) return recheck;
+        return json({error:"app_update_required"},409);
       }
       return json({ok:true,available:true,product_id:body.product_id,coins:appleCoinPacks[body.product_id as keyof typeof appleCoinPacks]});
     }

@@ -500,7 +500,12 @@ final class MushiverseCoinStore: ObservableObject {
         let token = try await accessToken()
         guard !token.isEmpty else { throw PurchaseError.unauthorized }
         let endpoint = creditEndpoint.deletingLastPathComponent().appendingPathComponent("submit-apple-purchase-claim")
-        return try await post(body, to: endpoint, token: token)
+        var request = body
+        if let action = request["action"],
+           ["production_catalog", "production_checkout", "start_production_checkout"].contains(action) {
+            request["receipt_protocol"] = "net-v1"
+        }
+        return try await post(request, to: endpoint, token: token)
     }
 
     private struct ProductionCatalog: Decodable {
