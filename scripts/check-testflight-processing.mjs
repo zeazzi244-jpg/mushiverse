@@ -13,8 +13,10 @@ for(let attempt=0;attempt<18;attempt++){
   if(state==='FAILED'||state==='INVALID')throw Error('Apple processing rejected this build');
   if(state==='VALID'){
    const audience=build.attributes.buildAudienceType;
-   if(process.env.SANDBOX_REFUND_INTERNAL==='true' && audience!=='INTERNAL_ONLY')
-    throw Error('Apple did not confirm the refund build is internal only');
+   if(process.env.TESTFLIGHT_INTERNAL==='true' && audience!=='INTERNAL_ONLY')
+    throw Error('Apple did not confirm the build is internal only');
+   if(process.env.REVIEW_CANDIDATE==='true' && audience!=='APP_STORE_ELIGIBLE')
+    throw Error('Apple did not confirm the build is App Store eligible');
    console.log(JSON.stringify({buildNumber:version,buildAudienceType:audience}));
    const detail=await apple('builds/'+build.id+'/buildBetaDetail');
    console.log(JSON.stringify({buildNumber:version,betaState:detail.data?.attributes,deviceInstallationVerified:false}));
@@ -31,5 +33,6 @@ for(let attempt=0;attempt<18;attempt++){
  }else console.log('Build '+version+' not yet visible in App Store Connect');
  await new Promise(resolve=>setTimeout(resolve,20000));
 }
-if(process.env.SANDBOX_REFUND_INTERNAL==='true') throw Error('Apple internal-only build confirmation pending');
+if(process.env.TESTFLIGHT_INTERNAL==='true' || process.env.REVIEW_CANDIDATE==='true')
+ throw Error('Apple build audience confirmation pending');
 console.log('Upload submitted; processing still pending after observation window.');

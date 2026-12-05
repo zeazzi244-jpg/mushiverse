@@ -10,6 +10,10 @@ on:
         description: 'Internal-only TestFlight build for the production net receipt client'
         type: boolean
         default: false
+      review_candidate_upload:
+        description: 'Upload an App Store-eligible 1.0.5 candidate without submitting it for review'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -29,6 +33,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
       APPLE_TEAM_ID: 7Q5539YU7V
+      REVIEW_CANDIDATE: ${{ inputs.review_candidate_upload && 'true' || 'false' }}
       NET_RECEIPT_INTERNAL: ${{ inputs.net_receipt_internal && 'true' || 'false' }}
       TESTFLIGHT_INTERNAL: ${{ (inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
       SANDBOX_REFUND_INTERNAL: ${{ inputs.sandbox_refund_internal && 'true' || 'false' }}
@@ -105,7 +110,11 @@ jobs:
             echo 'Select only one internal test build mode.' >&2
             exit 1
           fi
-          if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
+          if [[ "$REVIEW_CANDIDATE" == true && "$TESTFLIGHT_INTERNAL" == true ]]; then
+            echo 'Select either an App Store candidate or an internal test mode.' >&2
+            exit 1
+          fi
+          if [[ "$TESTFLIGHT_INTERNAL" == true || "$REVIEW_CANDIDATE" == true ]]; then
             # The App Store's 1.0.4 upload train is already released.
             build_flags+=('MARKETING_VERSION=1.0.5')
           fi
@@ -132,7 +141,7 @@ jobs:
         run: |
           set -euo pipefail
           distribution_destination=export
-          if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
+          if [[ "$TESTFLIGHT_INTERNAL" == true || "$REVIEW_CANDIDATE" == true ]]; then
             distribution_destination=upload
           fi
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
@@ -158,12 +167,14 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
             echo "Build uploaded as TestFlight Internal Only." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$REVIEW_CANDIDATE" == true ]]; then
+            echo "App Store candidate uploaded without a review submission." >> "$GITHUB_STEP_SUMMARY"
           else
             find "$RUNNER_TEMP/MushiverseIPA" -maxdepth 1 -name '*.ipa' -type f | grep -q .
             echo "Signed IPA exported. No upload to TestFlight was performed." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Save signed IPA (restricted access recommended)
-        if: env.TESTFLIGHT_INTERNAL != 'true'
+        if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mushiverse-signed-ipa
@@ -171,7 +182,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Upload IPA to App Store Connect for TestFlight
-        if: env.TESTFLIGHT_INTERNAL != 'true'
+        if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'
         shell: bash
         run: |
           set -euo pipefail
