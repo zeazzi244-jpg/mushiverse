@@ -693,7 +693,13 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p>全サーバー合計3枚限定。提供開始後の排出率は、在庫がある間は1回につき0.01%です。</p>
   <p>現在はイラスト公開中。ガチャからはまだ入手できません。</p>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option></select> <label for="mv90Page">範囲</label> <select id="mv90Page"></select></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div></div></section>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option></select> <label for="mv90Page">範囲</label> <select id="mv90Page"></select></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<details id="mvCardMarket" class="panel">
+  <summary>カード市場</summary>
+  <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
+  <div class="mvMarketContent"></div>
+</details><script src="js/card-market.js"></script>
+</div></section>
 <section id="profile"><div class="mvSectionIntro"><span class="mvSectionKicker">YOUR ADVENTURE</span><h1>あなただけの冒険の物語。</h1><p>見つけた虫も、歩んだ道も。これまでの発見を振り返ろう。</p></div><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
 <h2 style="margin:0 0 10px">💎 現在の会員プラン</h2>
 <p id="mvMembershipLabel" role="status" aria-live="polite">会員状態を確認中…</p>
