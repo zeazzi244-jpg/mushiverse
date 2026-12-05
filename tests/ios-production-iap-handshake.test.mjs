@@ -100,3 +100,7 @@ test('only durable evidence that StoreKit did not open survives for automatic ca
   assert.match(store,/if await cancelProductionCheckout\(token\)/);
   assert.match(store,/options: \[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/);
 });
+
+test('only the app with net receipt support advertises the checkout capability', () => {
+  assert.match(store, /request\["receipt_protocol"\] = "net-v1"/);
+});

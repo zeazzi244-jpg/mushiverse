@@ -328,12 +328,16 @@ test('owner checkout leaves the reservation available if the verifier is offline
 
 test('general checkout never advertises products before authorization allows it', async()=>{
   const h=createHarness({productionEnabled:true});
-  assert.deepEqual((await h.send({action:'production_catalog'})).data.products,[]);
-  assert.equal((await h.send({action:'production_checkout',product_id:'mushiverse.coins.100'})).status,409);
+  const protocol={receipt_protocol:'net-v1'};
+  assert.deepEqual((await h.send({action:'production_catalog',...protocol})).data.products,[]);
+  assert.equal((await h.send({action:'production_checkout',product_id:'mushiverse.coins.100',...protocol})).status,409);
   const open=createHarness({productionEnabled:true,generalReady:true});
-  assert.equal((await open.send({action:'production_catalog'})).data.products.length,7);
-  assert.equal((await open.send({action:'production_checkout',product_id:'mushiverse.coins.100'})).data.checkout_token,checkoutToken);
-  assert.equal((await open.send({action:'start_production_checkout',checkout_token:checkoutToken})).status,200);
+  assert.deepEqual((await open.send({action:'production_catalog'})).data.products,[]);
+  assert.equal((await open.send({action:'production_checkout',product_id:'mushiverse.coins.100'})).data.error,'app_update_required');
+  assert.equal((await open.send({action:'start_production_checkout',checkout_token:checkoutToken})).data.error,'app_update_required');
+  assert.equal((await open.send({action:'production_catalog',...protocol})).data.products.length,7);
+  assert.equal((await open.send({action:'production_checkout',product_id:'mushiverse.coins.100',...protocol})).data.checkout_token,checkoutToken);
+  assert.equal((await open.send({action:'start_production_checkout',checkout_token:checkoutToken,...protocol})).status,200);
   assert.equal((await open.send({action:'cancel_production_checkout',checkout_token:checkoutToken})).status,200);
 });
 
