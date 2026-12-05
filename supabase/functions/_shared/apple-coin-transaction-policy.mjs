@@ -70,9 +70,17 @@ function validateSignedAppleCoinTransaction(transaction, expected) {
     throw new Error('invalid_transaction_id');
   if (typeof originalTransactionId !== 'string' || !/^[0-9]{1,30}$/.test(originalTransactionId))
     throw new Error('invalid_original_transaction_id');
-  // Fail closed on contradictory Apple revocation / upgrade indicators even if the
-  // revocation timestamp is unexpectedly absent. Neither can fund consumable coins.
-  if (revocationDate != null || revocationReason != null) throw new Error('revoked');
+  // Only a net-capable, server-authorized checkout can present revoked evidence.
+  // The database must independently match a verified proportional refund.
+  if (revocationDate != null || revocationReason != null || transaction.revocationType != null ||
+      transaction.revocationPercentage != null) {
+    if (expected.allowNetRecovery !== true || !Number.isSafeInteger(revocationDate) ||
+        revocationDate < purchaseDate || revocationDate > signedDate ||
+        (transaction.revocationType != null && transaction.revocationType !== 'REFUND_PRORATED') ||
+        (transaction.revocationPercentage != null && (!Number.isInteger(transaction.revocationPercentage) ||
+          transaction.revocationPercentage < 0 || transaction.revocationPercentage >= 100000)))
+      throw new Error('revoked');
+  }
   // Apple defines this as a boolean. Fail closed on unexpected non-false values
   // rather than silently treating malformed upgrade indicators as eligible.
   if (isUpgraded != null && isUpgraded !== false) throw new Error('upgraded_transaction');

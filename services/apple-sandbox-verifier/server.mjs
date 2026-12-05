@@ -149,12 +149,12 @@ const server = createServer(async (request, response) => {
       validateProductionAppleCoinTransaction(transaction, expected);
       // Return only signed evidence used by the Edge Function's policy.
       const { bundleId, environment, productId, transactionId, originalTransactionId, appAccountToken,
-        purchaseDate, signedDate, type, quantity, inAppOwnershipType, revocationDate, revocationReason,
+        purchaseDate, signedDate, type, quantity, inAppOwnershipType, revocationDate, revocationReason, revocationType, revocationPercentage,
         isUpgraded, transactionReason, subscriptionGroupIdentifier, expiresDate, webOrderLineItemId,
         offerType, offerIdentifier, offerDiscountType, offerPeriod } = transaction;
       return send(200, { verified: { bundleId, environment, productId, transactionId, originalTransactionId,
         appAccountToken, purchaseDate, signedDate, type, quantity, inAppOwnershipType, revocationDate,
-        revocationReason, isUpgraded, transactionReason, subscriptionGroupIdentifier, expiresDate, webOrderLineItemId,
+        revocationReason, revocationType, revocationPercentage, isUpgraded, transactionReason, subscriptionGroupIdentifier, expiresDate, webOrderLineItemId,
         offerType, offerIdentifier, offerDiscountType, offerPeriod } });
     }
     let transaction = await verifier.verifyAndDecodeTransaction(signedTransaction);
