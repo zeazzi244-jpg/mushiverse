@@ -36,6 +36,22 @@ test('collection combines favorites and normalized search without sorting the un
   assert.equal(tools.toggleFavorite(device,'guest',cards[0].name),false);
 });
 
+test('catalogue numbers match the exact card with or without No. and zero padding', () => {
+  const tools = load('collection-tools.js').mushiverseCollectionTools;
+  const cards = [
+    {name: '紫晶ノクティア', rarity: 'N', number: 2, count: 1},
+    {name: '蒼雨ルミオン', rarity: 'SSR', number: 20, count: 0},
+    {name: '氷輪マルヴィア', rarity: 'N', number: 102, count: 1}
+  ];
+  const select = (query, filter = 'all') =>
+    Array.from(tools.select(cards, {query, filter, sort: 'number'}), card => card.number);
+  for (const query of ['2', '002', 'No.2', 'Ｎｏ．００２', '２０']) {
+    assert.deepEqual(select(query), [query === '２０' ? 20 : 2]);
+  }
+  assert.deepEqual(select('No.20', 'owned'), []);
+  assert.deepEqual(select('No.0'), []);
+});
+
 test('winter reward is date-bound, idempotent and isolated from the wallet', () => {
   const event = load('winter-field-event.js').mushiverseWinterEvent;
   const device=storage(), key='season:user:someone';
