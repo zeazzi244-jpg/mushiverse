@@ -99,3 +99,37 @@ jobs:
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
               -U postgres -d apple_checkout_test < "$sql"
           done
+
+      - name: Verify concurrent refund and reversal processing
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sql() {
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -qAt \
+              -U postgres -d apple_checkout_test "$@"
+          }
+          sql <<'SQL'
+          INSERT INTO auth.users(id) VALUES('10000000-0000-4000-8000-000000000006');
+          INSERT INTO public.apple_iap_events(transaction_id,original_transaction_id,user_id,product_id,environment,purchase_date)
+          VALUES('880000','880000','10000000-0000-4000-8000-000000000006','mushiverse.coins.100','Production',now()-interval '5 minutes');
+          INSERT INTO public.gacha_coin_purchase_credits(transaction_id,user_id,product_id,coins)
+          VALUES('880000','10000000-0000-4000-8000-000000000006','mushiverse.coins.100',100);
+          INSERT INTO public.gacha_coin_wallets(user_id,balance)
+          VALUES('10000000-0000-4000-8000-000000000006',100);
+          SQL
+          refund="SELECT public.apply_verified_apple_coin_refund(user_id,product_id,transaction_id,purchase_date,purchase_date+interval '2 minutes',purchase_date+interval '1 minute',true,100000) FROM public.apple_iap_events WHERE transaction_id='880000'"
+          reversal="SELECT public.apply_verified_apple_coin_refund(user_id,product_id,transaction_id,purchase_date,purchase_date+interval '3 minutes',NULL,false,0) FROM public.apple_iap_events WHERE transaction_id='880000'"
+          balance="SELECT balance FROM public.gacha_coin_wallets WHERE user_id='10000000-0000-4000-8000-000000000006'"
+          (test "$(sql -c "BEGIN; $refund; SELECT pg_sleep(0.4); COMMIT;" | sed -n '1p')" = t) &
+          refund_pid=$!
+          test "$(sql -c "$refund")" = t
+          wait "$refund_pid"
+          test "$(sql -c "$balance")" = 0
+          (test "$(sql -c "$refund")" = t) &
+          refund_pid=$!
+          test "$(sql -c "$reversal")" = t
+          wait "$refund_pid"
+          test "$(sql -c "$reversal")" = t
+          test "$(sql -c "$balance")" = 100
