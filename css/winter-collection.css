@@ -25,3 +25,23 @@
 }
 .mv90ArtPlaceholder { display: block; width: 100%; aspect-ratio: 1; }
 body.forceReduce #mv88Reveal[data-count="10"] .mv88Results .mv88Card { animation: none; }
+.mvLegendaryCertificate {
+  max-width: min(calc(100% - 2rem), 480px);
+  border: 3px solid #ecd6a1;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  color: #fff7df;
+  background: #202a28;
+  box-shadow: 0 0 30px #ead49666;
+  overflow-wrap: anywhere;
+  animation: mvLegendaryEntrance 700ms ease-out;
+}
+.mvLegendaryCertificate::backdrop { background: #081610dc; }
+.mvLegendaryCertificate h2 { color: inherit; }
+.mvLegendaryCertificate button { min-height: 44px; }
+@keyframes mvLegendaryEntrance {
+  from { transform: scale(.94); opacity: .4; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .mvLegendaryCertificate { animation: none; } }
+body.forceReduce .mvLegendaryCertificate { animation: none; }

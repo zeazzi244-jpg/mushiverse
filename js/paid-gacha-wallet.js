@@ -8,9 +8,11 @@
   let busy = false, account = '', balance = 0, page = 0, hasMore = false, draws = [], drawsEnabled = false, refundHeld = false;
 
   let accountEpoch = 0;
+  let legendaryDialog;
   let refreshAfterSwitch = false;
   function resetAccountView() {
     account=''; balance=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
+    if(legendaryDialog?.open)legendaryDialog.close();
     message('');
     render();
   }
@@ -61,7 +63,36 @@
     return data;
   }
 
-  function cardElement(card) {
+  function showLegendary(edition, receipt, issuedAt) {
+    if (!legendaryDialog) {
+      legendaryDialog=document.createElement('dialog');
+      legendaryDialog.className='mvLegendaryCertificate';
+      legendaryDialog.setAttribute('aria-label','アルバセラフ所有証明');
+      legendaryDialog.addEventListener('close',()=>document.dispatchEvent(new Event('mushiverse:gacha-audio-close')));
+      document.body.append(legendaryDialog);
+    }
+    if(legendaryDialog.open)return;
+    const close=document.createElement('button');
+    close.type='button';close.textContent='閉じる';
+    close.addEventListener('click',()=>legendaryDialog.close());
+    const name='創世の白蝶・アルバセラフ';
+    const heading=document.createElement('h2');heading.textContent=name;
+    const details=document.createElement('p');
+    details.textContent='世界限定 3枚 · シリアル '+String(edition).padStart(3,'0');
+    const record=document.createElement('p');
+    record.textContent='取得記録 '+receipt+(issuedAt?' · '+issuedAt:'');
+    legendaryDialog.replaceChildren(close,heading,details,window.mushiverseCardArt(name,'LR',true),record);
+    legendaryDialog.showModal();
+    close.focus();
+    const reduced=document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if(!reduced){
+      window.mushiverseGachaHaptic?.('heavy');
+      document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
+      document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:'LR',count:1}}));
+    }
+  }
+
+  function cardElement(card, draw) {
     const id = Number(card?.card_id);
     const rarity = String(card?.rarity || 'N');
     const roster = window.mushiverseClassicCards || [];
@@ -78,8 +109,17 @@
     const art = window.mushiverseCardArt?.(name,rarity);
     if (art instanceof Element) row.append(art);
     const label = document.createElement('span');
-    label.textContent = '['+rarity+'] '+name+(isLR ? ' · #'+String(edition).padStart(2,'0')+' / 03' : '');
+    label.textContent = '['+rarity+'] '+name+(isLR ? ' · #'+String(edition).padStart(3,'0')+' / 003' : '');
     row.append(label);
+    if(isLR && typeof draw?.draw_id==='string'){
+      const owner=account;
+      const proof=document.createElement('button');
+      proof.type='button';proof.textContent='シリアルと取得記録を見る';
+      proof.addEventListener('click',()=>{
+        if(owner===account && window.user?.id===owner && !kids())showLegendary(edition,draw.draw_id,draw.created_at?.slice(0,10));
+      });
+      row.append(proof);
+    }
     return row;
   }
 
@@ -103,7 +143,7 @@
     for (const draw of draws) {
       for (const result of Array.isArray(draw.results) ? draw.results : []) {
         if (++count > 300) break;
-        list.append(cardElement(result));
+        list.append(cardElement(result,draw));
       }
       if(count > 300)break;
     }
