@@ -1,4 +1,6 @@
 BEGIN;
+CREATE TRIGGER test_apple_coin_catalog_sale BEFORE INSERT OR UPDATE ON public.apple_coin_pack_catalog
+FOR EACH ROW EXECUTE FUNCTION public.guard_apple_coin_catalog_sale();
 DO $test$
 DECLARE
   owner_id uuid := '10000000-0000-4000-8000-000000000007';
