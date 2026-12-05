@@ -11,11 +11,12 @@ const source=readFileSync(new URL('../supabase/functions/apple-refund-notificati
  .replace('const chunks: Uint8Array[]=[]','const chunks=[]')
  .replace('Deno.serve(async (request: Request)','Deno.serve(async (request)')
  .replace('let signedPayload: string;','let signedPayload;')
+ .replace('(type: unknown, percentage: unknown): number | null','(type, percentage)')
  .replace(' as keyof typeof appleCoinPacks','')
  .replace(/\b(der|signedPayload|error|endpoint|service|production|test|e): (?:Uint8Array|string|unknown|boolean)\b/g,'$1');
 
 function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a456-426614174000',
-  product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,remotePath,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false}={}){
+  product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,remotePath,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false,revocationType='REFUND_FULL',revocationPercentage,refundEvidenceVersion=1}={}){
   const calls={verify:0,verifyTransaction:0,credits:0,holds:0};
   const sandboxWrites=[];
   const signedDate=Date.now()-1000;
@@ -25,7 +26,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
     type:'Consumable',quantity:1,inAppOwnershipType:'PURCHASED',
     transactionId:'123456789',originalTransactionId:'123456789',
     appAccountToken:'123e4567-e89b-42d3-a456-426614174000',
-    purchaseDate:1730000000000,revocationDate};
+    purchaseDate:1730000000000,revocationDate,revocationType,revocationPercentage};
   class VerificationException extends Error {constructor(status){super('redacted');this.status=status;}}
   const VerificationStatus={RETRYABLE_VERIFICATION_FAILURE:'retryable'};
   class SignedDataVerifier{
@@ -53,17 +54,18 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       if (name === 'get_apple_sandbox_verifier_secret') {
         return {data: '1'.repeat(64),error:null};
       }
-      if (name === 'record_apple_sandbox_coin_disposition') {
+      if (name === 'apply_verified_apple_sandbox_coin_refund') {
         sandboxWrites.push(args);
         return {data:held,error:null};
       }
-      assert.equal(name,'record_verified_apple_coin_disposition');
+      assert.equal(name,'apply_verified_apple_coin_refund');
       assert.equal(args.p_transaction_id,purchase.transactionId);
       assert.equal(args.p_token,purchase.appAccountToken);
       assert.equal(args.p_product_id,product);
       assert.equal(args.p_signed_at,new Date(signedDate).toISOString());
       assert.equal(args.p_refunded,type==='REFUND');
       assert.equal(args.p_revocation_date,type==='REFUND'?new Date(purchase.revocationDate).toISOString():null);
+      assert.equal(args.p_percentage,type === 'REFUND' ? revocationPercentage ?? 100000 : 0);
       calls.holds++;
       return {data:held&&(!missingCredit||pilotRefund)&&creditOwner===purchase.appAccountToken&&creditCoins===appleCoinPacks[product],error:null};
     }
@@ -86,14 +88,14 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       assert.equal(options.redirect,'error');
       assert.equal(options.headers.authorization,'Bearer '+(remoteProduction?'2':'1').repeat(64));
       if (remotePath === '/verify-sandbox-refund' && remoteStatus === 200)
-        return Response.json({verified:purchase,notificationType:type,signedDate});
+        return Response.json({verified:purchase,notificationType:type,signedDate,refundEvidenceVersion});
       return new Response(null,{status:remoteStatus});
     }
     if (remoteProduction) {
       assert.match(url, new RegExp(JSON.parse(options.body).signedPayload === productionTestPayload
         ? "/verify-production-test$" : "/verify-production-refund$"));
       assert.equal(options.headers.authorization, 'Bearer ' + '2'.repeat(64));
-      return remoteStatus === 200 ? Response.json({verified:purchase,notificationType:type,signedDate}) : new Response(null,{status:remoteStatus});
+      return remoteStatus === 200 ? Response.json({verified:purchase,notificationType:type,signedDate,refundEvidenceVersion}) : new Response(null,{status:remoteStatus});
     }
     assert.match(url, /onrender\.com\/verify-sandbox-test$/);
     assert.equal(options.redirect, 'error');
@@ -184,7 +186,7 @@ test('Apple-signed matching refund records a server-only quarantine',async()=>{
   const h=harness();
   const r=await h.send();
   assert.equal(r.status,200);
-  assert.equal(r.body.refund_quarantined,true);
+  assert.equal(r.body.refund_recorded,true);
   assert.equal(h.calls.verifyTransaction,1);
   assert.equal(h.calls.credits,0);
   assert.equal(h.calls.holds,1);
@@ -355,7 +357,7 @@ test('remote Production signature verification is required before refund quarant
 test('signed owner refund arriving before fulfillment is persisted or retried', async()=>{
   const persisted=await harness({missingCredit:true,pilotRefund:true}).send();
   assert.equal(persisted.status,200);
-  assert.equal(persisted.body.refund_quarantined,true);
+  assert.equal(persisted.body.refund_recorded,true);
   const unmatched=await harness({missingCredit:true}).send();
   assert.equal(unmatched.status,503);
   assert.equal(unmatched.body.error,'refund_hold_unavailable');
@@ -381,7 +383,7 @@ test('each of the seven verified purchases can receive a remote pre-credit refun
         runtimeUnsupported:true,remoteProduction:true,remoteStatus:200});
       const result=await remote.send(`aaa.${payload}.ccc`);
       assert.equal(result.status,200);
-      assert.equal(result.body[type==='REFUND'?'refund_quarantined':'refund_reversed'],true);
+      assert.equal(result.body[type==='REFUND'?'refund_recorded':'refund_reversed'],true);
       assert.equal(remote.calls.holds,1);
       assert.equal(remote.calls.credits,0);
     }
@@ -418,4 +420,31 @@ test('Render authenticates Sandbox refunds and verifies both notification and tr
   assert.deepEqual(await invalid(url,'Bearer '+'1'.repeat(64)),{status:422,verifications:1});
   const foreign=renderNotificationHarness({type:'REFUND',environment:'Production'});
   assert.deepEqual(await foreign(url,'Bearer '+'1'.repeat(64)),{status:422,verifications:1});
+});
+
+
+test('verified prorated refund conveys the exact signed percentage',async()=>{
+  const h=harness({revocationType:'REFUND_PRORATED',revocationPercentage:67932});
+  assert.equal((await h.send()).status,200);
+  assert.equal(h.calls.holds,1);
+});
+
+test('ambiguous or inconsistent signed refund percentages cannot debit an account',async()=>{
+  for(const opts of [
+    {revocationType:null},
+    {revocationType:'REFUND_PRORATED'},
+    {revocationType:'REFUND_PRORATED',revocationPercentage:100001},
+    {revocationType:'REFUND_FULL',revocationPercentage:50000},
+    {revocationType:'FAMILY_REVOKE',revocationPercentage:100000},
+  ]){
+    const h=harness(opts);
+    assert.equal((await h.send()).body.error,'refund_percentage_unavailable');
+    assert.equal(h.calls.holds,0);
+  }
+});
+
+test('remote verifiers must explicitly attest to forwarding the refund amount fields',async()=>{
+  const h=harness({runtimeUnsupported:true,remoteStatus:200,remoteProduction:true,refundEvidenceVersion:null});
+  assert.equal((await h.send(notificationEnvelope('REFUND','Production'))).status,503);
+  assert.equal(h.calls.holds,0);
 });

@@ -38,6 +38,14 @@ function supportsAppleCertificateVerification(der: Uint8Array) {
 }
 
 
+function signedRefundPercentage(type: unknown, percentage: unknown): number | null {
+  if (type === "REFUND_FULL") return percentage == null || percentage === 100000 ? 100000 : null;
+  if (type !== "REFUND_PRORATED" && type != null) return null;
+  if (typeof percentage !== "number" || !Number.isInteger(percentage) || percentage < 0 ||
+      percentage > 100000 || (type === "REFUND_PRORATED" && percentage === 100000)) return null;
+  return percentage;
+}
+
 async function readBounded(request: Request): Promise<string> {
   const declared=request.headers.get("content-length");
   if(declared!==null && (!/^(0|[1-9]\d*)$/.test(declared) || Number(declared)>50000))
@@ -140,7 +148,8 @@ async function recordSandboxRefund(signedPayload: string, endpoint: string, serv
         ? response({error:"notification_verification_failed"},422)
         : response({error:"sandbox_refund_verifier_unavailable"},503);
     }
-    const {verified: tx, notificationType, signedDate} = await result.json();
+    const {verified: tx, notificationType, signedDate, refundEvidenceVersion} = await result.json();
+    if (refundEvidenceVersion !== 1) return response({error:"sandbox_refund_verifier_unavailable"},503);
     const refunded = notificationType === "REFUND";
     if ((!refunded && notificationType !== "REFUND_REVERSED") ||
         tx?.environment !== "Sandbox" || tx.bundleId !== bundleId ||
@@ -155,11 +164,14 @@ async function recordSandboxRefund(signedPayload: string, endpoint: string, serv
           tx.revocationDate < tx.purchaseDate || tx.revocationDate > signedDate))) {
       return response({error:"invalid_sandbox_refund"},422);
     }
-    const {data: recorded, error: writeError} = await admin.rpc("record_apple_sandbox_coin_disposition", {
+    const percentage = refunded ? signedRefundPercentage(tx.revocationType,tx.revocationPercentage) : 0;
+    if (percentage === null) return response({error:"refund_percentage_unavailable"},503);
+    const {data: recorded, error: writeError} = await admin.rpc("apply_verified_apple_sandbox_coin_refund", {
       p_transaction_id:tx.transactionId,
       p_user_id:tx.appAccountToken,
       p_signed_at:new Date(signedDate).toISOString(),
       p_refunded:refunded,
+      p_percentage:percentage,
     });
     if (writeError || recorded !== true) return response({error:"sandbox_refund_credit_not_matched"},503);
     console.info(refunded ? "Apple Sandbox refund signature verified and recorded" :
@@ -239,6 +251,8 @@ Deno.serve(async (request: Request) => {
           });
           if(result.status===200){
             const evidence=await result.json();
+            if (evidence?.refundEvidenceVersion !== 1)
+              return response({error:"production_refund_verifier_unavailable"},503);
             purchase=evidence?.verified;
             disposition=evidence?.notificationType;
             signedAt=evidence?.signedDate;
@@ -310,8 +324,10 @@ Deno.serve(async (request: Request) => {
          purchase.revocationDate<purchase.purchaseDate || purchase.revocationDate>signedAt)))
       return response({error:"invalid_refunded_transaction"},422);
 
+    const percentage = refunded ? signedRefundPercentage(purchase.revocationType,purchase.revocationPercentage) : 0;
+    if (percentage === null) return response({error:"refund_percentage_unavailable"},503);
     const admin=createClient(endpoint,service);
-    const {data:recorded,error}=await admin.rpc("record_verified_apple_coin_disposition",{
+    const {data:recorded,error}=await admin.rpc("apply_verified_apple_coin_refund",{
       p_token:purchase.appAccountToken,
       p_product_id:purchase.productId,
       p_transaction_id:purchase.transactionId,
@@ -319,9 +335,10 @@ Deno.serve(async (request: Request) => {
       p_signed_at:new Date(signedAt).toISOString(),
       p_revocation_date:refunded?new Date(purchase.revocationDate).toISOString():null,
       p_refunded:refunded,
+      p_percentage:percentage,
     });
     if(error || recorded!==true) return response({error:"refund_hold_unavailable"},503);
-    return response(refunded?{ok:true,refund_quarantined:true}:{ok:true,refund_reversed:true});
+    return response(refunded?{ok:true,refund_recorded:true}:{ok:true,refund_reversed:true});
   } catch (error) {
     // Retry transient Apple verifier failures, including nested signed
     // transactions, without acknowledging or modifying a wallet.

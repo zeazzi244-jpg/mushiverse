@@ -104,10 +104,10 @@ const server = createServer(async (request, response) => {
         }
         const transaction = await refundVerifier.verifyAndDecodeTransaction(notification.data.signedTransactionInfo);
         const {bundleId, environment, productId, type, quantity, inAppOwnershipType, transactionId,
-          originalTransactionId, appAccountToken, purchaseDate, revocationDate} = transaction;
+          originalTransactionId, appAccountToken, purchaseDate, revocationDate, revocationType, revocationPercentage} = transaction;
         return send(200, {notificationType:notification.notificationType,signedDate:notification.signedDate,
-          verified:{bundleId, environment, productId, type, quantity, inAppOwnershipType,
-          transactionId, originalTransactionId, appAccountToken, purchaseDate, revocationDate}});
+          refundEvidenceVersion:1,verified:{bundleId, environment, productId, type, quantity, inAppOwnershipType,
+          transactionId, originalTransactionId, appAccountToken, purchaseDate, revocationDate, revocationType, revocationPercentage}});
       }
       const notification = await (productionTest || productionNotification ? productionVerifier : testVerifier)
         .verifyAndDecodeNotification(signedPayload);

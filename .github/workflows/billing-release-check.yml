@@ -92,7 +92,9 @@ jobs:
             supabase/migrations/20261204050000_track_apple_sandbox_coin_dispositions.sql \
             tests/sql/apple-sandbox-refund-dispositions.sql \
             supabase/migrations/20261205043000_reconcile_verified_apple_owner_pilot_refund.sql \
-            tests/sql/apple-owner-pilot-refund-reconciliation.sql
+            tests/sql/apple-owner-pilot-refund-reconciliation.sql \
+            supabase/migrations/20261205050000_apply_signed_apple_coin_refunds.sql \
+            tests/sql/apple-coin-wallet-refunds.sql
           do
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
               -U postgres -d apple_checkout_test < "$sql"
