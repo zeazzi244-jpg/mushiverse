@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ムシバース｜銅翅アトリオン 実物カード試作</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;color:#173028;background:#f6f2e8}
+body{margin:0;padding:2rem max(1rem,calc((100% - 58rem)/2));line-height:1.55}
+main{display:flex;gap:2rem;flex-wrap:wrap;align-items:start}
+.copy{flex:1;min-width:min(100%,18rem)}
+.cards{display:flex;gap:6mm;flex-wrap:wrap}
+.card{position:relative;box-sizing:border-box;overflow:hidden;width:69mm;height:94mm;padding:6mm;background:#12332b;color:#fff5da;border-radius:2mm;print-color-adjust:exact}
+.card img{display:block;width:100%;aspect-ratio:1;object-fit:cover;margin:4mm 0 2.5mm;border:1px solid #d4ad70}
+.card p{margin:.2rem 0;font-size:9pt}
+.card h2{font-size:13pt;margin:.3rem 0}
+.card.back{display:grid;align-content:center;text-align:center;border:1px solid #d4ad70}
+.trim{position:absolute;inset:3mm;border:1px dashed #dbbe82;pointer-events:none}
+@media print{
+  @page{size:A4;margin:15mm}
+  body{margin:0;padding:0;background:white}
+  .copy{display:none}
+  .cards{width:144mm;gap:6mm}
+  .card{break-inside:avoid;border-radius:0}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="copy">
+<h1>銅翅アトリオン</h1>
+<p>ムシバースの実物カード試作。銅色の翅を持つ架空の昆虫を印刷用に新規制作しました。</p>
+<h2>販売前プレビュー</h2>
+<p>価格・送料・販売日は未定です。現在は注文を受け付けていません。</p>
+<h2>印刷仕様</h2>
+<p>仕上がり63 × 88 mm。各辺に3 mmの塗り足し。金色の点線は試作の裁ち落とし位置です。原寸で試し刷りし、入稿前に印刷所のICC・色・裁断指定を確認します。</p>
+</div>
+<section class="cards" aria-label="印刷用デザインの表と裏">
+  <article class="card">
+    <div class="trim" aria-hidden="true"></div>
+    <p>MUSHIVERSE · PHYSICAL SPECIMENS</p>
+    <img src="copperwing-atrion.webp" width="720" height="720" alt="モスの上にとまる銅色の架空昆虫">
+    <h2>銅翅アトリオン</h2>
+    <p>PRINT PROOF · P-AT-001</p>
+  </article>
+  <article class="card back">
+    <div class="trim" aria-hidden="true"></div>
+    <h2>MUSHIVERSE</h2>
+    <p>PHYSICAL SPECIMENS</p>
+    <p>P-AT-001 · 印刷見本</p>
+  </article>
+</section>
+</main>
+</body>
+</html>
