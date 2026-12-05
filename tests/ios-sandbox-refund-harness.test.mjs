@@ -21,5 +21,13 @@ test('the main-only signing workflow uploads the harness as TestFlight Internal 
   assert.match(workflow, /context.ref !== 'refs\/heads\/main'/);
   assert.match(workflow, /distribution_destination=upload/);
   assert.match(workflow, /Add :testFlightInternalTestingOnly bool true/);
-  assert.match(workflow, /Upload IPA to App Store Connect for TestFlight\s+if: env.SANDBOX_REFUND_INTERNAL != 'true'/);
+  assert.match(workflow, /Upload IPA to App Store Connect for TestFlight\s+if: env.TESTFLIGHT_INTERNAL != 'true'/);
+});
+
+test('net receipt build uses the internal destination without adding the refund harness', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ios-signed-archive.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /net_receipt_internal:/);
+  assert.match(workflow, /TESTFLIGHT_INTERNAL: .*inputs\.net_receipt_internal \|\| inputs\.sandbox_refund_internal/);
+  assert.match(workflow, /if \[\[ "\$TESTFLIGHT_INTERNAL" == true \]\]; then\s+\/usr\/libexec\/PlistBuddy[^\n]+testFlightInternalTestingOnly/);
+  assert.match(workflow, /if \[\[ "\$SANDBOX_REFUND_INTERNAL" == true \]\]; then\s+build_flags\+=\([^\n]+MUSHIVERSE_SANDBOX_REFUND_TEST/);
 });
