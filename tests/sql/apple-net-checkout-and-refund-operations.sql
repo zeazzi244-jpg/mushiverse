@@ -48,6 +48,15 @@ BEGIN
     IF public.settle_authorized_apple_coin_net_checkout(buyer,permit,sku,tx,paid,revoked+interval '1 second') IS NOT NULL THEN
       RAISE EXCEPTION 'mismatched revoked date received credit';
     END IF;
+    IF pack<>100 THEN
+      DELETE FROM public.apple_purchase_claims WHERE transaction_id=tx;
+      IF NOT public.apply_verified_apple_coin_refund_and_recover_checkout(permit,sku,tx,paid,
+          signed+interval '1 second',revoked,true,50000) THEN
+        RAISE EXCEPTION 'webhook did not recover the net purchase without the client';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.apple_purchase_claims WHERE transaction_id=tx AND status='verified')
+        THEN RAISE EXCEPTION 'webhook did not finalize the net purchase'; END IF;
+    END IF;
     result:=public.settle_authorized_apple_coin_net_checkout(buyer,permit,sku,tx,paid,revoked);
     IF result IS DISTINCT FROM pack/2 THEN RAISE EXCEPTION 'net credit incorrect for %',pack; END IF;
     result:=public.settle_authorized_apple_coin_net_checkout(buyer,permit,sku,tx,paid,NULL);

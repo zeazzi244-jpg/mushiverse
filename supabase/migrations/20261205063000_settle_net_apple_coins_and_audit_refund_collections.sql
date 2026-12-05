@@ -81,6 +81,46 @@ BEGIN
 END;
 $function$;
 
+-- Recover from the signature-verified refund webhook even if the device was
+-- shut down before submitting the claim. The signed token must bind a started
+-- general checkout. No legacy pilot or unrelated account can create a claim.
+CREATE FUNCTION public.apply_verified_apple_coin_refund_and_recover_checkout(
+  p_token uuid,p_product_id text,p_transaction_id text,p_purchase_date timestamptz,
+  p_signed_at timestamptz,p_revocation_date timestamptz,p_refunded boolean,p_percentage integer
+) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $function$
+DECLARE
+  buyer uuid;
+  granted integer;
+BEGIN
+  IF NOT public.apply_verified_apple_coin_refund(p_token,p_product_id,p_transaction_id,p_purchase_date,
+     p_signed_at,p_revocation_date,p_refunded,p_percentage) THEN RETURN false; END IF;
+  IF NOT p_refunded OR p_percentage>=100000 OR EXISTS (
+    SELECT 1 FROM public.gacha_coin_purchase_credits WHERE transaction_id=p_transaction_id
+  ) THEN RETURN true; END IF;
+
+  SELECT user_id INTO buyer FROM public.apple_coin_checkout_authorizations
+  WHERE token=p_token AND transaction_id=p_transaction_id AND product_id=p_product_id
+    AND started_at<=p_purchase_date;
+  IF NOT FOUND THEN RETURN true; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.apple_coin_refund_dispositions
+      WHERE transaction_id=p_transaction_id AND notification_signed_at=p_signed_at AND refunded)
+  THEN RETURN true; END IF;
+
+  INSERT INTO public.apple_purchase_claims(transaction_id,original_transaction_id,user_id,product_id,environment,status)
+  VALUES(p_transaction_id,p_transaction_id,buyer,p_product_id,'Production','pending')
+  ON CONFLICT DO NOTHING;
+  granted := public.settle_authorized_apple_coin_net_checkout(buyer,p_token,p_product_id,
+    p_transaction_id,p_purchase_date,p_revocation_date);
+  IF granted IS NULL THEN RAISE EXCEPTION 'apple_net_refund_checkout_conflict'; END IF;
+  RETURN true;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.apply_verified_apple_coin_refund_and_recover_checkout(uuid,text,text,timestamptz,timestamptz,timestamptz,boolean,integer)
+FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.apply_verified_apple_coin_refund_and_recover_checkout(uuid,text,text,timestamptz,timestamptz,timestamptz,boolean,integer)
+TO service_role;
+
 CREATE TABLE public.apple_refund_operators (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE
 );
@@ -112,9 +152,11 @@ DECLARE
   remaining integer;
 BEGIN
   IF actor IS NULL OR auth.jwt()->>'aal' IS DISTINCT FROM 'aal2'
-    OR NOT EXISTS (SELECT 1 FROM public.apple_refund_operators o JOIN auth.users u ON u.id=o.user_id
-      WHERE o.user_id=actor AND u.deleted_at IS NULL AND coalesce(u.banned_until,'-infinity')<=pg_catalog.now())
   THEN RAISE EXCEPTION 'apple_refund_operator_required' USING ERRCODE='42501'; END IF;
+  PERFORM 1 FROM public.apple_refund_operators o JOIN auth.users u ON u.id=o.user_id
+  WHERE o.user_id=actor AND u.deleted_at IS NULL AND coalesce(u.banned_until,'-infinity')<=pg_catalog.now()
+  FOR SHARE OF o,u;
+  IF NOT FOUND THEN RAISE EXCEPTION 'apple_refund_operator_required' USING ERRCODE='42501'; END IF;
   IF p_operation_id IS NULL OR p_transaction_id IS NULL OR p_transaction_id !~ '^[0-9]{6,30}$'
     OR p_expected_signed_at IS NULL OR p_case_reference IS NULL OR p_case_reference !~ '^[A-Z0-9-]{6,40}$'
   THEN RETURN NULL; END IF;
