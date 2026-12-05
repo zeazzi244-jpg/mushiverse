@@ -9,3 +9,9 @@ Keep sales paused until release approval. Operators use their own Supabase Auth 
 5. For an operational incident, use the existing service-only `pause_apple_coin_sales()` RPC. Started, independently verified purchases can still settle.
 
 The verified Production refund webhook can recover a started, independently matched purchase even if the client did not submit a claim. For a device to receive the net settlement receipt and finish its StoreKit transaction, the client sends `accept_net_credit` and handles the original pack size separately from the granted amount. Legacy clients keep their previous conservative behavior.
+
+## iPhoneでの本人MFA設定
+
+Safariでムシバース公式サイトの `mushiverse_operator_mfa.html` を開き、担当に使う既存アカウントでログインします。設定画面が表示されたら、iPhone上の認証アプリに設定キーを追加し、表示された6桁を入力します。「MFA認証を確認しました」と表示されたことを確認します。
+
+この画面に担当者権限の付与機能はありません。登録予定者から設定完了の連絡を受けたDB管理者は、承認された本人のAuth UUIDに検証済みTOTPがあることを確認してから担当者に登録します。パスワード、設定キー、認証コード、セッション情報の共有は不要です。
