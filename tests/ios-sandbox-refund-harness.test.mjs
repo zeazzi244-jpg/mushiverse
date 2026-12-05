@@ -31,3 +31,13 @@ test('net receipt build uses the internal destination without adding the refund 
   assert.match(workflow, /if \[\[ "\$TESTFLIGHT_INTERNAL" == true \]\]; then\s+\/usr\/libexec\/PlistBuddy[^\n]+testFlightInternalTestingOnly/);
   assert.match(workflow, /if \[\[ "\$SANDBOX_REFUND_INTERNAL" == true \]\]; then\s+build_flags\+=\([^\n]+MUSHIVERSE_SANDBOX_REFUND_TEST/);
 });
+
+test('review candidate has an explicit upload-only lane and stays out of internal distribution settings', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/ios-signed-archive.yml', import.meta.url), 'utf8');
+  const verification = readFileSync(new URL('../scripts/check-testflight-processing.mjs', import.meta.url), 'utf8');
+  assert.match(workflow, /review_candidate_upload:/);
+  assert.match(workflow, /REVIEW_CANDIDATE: .*inputs\.review_candidate_upload/);
+  assert.match(workflow, /\|\| "\$REVIEW_CANDIDATE" == true \]\]; then\s+distribution_destination=upload/);
+  assert.match(workflow, /without a review submission/);
+  assert.match(verification, /REVIEW_CANDIDATE==='true' && audience!=='APP_STORE_ELIGIBLE'/);
+});
