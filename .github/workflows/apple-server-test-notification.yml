@@ -10,6 +10,7 @@ on:
         options:
           - Test
           - History
+          - 'Replay Sandbox refund'
       environment:
         description: 'Apple notification environment (no purchase)'
         required: true
@@ -18,14 +19,20 @@ on:
         options:
           - Sandbox
           - Production
+      refund_fingerprint:
+        description: 'Optional server-generated Sandbox transaction fingerprint for replay'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
   apple-test-notification:
-    if: github.ref == 'refs/heads/main' || inputs.operation != 'History'
+    if: github.ref == 'refs/heads/main' || inputs.operation == 'Test'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
+      APPLE_IAP_OPERATION: ${{ inputs.operation }}
+      APPLE_IAP_SANDBOX_REFUND_FINGERPRINT: ${{ inputs.refund_fingerprint }}
       APPLE_IAP_TEST_ENVIRONMENT: ${{ inputs.environment || 'Sandbox' }}
       # Apple In-App Purchase V2 key ID confirmed in App Store Connect.
       APPLE_IAP_KEY_ID: 597YVFDDN8
@@ -53,11 +60,11 @@ jobs:
             exit 1
           fi
       - name: Run Apple TEST notification check
-        if: inputs.operation != 'History'
+        if: inputs.operation == 'Test'
         run: node scripts/check-apple-server-notification.mjs
       - name: Install locked Apple verifier dependencies
-        if: inputs.operation == 'History'
+        if: inputs.operation != 'Test'
         run: npm ci --prefix services/apple-sandbox-verifier --ignore-scripts --no-audit --no-fund
       - name: Read and verify signed Apple notification history
-        if: inputs.operation == 'History'
+        if: inputs.operation != 'Test'
         run: node scripts/check-apple-notification-history.mjs
