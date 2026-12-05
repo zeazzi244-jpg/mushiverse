@@ -41,3 +41,18 @@ test('review candidate has an explicit upload-only lane and stays out of interna
   assert.match(workflow, /without a review submission/);
   assert.match(verification, /REVIEW_CANDIDATE==='true' && audience!=='APP_STORE_ELIGIBLE'/);
 });
+
+test('App Store candidates must explicitly match a consistent checked-in marketing version', async () => {
+  const {validateMarketingVersion} = await import('../scripts/set-signed-build-number.mjs');
+  const project = read('../ios/App/App.xcodeproj/project.pbxproj');
+  const workflow = read('../.github/workflows/ios-signed-archive.yml');
+  const version = validateMarketingVersion(project, undefined, false);
+  assert.equal(validateMarketingVersion(project, version, true), version);
+  assert.throws(() => validateMarketingVersion(project, '', true), /candidate_marketing_version_mismatch/);
+  assert.throws(() => validateMarketingVersion(project, '1.0.0', true), /candidate_marketing_version_mismatch/);
+  assert.throws(() => validateMarketingVersion(project.replace('MARKETING_VERSION = '+version, 'MARKETING_VERSION = 2.1.0'), version, true), /invalid_project_marketing_version/);
+  assert.throws(() => validateMarketingVersion(project, version, false), /candidate_version_without_candidate_mode/);
+  assert.match(workflow, /if: github.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /Print :CFBundleShortVersionString.*SIGNED_MARKETING_VERSION/);
+  assert.doesNotMatch(workflow, /MARKETING_VERSION=[0-9]/);
+});

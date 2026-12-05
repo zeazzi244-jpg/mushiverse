@@ -9,10 +9,13 @@ BEGIN
   ASSERT NOT has_function_privilege('authenticated','public.mushiverse_product_metrics_summary()','EXECUTE');
   ASSERT NOT has_schema_privilege('authenticated','mushiverse_product_metrics','USAGE');
   PERFORM set_config('request.jwt.claim.sub','86100000-0000-4000-8000-000000000001',true);
-  ASSERT public.set_mushiverse_activity_consent(true);
+  ASSERT NOT public.set_mushiverse_activity_consent(true);
   ASSERT NOT public.record_mushiverse_activity_day();
+  ASSERT (public.mushiverse_activity_preferences()->>'available')::boolean IS FALSE;
   UPDATE mushiverse_product_metrics.settings SET activity_enabled=true,
     capture_since=(now() AT TIME ZONE 'Asia/Tokyo')::date-20;
+  ASSERT public.set_mushiverse_activity_consent(true);
+  ASSERT (public.mushiverse_activity_preferences()->>'allowed')::boolean;
   ASSERT public.record_mushiverse_activity_day();
   ASSERT public.record_mushiverse_activity_day();
   ASSERT (SELECT count(*) FROM mushiverse_product_metrics.daily_activity)=1;
@@ -25,7 +28,10 @@ BEGIN
   ASSERT (public.mushiverse_product_metrics_summary()->>'opt_in_cohort_d1_returned')::int=1;
   ASSERT (public.mushiverse_product_metrics_summary()->>'opt_in_cohort_d7_returned')::int=1;
   ASSERT public.prune_mushiverse_activity()=1;
+  UPDATE mushiverse_product_metrics.settings SET activity_enabled=false;
   ASSERT public.set_mushiverse_activity_consent(false);
+  ASSERT (public.mushiverse_activity_preferences()->>'allowed')::boolean IS FALSE;
+  UPDATE mushiverse_product_metrics.settings SET activity_enabled=true;
   ASSERT NOT public.record_mushiverse_activity_day();
   ASSERT (SELECT count(*) FROM mushiverse_product_metrics.daily_activity)=0;
 

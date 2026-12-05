@@ -3,6 +3,7 @@
   let recorded = '';
   let inflight = false;
   let retry = false;
+  let viewGeneration = 0;
   const key = user => 'mushiverse-usage-choice:' + user;
   const isChildMode = () => document.body.classList.contains('mv128Kids') ||
     localStorage.getItem('mushiverse-display-mode-v1') === 'kids';
@@ -51,35 +52,69 @@
       }
     } catch { /* Offline and storage restrictions must not affect the app. */ }
   }
-  function refresh() {
+  async function refresh() {
+    const generation = ++viewGeneration;
     const target = document.getElementById('appSettings');
     if (!target) return;
     let pane = document.getElementById('mvActivityChoice');
     if (!pane) {
-      pane=document.createElement('section'); pane.id='mvActivityChoice'; pane.className='panel';target.after(pane);
+      pane = document.createElement('section');
+      pane.id = 'mvActivityChoice';
+      pane.className = 'panel';
+      target.after(pane);
     }
-    const account=window.user?.id;
+    const account = window.user?.id;
+    pane.hidden = true;
     pane.replaceChildren();
+    if (!account) return;
     try {
-      pane.hidden=!account || isChildMode();
-      if (pane.hidden) { void send(); return; }
-      const [title,info,retention,pending]=copy();
-      const checkbox=document.createElement('input');checkbox.type='checkbox';
-      checkbox.checked=['yes','allow'].includes(localStorage.getItem(key(account)));
-      const label=document.createElement('label');label.append(checkbox,' '+title);
-      const explanation=document.createElement('p');explanation.textContent=info+' '+retention;
-      const status=document.createElement('p');status.setAttribute('role','status');
-      const update=()=>{status.textContent=localStorage.getItem(key(account))==='erase'?pending:'';};
-      checkbox.addEventListener('change',async()=>{
-        if(window.user?.id!==account)return;
-        try{
+      if (localStorage.getItem(key(account)) === 'erase') await send();
+      if (generation !== viewGeneration || window.user?.id !== account || isChildMode() || document.hidden) return;
+      const stored = localStorage.getItem(key(account));
+      let data;
+      if (navigator.onLine) {
+        const {data:auth} = await window.db.auth.getSession();
+        if (generation !== viewGeneration || window.user?.id !== account || auth?.session?.user?.id !== account) return;
+        const response = await window.db.rpc('mushiverse_activity_preferences');
+        if (response.error || generation !== viewGeneration || window.user?.id !== account || isChildMode()) return;
+        data=response.data;
+        if (!['allow','erase'].includes(stored)) localStorage.setItem(key(account),data.allowed?'yes':'no');
+      } else {
+        // Existing consent can still be withdrawn while offline.
+        data={available:false,allowed:stored==='yes'||stored==='allow'};
+      }
+      if (!data?.available && !data?.allowed && stored !== 'erase') return;
+      const [title,info,retention,pending] = copy();
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = (data.allowed && stored !== 'erase') || (stored === 'allow' && data.available);
+      checkbox.disabled = !data.available && !checkbox.checked;
+      const label = document.createElement('label');
+      label.append(checkbox,' '+title);
+      const explanation = document.createElement('p');
+      explanation.textContent = info+' '+retention;
+      const status = document.createElement('p');
+      status.setAttribute('role','status');
+      const update = () => {
+        if (generation !== viewGeneration || window.user?.id !== account) return;
+        status.textContent = localStorage.getItem(key(account)) === 'erase' ? pending : '';
+      };
+      checkbox.addEventListener('change',async () => {
+        if (generation !== viewGeneration || window.user?.id !== account) return;
+        try {
+          if (checkbox.checked && !data.available) { checkbox.checked=false; return; }
           localStorage.setItem(key(account),checkbox.checked?'allow':'erase');
-          recorded=''; await send(); update();
-        }catch{checkbox.checked=false;}
+          recorded='';
+          checkbox.disabled=true;
+          await send();
+          if (generation === viewGeneration) void refresh();
+        } catch { checkbox.checked=false; checkbox.disabled=false; }
       });
       pane.append(label,explanation,status);
-      void send().then(update).catch(()=>{});
-    } catch { pane.hidden=true; }
+      pane.hidden=false;
+      update();
+      if (data.available) void send().then(update).catch(()=>{});
+    } catch { if (generation === viewGeneration) pane.hidden=true; }
   }
   for (const event of ['DOMContentLoaded','mushiverse:profile-account','mushiverse:language-changed']) document.addEventListener(event,refresh);
   for (const event of ['pageshow','online']) window.addEventListener(event,refresh);

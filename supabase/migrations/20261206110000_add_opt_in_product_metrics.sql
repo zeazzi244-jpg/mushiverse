@@ -23,6 +23,26 @@ CREATE INDEX product_daily_activity_by_day ON mushiverse_product_metrics.daily_a
 ALTER TABLE mushiverse_product_metrics.daily_activity ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mushiverse_product_metrics.settings ENABLE ROW LEVEL SECURITY;
 
+CREATE FUNCTION public.mushiverse_activity_preferences()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $preferences$
+  SELECT jsonb_build_object(
+    'available', EXISTS (
+      SELECT 1 FROM mushiverse_product_metrics.settings WHERE singleton AND activity_enabled
+    ) AND EXISTS (
+      SELECT 1 FROM auth.users u WHERE u.id=auth.uid() AND u.deleted_at IS NULL
+        AND coalesce(u.banned_until,'-infinity') <= now()
+        AND NOT coalesce(u.raw_app_meta_data,'{}'::jsonb) @> '{"kid_mode":true}'
+        AND NOT coalesce(u.raw_app_meta_data,'{}'::jsonb) @> '{"minor":true}'
+        AND NOT coalesce(u.raw_app_meta_data,'{}'::jsonb) @> '{"restricted":true}'
+    ),
+    'allowed', EXISTS (
+      SELECT 1 FROM mushiverse_product_metrics.activity_consent WHERE user_id=auth.uid()
+    )
+  );
+$preferences$;
+REVOKE ALL ON FUNCTION public.mushiverse_activity_preferences() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mushiverse_activity_preferences() TO authenticated;
+
 CREATE FUNCTION public.record_mushiverse_activity_day()
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $metrics$
 DECLARE account uuid := auth.uid();
@@ -55,7 +75,8 @@ BEGIN
   IF account IS NULL OR p_allowed IS NULL THEN RETURN false; END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('mv-activity:'||account::text,0));
   IF p_allowed THEN
-    IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=account AND u.deleted_at IS NULL
+    IF NOT EXISTS (SELECT 1 FROM mushiverse_product_metrics.settings WHERE singleton AND activity_enabled)
+    OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id=account AND u.deleted_at IS NULL
       AND coalesce(u.banned_until,'-infinity') <= now()
       AND NOT coalesce(u.raw_app_meta_data,'{}'::jsonb) @> '{"kid_mode":true}'
       AND NOT coalesce(u.raw_app_meta_data,'{}'::jsonb) @> '{"minor":true}'
@@ -117,7 +138,7 @@ CREATE FUNCTION public.prune_mushiverse_activity()
 RETURNS bigint LANGUAGE sql SECURITY DEFINER SET search_path='' AS $prune$
   WITH removed AS (
     DELETE FROM mushiverse_product_metrics.daily_activity
-    WHERE activity_day < (now() AT TIME ZONE 'Asia/Tokyo')::date-35
+    WHERE activity_day < (now() AT TIME ZONE 'Asia/Tokyo')::date-34
     RETURNING 1
   ) SELECT count(*) FROM removed;
 $prune$;
