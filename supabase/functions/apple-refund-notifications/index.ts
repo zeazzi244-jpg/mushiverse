@@ -325,9 +325,8 @@ Deno.serve(async (request: Request) => {
       return response({error:"invalid_refunded_transaction"},422);
 
     const percentage = refunded ? signedRefundPercentage(purchase.revocationType,purchase.revocationPercentage) : 0;
-    if (percentage === null) return response({error:"refund_percentage_unavailable"},503);
     const admin=createClient(endpoint,service);
-    const {data:recorded,error}=await admin.rpc("apply_verified_apple_coin_refund",{
+    const verifiedDisposition={
       p_token:purchase.appAccountToken,
       p_product_id:purchase.productId,
       p_transaction_id:purchase.transactionId,
@@ -335,6 +334,20 @@ Deno.serve(async (request: Request) => {
       p_signed_at:new Date(signedAt).toISOString(),
       p_revocation_date:refunded?new Date(purchase.revocationDate).toISOString():null,
       p_refunded:refunded,
+    };
+    if (percentage === null) {
+      // A signed REFUND with an omitted amount may be a legacy event.
+      // Stop paid use without assuming a full refund or changing the wallet.
+      if (purchase.revocationPercentage == null &&
+          (purchase.revocationType == null || purchase.revocationType === "REFUND_PRORATED")) {
+        const {data:held,error:holdError}=await admin.rpc("record_verified_apple_coin_disposition",verifiedDisposition);
+        if(holdError || held!==true) return response({error:"refund_hold_unavailable"},503);
+        console.warn("Apple Production refund amount unavailable; refund hold recorded");
+      }
+      return response({error:"refund_percentage_unavailable"},503);
+    }
+    const {data:recorded,error}=await admin.rpc("apply_verified_apple_coin_refund",{
+      ...verifiedDisposition,
       p_percentage:percentage,
     });
     if(error || recorded!==true) return response({error:"refund_hold_unavailable"},503);

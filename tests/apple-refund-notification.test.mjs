@@ -19,6 +19,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
   product='mushiverse.coins.100',creditCoins=appleCoinPacks[product],environment='Production',held=true,sandboxNotification=false,temporaryNotification=false,temporaryTransaction=false,runtimeUnsupported=false,remoteStatus=503,remoteProduction=false,remotePath,revocationDate=Date.now()-10000,missingCredit=false,pilotRefund=false,revocationType='REFUND_FULL',revocationPercentage,refundEvidenceVersion=1}={}){
   const calls={verify:0,verifyTransaction:0,credits:0,holds:0};
   const sandboxWrites=[];
+  const incompleteAmountHolds=[];
   const signedDate=Date.now()-1000;
   let handler;
   let remoteChecks = 0;
@@ -57,6 +58,10 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       if (name === 'apply_verified_apple_sandbox_coin_refund') {
         sandboxWrites.push(args);
         return {data:held,error:null};
+      }
+      if (name === 'record_verified_apple_coin_disposition') {
+        incompleteAmountHolds.push(args);
+        return {data:held && creditOwner===purchase.appAccountToken,error:null};
       }
       assert.equal(name,'apply_verified_apple_coin_refund');
       assert.equal(args.p_transaction_id,purchase.transactionId);
@@ -111,7 +116,7 @@ function harness({type='REFUND',verified=true,creditOwner='123e4567-e89b-42d3-a4
       body:JSON.stringify({signedPayload}),headers:{'content-type':'application/json'}}));
     return {status:result.status,body:await result.json()};
   };
-  return {send,calls,sandboxWrites,get remoteChecks(){return remoteChecks;}};
+  return {send,calls,sandboxWrites,incompleteAmountHolds,get remoteChecks(){return remoteChecks;}};
 }
 
 test('unsupported Supabase Edge X509 runtime returns retryable 503 without verifying or writing',async()=>{
@@ -431,8 +436,6 @@ test('verified prorated refund conveys the exact signed percentage',async()=>{
 
 test('ambiguous or inconsistent signed refund percentages cannot debit an account',async()=>{
   for(const opts of [
-    {revocationType:null},
-    {revocationType:'REFUND_PRORATED'},
     {revocationType:'REFUND_PRORATED',revocationPercentage:100001},
     {revocationType:'REFUND_FULL',revocationPercentage:50000},
     {revocationType:'FAMILY_REVOKE',revocationPercentage:100000},
@@ -447,4 +450,30 @@ test('remote verifiers must explicitly attest to forwarding the refund amount fi
   const h=harness({runtimeUnsupported:true,remoteStatus:200,remoteProduction:true,refundEvidenceVersion:null});
   assert.equal((await h.send(notificationEnvelope('REFUND','Production'))).status,503);
   assert.equal(h.calls.holds,0);
+});
+
+test('signatures and ownership are required before holding a refund with missing amount evidence',async()=>{
+  for (const revocationType of [null,'REFUND_PRORATED']) {
+    const h=harness({revocationType});
+    assert.deepEqual(await h.send(),{status:503,body:{error:'refund_percentage_unavailable'}});
+    assert.equal(h.incompleteAmountHolds.length,1);
+    assert.equal(h.incompleteAmountHolds[0].p_refunded,true);
+    assert.equal('p_percentage' in h.incompleteAmountHolds[0],false);
+    assert.equal(h.calls.holds,0);
+  }
+  const badSignature=harness({revocationType:null,verified:false});
+  assert.equal((await badSignature.send()).status,422);
+  assert.deepEqual(badSignature.incompleteAmountHolds,[]);
+  const noMatch=harness({revocationType:null,held:false});
+  assert.deepEqual(await noMatch.send(),{status:503,body:{error:'refund_hold_unavailable'}});
+  assert.equal(noMatch.calls.holds,0);
+});
+
+test('unverified or unavailable nested reversal evidence cannot restore coins',async()=>{
+  const remote=harness({type:'REFUND_REVERSED',runtimeUnsupported:true,remoteProduction:true,remoteStatus:422});
+  assert.equal((await remote.send(notificationEnvelope('REFUND_REVERSED','Production'))).status,422);
+  assert.equal(remote.calls.holds,0);
+  const local=harness({type:'REFUND_REVERSED',temporaryTransaction:true});
+  assert.equal((await local.send()).status,503);
+  assert.equal(local.calls.holds,0);
 });
