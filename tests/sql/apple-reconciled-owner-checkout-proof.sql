@@ -33,6 +33,19 @@ BEGIN
   IF cardinality(public.list_apple_coin_checkout_products(owner_id)) <> 7 THEN
     RAISE EXCEPTION 'reconciled pilot did not satisfy proof with separate release gates enabled';
   END IF;
+  -- A later verified refund can place a hold. It must block a new checkout,
+  -- while the existing purchase proof and catalog gates remain valid.
+  INSERT INTO public.apple_iap_events(transaction_id,original_transaction_id,user_id,product_id,environment,purchase_date)
+    VALUES('881001','881001',owner_id,'mushiverse.coins.300','Production',purchased_at);
+  INSERT INTO public.gacha_coin_purchase_credits(transaction_id,user_id,product_id,coins)
+    VALUES('881001',owner_id,'mushiverse.coins.300',300);
+  PERFORM public.apply_verified_apple_coin_refund(owner_id,'mushiverse.coins.300','881001',purchased_at,signed_at,revoked_at,true,100000);
+  IF cardinality(public.list_apple_coin_checkout_products(owner_id)) <> 0
+    OR public.begin_apple_coin_checkout(owner_id,'mushiverse.coins.100') IS NOT NULL
+  THEN RAISE EXCEPTION 'new Apple checkout allowed during an unresolved refund'; END IF;
+  PERFORM public.apply_verified_apple_coin_refund(owner_id,'mushiverse.coins.300','881001',purchased_at,signed_at+interval '1 second',NULL,false,0);
+  IF cardinality(public.list_apple_coin_checkout_products(owner_id)) <> 7
+  THEN RAISE EXCEPTION 'cleared refund hold did not restore checkout eligibility'; END IF;
 END;
 $test$;
 ROLLBACK;
