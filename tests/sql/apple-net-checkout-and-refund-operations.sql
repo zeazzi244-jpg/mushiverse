@@ -1,5 +1,5 @@
 BEGIN;
-CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
 $$ SELECT (current_setting('request.jwt.claims',true)::jsonb->>'sub')::uuid $$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS
 $$ SELECT current_setting('request.jwt.claims',true)::jsonb $$;
