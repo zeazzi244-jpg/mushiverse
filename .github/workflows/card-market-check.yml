@@ -1,0 +1,66 @@
+name: Isolated card-market database tests
+on:
+  pull_request:
+    paths:
+      - 'tests/sql/card-market-*.sql'
+      - 'supabase/migrations/*market*.sql'
+      - '.github/workflows/card-market-check.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-market:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated-market-test
+          POSTGRES_DB: market_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d market_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test catalog, market access, ownership, points, and pause
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          sql() { docker exec -i "$PG_CONTAINER" psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d market_test "$@"; }
+          for file in tests/sql/card-market-fixture.sql \
+            supabase/migrations/20261205223500_create_separate_card_market.sql \
+            supabase/migrations/20261205223600_seed_market_species.sql \
+            tests/sql/card-market-regression.sql
+          do
+            sql < "$file"
+          done
+          sql < tests/sql/card-market-concurrency.sql
+          accept() {
+            sql -c "SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','50000000-0000-4000-8000-00000000000$1',false); SELECT public.market_write('accept','80000000-0000-4000-8000-000000000001');"
+          }
+          accept 2 > "$RUNNER_TEMP/market-a.log" 2>&1 &
+          a=$!
+          accept 3 > "$RUNNER_TEMP/market-b.log" 2>&1 &
+          b=$!
+          a_status=0
+          b_status=0
+          wait "$a" || a_status=$?
+          wait "$b" || b_status=$?
+          if [[ "$a_status" = 0 && "$b_status" != 0 ]]; then
+            grep -q listing_unavailable "$RUNNER_TEMP/market-b.log"
+          elif [[ "$b_status" = 0 && "$a_status" != 0 ]]; then
+            grep -q listing_unavailable "$RUNNER_TEMP/market-a.log"
+          else
+            cat "$RUNNER_TEMP/market-a.log" "$RUNNER_TEMP/market-b.log"
+            exit 1
+          fi
+          test "$(sql -c 'select count(*) from mushiverse_market.trades')" = 1
+          test "$(sql -c 'select sum(points) from mushiverse_market.accounts')" = 40
+          test "$(sql -c "select points from mushiverse_market.accounts where user_id='50000000-0000-4000-8000-000000000001'")" = 15
+          cat tests/sql/card-market-lr-fixture.sql \
+            supabase/migrations/20261115013312_albaseraph_global_inventory.sql \
+            supabase/migrations/20261121195000_secure_lr_draw_rng.sql \
+            tests/sql/card-market-lr-assertions.sql | sql

@@ -45,3 +45,23 @@ body.forceReduce #mv88Reveal[data-count="10"] .mv88Results .mv88Card { animation
 }
 @media (prefers-reduced-motion: reduce) { .mvLegendaryCertificate { animation: none; } }
 body.forceReduce .mvLegendaryCertificate { animation: none; }
+#mvCardMarket[hidden], #mvActivityChoice[hidden] { display: none; }
+#mvActivityChoice label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+#mvCardMarket { margin-block: 1rem; }
+#mvCardMarket summary { min-height: 44px; align-content: center; cursor: pointer; }
+#mvCardMarket form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .75rem; }
+#mvCardMarket :is(select, input, button) { min-height: 44px; max-width: 100%; }
+#mvCardMarket li { margin-block: .5rem; overflow-wrap: anywhere; }
+#mvCardMarket li button { margin-inline-start: .5rem; }
+body.mv128Kids #mvCardMarket { display: none; }
+.mv88DrawSummary:not([hidden]) {
+  margin: .45rem auto;
+  padding: .35rem .65rem;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid #d1bb80;
+  border-radius: .65rem;
+  background: #142b25;
+  color: #f7ebca;
+  font-variant-numeric: tabular-nums;
+}

@@ -26,6 +26,7 @@ test('collection combines favorites and normalized search without sorting the un
   ];
   const select = (query,filter,sort) => Array.from(tools.select(cards,{query,filter,sort}), item => item.number);
   assert.deepEqual(select('Ｎｏ．００２','favorite','number'),[2]);
+  assert.deepEqual(select('のくてぃあ','all','number'),[2]);
   assert.deepEqual(select('', 'all', 'rarity'),[8,2,9]);
   assert.deepEqual(select('', 'owned', 'copies'),[9,2]);
   assert.deepEqual(cards.map(item=>item.number),[2,8,9]);

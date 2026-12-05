@@ -11,8 +11,12 @@ CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
   raw_app_meta_data jsonb,
   deleted_at timestamptz,
-  banned_until timestamptz
+  banned_until timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;
 
 CREATE TABLE public.billing_settings (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),

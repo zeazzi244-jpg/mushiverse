@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const normalize = value => String(value).normalize('NFKC').toLowerCase().replace(/[\p{P}\s]+/gu, '');
+  const normalize = value => String(value).normalize('NFKC').toLowerCase()
+    .replace(/[ァ-ヶ]/gu, kana => String.fromCodePoint(kana.codePointAt(0)-0x60)).replace(/[\p{P}\s]+/gu, '');
   const rarityOrder = new Map(['LR', 'SSR', 'SR', 'R', 'N'].map((rarity, index) => [rarity, index]));
 
   function select(cards, {query, filter, sort}) {

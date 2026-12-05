@@ -101,7 +101,10 @@ jobs:
             supabase/migrations/20261205060000_harden_apple_refund_holds_and_emergency_pause.sql \
             tests/sql/apple-coin-refund-hold-and-pause.sql \
             supabase/migrations/20261205063000_settle_net_apple_coins_and_audit_refund_collections.sql \
-            tests/sql/apple-net-checkout-and-refund-operations.sql
+            tests/sql/apple-net-checkout-and-refund-operations.sql \
+            tests/sql/apple-staged-six-pack-guard.sql \
+            supabase/migrations/20261206110000_add_opt_in_product_metrics.sql \
+            tests/sql/product-metrics-regression.sql
           do
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
               -U postgres -d apple_checkout_test < "$sql"
