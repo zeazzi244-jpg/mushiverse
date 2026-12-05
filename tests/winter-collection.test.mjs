@@ -54,3 +54,85 @@ test('winter reward is date-bound, idempotent and isolated from the wallet', () 
   assert.equal(device.getItem('wallet'),'{"coins":100,"cards":["old"]}');
   assert.equal(readFileSync('www/assets/cards/seasonal/bellveil-noctis.webp').toString('ascii',8,12),'WEBP');
 });
+
+function winterScreen({earned = false} = {}) {
+  const start = Date.parse('2026-12-18T00:00:00+09:00');
+  const end = Date.parse('2026-12-27T00:00:00+09:00');
+  let now = start - 10;
+  let timerId = 0;
+  const timers = new Map();
+  const listeners = new Map();
+
+  function element(tag) {
+    return {
+      tag, dataset: {}, children: [],
+      append(...children) { this.children.push(...children); },
+      replaceChildren(...children) { this.children = children; },
+      contains() { return false; },
+      setAttribute() {},
+      addEventListener() {}
+    };
+  }
+
+  const mount = element('section');
+  const window = {
+    addEventListener() {},
+    setTimeout(callback, delay) {
+      timers.set(++timerId, {at: now + delay, callback});
+      return timerId;
+    },
+    clearTimeout(id) { timers.delete(id); }
+  };
+  const document = {
+    currentScript: {src: 'capacitor://localhost/js/winter-field-event.js'},
+    getElementById: () => mount,
+    createElement: element,
+    addEventListener(name, callback) { listeners.set(name, callback); }
+  };
+  const localStorage = storage();
+  if (earned) localStorage.setItem('mushiverse-winter-field-2026:guest', '["cedar","frost","bells"]');
+  runInNewContext(readFileSync('www/js/winter-field-event.js', 'utf8'), {
+    window, document, URL, localStorage, Date: {now: () => now, parse: Date.parse}
+  });
+
+  function fireBoundary(expectedTime) {
+    assert.equal(timers.size, 1);
+    const [[id, timer]] = timers;
+    assert.equal(timer.at, expectedTime);
+    timers.delete(id);
+    now = timer.at;
+    timer.callback();
+  }
+
+  return {
+    start, end, mount, fireBoundary,
+    redraw: name => listeners.get(name)(),
+    hasClues: () => mount.children.some(node => node.className === 'mvWinterActions'),
+    hasReward: () => mount.children.some(node => node.tag === 'img'),
+    timerCount: () => timers.size
+  };
+}
+
+test('an open winter screen switches from preview to clues and closes at the JST boundaries', () => {
+  const screen = winterScreen();
+  screen.redraw('DOMContentLoaded');
+  screen.redraw('visibilitychange');
+  assert.equal(screen.mount.hidden, false);
+  assert.equal(screen.hasClues(), false);
+  screen.fireBoundary(screen.start);
+  assert.equal(screen.hasClues(), true);
+  screen.fireBoundary(screen.end);
+  assert.equal(screen.mount.hidden, true);
+  assert.equal(screen.timerCount(), 0);
+});
+
+test('a recorded winter card stays visible at the closing boundary', () => {
+  const screen = winterScreen({earned: true});
+  screen.redraw('DOMContentLoaded');
+  screen.fireBoundary(screen.start);
+  screen.fireBoundary(screen.end);
+  assert.equal(screen.mount.hidden, false);
+  assert.equal(screen.hasReward(), true);
+  assert.equal(screen.hasClues(), false);
+  assert.equal(screen.timerCount(), 0);
+});
