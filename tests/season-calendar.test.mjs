@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 
-function openScreen() {
+function openScreen({earned = true} = {}) {
   const element = tag => ({
     tag, children: [], dataset: {},
     append(...children) { this.children.push(...children); },
@@ -13,7 +13,18 @@ function openScreen() {
     addEventListener() {}
   });
   const mount = element('section');
-  const localStorage = {getItem: () => '["cedar","frost","bells"]'};
+  const siblings = [];
+  mount.parentElement = {
+    insertBefore(node, next) {
+      assert.equal(next, mount.nextSibling);
+      node.parentElement = this;
+      siblings.push(node);
+    }
+  };
+  const localStorage = {
+    getItem: () => earned ? '["cedar","frost","bells"]' : null,
+    setItem() { assert.fail('Opening a season preview must not write to storage'); }
+  };
   const callbacks = new Map();
   let now = 0;
   let locale = 'ja';
@@ -29,12 +40,12 @@ function openScreen() {
     globalPreferredLanguage: () => locale
   });
   return {
-    event: window.mushiverseWinterEvent,
+    event: window.mushiverseWinterEvent, mount, siblings,
     render(at, language) {
       now = Date.parse(at);
       locale = language;
       callbacks.get('mushiverse:language-changed')();
-      return mount.children[1].children[0];
+      return mount.children[1]?.children[0];
     }
   };
 }
@@ -61,4 +72,24 @@ test('season dates can cross a new year without showing an extra playable date',
   assert.equal(event.calendarPhase(season.starts - 1, season).nextBoundary, season.starts);
   assert.equal(event.calendarPhase(season.ends - 1, season).nextBoundary, season.ends);
   assert.equal(event.calendarPhase(season.ends, season).nextBoundary, null);
+});
+
+test('future preview remains available after winter without enabling rewards', () => {
+  const screen = openScreen({earned: false});
+  screen.render('2026-12-28T00:00:00+09:00', 'ja');
+  assert.equal(screen.mount.hidden, true);
+  const [panel] = screen.siblings;
+  assert.equal(panel.tag, 'details');
+  assert.equal(panel.children[0].textContent, '季節イベントカレンダー');
+  assert.match(panel.children[1].textContent, /開催日や報酬は未定/);
+  assert.deepEqual(panel.children[2].children.map(child => [child.tag, child.dataset.season]),
+    [['li','winter'], ['li','year-end'], ['li','spring'], ['li','summer'], ['li','autumn']]);
+  assert.match(panel.children[2].children[0].textContent, /終了/);
+  assert.equal(screen.event.isOpen(Date.parse('2027-01-01T00:00:00+09:00')), false);
+  panel.open = true;
+  screen.render('2027-01-01T00:00:00+09:00', 'fr');
+  assert.equal(screen.siblings.length, 1);
+  assert.equal(panel.open, true);
+  assert.equal(panel.lang, 'fr');
+  assert.equal(panel.children[2].children[2].textContent, 'Printemps');
 });

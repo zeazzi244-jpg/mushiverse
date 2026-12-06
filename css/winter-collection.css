@@ -111,3 +111,19 @@ body.mv128Kids #mvCardMarket { display: none; }
 #mv88Reveal.mvSpectacleSuspended::after { animation-play-state: paused; }
 
 .mv90Milestone { display: block; margin-block-start: .25rem; }
+
+.mvWinterSeasonPreview {
+  margin-block: 1rem;
+  padding: .25rem 1rem .5rem;
+  border: 1px solid #6f9383;
+  border-radius: 1rem;
+  background: #132d25;
+  color: #eef7f0;
+  overflow-wrap: anywhere;
+}
+.mvWinterSeasonPreview > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.mvWinterSeasonPreview > p { color: inherit; }

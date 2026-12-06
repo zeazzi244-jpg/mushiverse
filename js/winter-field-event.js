@@ -30,6 +30,49 @@
     de: ['Beobachtung im Weihnachtswald', 'Finde drei Hinweise für die limitierte Karte. Das Event ist kostenlos und läuft auf diesem Gerät.', 'Zedernzweig', 'Frostkristall', 'Glockenklang', 'Limitierte Karte erfasst', 'Der Fortschritt konnte nicht gespeichert werden.']
   };
 
+  // Undated previews are display-only; they never enter the event or reward flow.
+  const plannedSeasons = ['year-end', 'spring', 'summer', 'autumn'];
+  const previewCopy = {
+    ja: ['季節イベントカレンダー','今後のイベントは構想中で、開催日や報酬は未定です。','年末年始','春','夏','秋'],
+    en: ['Seasonal event calendar','Future events are in planning. Dates and rewards are unconfirmed.','Year-end and New Year','Spring','Summer','Autumn'],
+    ko: ['계절 이벤트 달력','향후 이벤트는 기획 중이며 일정과 보상은 미정입니다.','연말연시','봄','여름','가을'],
+    'zh-Hans': ['季节活动日历','未来活动尚在规划中，日期和奖励未定。','年末与新年','春季','夏季','秋季'],
+    'zh-Hant': ['季節活動行事曆','未來活動尚在規劃中，日期和獎勵未定。','年末與新年','春季','夏季','秋季'],
+    es: ['Calendario de eventos de temporada','Los próximos eventos están en planificación, con fechas y recompensas por confirmar.','Fin de año y Año Nuevo','Primavera','Verano','Otoño'],
+    fr: ['Calendrier des événements saisonniers','Les prochains événements sont en préparation, sans dates ni récompenses confirmées.','Fin d’année et Nouvel An','Printemps','Été','Automne'],
+    de: ['Kalender für Saisonereignisse','Kommende Ereignisse sind in Planung. Termine und Belohnungen stehen noch nicht fest.','Jahreswechsel','Frühling','Sommer','Herbst']
+  };
+
+  let preview;
+  function renderSeasonPreview(mount, locale, phase) {
+    const parent = mount.parentElement;
+    if (!parent) return;
+    if (!preview || preview.parentElement !== parent) {
+      preview = document.createElement('details');
+      preview.className = 'mvWinterSeasonPreview';
+      preview.append(document.createElement('summary'), document.createElement('p'), document.createElement('ul'));
+      parent.insertBefore(preview, mount.nextSibling);
+    }
+    if (preview.lang === locale && preview.dataset.phase === String(phase)) return;
+    const [title, note, ...labels] = previewCopy[locale];
+    const [summary, explanation, list] = preview.children;
+    preview.lang = locale;
+    preview.dataset.phase = String(phase);
+    summary.textContent = title;
+    explanation.textContent = note;
+    const winter = document.createElement('li');
+    winter.dataset.season = 'winter';
+    const [first, last] = calendarRange(locale);
+    const labelsForDates = calendarCopy[locale];
+    winter.textContent = `${copy[locale][0]} · ${labelsForDates[phase]} · ${first.label} – ${last.label} (${labelsForDates[3]})`;
+    list.replaceChildren(winter, ...plannedSeasons.map((season, index) => {
+      const item = document.createElement('li');
+      item.dataset.season = season;
+      item.textContent = labels[index];
+      return item;
+    }));
+  }
+
   function calendarPhase(now, event = schedule) {
     if (now < event.starts) return {label: 0, nextBoundary: event.starts};
     if (now < event.ends) return {label: 1, nextBoundary: event.ends};
@@ -79,14 +122,15 @@
       // Long timeouts overflow on some browsers. Resume events also recheck the clock.
       boundaryTimer = window.setTimeout(render, Math.min(nextBoundary - now, 2_147_483_647));
     }
+    const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
+    const locale = Object.hasOwn(copy, lang) ? lang : 'en';
+    renderSeasonPreview(mount, locale, phase);
     const earned = deck.size === markerIds.length;
     mount.hidden = phase === 2 && !earned;
     if (mount.hidden) {
       mount.replaceChildren();
       return;
     }
-    const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
-    const locale = Object.hasOwn(copy, lang) ? lang : 'en';
     const [title, intro, cedar, frost, bells, complete, saveError] = copy[locale];
     const labels = calendarCopy[locale];
     mount.lang = locale;
