@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+test('collection artwork zoom and close controls work in all eight languages', () => {
+  const html=readFileSync('www/index.html','utf8');
+  const start=html.indexOf('function detail(name,rarity,count)');
+  const script=html.slice(start,html.indexOf('let galleryObserver;',start));
+  const dictionary=readFileSync('www/js/collection-language.js','utf8');
+  for(const lang of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']){
+   const elements=new Map();
+   const createElement=tag=>({
+    tag,children:[],attrs:{},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},
+    append(...c){this.children.push(...c)},replaceChildren(){this.children=[]},
+    showModal(){this.open=true},close(){this.open=false},addEventListener(){},focus(){}
+   });
+   const window={mushiverseCollectionTools:{readFavorites:()=>new Set()},mushiverseCardArt:()=>createElement('div')};
+   const document={createElement,body:{append(el){elements.set(el.id,el)}}};
+   runInNewContext(dictionary+script+'\ndetail("テスト","SR",1)',{window,document,$:id=>elements.get(id),copy:()=>window.mushiverseCollectionLanguage.forLocale(lang),favoritesKey:()=>'fixture',localStorage:{},emojiFor:()=>''});
+   const dialog=elements.get('mv90Dialog');
+   const art=dialog.children.find(n=>n.className==='mv90ArtZoom');
+   assert.equal(dialog.lang,lang);
+   assert.ok(art.attrs['aria-label']);
+   assert.equal(art.attrs['aria-pressed'],'false');
+   art.onclick();assert.equal(art.attrs['aria-pressed'],'true');
+   art.onclick();assert.equal(art.attrs['aria-pressed'],'false');
+   dialog.children[0].onclick();assert.equal(dialog.open,false);
+  }
+});
