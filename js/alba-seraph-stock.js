@@ -11,6 +11,18 @@
     fr: ['ALBA SERAPH','Édition mondiale · Épuisée','Émission LR suspendue','Émission LR activée','Disponibilité non confirmée','3 exemplaires au monde · {i} émis · {r} restants','Lorsqu’elle est disponible dans le gacha en pièces achetées, la probabilité de base LR est de 0,01 % par carte jusqu’à épuisement.'],
     de: ['ALBA SERAPH','Weltweite Edition · Ausverkauft','LR-Ausgabe pausiert','LR-Ausgabe aktiviert','Verfügbarkeit nicht bestätigt','Weltweit nur 3 · {i} ausgegeben · {r} übrig','Wenn im Gacha mit gekauften Münzen verfügbar, beträgt die LR-Grundchance pro Karte 0,01 %, solange Vorrat reicht.']
   };
+  const zero = {
+    ja:'現在のLR排出率 0%（N枠は80%）', en:'Current LR rate: 0% (N: 80%)',
+    ko:'현재 LR 확률 0% (N 80%)', 'zh-Hans':'当前 LR 概率 0%（N 为80%）',
+    'zh-Hant':'目前 LR 機率 0%（N 為80%）', es:'Probabilidad LR actual: 0 % (N: 80 %)',
+    fr:'Probabilité LR actuelle : 0 % (N : 80 %)', de:'Aktuelle LR-Chance: 0 % (N: 80 %)'
+  };
+  const eligibleN={
+    ja:'その条件でNは79.99%。', en:'N is 79.99% under those conditions.',
+    ko:'해당 조건에서 N은 79.99%입니다.', 'zh-Hans':'满足该条件时，N 为79.99%。',
+    'zh-Hant':'符合該條件時，N 為79.99%。', es:'En esas condiciones, N es del 79,99 %.',
+    fr:'Dans ces conditions, N est à 79,99 %.', de:'Unter diesen Bedingungen beträgt N 79,99 %.'
+  };
   let owner, stock, receivedAt = -Infinity;
   let lastRequest = -Infinity;
   const interval = 30000;
@@ -46,6 +58,12 @@
       node.hidden = !units;
       if (node.textContent !== units) node.textContent = units;
     }
+    const rate = !live ? '' : live.enabled && live.remaining > 0 ? odds + ' ' + eligibleN[locale] : zero[locale];
+    for (const node of document.querySelectorAll('[data-mv-alba-stock-odds]') ?? []) {
+      node.lang = locale;
+      node.hidden = !rate;
+      if (node.textContent !== rate) node.textContent=rate;
+    }
     const paid = document.querySelector('.mvAlbaPaidOdds');
     if (paid) {
       let note = paid.nextElementSibling;
@@ -56,7 +74,7 @@
         paid.after(note);
       }
       note.lang = locale;
-      const text = [state,units,live?.enabled && live.remaining > 0 ? odds : ''].filter(Boolean).join(' · ');
+      const text = [state,units,rate].filter(Boolean).join(' · ');
       if (note.textContent !== text) note.textContent = text;
     }
   }
@@ -86,7 +104,7 @@
     catch { update(null, account); }
   }
 
-  window.mushiverseAlbaStock = Object.freeze({update,clear,refresh:()=>request(true)});
+  window.mushiverseAlbaStock = Object.freeze({update,clear,render,refresh:()=>request(true)});
   let timer;
   function start() {
     render();

@@ -5,20 +5,20 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync('www/js/alba-seraph-stock.js','utf8');
 function mount() {
   const events=new Map(), webEvents=new Map();
-  const name={}, state={}, count={};
+  const name={}, state={}, count={}, odds={};
   const paid={after(node){this.nextElementSibling=node;}};
   const nav={onLine:true};
   let clock=0, polls=0, lang='ja', tick;
   const document={readyState:'complete',hidden:false,body:{dataset:{screen:'collection'},classList:{contains:()=>false}},
     querySelectorAll:selector=>({
-      '[data-mv-alba-name]':[name],'[data-mv-alba-state]':[state],'[data-mv-alba-count]':[count]
+      '[data-mv-alba-name]':[name],'[data-mv-alba-state]':[state],'[data-mv-alba-count]':[count],'[data-mv-alba-stock-odds]':[odds]
     })[selector],querySelector:()=>paid,createElement:()=>({setAttribute(){},classList:{contains:()=>true}}),
     addEventListener:(k,v)=>events.set(k,v)};
   const window={user:{id:'owner'},setInterval:fn=>{tick=fn;return 1},clearInterval(){tick=undefined},
     addEventListener:(k,v)=>webEvents.set(k,v),mushiverseRefreshAlbaStock:()=>{polls++}};
   runInNewContext(source,{window,document,navigator:nav,Date:{now:()=>clock},
     MutationObserver:class{observe(){}},globalPreferredLanguage:()=>lang});
-  return {name,state,count,paid,window,document,nav,events,webEvents,
+  return {name,state,count,odds,paid,window,document,nav,events,webEvents,
     stock:window.mushiverseAlbaStock,polls:()=>polls,tick:ms=>{clock+=ms;tick?.();},
     language:l=>{lang=l;events.get('mushiverse:language-changed')();}};
 }
@@ -27,15 +27,19 @@ test('confirmed stock distinguishes paused, in-stock and sellout without display
   const app=mount();
   assert.equal(app.polls(),1);
   assert.equal(app.state.textContent,'発行状況は未確認');
+  assert.equal(app.odds.hidden,true);
   app.stock.update(snapshot(1,false),'owner');
   assert.equal(app.state.textContent,'LR排出停止中');
   assert.match(app.count.textContent,/発行済み 1枚 · 残り 2枚/);
   assert.doesNotMatch(app.paid.nextElementSibling.textContent,/0\.01%/);
+  assert.match(app.odds.textContent,/0%（N枠は80%）/);
   app.stock.update(snapshot(1),'owner');
   assert.match(app.paid.nextElementSibling.textContent,/0\.01%/);
+  assert.match(app.odds.textContent,/0\.01%。 その条件でNは79\.99%/);
   app.stock.update(snapshot(3,false),'owner');
   assert.equal(app.state.textContent,'世界限定・排出終了');
   assert.match(app.count.textContent,/残り 0枚/);
+  assert.match(app.odds.textContent,/0%（N枠は80%）/);
   assert.doesNotMatch(app.paid.nextElementSibling.textContent,/0\.01%/);
   for(const locale of ['en','ko','zh-Hans','zh-Hant','es','fr','de']){
     app.language(locale);
