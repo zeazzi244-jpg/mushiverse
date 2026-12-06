@@ -718,6 +718,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
 </section></main><footer class="appCopyright" aria-label="著作権情報"><div class="copyrightBrand">MUSHIVERSE / ムシバース <span class="versionPill">v90</span></div><div>© 2026 川村　陸都. All Rights Reserved.</div></footer></div>
 <nav class="nav" aria-label="メインメニュー"><button data-tab="home" class="navHomeBtn"><b>🏡</b>ホーム<span id="navNoticeBadge" class="navNoticeBadge" hidden>0</span></button><button data-tab="post"><b>➕</b>記録</button><button data-tab="gacha"><b><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="27" height="27" role="img" aria-label="ガシャポン" style="vertical-align:middle"><rect x="5" y="2" width="26" height="22" rx="5" fill="#e8f6e4" stroke="#2e6d4d" stroke-width="2"/><path d="M8 10a10 10 0 0 1 20 0v8H8z" fill="#8fd1bb"/><circle cx="13" cy="13" r="4" fill="#ffbe7d"/><circle cx="22" cy="12" r="4" fill="#c4a2f5"/><rect x="9" y="24" width="18" height="9" rx="2" fill="#236e53"/><circle cx="18" cy="22" r="5" fill="#fff" stroke="#236e53" stroke-width="2"/><path d="M18 19v6m-3-3h6" stroke="#236e53" stroke-width="2"/></svg></b>ガチャ</button><button data-tab="collection"><b>📗</b>図鑑</button><button data-tab="map"><b>🗺️</b>マップ</button><button data-tab="profile" class="active"><b>👤</b>マイページ</button></nav><div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="detailModal" class="detailModal" aria-hidden="true"><div class="detailSheet"><button id="detailClose" class="detailClose" type="button" aria-label="閉じる">×</button><div id="detailContent"></div></div></div><script src="assets/vendor/leaflet/leaflet.js"></script><script src="assets/vendor/supabase/supabase.js"></script>
+<script src="js/world-observations.js"></script>
 <script>
 (()=>{'use strict';
 const SUPABASE_URL='https://jhowxtdemlsmetcwhekr.supabase.co';
@@ -827,9 +828,12 @@ async function resolveMapPoint(pref,municipality){
 }
 const gsiStandardTiles='https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png';
 const gsiMapAttribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル（国土地理院）</a>';
+let mapRenderGeneration=0;
 async function renderMap(){
   const el=$('insectMap');if(!el||!window.L)return;
   const list=$('mapPostList');
+  const generation=++mapRenderGeneration;
+  list?.replaceChildren();
   if(!insectMap){
     insectMap=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView([36.4,138.2],5);window.mv86InsectMap=insectMap;
     const satellite=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{
@@ -845,7 +849,7 @@ async function renderMap(){
   const grouped={};
   const mapCategory=$('mapCategory')?.value||'';
   const mapMineOnly=$('mapMineOnly')?.checked||false;
-  const mapRecords=records.filter(r=>(!mapCategory||r.category===mapCategory)&&(!mapMineOnly||(user&&r.user_id===user.id)));
+  const mapRecords=records.filter(r=>observationVisible(r)&&(!mapCategory||r.category===mapCategory)&&(!mapMineOnly||(user&&r.user_id===user.id)));
   for(const r of mapRecords){
     if(!r.prefecture||!prefCoords[r.prefecture])continue;
     const muni=(r.municipality||'').trim();
@@ -875,7 +879,7 @@ async function renderMap(){
   await Promise.all(entries.map(async group=>{
     const {pref,municipality,items}=group;
     const point=await resolveMapPoint(pref,municipality);
-    if(!point)return;placedPoints.push(point);
+    if(!point||generation!==mapRenderGeneration)return;placedPoints.push(point);
     const names=[...new Set(items.map(x=>x.insect_name).filter(Boolean))];
     const preview=names.slice(0,5).map(x=>'・'+esc(x)).join('<br>');
     const more=names.length>5?`<br>ほか ${names.length-5}種類`:'';
@@ -890,6 +894,7 @@ async function renderMap(){
     );
     marker.on('click',()=>showAreaPosts(pref,municipality,items))
   }));
+  if(generation!==mapRenderGeneration)return;
   if(list&&!list.innerHTML.trim()){
     list.innerHTML='<div class="mapNote">地図の数字付きピンをタップすると、その市区町村の投稿一覧がここに表示されます。</div>'
   }
@@ -898,9 +903,9 @@ async function renderMap(){
     const ranked=entries.map(g=>({name:g.municipality?`${g.pref} ${g.municipality}`:g.pref,count:g.items.length,species:new Set(g.items.map(x=>x.insect_name).filter(Boolean)).size})).sort((a,b)=>b.count-a.count).slice(0,5);
     $('areaRanking').innerHTML=`<h2 style="margin:0 0 8px">📍 記録が多い地域</h2>${ranked.length?`<div class="areaRankList">${ranked.map((x,i)=>`<div class="areaRankRow"><span class="areaRankNo">${i+1}</span><span><b>${esc(x.name)}</b><small class="muted" style="display:block">${x.species}種類</small></span><b>${x.count}件</b></div>`).join('')}</div>`:'<p class="muted">地図に表示できる地域がまだありません。</p>'}`;
   }
-  setTimeout(()=>{insectMap.invalidateSize();if(placedPoints.length===1)insectMap.setView(placedPoints[0],8);else if(placedPoints.length>1)insectMap.fitBounds(placedPoints,{padding:[28,28],maxZoom:9})},80)
+  setTimeout(()=>{if(generation!==mapRenderGeneration)return;insectMap.invalidateSize();if(placedPoints.length===1)insectMap.setView(placedPoints[0],8);else if(placedPoints.length>1)insectMap.fitBounds(placedPoints,{padding:[28,28],maxZoom:9})},80)
 }
-function tab(name){if(document.body.classList.contains('mv128Kids')&&(name==='post'||name==='map'))return;document.body.dataset.screen=name;document.querySelector('.skipLink').href='#'+name;document.querySelectorAll('main > section').forEach(el=>el.classList.toggle('hide',el.id!==name));document.querySelectorAll('.nav button').forEach(el=>el.classList.toggle('active',el.dataset.tab===name));if(name==='map')renderMap();if(name==='home')document.dispatchEvent(new Event('mushiverse:home-opened'));window.scrollTo({top:0,behavior:'smooth'})}
+function tab(name){if(document.body.classList.contains('mv128Kids')&&(name==='post'||name==='map'))return;document.body.dataset.screen=name;document.querySelector('.skipLink').href='#'+name;document.querySelectorAll('main > section').forEach(el=>el.classList.toggle('hide',el.id!==name));document.querySelectorAll('.nav button').forEach(el=>el.classList.toggle('active',el.dataset.tab===name));if(name==='map'){renderMap();renderWorldPreview()}if(name==='home')document.dispatchEvent(new Event('mushiverse:home-opened'));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function safePhoto(r,cls='photo'){if(!r.image_url)return `<div class="${cls==='photo'?'placeholder':'miniPlaceholder'}">🪲</div>`;try{const u=new URL(r.image_url);if(u.protocol!=='https:')throw Error();return `<img src="${esc(u.href)}" class="${cls}" loading="lazy" alt="${esc(r.insect_name)}の写真">`}catch{return '<div class="placeholder">🪲</div>'}}
 
@@ -1043,10 +1048,11 @@ function renderCollectionProgress(){
   const covered=categories.filter(c=>catCounts[c]>0).length,coveragePct=Math.round(covered/categories.length*100),max=Math.max(1,...categories.map(c=>catCounts[c]||0));
   el.innerHTML=`<h2 style="margin:0 0 10px">🎯 図鑑の達成度</h2><div class="progressRow"><div class="completionRing" style="--p:${species>=100?100:pct}"><b>${species}</b></div><div class="progressText"><h3>${species>=100?'100種類達成！':`次の目標：${next}種類`}</h3><div class="muted">${species>=100?'すごい！大図鑑になってきたね。':`あと ${Math.max(0,next-species)}種類で次の節目`}</div><div class="wallpaperNote">分類カバー率 ${covered}/${categories.length}（${coveragePct}%）</div></div></div><div class="categoryCoverage">${categories.map(c=>`<div class="coverRow"><span>${esc(c)}</span><div class="coverTrack"><div class="coverFill" style="width:${Math.max(catCounts[c]?12:0,Math.round((catCounts[c]||0)/max*100))}%"></div></div><b>${catCounts[c]||0}</b></div>`).join('')}</div>`
 }
+function observationVisible(record){return !hiddenPosts.has(String(record.id))&&!blockedUsers.has(String(record.user_id||''));}
 function renderMapSummary(){
   const el=$('mapSummary');if(!el)return;
   const mapCategory=$('mapCategory')?.value||'',mineOnly=$('mapMineOnly')?.checked||false;
-  const list=records.filter(r=>(!mapCategory||r.category===mapCategory)&&(!mineOnly||(user&&r.user_id===user.id)));
+  const list=records.filter(r=>observationVisible(r)&&(!mapCategory||r.category===mapCategory)&&(!mineOnly||(user&&r.user_id===user.id)));
   const species=new Set(list.map(r=>String(r.insect_name||'').trim().toLocaleLowerCase('ja-JP')).filter(Boolean)).size;
   const areas=new Set(list.map(r=>[r.prefecture,r.municipality].filter(Boolean).join(' ')).filter(Boolean)).size;
   el.innerHTML=`<h2 style="margin:0 0 9px">🗺️ 地図サマリー</h2><div class="mapSummaryGrid"><div class="mapSummaryCell"><small>表示中の記録</small><b>${list.length}件</b></div><div class="mapSummaryCell"><small>種類</small><b>${species}</b></div><div class="mapSummaryCell"><small>地域</small><b>${areas}</b></div></div>`
@@ -2037,9 +2043,8 @@ function renderTranslationCoverage(){
 
 // ===== MUSHIVERSE v28: Global compatibility + world preview layer =====
 const GLOBAL_DB_FIELDS_V28=['country_code','region','locality','english_name','scientific_name'];
-const COUNTRY_CENTERS_V28={JP:[36.2,138.2],US:[39.5,-98.35],CA:[56.1,-106.3],GB:[54.3,-2.6],AU:[-25.3,133.8],DE:[51.1,10.4],FR:[46.2,2.2],KR:[36.4,127.9],TW:[23.7,121.0],BR:[-14.2,-51.9]};
-const COUNTRY_LABELS_V28={JP:'🇯🇵 Japan',US:'🇺🇸 United States',CA:'🇨🇦 Canada',GB:'🇬🇧 United Kingdom',AU:'🇦🇺 Australia',DE:'🇩🇪 Germany',FR:'🇫🇷 France',KR:'🇰🇷 Korea',TW:'🇹🇼 Taiwan',BR:'🇧🇷 Brazil'};
-let worldPreviewMapV28=null,worldPreviewLayerV28=null,worldCountryFilterV28='ALL';
+const COUNTRY_CENTERS_V28={JP:[36.2,138.2],US:[39.5,-98.35],CA:[56.1,-106.3],GB:[54.3,-2.6],AU:[-25.3,133.8],DE:[51.1,10.4],FR:[46.2,2.2],KR:[36.4,127.9],TW:[23.7,121.0],BR:[-14.2,-51.9],CN:[35,104],ES:[40,-4],MX:[23,-102]};
+let worldPreviewMapV28=null,worldCountryFilterV28='ALL',worldPreviewKeyV28;
 function globalCompatV28(r){
   const meta=globalRecordMeta?globalRecordMeta():{};const lm=meta[String(r?.id)]||{};
   const aliases=speciesAliases?speciesAliases():{};const key=String(r?.insect_name||'').trim().toLocaleLowerCase('ja-JP');const a=aliases[key]||{};
@@ -2061,106 +2066,61 @@ function renderGlobalCompatibility(){
   const dbDetected=records.some(r=>GLOBAL_DB_FIELDS_V28.some(f=>Object.prototype.hasOwnProperty.call(r,f)));
   el.innerHTML=`<div class="v28Badge">🌐 GLOBAL COMPATIBILITY v28</div><h2>${en?'Global DB compatibility layer':'世界DB互換レイヤー'}</h2><div class="v28Lead">${en?'The app now reads future Supabase global columns first, then safely falls back to your local passport and existing Japan fields. This lets us migrate without breaking current records.':'将来Supabaseに追加する世界向け列を最優先で読み、まだ無い場合は端末内パスポート → 既存の日本向け項目へ安全にフォールバックします。既存投稿を壊さず移行するための層です。'}</div><div class="compatGrid"><div class="compatCell"><b>${mine.length}</b><span>${en?'your records':'自分の投稿'}</span></div><div class="compatCell"><b>${countries.size||0}</b><span>${en?'countries ready':'準備済み国数'}</span></div><div class="compatCell"><b>${scientific}</b><span>${en?'scientific names':'学名準備済み'}</span></div></div><div class="compatStatus"><strong>${dbDetected?(en?'DB global columns detected':'世界DB列を検出'):(en?'Safe fallback mode':'安全な互換モード')}</strong><br>${dbDetected?(en?'Global fields are already present in returned records. The app will use them automatically.':'取得した投稿に世界向け列が存在します。以後は自動でDB側の値を優先します。'):(en?'Supabase has not exposed the new global fields yet, so v28 continues using your current data without errors.':'Supabase側の新しい世界向け列はまだ取得されていないため、v28は現在のデータのままエラーなく動作します。')}</div><div style="margin-top:10px">${GLOBAL_DB_FIELDS_V28.map(f=>`<div class="worldMigrationRow"><code>${f}</code><span class="${dbDetected?'v28Ready':'v28Pending'}">${dbDetected?(en?'AUTO-READ':'自動読込'):(en?'READY TO ADD':'追加待ち')}</span></div>`).join('')}</div>`;
 }
-function renderWorldPreview(){
-  const el=$('worldPreviewV28');if(!el)return;const en=globalLang&&globalLang()==='en';
-  const grouped={};for(const r of records){const g=globalCompatV28(r);if(worldCountryFilterV28!=='ALL'&&g.country_code!==worldCountryFilterV28)continue;(grouped[g.country_code]??=[]).push({r,g});}
-  const allCountries=[...new Set(records.map(r=>globalCompatV28(r).country_code))].sort();
-  el.innerHTML=`<div class="v28Badge">🗺️ WORLD MAP PREVIEW</div><h2>${en?'Worldwide observation preview':'世界観察マップ・プレビュー'}</h2><div class="v28Lead">${en?'A country-level preview that works before the full global geocoding migration. Exact locations are not shown.':'世界ジオコーディングを正式移行する前でも使える国単位のプレビューです。正確な位置は表示しません。'}</div><div class="worldCountryChips"><button data-v28-country="ALL" class="${worldCountryFilterV28==='ALL'?'active':''}">${en?'All':'すべて'}</button>${allCountries.map(c=>`<button data-v28-country="${esc(c)}" class="${worldCountryFilterV28===c?'active':''}">${COUNTRY_LABELS_V28[c]||('🌐 '+esc(c))}</button>`).join('')}</div><div id="worldLeafletV28" class="worldMapV28"></div><div class="worldLegendV28"><span><i class="worldLegendDot"></i>${en?'Approximate country center':'国の代表地点（概算）'}</span><span>🔒 ${en?'No exact user location':'正確な現在地は不使用'}</span></div>`;
-  el.querySelectorAll('[data-v28-country]').forEach(b=>b.onclick=()=>{worldCountryFilterV28=b.dataset.v28Country||'ALL';renderWorldPreview()});
-  if(!window.L)return;const mapEl=$('worldLeafletV28');if(!mapEl)return;
-  if(worldPreviewMapV28){try{worldPreviewMapV28.remove()}catch{}worldPreviewMapV28=null;worldPreviewLayerV28=null;}
-  worldPreviewMapV28=L.map(mapEl,{zoomControl:true,scrollWheelZoom:false,worldCopyJump:true}).setView([22,10],2);
-  L.tileLayer(gsiStandardTiles,{maxNativeZoom:8,maxZoom:8,attribution:gsiMapAttribution}).addTo(worldPreviewMapV28);worldPreviewLayerV28=L.layerGroup().addTo(worldPreviewMapV28);
-  const pts=[];Object.entries(grouped).forEach(([code,items])=>{const p=COUNTRY_CENTERS_V28[code];if(!p)return;pts.push(p);const names=[...new Set(items.map(x=>x.r.insect_name).filter(Boolean))];L.circleMarker(p,{radius:Math.min(18,7+Math.log2(items.length+1)*3),weight:2,fillOpacity:.72}).bindPopup(`<b>${COUNTRY_LABELS_V28[code]||esc(code)}</b><br>${items.length} ${en?'records':'件'}<br><small>${names.slice(0,5).map(esc).join(' / ')}</small>`).addTo(worldPreviewLayerV28)});
-  if(pts.length===1)worldPreviewMapV28.setView(pts[0],4);else if(pts.length>1)try{worldPreviewMapV28.fitBounds(pts,{padding:[30,30],maxZoom:4})}catch{}
-  setTimeout(()=>worldPreviewMapV28?.invalidateSize(),60);
+function renderWorldPreview(restoreFocus=false){
+  const el=$('worldPreviewV28');
+  if(!el||document.body.dataset.screen!=='map'||document.body.classList.contains('mv128Kids'))return;
+  const world=window.mushiverseWorldObservations;
+  const counts=world.summarize(records,hiddenPosts,blockedUsers,prefecture=>Object.hasOwn(prefCoords,prefecture));
+  const copy=world.localized(globalPreferredLanguage());
+  if(!counts.has(worldCountryFilterV28))worldCountryFilterV28='ALL';
+  const countries=[...counts.keys()].sort((a,b)=>copy.region(a).localeCompare(copy.region(b),copy.lang));
+  const key=JSON.stringify([copy.lang,worldCountryFilterV28,Boolean(window.L),countries.map(code=>[code,counts.get(code)])]);
+  if(key===worldPreviewKeyV28){
+    worldPreviewMapV28?.invalidateSize();
+    return;
+  }
+  worldPreviewKeyV28=key;
+  worldPreviewMapV28?.remove();
+  worldPreviewMapV28=null;
+  el.lang=copy.lang;
+  const make=(tag,value)=>{const node=document.createElement(tag);if(value)node.textContent=value;return node};
+  el.replaceChildren(make('h2',copy.title),make('p',copy.description));
+  if(!countries.length){el.append(make('p',copy.empty));return}
+  const chips=make('div');
+  chips.className='worldCountryChips';
+  for(const code of ['ALL',...countries]){
+    const button=make('button',code==='ALL'?copy.all:copy.region(code));
+    const selected=worldCountryFilterV28===code;
+    button.type='button';
+    button.classList.toggle('active',selected);
+    button.setAttribute('aria-pressed',String(selected));
+    button.onclick=()=>{worldCountryFilterV28=code;renderWorldPreview(true)};
+    chips.append(button);
+  }
+  const shown=worldCountryFilterV28==='ALL'?countries:[worldCountryFilterV28];
+  const list=make('ul');
+  for(const code of shown)list.append(make('li',copy.region(code)+' · '+copy.count(counts.get(code))));
+  el.append(chips,list);
+  if(restoreFocus)chips.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  const plotted=shown.filter(code=>Object.hasOwn(COUNTRY_CENTERS_V28,code));
+  if(!window.L||!plotted.length)return;
+  const map=make('div');
+  map.className='worldMapV28';
+  el.append(map);
+  worldPreviewMapV28=L.map(map,{zoomControl:true,scrollWheelZoom:false,worldCopyJump:true}).setView([22,10],2);
+  L.tileLayer(gsiStandardTiles,{maxNativeZoom:8,maxZoom:8,attribution:gsiMapAttribution}).addTo(worldPreviewMapV28);
+  for(const code of plotted){
+    const point=COUNTRY_CENTERS_V28[code];
+    const count=counts.get(code);
+    const label=make('span',copy.region(code)+' · '+copy.count(count));
+    L.circleMarker(point,{radius:Math.min(18,7+Math.log2(count+1)*3),weight:2,fillOpacity:.72})
+      .bindPopup(label).addTo(worldPreviewMapV28);
+  }
+  const points=plotted.map(code=>COUNTRY_CENTERS_V28[code]);
+  if(points.length===1)worldPreviewMapV28.setView(points[0],4);
+  else worldPreviewMapV28.fitBounds(points,{padding:[30,30],maxZoom:4});
 }
 
-
-
-// ===== MUSHIVERSE v30: launch candidate hardening + diagnostics =====
-let globalDbCapabilityV30={checked:false,checking:false,available:false,error:''};
-// v66: legacy diagnostics live in separate script tags; preserve live DB state.
-Object.defineProperty(window,'globalDbCapabilityV30',{configurable:true,get:()=>globalDbCapabilityV30,set:v=>{globalDbCapabilityV30=v;}});
-let lastSyncV30=null;
-const runtimeErrorsV30=[];
-// v69: expose the live runtime error list to later classic script blocks.
-Object.defineProperty(window,'runtimeErrorsV30',{configurable:true,get:()=>runtimeErrorsV30});
-let renderingRuntimeErrorV70=false;
-function pushRuntimeErrorV30(msg){const m=String(msg||'').slice(0,180);if(!m)return;if(runtimeErrorsV30[0]?.message===m)return;runtimeErrorsV30.unshift({at:new Date().toISOString(),message:m});if(runtimeErrorsV30.length>5)runtimeErrorsV30.length=5;if(renderingRuntimeErrorV70)return;renderingRuntimeErrorV70=true;try{renderLaunchCandidateV30()}catch(e){console.warn('Diagnostics render failed:',e)}finally{renderingRuntimeErrorV70=false}}
-window.addEventListener('error',e=>{const loc=e?.filename?` (${String(e.filename).split('/').pop()}:${e.lineno||0}:${e.colno||0})`:'';pushRuntimeErrorV30((e?.message||'runtime error')+loc)});
-window.addEventListener('unhandledrejection',e=>pushRuntimeErrorV30(e?.reason?.message||e?.reason||'promise rejection'));
-async function detectGlobalDbV30(force=false){
- if(!db||globalDbCapabilityV30.checking)return;
- if(globalDbCapabilityV30.checked&&!force)return;
- globalDbCapabilityV30={checked:false,checking:true,available:false,error:''};renderLaunchCandidateV30();
- try{
-  const {error}=await db.from('insect_posts').select('id,country_code,region,locality,english_name,scientific_name').limit(1);
-  globalDbCapabilityV30={checked:true,checking:false,available:!error,error:error?.message||''};
- }catch(e){globalDbCapabilityV30={checked:true,checking:false,available:false,error:e?.message||String(e)}}
- renderLaunchCandidateV30();
-}
-function ensureV30UI(){
- const profile=$('profile');if(profile&&!$('launchCandidateV30')){const x=document.createElement('div');x.id='launchCandidateV30';x.className='panel v30Panel';profile.appendChild(x)}
-}
-function v30SyncText(){if(!lastSyncV30)return globalLang()==='en'?'Not synced in this session yet':'この起動中はまだ同期記録なし';try{return new Intl.DateTimeFormat(globalLang()==='en'?'en-US':'ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(lastSyncV30)}catch{return lastSyncV30.toLocaleTimeString()}}
-function renderLaunchCandidateV30(){
- ensureV30UI();const el=$('launchCandidateV30');if(!el)return;const en=globalLang()==='en';
- const online=navigator.onLine;const logged=!!user;const dbState=globalDbCapabilityV30.checking?(en?'Checking…':'確認中…'):(globalDbCapabilityV30.available?(en?'Global columns detected':'世界DB列を検出'):(globalDbCapabilityV30.checked?(en?'Legacy schema active':'現行DBで稼働中'):(en?'Not checked':'未確認')));
- const errs=runtimeErrorsV30.length;
- el.innerHTML=`<div class="v30Badge">🛡️ LAUNCH CANDIDATE v30</div><h2 style="margin:8px 0 3px">${en?'Stability & server preflight':'安定性・本番接続の最終確認'}</h2><div class="v30Lead">${en?'v30 focuses on reliability before the next backend migration. It checks connectivity and schema capability without modifying server data.':'v30は新機能を増やすより、本番移行前の安定性を優先。サーバーデータを書き換えず、通信・DB互換性・同期状態を確認します。'}</div><div class="v30StatusGrid"><div class="v30Status"><small>${en?'Network':'ネットワーク'}</small><b><span class="v30Dot ${online?'good':'bad'}"></span>${online?(en?'Online':'オンライン'):(en?'Offline':'オフライン')}</b></div><div class="v30Status"><small>${en?'Account':'アカウント'}</small><b><span class="v30Dot ${logged?'good':'warn'}"></span>${logged?(en?'Signed in':'ログイン済み'):(en?'Guest':'未ログイン')}</b></div><div class="v30Status"><small>${en?'Last feed sync':'最終フィード同期'}</small><b>${esc(v30SyncText())}</b></div><div class="v30Status"><small>${en?'Global DB compatibility':'世界DB互換性'}</small><b><span class="v30Dot ${globalDbCapabilityV30.available?'good':(globalDbCapabilityV30.checked?'warn':'')} "></span>${esc(dbState)}</b></div><div class="v30Status"><small>${en?'Loaded records':'取得済み投稿'}</small><b>${records.length}</b></div><div class="v30Status"><small>${en?'Runtime errors':'この起動中のエラー'}</small><b><span class="v30Dot ${errs?'warn':'good'}"></span>${errs}</b></div></div><div class="v30Actions"><button class="btn outline" type="button" data-v30-refresh>↻ ${en?'Refresh now':'今すぐ再同期'}</button><button class="btn outline" type="button" data-v30-dbcheck>🧱 ${en?'Check DB':'DB互換性を確認'}</button><button class="btn outline" type="button" data-v30-diag>📋 ${en?'Copy diagnostics':'診断情報をコピー'}</button></div><div class="v30Callout">${globalDbCapabilityV30.available?(en?'✅ The global columns are already readable. The app can move to the next migration stage without changing the legacy Japan fields.':'✅ 世界向け列を読み取れています。既存の日本フィールドを残したまま次の移行段階へ進めます。'):(en?'🧩 Legacy mode is safe. Global posting remains locked until the server migration is intentionally completed.':'🧩 現行DBのままでも安全に動作します。世界投稿は、サーバー移行を意図的に完了するまで開放しません。')}</div><div class="v30Mini">${en?'Privacy-safe diagnostics contain only app/runtime status and counts — no email address, user ID, photo, exact location or post text.':'診断情報にはアプリ状態と件数だけを含め、メールアドレス・ユーザーID・写真・正確な位置・投稿本文は含めません。'}</div>`;
-}
-function diagnosticsV30(){return {app:'MUSHIVERSE',version:APP_VERSION,generated_at:new Date().toISOString(),runtime:runtimeMode(),online:navigator.onLine,signed_in:!!user,records_loaded:records.length,likes_loaded:likes.length,last_sync:lastSyncV30?lastSyncV30.toISOString():null,global_db:{checked:globalDbCapabilityV30.checked,available:globalDbCapabilityV30.available,error_code:globalDbCapabilityV30.error?'schema_not_ready_or_unavailable':null},runtime_errors:runtimeErrorsV30.map(x=>({at:x.at,message:x.message}))}}
-async function copyDiagnosticsV30(){const t=JSON.stringify(diagnosticsV30(),null,2);try{await navigator.clipboard.writeText(t);toast(globalLang()==='en'?'Diagnostics copied':'診断情報をコピーしました')}catch{try{prompt(globalLang()==='en'?'Copy diagnostics':'診断情報をコピー',t)}catch{}}}
-function renderV30(){ensureV30UI();renderLaunchCandidateV30();if(!globalDbCapabilityV30.checked&&!globalDbCapabilityV30.checking)detectGlobalDbV30()}
-window.addEventListener('online',renderLaunchCandidateV30);window.addEventListener('offline',renderLaunchCandidateV30);
-document.addEventListener('click',async e=>{const r=e.target.closest?.('[data-v30-refresh]');if(r){r.disabled=true;try{await load();toast(globalLang()==='en'?'Synced':'再同期しました')}finally{r.disabled=false}return}const d=e.target.closest?.('[data-v30-dbcheck]');if(d){d.disabled=true;try{await detectGlobalDbV30(true);toast(globalDbCapabilityV30.available?(globalLang()==='en'?'Global DB ready':'世界DB列を確認しました'):(globalLang()==='en'?'Legacy schema active':'現行DBで安全に稼働中'))}finally{d.disabled=false}return}if(e.target.closest?.('[data-v30-diag]')){copyDiagnosticsV30();return}});
-
-
-// ===== MUSHIVERSE v31: launch shield + recovery checkpoints =====
-const V31_SNAPSHOT_KEY='mushiverse-launch-snapshot-v31';
-let v31Smoke={ran:false,at:null,checks:[]};
-let v31RenderCount=0;
-function v31StorageOK(){try{const k='__mv31__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch{return false}}
-function v31Snapshot(){try{return JSON.parse(localStorage.getItem(V31_SNAPSHOT_KEY)||'null')}catch{return null}}
-function saveSnapshotV31(){
- try{
-  const mine=user?records.filter(r=>r.user_id===user.id):[];
-  const species=new Set(mine.map(r=>String(r.insect_name||'').trim().toLocaleLowerCase('ja-JP')).filter(Boolean));
-  const snap={at:new Date().toISOString(),records_total:records.length,my_records:mine.length,my_species:species.size,likes_total:likes.length,app_version:APP_VERSION};
-  localStorage.setItem(V31_SNAPSHOT_KEY,JSON.stringify(snap));
- }catch{}
-}
-function ensureV31UI(){
- const profile=$('profile');if(!profile)return;
- if(!$('launchShieldV31')){const x=document.createElement('div');x.id='launchShieldV31';x.className='panel v31Panel';profile.appendChild(x)}
- if(!$('creatorGateV31')){const x=document.createElement('div');x.id='creatorGateV31';x.className='panel v31Panel v31Creator';profile.appendChild(x)}
-}
-function runSmokeTestsV31(){
- const tests=[
-  ['core-dom',!!$('home')&&!!$('record')&&!!$('collection')&&!!$('profile'),'主要画面','Core screens'],
-  ['supabase-client',!!db,'Supabase接続ライブラリ','Supabase client'],
-  ['storage',v31StorageOK(),'端末内保存','Local storage'],
-  ['leaflet',!!window.L,'地図ライブラリ','Map library'],
-  ['records-array',Array.isArray(records),'投稿データ構造','Record data'],
-  ['i18n',typeof globalLang==='function','日英切替基盤','JP/EN framework'],
-  ['global-compat',typeof globalCompatV28==='function','世界DB互換レイヤー','Global compatibility'],
-  ['runtime-errors',runtimeErrorsV30.length===0,'実行時エラーなし','No runtime errors'],
-  ['online',navigator.onLine,'ネット接続','Network'],
-  ['version',/^\d+\.\d+\.\d+$/.test(APP_VERSION),'現在版番号','Current version']
- ];
- v31Smoke={ran:true,at:new Date(),checks:tests};renderLaunchShieldV31();renderCreatorGateV31();return tests;
-}
-function v31Score(){const checks=v31Smoke.ran?v31Smoke.checks:runSmokeTestsV31();const weighted=checks.filter(x=>x[0]!=='online');return Math.round(weighted.filter(x=>x[1]).length/Math.max(1,weighted.length)*100)}
-function v31LastCheckpointText(){const s=v31Snapshot();if(!s?.at)return globalLang()==='en'?'No checkpoint yet':'チェックポイント未作成';try{return new Intl.DateTimeFormat(globalLang()==='en'?'en-US':'ja-JP',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s.at))}catch{return String(s.at)}}
-function renderLaunchShieldV31(){
- ensureV31UI();const el=$('launchShieldV31');if(!el)return;const en=globalLang()==='en';const score=v31Smoke.ran?v31Score():null;const snap=v31Snapshot();const ok=v31Smoke.ran?v31Smoke.checks.filter(x=>x[1]).length:0,total=v31Smoke.ran?v31Smoke.checks.length:0;
- el.innerHTML=`<div class="v31Badge">🧰 LAUNCH SHIELD v31</div><h2 style="margin:8px 0 3px">${en?'Reliability & recovery center':'安定性・復旧チェックセンター'}</h2><div class="v31Lead">${en?'v31 adds a lightweight launch gate, safe checkpoints and privacy-safe diagnostics so failures are easier to spot before public growth.':'v31では公開規模を広げる前に、不具合を見つけやすくする起動テスト・安全なチェックポイント・診断書き出しを追加しました。'}</div><div class="v31Grid"><div class="v31Card"><small>${en?'Smoke test':'起動スモークテスト'}</small><b>${v31Smoke.ran?`${ok}/${total} ${en?'passed':'合格'}`:(en?'Not run yet':'未実行')}</b></div><div class="v31Card"><small>${en?'Launch score':'起動健全度'}</small><b>${score===null?'—':score+'%'}</b></div><div class="v31Card"><small>${en?'Last safe checkpoint':'最終安全チェックポイント'}</small><b>${esc(v31LastCheckpointText())}</b></div><div class="v31Card"><small>${en?'Cached summary':'保存済み概要'}</small><b>${snap?`${snap.records_total} ${en?'records':'件'} / ${snap.my_species} ${en?'my species':'自分の種類'}`:(en?'None yet':'まだありません')}</b></div></div>${v31Smoke.ran?`<div class="v31Checks">${v31Smoke.checks.map(c=>`<div class="v31Check"><span>${c[1]?'✅':'⚠️'}</span><strong>${en?c[3]:c[2]}</strong><span class="v31State ${c[1]?'ok':(c[0]==='online'?'warn':'block')}">${c[1]?(en?'PASS':'合格'):(c[0]==='online'?(en?'OFFLINE':'オフライン'):(en?'CHECK':'要確認'))}</span></div>`).join('')}</div>`:''}<div class="v31Actions"><button class="btn outline" type="button" data-v31-smoke>🧪 ${en?'Run checks':'起動テスト実行'}</button><button class="btn outline" type="button" data-v31-checkpoint>💾 ${en?'Save checkpoint':'安全チェックポイント保存'}</button><button class="btn outline" type="button" data-v31-report>📦 ${en?'Export launch report':'公開前レポートを書き出す'}</button></div><div class="v31Note">${en?'The checkpoint stores only counts, timestamps and app version on this device. It does not copy photos, post text, email, user ID or exact location.':'チェックポイントはこの端末に「件数・時刻・アプリ版」だけを保存します。写真・投稿本文・メール・ユーザーID・正確な位置は保存しません。'}</div>`;
-}
-function launchReportV31(){
- const snap=v31Snapshot();return {app:'MUSHIVERSE',version:APP_VERSION,generated_at:new Date().toISOString(),runtime:runtimeMode(),online:navigator.onLine,smoke_test:{ran:v31Smoke.ran,score:v31Smoke.ran?v31Score():null,checks:(v31Smoke.checks||[]).map(c=>({id:c[0],pass:c[1]}))},server:{signed_in:!!user,global_db_checked:globalDbCapabilityV30.checked,global_db_available:globalDbCapabilityV30.available},data_counts:{records:records.length,likes:likes.length},safe_checkpoint:snap?{at:snap.at,records_total:snap.records_total,my_records:snap.my_records,my_species:snap.my_species}:null,runtime_errors:runtimeErrorsV30.map(x=>({at:x.at,message:x.message}))};
-}
-function exportLaunchReportV31(){const blob=new Blob([JSON.stringify(launchReportV31(),null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mushiverse-launch-report-v31-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);toast(globalLang()==='en'?'Launch report exported':'公開前レポートを書き出しました')}
 function renderCreatorGateV31(){
  ensureV31UI();const el=$('creatorGateV31');if(!el)return;const creator=typeof isCreatorMode==='function'&&isCreatorMode();el.classList.toggle('show',creator);if(!creator)return;const en=globalLang()==='en';const backend=[['🗄️','Global DB columns',globalDbCapabilityV30.available],['🚨','Server-side reports',false],['🧹','Full account deletion',false],['💳','Production billing',MONETIZATION?.billingEnabled===true],['🍎','Apple IAP / native shell',NATIVE_SHELL&&false],['🔔','Push notifications',false],['🧪','TestFlight / App Review',false]];const ready=backend.filter(x=>x[2]).length;const pct=Math.round(ready/backend.length*100);
  el.innerHTML=`<div class="v31Badge">🚦 CREATOR LAUNCH GATE</div><h2 style="margin:8px 0 3px">${en?'Backend launch blockers':'本番公開の残りブロッカー'}</h2><div class="v31Lead">${en?'Client-side readiness is high, but these server/App Store items must be completed before a full commercial iOS launch.':'画面側の完成度は高くなっていますが、商用・App Store本番公開には下のサーバー／iOS工程を完了する必要があります。'}</div><div style="display:flex;justify-content:space-between;align-items:end;margin-top:12px"><b>${en?'Backend gate progress':'本番接続進捗'}</b><strong style="font-size:24px">${pct}%</strong></div><div class="v31Progress"><i style="width:${pct}%"></i></div><div class="v31Blockers">${backend.map(x=>`<div class="v31Blocker"><b>${x[0]} ${x[1]}</b>${x[2]?(en?'Connected / detected':'接続済み・検出済み'):(en?'Not live yet — keep gated':'未本番化。公開前に接続する')}</div>`).join('')}</div><div class="v31Note">${en?'This gate is intentionally strict. UI placeholders do not count as server completion.':'この判定は意図的に厳しめです。画面だけ用意されていても、サーバー実装が未完了なら「完成」には数えません。'}</div>`;
@@ -2174,8 +2134,6 @@ function ensureV29UI(){
   const profile=$('profile');
   if(profile&&!$('launchReadinessV29')){const x=document.createElement('div');x.id='launchReadinessV29';x.className='panel v29Panel';profile.appendChild(x)}
   if(profile&&!$('dataAuditV29')){const x=document.createElement('div');x.id='dataAuditV29';x.className='panel v29Panel';profile.appendChild(x)}
-  const world=$('worldPreviewV28');
-  if(world&&!$('globalRegionExplorerV29')){const x=document.createElement('div');x.id='globalRegionExplorerV29';x.className='panel v29Panel';world.insertAdjacentElement('afterend',x)}
 }
 function v29Has(id){return !!$(id)}
 function renderLaunchReadinessV29(){
@@ -2198,12 +2156,6 @@ function renderLaunchReadinessV29(){
  const done=checks.filter(x=>x[0]).length,score=Math.round(done/checks.length*100);
  el.innerHTML=`<div class="v29Badge">🚀 RELEASE READINESS v29</div><h2 style="margin:8px 0 3px">${en?'From web app to global product':'完成版へ向けた公開準備'}</h2><div class="v29Lead">${en?'v29 stops treating every feature as equally urgent. It separates what is already stable from the server and App Store work that must be finished before a full launch.':'v29からは機能を増やすだけでなく、「すでに使える部分」と「本番公開前に必ず接続する部分」を分けて管理します。'}</div><div class="v29Release"><div><small>${en?'Current release channel':'現在のリリース段階'}</small><b>Web Stable / Global Beta / iOS Prep</b></div><span class="v29ReleaseTag">v29</span></div><div style="display:flex;justify-content:space-between;gap:10px;align-items:end;margin-top:12px"><b>${en?'Readiness score':'公開準備スコア'}</b><strong style="font-size:25px">${score}%</strong></div><div class="v29Progress"><i style="width:${score}%"></i></div><div class="v29CheckList">${checks.map(c=>`<div class="v29Check"><span>${c[1]}</span><strong>${c[2]}</strong><span class="v29State ${c[3]}">${c[0]?(en?'READY':'準備済み'):(c[3]==='wait'?(en?'BACKEND NEXT':'本番接続待ち'):(en?'APP STORE NEXT':'iOS工程'))}</span></div>`).join('')}</div>`;
 }
-function renderGlobalRegionExplorerV29(){
- const el=$('globalRegionExplorerV29');if(!el)return;const en=globalLang&&globalLang()==='en';
- const groups={};for(const r of records){const g=globalCompatV28(r);const c=g.country_code||'JP';groups[c]??={rows:[],regions:{},species:new Set()};groups[c].rows.push(r);if(g.region)groups[c].regions[g.region]=(groups[c].regions[g.region]||0)+1;if(r.insect_name)groups[c].species.add(String(r.insect_name).trim().toLocaleLowerCase('ja-JP'))}
- const entries=Object.entries(groups).sort((a,b)=>b[1].rows.length-a[1].rows.length);
- el.innerHTML=`<div class="v29Badge">🌍 GLOBAL REGION INTELLIGENCE</div><h2 style="margin:8px 0 3px">${en?'Country & region readiness':'国・地域ごとの世界対応状況'}</h2><div class="v29Lead">${en?'This view uses the same compatibility layer as the future database, so legacy Japan posts and new global metadata can coexist.':'既存の日本投稿と将来の海外投稿を同じ互換レイヤーで集計。世界DBへ移行してもこの表示をそのまま育てられます。'}</div>${entries.length?`<div class="v29CountryList">${entries.slice(0,12).map(([code,g])=>{const regs=Object.entries(g.regions).sort((a,b)=>b[1]-a[1]).slice(0,6);return `<div class="v29Country"><div class="v29CountryHead"><b>${COUNTRY_LABELS_V28[code]||('🌐 '+esc(code))}</b><span class="v29State ready">${g.rows.length} ${en?'records':'件'}</span></div><div class="v29CountryMeta">${g.species.size} ${en?'species names':'種類名'} · ${Object.keys(g.regions).length} ${en?'regions':'地域'}</div>${regs.length?`<div class="v29RegionChips">${regs.map(([r,n])=>`<span class="v29RegionChip">${esc(r)} · ${n}</span>`).join('')}</div>`:''}</div>`}).join('')}</div>`:`<div class="empty"><div class="emoji">🌏</div><b>${en?'No global data yet':'世界データはまだありません'}</b></div>`}`;
-}
 function renderDataAuditV29(){
  const el=$('dataAuditV29');if(!el)return;const en=globalLang&&globalLang()==='en';const mine=user?records.filter(r=>r.user_id===user.id):[];
  const missPhoto=mine.filter(r=>!r.image_url).length,missArea=mine.filter(r=>!r.prefecture&&!globalCompatV28(r).region).length,missCat=mine.filter(r=>!r.category).length,missDate=mine.filter(r=>!r.observed_at&&!r.created_at).length,missSci=mine.filter(r=>!globalCompatV28(r).scientific_name).length;
@@ -2211,9 +2163,9 @@ function renderDataAuditV29(){
  const complete=mine.length?Math.round(mine.filter(r=>r.insect_name&&(r.observed_at||r.created_at)&&(r.prefecture||globalCompatV28(r).region)&&r.category&&r.image_url).length/mine.length*100):0;
  el.innerHTML=`<div class="v29Badge">🧪 DATA QUALITY AUDIT</div><h2 style="margin:8px 0 3px">${en?'Record quality before global migration':'世界DB移行前のデータ品質チェック'}</h2><div class="v29Lead">${en?'Nothing is deleted automatically. This audit only shows what would benefit from cleanup before global launch.':'自動削除や自動修正はしません。世界公開前に整えると良い項目だけを安全に確認できます。'}</div><div class="v29Grid"><div class="v29Cell"><b>${mine.length}</b><span>${en?'your records':'自分の投稿'}</span></div><div class="v29Cell"><b>${complete}%</b><span>${en?'fully enriched':'基本項目の充実率'}</span></div></div><div class="v29Audit"><div class="v29AuditCell"><b>${missPhoto}</b><small>${en?'no photo':'写真なし'}</small></div><div class="v29AuditCell"><b>${missArea}</b><small>${en?'no region':'地域なし'}</small></div><div class="v29AuditCell"><b>${missCat}</b><small>${en?'no category':'分類なし'}</small></div><div class="v29AuditCell"><b>${missDate}</b><small>${en?'no date':'日付なし'}</small></div><div class="v29AuditCell"><b>${missSci}</b><small>${en?'no scientific name':'学名なし'}</small></div><div class="v29AuditCell"><b>${dup}</b><small>${en?'possible duplicates':'重複候補'}</small></div></div>`;
 }
-function renderV29(){ensureV29UI();renderLaunchReadinessV29();renderGlobalRegionExplorerV29();renderDataAuditV29()}
+function renderV29(){ensureV29UI();renderLaunchReadinessV29();renderDataAuditV29()}
 
-function render(){ensureV28UI();renderV29();renderV30();renderV31();renderV32();renderV33();renderV36();renderGlobalCompatibility();renderWorldPreview();if(insectMap)renderMap();const names=new Set(records.map(r=>r.insect_name.trim().toLocaleLowerCase('ja-JP')));$('statPosts').textContent=records.length;$('statSpecies').textContent=names.size;const counts={};for(const l of likes)counts[l.post_id]=(counts[l.post_id]||0)+1;const mine=new Set(user?likes.filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);const term=$('search').value.trim().toLocaleLowerCase('ja-JP');const selectedCategory=$('filter').value;const sortMode=$('sort')?.value||'new',mineOnly=$('mineOnly')?.checked||false,bookmarkOnly=$('bookmarkOnly')?.checked||false,area=$('areaFilter')?.value||'';let filtered=records.filter(r=>{if(hiddenPosts.has(String(r.id))||blockedUsers.has(String(r.user_id||'')))return false;const gm=recordGlobalMeta(r.id);const haystack=[r.insect_name,r.prefecture,r.municipality,gm.country_code,gm.region,gm.locality,r.ai_name,r.comment,r.category].filter(Boolean).join(' ').toLocaleLowerCase('ja-JP');const areaText=[r.prefecture,r.municipality].filter(Boolean).join(' ');return(!term||haystack.includes(term))&&(!selectedCategory||r.category===selectedCategory)&&(!area||areaText===area)&&(!mineOnly||(user&&r.user_id===user.id))&&(!bookmarkOnly||bookmarks.has(r.id))});filtered=[...filtered].sort((a,b)=>sortMode==='likes'?(counts[b.id]||0)-(counts[a.id]||0)||String(b.created_at||'').localeCompare(String(a.created_at||'')):sortMode==='old'?String(a.created_at||'').localeCompare(String(b.created_at||'')):String(b.created_at||'').localeCompare(String(a.created_at||'')));$('feed').innerHTML=filtered.length?filtered.map(r=>`<article class="card mv114Post">
+function render(){ensureV28UI();renderV29();renderV30();renderV31();renderV32();renderV33();renderV36();renderGlobalCompatibility();renderWorldPreview();if(insectMap)renderMap();const names=new Set(records.map(r=>r.insect_name.trim().toLocaleLowerCase('ja-JP')));$('statPosts').textContent=records.length;$('statSpecies').textContent=names.size;const counts={};for(const l of likes)counts[l.post_id]=(counts[l.post_id]||0)+1;const mine=new Set(user?likes.filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);const term=$('search').value.trim().toLocaleLowerCase('ja-JP');const selectedCategory=$('filter').value;const sortMode=$('sort')?.value||'new',mineOnly=$('mineOnly')?.checked||false,bookmarkOnly=$('bookmarkOnly')?.checked||false,area=$('areaFilter')?.value||'';let filtered=records.filter(r=>{if(!observationVisible(r))return false;const gm=recordGlobalMeta(r.id);const haystack=[r.insect_name,r.prefecture,r.municipality,gm.country_code,gm.region,gm.locality,r.ai_name,r.comment,r.category].filter(Boolean).join(' ').toLocaleLowerCase('ja-JP');const areaText=[r.prefecture,r.municipality].filter(Boolean).join(' ');return(!term||haystack.includes(term))&&(!selectedCategory||r.category===selectedCategory)&&(!area||areaText===area)&&(!mineOnly||(user&&r.user_id===user.id))&&(!bookmarkOnly||bookmarks.has(r.id))});filtered=[...filtered].sort((a,b)=>sortMode==='likes'?(counts[b.id]||0)-(counts[a.id]||0)||String(b.created_at||'').localeCompare(String(a.created_at||'')):sortMode==='old'?String(a.created_at||'').localeCompare(String(b.created_at||'')):String(b.created_at||'').localeCompare(String(a.created_at||'')));$('feed').innerHTML=filtered.length?filtered.map(r=>`<article class="card mv114Post">
 <div class="mv114PostHeader"><div class="mv114Avatar" aria-hidden="true">🪲</div><div class="mv114PostAuthor"><b>${user?.id===r.user_id?'あなたの採集記録':'みんなの採集記録'}</b><small>${esc((r.observed_at||r.created_at||'').slice(0,10))} ${r.prefecture?' · 📍 '+esc(r.prefecture):''}${r.municipality?' '+esc(r.municipality):''}</small></div><span class="mv114Public">${user?.id===r.user_id?'自分の投稿':'公開'}</span></div>
 <div class="mv114PostPhoto">${safePhoto(r)}</div>
 <div class="cardbody mv114PostBody"><h2 class="species mv114Species">${esc(r.insect_name)}</h2>
