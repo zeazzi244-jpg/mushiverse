@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import test from 'node:test';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+
+const header='SKU\tParent Identifier\tUnits\tDeveloper Proceeds\tCustomer Price\tCountry Code\tCurrency of Proceeds\tCustomer Currency\tBegin Date\tEnd Date';
+function run(rows){
+  const folder=mkdtempSync(join(tmpdir(),'mushiverse-report-'));
+  const report=join(folder,'sales.tsv');
+  try{
+    writeFileSync(report,[header,...rows].join('\n'));
+    return spawnSync('python3',['scripts/summarize-apple-japan-sales.py',report,'--parent','MUSHIVERSE'],{encoding:'utf8'});
+  }finally{rmSync(folder,{recursive:true,force:true});}
+}
+const paid='mushiverse.coins.100\tMUSHIVERSE\t2\t110.2\t160\tJP\tJPY\tJPY\t12/06/2026\t12/06/2026';
+const refund='mushiverse.coins.100\tMUSHIVERSE\t-1\t110.2\t-160\tJP\tJPY\tJPY\t12/06/2026\t12/06/2026';
+
+test('Apple report metrics apply refund signs once and exclude other apps and stores',()=>{
+  const result=run([paid,refund,paid.replaceAll('MUSHIVERSE','OTHER'),paid.replace('\tJP\t','\tUS\t')]);
+  assert.equal(result.status,0,result.stderr);
+  const data=JSON.parse(result.stdout);
+  assert.deepEqual(data.period,['2026-12-06','2026-12-06']);
+  assert.deepEqual(data.packs['mushiverse.coins.100'],{
+    paid_units:2, refunded_units:1, customer_amount_net_jpy:'160', developer_proceeds_net_jpy:'110.2'
+  });
+});
+
+test('report importer rejects mixed periods and does not publish zero for a missing report',()=>{
+  assert.notEqual(run([paid,refund.replaceAll('12/06/2026','12/07/2026')]).status,0);
+  const result=run([paid.replaceAll('MUSHIVERSE','OTHER')]);
+  assert.equal(result.status,0);
+  assert.equal(JSON.parse(result.stdout).period,null);
+});

@@ -2,6 +2,8 @@ name: Isolated card-market database tests
 on:
   pull_request:
     paths:
+      - 'js/card-market.js'
+      - 'tests/card-market-view.test.mjs'
       - 'tests/sql/card-market-*.sql'
       - 'supabase/migrations/*market*.sql'
       - '.github/workflows/card-market-check.yml'

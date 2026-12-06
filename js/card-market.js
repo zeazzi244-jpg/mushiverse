@@ -5,6 +5,7 @@
   const content = mount.querySelector('.mvMarketContent');
   let accountGeneration = 0;
   const pendingActions = new Set();
+  let previewGeneration = 0;
   let page = 0;
   let query = '';
   let rarity = '';
@@ -35,13 +36,14 @@
       && mount.open && !mount.hidden && !document.body.classList.contains('mv128Kids'));
   }
 
-  async function request(name, data, owner, generation) {
-    if (!isCurrent(owner, generation)) throw Error('market_view_changed');
+  async function request(name, data, owner, guard) {
+    const valid=()=>owner===window.user?.id&&(typeof guard==='function'?guard():isCurrent(owner,guard));
+    if (!owner||!valid()) throw Error('market_view_changed');
     const client = window.db;
     const {data:auth,error} = await client?.auth?.getSession?.() ?? {};
-    if (error || auth?.session?.user?.id !== owner || !isCurrent(owner, generation)) throw Error('session_changed');
+    if (error || auth?.session?.user?.id !== owner || !valid()) throw Error('session_changed');
     const result = await client.rpc(name, data);
-    if (!isCurrent(owner, generation) || result.error) throw Error(result.error?.message ?? 'market_view_changed');
+    if (!valid() || result.error) throw Error(result.error?.message ?? 'market_view_changed');
     return result.data;
   }
 
@@ -224,10 +226,24 @@
     }
   }
 
+  async function updatePreview() {
+    const generation=++previewGeneration;
+    const owner=window.user?.id;
+    mount.hidden=true;
+    mount.open=false;
+    if (!owner || document.body.classList.contains('mv128Kids')) return;
+    try {
+      const allowed=await request('market_can_preview',{},owner,()=>generation===previewGeneration&&!document.body.classList.contains('mv128Kids'));
+      if(generation===previewGeneration && window.user?.id===owner
+        && !document.body.classList.contains('mv128Kids')) mount.hidden=allowed!==true;
+    } catch { /* The existing collection stays available without the market. */ }
+  }
   mount.querySelector('summary').after(button('市場管理を確認',monitor));
   mount.addEventListener('toggle',()=>{if(mount.open)void load();else{accountGeneration++;content.replaceChildren();}});
   document.addEventListener('mushiverse:profile-account',()=>{
     accountGeneration++;page=0;query='';rarity='';sort='recent';watched=false;content.replaceChildren();
-    if(mount.open)void load();
+    void updatePreview();
   });
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',updatePreview,{once:true});
+  else void updatePreview();
 })();

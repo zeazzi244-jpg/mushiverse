@@ -79,13 +79,24 @@ create function mushiverse_market.allowed_member(p_user uuid) returns boolean
 language sql stable set search_path = '' as $$
   select exists (select 1 from mushiverse_market.members
     where user_id=p_user and adult_verified and not suspended)
-  and exists (select 1 from auth.users u where u.id=p_user and not (
+  and exists (select 1 from auth.users u where u.id=p_user and u.deleted_at is null
+    and coalesce(u.banned_until,'-infinity')<=now() and not (
     coalesce(u.raw_app_meta_data->>'kid_mode','false')='true'
     or coalesce(u.raw_app_meta_data->>'minor','false')='true'
     or coalesce(u.raw_app_meta_data->>'is_minor','false')='true'
     or coalesce(u.raw_app_meta_data->>'restricted','false')='true'
   ));
 $$;
+
+-- The app can hide the market until the viewer belongs to the pilot.
+create function public.market_can_preview() returns boolean
+language sql stable security definer set search_path='' as $$
+  select mushiverse_market.allowed_member(auth.uid()) or (
+    auth.jwt()->>'aal'='aal2'
+    and exists (select 1 from mushiverse_market.operators where user_id=auth.uid()));
+$$;
+revoke all on function public.market_can_preview() from public,anon;
+grant execute on function public.market_can_preview() to authenticated;
 
 -- Operations issue inventory only through this function. A retried issuance
 -- reuses its ID, and row locking plus the serial constraint enforce the cap.

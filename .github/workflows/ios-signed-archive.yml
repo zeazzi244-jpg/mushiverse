@@ -11,9 +11,13 @@ on:
         type: boolean
         default: false
       review_candidate_upload:
-        description: 'Upload an App Store-eligible 1.0.5 candidate without submitting it for review'
+        description: 'Upload an App Store-eligible candidate without submitting it for review'
         type: boolean
         default: false
+      review_candidate_version:
+        description: 'Required for App Store candidates (e.g. 1.0.6); must match the checked-in project'
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -23,6 +27,7 @@ permissions:
   actions: read
 jobs:
   signed-archive:
+    if: github.ref == 'refs/heads/main'
     runs-on: macos-26-intel
     timeout-minutes: 60
     concurrency:
@@ -34,6 +39,7 @@ jobs:
       ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
       APPLE_TEAM_ID: 7Q5539YU7V
       REVIEW_CANDIDATE: ${{ inputs.review_candidate_upload && 'true' || 'false' }}
+      REQUESTED_CANDIDATE_VERSION: ${{ inputs.review_candidate_version }}
       NET_RECEIPT_INTERNAL: ${{ inputs.net_receipt_internal && 'true' || 'false' }}
       TESTFLIGHT_INTERNAL: ${{ (inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
       SANDBOX_REFUND_INTERNAL: ${{ inputs.sandbox_refund_internal && 'true' || 'false' }}
@@ -42,6 +48,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Allocate and validate signed build identity
+        run: node scripts/set-signed-build-number.mjs
       - name: Guard signing configuration
         shell: bash
         run: |
@@ -62,8 +70,6 @@ jobs:
           npm run build:web
           node scripts/verify-web.mjs
           npx cap sync ios
-      - name: Allocate unique TestFlight build number
-        run: node scripts/set-signed-build-number.mjs
       - name: Run iOS release structure checks
         run: npm run ios:check
       - name: Declare iOS camera and location permissions
@@ -114,10 +120,6 @@ jobs:
             echo 'Select either an App Store candidate or an internal test mode.' >&2
             exit 1
           fi
-          if [[ "$TESTFLIGHT_INTERNAL" == true || "$REVIEW_CANDIDATE" == true ]]; then
-            # The App Store's 1.0.4 upload train is already released.
-            build_flags+=('MARKETING_VERSION=1.0.5')
-          fi
           if [[ "$SANDBOX_REFUND_INTERNAL" == true ]]; then
             build_flags+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MUSHIVERSE_SANDBOX_REFUND_TEST')
           fi
@@ -135,7 +137,9 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             archive
-          test -d "$RUNNER_TEMP/Mushiverse.xcarchive/Products/Applications/App.app"
+          archive_plist="$RUNNER_TEMP/Mushiverse.xcarchive/Products/Applications/App.app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$archive_plist")" = "$SIGNED_MARKETING_VERSION"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$archive_plist")" = "$SIGNED_BUILD_NUMBER"
       - name: Export signed IPA for App Store distribution
         shell: bash
         run: |

@@ -85,6 +85,10 @@ jobs:
           EXPECTED_ID=$(node -p "require('./capacitor.config.json').appId")
           echo "Compiled Bundle ID: $ACTUAL_ID"
           test "$ACTUAL_ID" = "$EXPECTED_ID"
+          EXPECTED_VERSION=$(node --input-type=module -e "import {readFileSync} from 'node:fs'; import {validateMarketingVersion} from './scripts/set-signed-build-number.mjs'; console.log(validateMarketingVersion(readFileSync('ios/App/App.xcodeproj/project.pbxproj','utf8'),'',false))")
+          ACTUAL_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          test "$ACTUAL_VERSION" = "$EXPECTED_VERSION"
+          echo "Verified simulator marketing version: $ACTUAL_VERSION" >> "$GITHUB_STEP_SUMMARY"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist" > /dev/null
           for key in NSCameraUsageDescription NSLocationWhenInUseUsageDescription NSPhotoLibraryUsageDescription; do
             VALUE=$(/usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist")

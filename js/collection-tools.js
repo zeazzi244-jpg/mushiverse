@@ -1,0 +1,38 @@
+(() => {
+  'use strict';
+  const normalize = value => String(value).normalize('NFKC').toLowerCase()
+    .replace(/[ァ-ヶ]/gu, kana => String.fromCodePoint(kana.codePointAt(0)-0x60)).replace(/[\p{P}\s]+/gu, '');
+  const rarityOrder = new Map(['LR', 'SSR', 'SR', 'R', 'N'].map((rarity, index) => [rarity, index]));
+
+  function select(cards, {query, filter, sort}) {
+    const term = normalize(query);
+    const result = cards.filter(card => {
+      const matchesFilter = filter === 'all' || (filter === 'owned' && card.count > 0) ||
+        (filter === 'missing' && card.count === 0) || (filter === 'favorite' && card.favorite);
+      return matchesFilter && (!term || [card.name, card.rarity, `No.${String(card.number).padStart(3, '0')}`]
+        .some(value => normalize(value).includes(term)));
+    });
+    if (sort === 'rarity') result.sort((a, b) => (rarityOrder.get(a.rarity) ?? 9) - (rarityOrder.get(b.rarity) ?? 9) || a.number - b.number);
+    if (sort === 'copies') result.sort((a, b) => b.count - a.count || a.number - b.number);
+    return result;
+  }
+
+  function readFavorites(storage, key) {
+    try {
+      const saved = JSON.parse(storage.getItem(key));
+      return new Set(Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function toggleFavorite(storage, key, name) {
+    const favorites = readFavorites(storage, key);
+    if (favorites.has(name)) favorites.delete(name);
+    else favorites.add(name);
+    storage.setItem(key, JSON.stringify([...favorites]));
+    return favorites.has(name);
+  }
+
+  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite});
+})();
