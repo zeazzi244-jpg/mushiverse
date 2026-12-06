@@ -4,6 +4,7 @@ on:
     paths:
       - 'tests/sql/card-market-*.sql'
       - 'supabase/migrations/*market*.sql'
+      - 'supabase/migrations/*albaseraph*.sql'
       - '.github/workflows/card-market-check.yml'
 permissions:
   contents: read
@@ -64,12 +65,15 @@ jobs:
             supabase/migrations/20261115013312_albaseraph_global_inventory.sql \
             supabase/migrations/20261121185500_server_only_paid_draw_permission.sql \
             supabase/migrations/20261121195000_secure_lr_draw_rng.sql \
+            supabase/migrations/20261207120000_gate_albaseraph_and_read_stock.sql \
             tests/sql/card-market-lr-assertions.sql | sql
           # Re-create only the synthetic LR fixture, then race two isolated sessions.
           (cat tests/sql/card-market-lr-fixture.sql \
             supabase/migrations/20261115013312_albaseraph_global_inventory.sql \
             supabase/migrations/20261121185500_server_only_paid_draw_permission.sql \
-            supabase/migrations/20261121195000_secure_lr_draw_rng.sql; echo 'commit;') | sql
+            supabase/migrations/20261121195000_secure_lr_draw_rng.sql \
+            supabase/migrations/20261207120000_gate_albaseraph_and_read_stock.sql;
+            echo 'update public.albaseraph_inventory set distribution_enabled = true where singleton; commit;') | sql
           lr_draw() {
             sql -c "set role service_role; select public.draw_with_purchased_gacha_coins_and_lr('lr-race-$1','90000000-0000-4000-8000-00000000000$1',10);"
           }
