@@ -91,10 +91,11 @@ test('winter reward is date-bound, idempotent and isolated from the wallet', () 
   assert.equal(readFileSync('www/assets/cards/seasonal/bellveil-noctis.webp').toString('ascii',8,12),'WEBP');
 });
 
-function winterScreen({earned = false} = {}) {
+function winterScreen({earned = false, failWrites = false} = {}) {
   const start = Date.parse('2026-12-18T00:00:00+09:00');
   const end = Date.parse('2026-12-27T00:00:00+09:00');
   let now = start - 10;
+  let locale = 'ja';
   let timerId = 0;
   const timers = new Map();
   const listeners = new Map();
@@ -106,7 +107,7 @@ function winterScreen({earned = false} = {}) {
       replaceChildren(...children) { this.children = children; },
       contains() { return false; },
       setAttribute() {},
-      addEventListener() {}
+      addEventListener(name, callback) { this[name] = callback; }
     };
   }
 
@@ -127,8 +128,9 @@ function winterScreen({earned = false} = {}) {
   };
   const localStorage = storage();
   if (earned) localStorage.setItem('mushiverse-winter-field-2026:guest', '["cedar","frost","bells"]');
+  if (failWrites) localStorage.setItem = () => { throw new Error('Storage unavailable'); };
   runInNewContext(readFileSync('www/js/winter-field-event.js', 'utf8'), {
-    window, document, URL, localStorage, Date: {now: () => now, parse: Date.parse}
+    window, document, URL, localStorage, globalPreferredLanguage: () => locale, Date: {now: () => now, parse: Date.parse}
   });
 
   function fireBoundary(expectedTime) {
@@ -142,6 +144,7 @@ function winterScreen({earned = false} = {}) {
 
   return {
     start, end, mount, fireBoundary,
+    setLocale(value) { locale = value; listeners.get('mushiverse:language-changed')(); },
     redraw: name => listeners.get(name)(),
     hasClues: () => mount.children.some(node => node.className === 'mvWinterActions'),
     hasReward: () => mount.children.some(node => node.tag === 'img'),
@@ -171,4 +174,20 @@ test('a recorded winter card stays visible at the closing boundary', () => {
   assert.equal(screen.hasReward(), true);
   assert.equal(screen.hasClues(), false);
   assert.equal(screen.timerCount(), 0);
+});
+
+test('winter event switches languages immediately and reports storage errors in that language', () => {
+  const screen = winterScreen({failWrites: true});
+  screen.redraw('DOMContentLoaded');
+  screen.fireBoundary(screen.start);
+  screen.setLocale('fr');
+  assert.equal(screen.mount.lang, 'fr');
+  assert.equal(screen.mount.children[0].textContent, 'Observation de la forêt de Noël');
+  screen.setLocale('de');
+  assert.equal(screen.mount.lang, 'de');
+  const firstClue = screen.mount.children[2].children[0];
+  assert.equal(firstClue.textContent, 'Zedernzweig');
+  firstClue.click();
+  assert.equal(screen.mount.children.at(-1).textContent, 'Der Fortschritt konnte nicht gespeichert werden.');
+  assert.equal(firstClue.disabled, false);
 });

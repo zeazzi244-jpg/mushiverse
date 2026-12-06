@@ -7,14 +7,14 @@
   const starts = Date.parse('2026-12-18T00:00:00+09:00');
   const ends = Date.parse('2026-12-27T00:00:00+09:00');
   const copy = {
-    ja: ['聖夜の森の観察会', '冬の森で3つの手がかりを見つけ、限定カードを記録しましょう。無料・端末内イベントです。', '杉の枝', '霜の結晶', '鈴の音', '限定カードを記録しました', '12月18日〜26日（日本時間）'],
-    en: ['Christmas Forest Survey', 'Find three clues to record the limited card. Free, on-device event.', 'Cedar branch', 'Frost crystal', 'Bell chime', 'Limited card recorded', 'December 18–26 (Japan time)'],
-    ko: ['크리스마스 숲 관찰회', '단서 세 개를 찾아 한정 카드를 기록하세요. 기기에서 무료로 참여할 수 있습니다.', '삼나무 가지', '서리 결정', '종소리', '한정 카드를 기록했습니다', '12월 18~26일 (일본 시간)'],
-    'zh-Hans': ['圣诞森林观察会', '寻找三条线索，记录限定卡片。可在设备上免费参加。', '杉树枝', '霜晶', '铃声', '已记录限定卡片', '12月18日至26日（日本时间）'],
-    'zh-Hant': ['聖誕森林觀察會', '尋找三條線索，記錄限定卡片。可在裝置上免費參加。', '杉樹枝', '霜晶', '鈴聲', '已記錄限定卡片', '12月18日至26日（日本時間）'],
-    es: ['Exploración del bosque navideño', 'Encuentra tres pistas para registrar la carta limitada. Evento gratuito en el dispositivo.', 'Rama de cedro', 'Cristal de escarcha', 'Campanilla', 'Carta limitada registrada', 'Del 18 al 26 de diciembre (hora de Japón)'],
-    fr: ['Observation de la forêt de Noël', 'Trouvez trois indices pour enregistrer la carte limitée. Événement gratuit sur cet appareil.', 'Branche de cèdre', 'Cristal de givre', 'Tintement de cloche', 'Carte limitée enregistrée', 'Du 18 au 26 décembre (heure du Japon)'],
-    de: ['Beobachtung im Weihnachtswald', 'Finde drei Hinweise für die limitierte Karte. Das Event ist kostenlos und läuft auf diesem Gerät.', 'Zedernzweig', 'Frostkristall', 'Glockenklang', 'Limitierte Karte erfasst', '18.–26. Dezember (japanische Zeit)']
+    ja: ['聖夜の森の観察会', '冬の森で3つの手がかりを見つけ、限定カードを記録しましょう。無料・端末内イベントです。', '杉の枝', '霜の結晶', '鈴の音', '限定カードを記録しました', '12月18日〜26日（日本時間）', '進捗を保存できませんでした。'],
+    en: ['Christmas Forest Survey', 'Find three clues to record the limited card. Free, on-device event.', 'Cedar branch', 'Frost crystal', 'Bell chime', 'Limited card recorded', 'December 18–26 (Japan time)', 'Progress could not be saved.'],
+    ko: ['크리스마스 숲 관찰회', '단서 세 개를 찾아 한정 카드를 기록하세요. 기기에서 무료로 참여할 수 있습니다.', '삼나무 가지', '서리 결정', '종소리', '한정 카드를 기록했습니다', '12월 18~26일 (일본 시간)', '진행 상황을 저장하지 못했습니다.'],
+    'zh-Hans': ['圣诞森林观察会', '寻找三条线索，记录限定卡片。可在设备上免费参加。', '杉树枝', '霜晶', '铃声', '已记录限定卡片', '12月18日至26日（日本时间）', '无法保存进度。'],
+    'zh-Hant': ['聖誕森林觀察會', '尋找三條線索，記錄限定卡片。可在裝置上免費參加。', '杉樹枝', '霜晶', '鈴聲', '已記錄限定卡片', '12月18日至26日（日本時間）', '無法儲存進度。'],
+    es: ['Exploración del bosque navideño', 'Encuentra tres pistas para registrar la carta limitada. Evento gratuito en el dispositivo.', 'Rama de cedro', 'Cristal de escarcha', 'Campanilla', 'Carta limitada registrada', 'Del 18 al 26 de diciembre (hora de Japón)', 'No se pudo guardar el progreso.'],
+    fr: ['Observation de la forêt de Noël', 'Trouvez trois indices pour enregistrer la carte limitée. Événement gratuit sur cet appareil.', 'Branche de cèdre', 'Cristal de givre', 'Tintement de cloche', 'Carte limitée enregistrée', 'Du 18 au 26 décembre (heure du Japon)', 'Impossible d’enregistrer la progression.'],
+    de: ['Beobachtung im Weihnachtswald', 'Finde drei Hinweise für die limitierte Karte. Das Event ist kostenlos und läuft auf diesem Gerät.', 'Zedernzweig', 'Frostkristall', 'Glockenklang', 'Limitierte Karte erfasst', '18.–26. Dezember (japanische Zeit)', 'Der Fortschritt konnte nicht gespeichert werden.']
   };
 
   function isOpen(now) { return now >= starts && now < ends; }
@@ -54,8 +54,9 @@
     mount.hidden = (!active && !earned && now >= ends);
     if (mount.hidden) return;
     const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
-    const [title, intro, ...labels] = copy[lang] ?? copy.en;
-    const [cedar, frost, bells, complete, dates] = labels;
+    const locale = Object.hasOwn(copy, lang) ? lang : 'en';
+    const [title, intro, cedar, frost, bells, complete, dates, saveError] = copy[locale];
+    mount.lang = locale;
     const heading = document.createElement('h2');
     heading.textContent = title;
     const caption = document.createElement('p');
@@ -79,7 +80,7 @@
           const currentKey = eventKey + (window.user?.id ? 'user:'+window.user.id : 'guest');
           if (currentKey !== key) { render(); return; }
           try { record(localStorage, key, id, Date.now()); }
-          catch { status.textContent = typeof globalLang === 'function' && globalLang() !== 'ja' ? 'Progress could not be saved.' : '進捗を保存できませんでした。'; return; }
+          catch { status.textContent = saveError; return; }
           render();
         });
         controls.append(button);
@@ -105,7 +106,7 @@
   }
 
   window.mushiverseWinterEvent = Object.freeze({isOpen, progress, record});
-  for (const name of ['DOMContentLoaded', 'mushiverse:profile-account', 'visibilitychange']) document.addEventListener(name, render);
+  for (const name of ['DOMContentLoaded', 'mushiverse:profile-account', 'mushiverse:language-changed', 'visibilitychange']) document.addEventListener(name, render);
   window.addEventListener('pageshow', render);
   window.addEventListener('focus', render);
 })();
