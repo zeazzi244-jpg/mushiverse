@@ -4066,6 +4066,7 @@ window.mushiverseCardArt ??= () => {
  return fallback;
 };
 </script>
+<script src="js/login-bonus-preview.js"></script>
 <script id="mv-v77-game">
 window.mushiverseCataloguePage=(select,total,message)=>{
   const size=24;
@@ -4128,6 +4129,11 @@ function bonusCoins(day){
   return day%30===0?20:DAILY_LOGIN_COINS;
 }
 function renderBonusSchedule(claimed){
+  if(typeof window.mushiverseLoginBonusPreview?.render==='function'){
+    window.mushiverseLoginBonusPreview.render({completed:state.bonusDay,total:BONUS_DAYS,claimed,reward:bonusCoins,ownerKey:lastUserKey,
+      schedule:el('mv77BonusSchedule'),progress:el('mv77BonusProgress'),locale:typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'});
+    return;
+  }
   const nextDay=state.bonusDay%BONUS_DAYS+1;
   el('mv77BonusProgress').textContent='受取 '+state.bonusDay+' / '+BONUS_DAYS+' 日 · '+(claimed?'次回':'本日')+' '+nextDay+'日目 '+bonusCoins(nextDay)+'コイン';
   const schedule=el('mv77BonusSchedule');
@@ -4286,6 +4292,7 @@ function installGachaCrank(){
 }
 
 function start(){ensure();render();
+ document.addEventListener('mushiverse:language-changed',()=>{if(state&&lastUserKey===userKey())renderBonusSchedule(state.lastClaim>=today())});
  installGachaCrank();
  document.addEventListener('click',event=>{
   const control=event.target.closest?.('.mvWoodHandle,#mv77Draw,#mv77Ten');
