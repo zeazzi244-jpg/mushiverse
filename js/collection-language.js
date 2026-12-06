@@ -25,6 +25,11 @@
     unowned: ['未所持', 'Not owned', '미보유', '未拥有', '未擁有', 'Sin conseguir', 'Non obtenue', 'Nicht erhalten'],
     close: ['閉じる', 'Close', '닫기', '关闭', '關閉', 'Cerrar', 'Fermer', 'Schließen'],
     favoriteError: ['お気に入りを保存できませんでした。', 'Could not save this favorite.', '즐겨찾기를 저장하지 못했습니다.', '无法保存收藏。', '無法儲存我的最愛。', 'No se pudo guardar la carta en favoritas.', 'Impossible d’enregistrer ce favori.', 'Diese Karte konnte nicht als Favorit gespeichert werden.'],
+    collectorLevel: ["採集家 Lv.{level}","Collector Lv. {level}","수집가 Lv. {level}","收藏家 Lv.{level}","收藏家 Lv.{level}","Coleccionista Nv. {level}","Collectionneur niv. {level}","Sammler Stufe {level}"],
+    rankBeginner: ["見習い採集家","Novice collector","초보 수집가","见习收藏家","見習收藏家","Coleccionista principiante","Collectionneur novice","Sammelneuling"],
+    rankExplorer: ["森の探検家","Forest explorer","숲 탐험가","森林探险家","森林探險家","Explorador del bosque","Explorateur de la forêt","Waldentdecker"],
+    rankResearcher: ["昆虫研究家","Insect researcher","곤충 연구가","昆虫研究员","昆蟲研究員","Investigador de insectos","Chercheur en entomologie","Insektenforscher"],
+    rankMaster: ["図鑑マスター","Catalogue master","도감 마스터","图鉴大师","圖鑑大師","Maestro del catálogo","Maître du catalogue","Katalogmeister"],
     nextGoal: ['次の目標は{goal}種。あと{left}種！', 'Next goal: {goal} species. {left} to go!', '다음 목표는 {goal}종. {left}종 남았어요!', '下一目标：{goal}种，还差{left}种！', '下一個目標：{goal}種，還差{left}種！', 'Próxima meta: {goal} especies. Faltan {left}.', 'Prochain objectif : {goal} espèces. Encore {left} !', 'Nächstes Ziel: {goal} Arten. Es fehlen noch {left}.'],
     complete: ['全種類を発見しました！', 'Every species discovered!', '모든 종류를 발견했어요!', '已发现全部种类！', '已發現全部種類！', '¡Has descubierto todas las especies!', 'Toutes les espèces ont été découvertes !', 'Alle Arten entdeckt!'],
     zoom: ['イラストを拡大', 'Enlarge illustration', '일러스트 확대', '放大插画', '放大插畫', 'Ampliar ilustración', 'Agrandir l’illustration', 'Illustration vergrößern'],
@@ -46,7 +51,15 @@
     const index = found < 0 ? 1 : found;
     const lang = languages[index];
     const number = new Intl.NumberFormat(lang);
-    return {lang, text: key => labels[key][index], format: value => number.format(value)};
+    const text = key => labels[key][index];
+    const format = value => number.format(value);
+    function collectorSummary(progress) {
+      if(!progress) return '';
+      const {level,rank,xp,nextXp}=progress;
+      const xpLabel = nextXp===null ? format(xp) : format(xp)+' / '+format(nextXp);
+      return [text('collectorLevel').replace('{level}',format(level)),text(rank),xpLabel+' XP'].join(' · ');
+    }
+    return {lang,text,format,collectorSummary};
   }
 
   window.mushiverseCollectionLanguage = Object.freeze({forLocale});

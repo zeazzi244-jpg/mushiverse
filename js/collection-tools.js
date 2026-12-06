@@ -23,9 +23,21 @@
     return result;
   }
 
+  const milestones = [10, 25, 50, 100, 200, 300];
   function nextMilestone(owned, total) {
     if (total <= 0 || owned >= total) return null;
-    return [10, 25, 50, 100, 200, 300].find(goal => goal > owned && goal < total) ?? total;
+    return milestones.find(goal => goal > owned && goal < total) ?? total;
+  }
+
+  // Display only: one unique catalogue species is worth 10 XP. No storage or rewards.
+  function collectorProgress(owned,total) {
+    if(!Number.isSafeInteger(total) || total < 1 || total > Math.floor(Number.MAX_SAFE_INTEGER/10)) return null;
+    const count = Number.isSafeInteger(owned) ? Math.max(0,Math.min(owned,total)) : 0;
+    const goals = [...milestones.filter(goal=>goal<total),total];
+    const level = 1 + goals.filter(goal=>goal<=count).length;
+    const rank = count===total ? 'rankMaster' : level>=5 ? 'rankResearcher' : level>=3 ? 'rankExplorer' : 'rankBeginner';
+    const next = nextMilestone(count,total);
+    return {level,rank,xp:count*10,nextXp:next===null?null:next*10};
   }
 
   function readFavorites(storage, key) {
@@ -45,5 +57,5 @@
     return favorites.has(name);
   }
 
-  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite, nextMilestone});
+  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite, nextMilestone, collectorProgress});
 })();
