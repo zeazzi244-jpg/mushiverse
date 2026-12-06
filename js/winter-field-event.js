@@ -52,7 +52,10 @@
     }
     const earned = deck.size === markerIds.length;
     mount.hidden = (!active && !earned && now >= ends);
-    if (mount.hidden) return;
+    if (mount.hidden) {
+      mount.replaceChildren();
+      return;
+    }
     const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const locale = Object.hasOwn(copy, lang) ? lang : 'en';
     const [title, intro, cedar, frost, bells, complete, dates, saveError] = copy[locale];
@@ -99,7 +102,8 @@
     }
     mount.append(status);
     if (oldFocus) {
-      const next = mount.querySelector('button:not(:disabled)') ?? status;
+      const available = [...mount.querySelectorAll('button:not(:disabled)')];
+      const next = available.find(button => button.dataset.marker === oldFocus) ?? available[0] ?? status;
       if (next === status) status.tabIndex = -1;
       next.focus();
     }

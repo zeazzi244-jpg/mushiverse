@@ -109,7 +109,10 @@ function winterScreen({earned = false, failWrites = false} = {}) {
       tag, dataset: {}, children: [],
       append(...children) { this.children.push(...children); },
       replaceChildren(...children) { this.children = children; },
-      contains() { return false; },
+      contains(node) { return this.children.some(child => child === node || child.contains(node)); },
+      querySelectorAll() { return this.children.flatMap(child =>
+        child.tag === 'button' && !child.disabled ? [child] : child.querySelectorAll()); },
+      focus() { document.activeElement = this; },
       setAttribute() {},
       addEventListener(name, callback) { this[name] = callback; }
     };
@@ -147,7 +150,7 @@ function winterScreen({earned = false, failWrites = false} = {}) {
   }
 
   return {
-    start, end, mount, fireBoundary,
+    start, end, mount, fireBoundary, focused: () => document.activeElement,
     setLocale(value) { locale = value; listeners.get('mushiverse:language-changed')(); },
     redraw: name => listeners.get(name)(),
     hasClues: () => mount.children.some(node => node.className === 'mvWinterActions'),
@@ -204,4 +207,22 @@ test('discovery milestones follow unique catalogue progress through completion',
   assert.equal(nextMilestone(0,0), null);
   assert.equal(nextMilestone(10,12), 12);
   assert.equal(nextMilestone(400,401), 401);
+});
+
+test('winter clues retain focus on language change and move to status on completion', () => {
+  const screen = winterScreen();
+  screen.redraw('DOMContentLoaded');
+  screen.fireBoundary(screen.start);
+  const buttons = () => screen.mount.querySelectorAll('button:not(:disabled)');
+  buttons()[2].focus();
+  screen.setLocale('ko');
+  assert.equal(screen.focused(), buttons()[2]);
+  assert.equal(screen.focused().dataset.marker, 'bells');
+  screen.focused().click();
+  assert.equal(screen.focused().dataset.marker, 'cedar');
+  screen.focused().click();
+  assert.equal(screen.focused().dataset.marker, 'frost');
+  screen.focused().click();
+  assert.equal(screen.focused(), screen.mount.children.at(-1));
+  assert.equal(screen.hasReward(), true);
 });
