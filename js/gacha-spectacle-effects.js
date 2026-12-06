@@ -44,7 +44,7 @@ const style=document.createElement('style');style.id='mvGachaSpectacleStyle';sty
 @media(max-width:390px){#mv88Reveal .mv88Results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mv88Stage:before,#mv88Reveal .mv88Stage:after,#mv88Reveal .mv88Capsule,#mv88Reveal .mvSpectacleParticle,#mv88Reveal .mvSpectacleBurst,#mv88Reveal .mv88Card,#mv88Reveal .mv88Card::before,#mv88Reveal .mv88Results{animation:none!important;transition:none!important}}
 `;if(!document.getElementById(style.id))document.head.append(style);
-const reduce=()=>document.body.classList.contains('forceReduce')||
+const reduce=()=>document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||
  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const mounted=new WeakMap();
 function decorate(overlay){

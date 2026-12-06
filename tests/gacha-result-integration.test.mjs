@@ -9,9 +9,10 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   const elements=new Map();
   const events=new Map();
   let focused;
+  let motionMode='forceReduce';
   const create=tag=>({
    tag,dataset:{},children:[],style:{setProperty(){}},
-   classList:{add(){},contains:k=>k==='forceReduce'},setAttribute(){},focus(){focused=this;},
+   classList:{add(){},contains:k=>k===motionMode},setAttribute(){},focus(){focused=this;},
    append(...v){this.children.push(...v);for(const el of v)if(el.id)elements.set(el.id,el)},
    before(){},replaceChildren(...nodes){this.children=nodes},remove(){elements.delete(this.id)},
    querySelector(){return create('span')},querySelectorAll(){return this.fields??[]},addEventListener(){},
@@ -36,6 +37,7 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   events.get('keydown')({key:'Tab',shiftKey:false,preventDefault(){}});
   assert.equal(focused,fields[0]);
   window.mvCloseGachaReveal();
+  motionMode='mvGachaEco';
   runInNewContext('draw(10);draw(10);',ctx);
   assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);
   assert.equal(state.coins,0);

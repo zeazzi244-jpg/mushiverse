@@ -47,7 +47,7 @@ function caption(key,count){
  const phrase=captions[key][index<0?1:index];
  return count===undefined?phrase:phrase.replace('{n}',String(count));
 }
-const reduceMotion=()=>document.body.classList.contains('forceReduce')||
+const reduceMotion=()=>document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||
  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CSS=`
 #mv88Reveal{--deluxe:#7affe3}

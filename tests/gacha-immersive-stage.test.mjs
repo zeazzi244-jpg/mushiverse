@@ -20,10 +20,14 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   const machine = {before(node) { elements.set(node.id, node); }, querySelector() {}};
   const effects = element();
   const mute = element();
+  const eco = element();
+  const ecoLabel = element();
+  const bodyClasses = new Set();
+  const settings = new Map([['mushiverse-gacha-battery-saver','true']]);
   const unit = {
     ...element(), dataset: {},
     querySelector(selector) {
-      return ({'.mvWoodMachine':machine, '.mvWoodVolumeText':effects, '.mvWoodMuteText':mute})[selector] ?? null;
+      return ({'.mvWoodMachine':machine, '.mvWoodVolumeText':effects, '.mvWoodMuteText':mute, '.mvGachaEcoToggle':eco, '.mvGachaEcoText':ecoLabel})[selector] ?? null;
     },
     prepend(node) { elements.set(node.id, node); },
     classList: {
@@ -36,7 +40,7 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   const activeElement = element();
   const document = {
     readyState: 'complete', documentElement: {lang: 'ja'}, activeElement,
-    body: {style: {overflow: 'auto'}}, head: {append() {}},
+    body: {style: {overflow: 'auto'}, classList: {toggle(name, value) { if(value)bodyClasses.add(name);else bodyClasses.delete(name); }}}, head: {append() {}},
     getElementById: id => elements.get(id), createElement: element,
     addEventListener: (name, listener) => events.set(name, listener), querySelectorAll: () => []
   };
@@ -46,11 +50,17 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
     disconnect() { observeLanguage = undefined; }
   }
   const window = {addEventListener: (name, listener) => events.set(name, listener)};
-  runInNewContext(readFileSync('www/js/gacha-immersive-stage.js', 'utf8'), {document, window, MutationObserver, globalPreferredLanguage: () => selected});
+  runInNewContext(readFileSync('www/js/gacha-immersive-stage.js', 'utf8'), {document, window, MutationObserver, localStorage:{getItem:key=>settings.get(key),setItem:(key,value)=>settings.set(key,value)}, globalPreferredLanguage: () => selected});
 
   const open = elements.get('mvImmersiveOpen');
   const close = elements.get('mvImmersiveClose');
   assert.match(open.textContent, /大画面/);
+  assert.equal(eco.checked,true);
+  assert.equal(bodyClasses.has('mvGachaEco'),true);
+  eco.checked=false;
+  eco.change();
+  assert.equal(bodyClasses.has('mvGachaEco'),false);
+  assert.equal(settings.get('mushiverse-gacha-battery-saver'),'false');
   open.click();
   assert.equal(document.body.style.overflow, 'hidden');
   assert.equal(focused, close);
@@ -65,6 +75,7 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   assert.match(open.textContent, /Open full-screen gacha/);
   assert.equal(effects.textContent,'Sound effects');
   assert.equal(mute.textContent,'Mute');
+  assert.equal(ecoLabel.textContent,'Gacha battery saver');
   for (const [language, label] of [['de','Vollbild'],['ko','전체 화면'],['zh-Hans','全屏'],['zh-Hant','全螢幕'],['es','pantalla'],['fr','plein écran']]) {
     selected = language;
     events.get('mushiverse:language-changed')();

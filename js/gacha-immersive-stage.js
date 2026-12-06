@@ -2,6 +2,8 @@
 (()=>{'use strict';
 const stageLanguages=['ko','zh-Hans','zh-Hant','es','fr','de'];
 const stageCopy={
+  "Gacha audio and effects": ["뽑기 소리 및 연출", "扭蛋音效与动画", "扭蛋音效與動畫", "Sonido y efectos del gacha", "Son et effets du gacha", "Ton und Effekte der Ziehung"],
+  "Gacha battery saver": ["뽑기 절전 모드", "扭蛋省电模式", "扭蛋省電模式", "Ahorro de batería del gacha", "Économie de batterie du gacha", "Energiesparmodus für Ziehungen"],
   "Sound effects": ["효과음", "音效", "音效", "Efectos de sonido", "Effets sonores", "Soundeffekte"],
   "Mute": ["음소거", "静音", "靜音", "Silenciar", "Couper le son", "Stummschalten"],
   "✦ Open full-screen gacha": [
@@ -177,6 +179,16 @@ const css=`
 @keyframes mvImmersiveRays{to{transform:rotate(360deg)}}@keyframes mvImmersiveArrival{from{transform:scale(.78) translateY(30px);opacity:.4}to{transform:scale(1) translateY(0);opacity:1}}@keyframes mvImmersiveBreath{to{filter:brightness(1.45);transform:scale(1.035)}}
 @media(prefers-reduced-motion:reduce){#mv101Machine.mvImmersive:before,#mv101Machine.mvImmersive .mvWoodMachine,#mv88Reveal:before,#mv88Reveal:after,#mv88Reveal.mv88-SSR .mv88Title,#mv88Reveal.mv103Rare .mv88Title{animation:none!important}}
 .forceReduce #mv101Machine.mvImmersive:before,.forceReduce #mv101Machine.mvImmersive .mvWoodMachine,.forceReduce #mv88Reveal:before,.forceReduce #mv88Reveal:after,.forceReduce #mv88Reveal.mv88-SSR .mv88Title,.forceReduce #mv88Reveal.mv103Rare .mv88Title{animation:none!important}
+body.mvGachaEco #mv101Machine *,
+body.mvGachaEco #mv101Machine:before,
+body.mvGachaEco #mv101Machine:after,
+body.mvGachaEco #mv88Reveal,
+body.mvGachaEco #mv88Reveal *,
+body.mvGachaEco #mv88Reveal:before,
+body.mvGachaEco #mv88Reveal:after{
+ animation:none!important;
+ transition:none!important;
+}
 `;
 function init(){
  const unit=document.getElementById('mv101Machine');if(!unit||unit.dataset.immersiveReady)return;
@@ -188,14 +200,22 @@ function init(){
  const close=document.createElement('button');close.type='button';close.id='mvImmersiveClose';close.hidden=true;
  const instruction=document.createElement('p');instruction.id='mvImmersiveInstruction';instruction.hidden=true;
  machine.before(instruction);unit.prepend(close);
+ const eco=unit.querySelector('.mvGachaEcoToggle');
+ if(eco){
+  const key='mushiverse-gacha-battery-saver';
+  const apply=()=>document.body.classList.toggle('mvGachaEco',eco.checked);
+  try{eco.checked=localStorage.getItem(key)==='true'}catch{}
+  apply();
+  eco.addEventListener('change',()=>{apply();try{localStorage.setItem(key,String(eco.checked))}catch{}});
+ }
  function localize(){
   unit.lang=stageLanguage();
   open.textContent=tr('✦ 大画面でガチャを回す','✦ Open full-screen gacha');open.setAttribute('aria-label',tr('ガチャ筐体を全画面で開く','Open the gacha machine full screen'));
   close.textContent=tr('× 閉じる','× Close');instruction.textContent=tr('✦ ハンドルを回して運命のカプセルを召喚 ✦','✦ Turn the handle to summon a capsule ✦');
-  const texts=[['h2','✦ 幻想昆虫ガチャ','✦ Mythical Insect Gacha'],['.mvGachaOdds summary','全レア度の排出率（1回あたり）','Drop rates per draw'],['.mvGachaOdds p','LRは提供開始後、在庫がある間のみ0.01%。全サーバー合計3枚限定です。','LR: 0.01% after launch, while stock lasts. Only 3 cards worldwide.'],['.mvWoodCollection','所持カード・図鑑を見る','View owned cards'],['.mvWoodAudio summary','ガチャの音量','Gacha audio'],['.mvGachaRarityHint strong','SSR · 幻の昆虫','SSR · Mythical insect'],['.mvGachaRarityHint small','出現率 0.1% · 何が出るかはお楽しみ','Drop rate 0.1% · Discover what awaits'],['.mvGachaPrice','1回50コイン · 10連450コイン','1 draw: 50 coins · 10 draws: 450 coins']];
+  const texts=[['h2','✦ 幻想昆虫ガチャ','✦ Mythical Insect Gacha'],['.mvGachaOdds summary','全レア度の排出率（1回あたり）','Drop rates per draw'],['.mvGachaOdds p','LRは提供開始後、在庫がある間のみ0.01%。全サーバー合計3枚限定です。','LR: 0.01% after launch, while stock lasts. Only 3 cards worldwide.'],['.mvWoodCollection','所持カード・図鑑を見る','View owned cards'],['.mvWoodAudio summary','ガチャの音量と演出','Gacha audio and effects'],['.mvGachaRarityHint strong','SSR · 幻の昆虫','SSR · Mythical insect'],['.mvGachaRarityHint small','出現率 0.1% · 何が出るかはお楽しみ','Drop rate 0.1% · Discover what awaits'],['.mvGachaPrice','1回50コイン · 10連450コイン','1 draw: 50 coins · 10 draws: 450 coins']];
   for(const [selector,ja,en] of texts){const node=unit.querySelector(selector);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
   for(const [id,ja,en] of [['mv77Draw','1回引く · 50コイン／券1枚','Draw once · 50 coins / 1 ticket'],['mv77Ten','10回引く · 450コイン','Draw 10 · 450 coins'],['mvWoodStatus','指でハンドルを弧を描くように回し、光ったら離すと1回引けます。','Turn the handle in an arc, then release when it glows to draw once.']]){const node=document.getElementById(id);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
-  for(const [selector,ja,en] of [['.mvWoodVolumeText','効果音','Sound effects'],['.mvWoodMuteText','消音','Mute']]){
+  for(const [selector,ja,en] of [['.mvWoodVolumeText','効果音','Sound effects'],['.mvWoodMuteText','消音','Mute'],['.mvGachaEcoText','ガチャの省電力モード','Gacha battery saver']]){
    const node=unit.querySelector(selector);if(node)node.textContent=tr(ja,en);
   }
   unit.setAttribute('aria-label',tr('ガシャポン筐体イラスト','Gacha machine'));
