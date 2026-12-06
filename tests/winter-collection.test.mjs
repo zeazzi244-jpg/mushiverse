@@ -195,3 +195,13 @@ test('winter event switches languages immediately and reports storage errors in 
   assert.equal(screen.mount.children.at(-1).textContent, 'Der Fortschritt konnte nicht gespeichert werden.');
   assert.equal(firstClue.disabled, false);
 });
+
+test('discovery milestones follow unique catalogue progress through completion', () => {
+  const {nextMilestone} = load('collection-tools.js').mushiverseCollectionTools;
+  for (const [owned, next] of [[0,10],[9,10],[10,25],[25,50],[50,100],[100,200],[200,300],[300,400],[399,400],[400,null]]) {
+    assert.equal(nextMilestone(owned,400), next);
+  }
+  assert.equal(nextMilestone(0,0), null);
+  assert.equal(nextMilestone(10,12), 12);
+  assert.equal(nextMilestone(400,401), 401);
+});

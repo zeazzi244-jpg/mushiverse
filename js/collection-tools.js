@@ -23,6 +23,11 @@
     return result;
   }
 
+  function nextMilestone(owned, total) {
+    if (total <= 0 || owned >= total) return null;
+    return [10, 25, 50, 100, 200, 300].find(goal => goal > owned && goal < total) ?? total;
+  }
+
   function readFavorites(storage, key) {
     try {
       const saved = JSON.parse(storage.getItem(key));
@@ -40,5 +45,5 @@
     return favorites.has(name);
   }
 
-  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite});
+  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite, nextMilestone});
 })();

@@ -25,6 +25,8 @@
     unowned: ['未所持', 'Not owned', '미보유', '未拥有', '未擁有', 'Sin conseguir', 'Non obtenue', 'Nicht erhalten'],
     close: ['閉じる', 'Close', '닫기', '关闭', '關閉', 'Cerrar', 'Fermer', 'Schließen'],
     favoriteError: ['お気に入りを保存できませんでした。', 'Could not save this favorite.', '즐겨찾기를 저장하지 못했습니다.', '无法保存收藏。', '無法儲存我的最愛。', 'No se pudo guardar la carta en favoritas.', 'Impossible d’enregistrer ce favori.', 'Diese Karte konnte nicht als Favorit gespeichert werden.'],
+    nextGoal: ['次の目標は{goal}種。あと{left}種！', 'Next goal: {goal} species. {left} to go!', '다음 목표는 {goal}종. {left}종 남았어요!', '下一目标：{goal}种，还差{left}种！', '下一個目標：{goal}種，還差{left}種！', 'Próxima meta: {goal} especies. Faltan {left}.', 'Prochain objectif : {goal} espèces. Encore {left} !', 'Nächstes Ziel: {goal} Arten. Es fehlen noch {left}.'],
+    complete: ['全種類を発見しました！', 'Every species discovered!', '모든 종류를 발견했어요!', '已发现全部种类！', '已發現全部種類！', '¡Has descubierto todas las especies!', 'Toutes les espèces ont été découvertes !', 'Alle Arten entdeckt!'],
     zoom: ['イラストを拡大', 'Enlarge illustration', '일러스트 확대', '放大插画', '放大插畫', 'Ampliar ilustración', 'Agrandir l’illustration', 'Illustration vergrößern'],
     fictional: ['ガチャに登場する架空の昆虫です。', 'This fictional insect appears in the gacha collection.', '뽑기에 나오는 가상의 곤충입니다.', '这是抽卡图鉴中的虚构昆虫。', '這是抽卡圖鑑中的虛構昆蟲。', 'Este insecto ficticio forma parte de la colección de gacha.', 'Cet insecte fictif fait partie de la collection du gacha.', 'Dieses fiktive Insekt gehört zur Gacha-Sammlung.'],
     notice: [

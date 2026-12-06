@@ -73,18 +73,26 @@ body.mv128Kids #mvCardMarket { display: none; }
 .mv90Tools select { min-width: 0; max-width: 100%; }
 
 #mv88Reveal .mv88Card { position: relative; }
-#mv88Reveal .mv88New, #mv88Reveal .mv88Card > strong {
+#mv88Reveal .mv88New {
   position: absolute;
   inset-block-start: .35rem;
   padding: .15em .45em;
   border-radius: .4rem;
-  background: #122d25;
-  color: #fff5cd;
+  inset-inline-start: .35rem;
+  z-index: 1;
+  background: #f9dd8d;
+  color: #29210e;
   font-size: .82rem;
   line-height: 1.4;
 }
-#mv88Reveal .mv88New { inset-inline-start: .35rem; background: #f9dd8d; color: #29210e; }
-#mv88Reveal .mv88Card > strong { inset-inline-end: .35rem; }
+/* The illustration already draws the tier. Keep the textual tier for assistive technology. */
+#mv88Reveal .mv88Card > strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .mv90Dialog .mv90ArtZoom {
   display: block;
   width: min(60%, 13rem);
@@ -101,3 +109,5 @@ body.mv128Kids #mvCardMarket { display: none; }
 #mv88Reveal[data-deluxe-complete]::after,
 #mv88Reveal.mvSpectacleSuspended::before,
 #mv88Reveal.mvSpectacleSuspended::after { animation-play-state: paused; }
+
+.mv90Milestone { display: block; margin-block-start: .25rem; }
