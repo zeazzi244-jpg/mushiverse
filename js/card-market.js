@@ -4,7 +4,7 @@
   if (!mount) return;
   const content = mount.querySelector('.mvMarketContent');
   let accountGeneration = 0;
-  let pendingAction = false;
+  const pendingActions = new Set();
   let page = 0;
   let query = '';
   let rarity = '';
@@ -30,27 +30,34 @@
     return select;
   }
 
-  async function request(name, data, owner) {
+  function isCurrent(owner, generation) {
+    return Boolean(owner && owner === window.user?.id && generation === accountGeneration
+      && mount.open && !mount.hidden && !document.body.classList.contains('mv128Kids'));
+  }
+
+  async function request(name, data, owner, generation) {
+    if (!isCurrent(owner, generation)) throw Error('market_view_changed');
     const client = window.db;
     const {data:auth,error} = await client?.auth?.getSession?.() ?? {};
-    if (error || !owner || auth?.session?.user?.id !== owner || owner !== window.user?.id) throw Error('session_changed');
+    if (error || auth?.session?.user?.id !== owner || !isCurrent(owner, generation)) throw Error('session_changed');
     const result = await client.rpc(name, data);
-    if (owner !== window.user?.id || result.error) throw Error(result.error?.message ?? 'session_changed');
+    if (!isCurrent(owner, generation) || result.error) throw Error(result.error?.message ?? 'market_view_changed');
     return result.data;
   }
 
   async function load() {
     const owner = window.user?.id;
     const generation = ++accountGeneration;
+    if (mount.hidden || !mount.open || document.body.classList.contains('mv128Kids')) return;
     content.replaceChildren(node('p', owner ? '確認中…' : 'ログインが必要です。'));
     if (!owner) return;
     try {
-      const state = await request('market_snapshot',{p_query:query,p_offset:page*25,p_rarity:rarity||null,p_sort:sort,p_watched:watched},owner);
+      const state = await request('market_snapshot',{p_query:query,p_offset:page*25,p_rarity:rarity||null,p_sort:sort,p_watched:watched},owner,generation);
       if (generation !== accountGeneration || !mount.open) return;
       if (!state.allowed) { content.replaceChildren(node('p','参加資格の確認が必要です。')); return; }
       render(state, owner, generation);
     } catch {
-      if (generation === accountGeneration) content.replaceChildren(node('p','現在カード市場に接続できません。'),button('再試行',load));
+      if (isCurrent(owner, generation)) content.replaceChildren(node('p','現在カード市場に接続できません。'),button('再試行',load));
     }
   }
 
@@ -58,16 +65,16 @@
     const status = node('p',state.enabled ? '市場ポイント '+state.points : '新規取引は停止中です。');
     status.setAttribute('role','status');
     const modify = (action,args) => async () => {
-      if (pendingAction || generation !== accountGeneration || owner !== window.user?.id) return;
+      if (pendingActions.has(owner) || !isCurrent(owner, generation)) return;
       // New listing retries reuse the visible form's ID. A new listing cannot
       // create a second active offer for the same card, even after a reload.
-      pendingAction=true;
+      pendingActions.add(owner);
       try {
-        await request('market_write',{p_action:action,...args},owner);
+        await request('market_write',{p_action:action,...args},owner,generation);
         if (generation === accountGeneration) await load();
       } catch {
         if (generation === accountGeneration) status.textContent='取引を確認できませんでした。残高・出品状況を確認して再試行してください。';
-      } finally { pendingAction=false; }
+      } finally { pendingActions.delete(owner); }
     };
     const find = node('form');
     const input = node('input');
@@ -86,7 +93,7 @@
     });
     const toggleWatch=(id,value)=>async()=>{
       if(generation!==accountGeneration)return;
-      try{await request('market_watch',{p_species:id,p_state:value},owner);if(generation===accountGeneration)await load();}
+      try{await request('market_watch',{p_species:id,p_state:value},owner,generation);if(generation===accountGeneration)await load();}
       catch{if(generation===accountGeneration)status.textContent='保存できませんでした。';}
     };
     const editionLabel=edition=>({first:'初版',limited:'限定版',standard:'通常版'}[edition]??'');
@@ -107,7 +114,7 @@
       const item = node('li', card.title+' · '+card.rarity+' · '+editionLabel(card.edition)+' · No.'+card.serial+' ／発行 '+card.issued+' / '+card.max_issued);
       item.append(button('証明書を確認', async () => {
         try {
-          const proof = await request('market_verify_certificate',{p_id:card.id,p_revision:card.revision},owner);
+          const proof = await request('market_verify_certificate',{p_id:card.id,p_revision:card.revision},owner,generation);
           if (generation === accountGeneration) status.textContent=proof.current && proof.your_card
             ? '所有を確認済み · '+card.id+'／版 '+card.revision+'／発行 '+proof.issued+'枚'
             : '証明書の状態が更新されています。';
@@ -162,10 +169,10 @@
         const action=node('button','出品する');action.type='submit';
         form.append(offered,method,terms,action);
         let requestId;
-        form.addEventListener('input',()=>{if(!pendingAction)requestId=undefined;});
+        form.addEventListener('input',()=>{if(!pendingActions.has(owner))requestId=undefined;});
         form.addEventListener('submit',event=>{
           event.preventDefault();
-          if(pendingAction || !window.crypto?.randomUUID) return;
+          if(pendingActions.has(owner) || !isCurrent(owner, generation) || !window.crypto?.randomUUID) return;
           requestId ??= window.crypto.randomUUID();
           const points=method.value==='points';
           void modify('list',{p_id:requestId,p_card:offered.value,p_points:points?Number(terms.value):null,p_wanted:points?null:terms.value.trim()})();
@@ -194,7 +201,7 @@
     const display=node('section');
     display.setAttribute('aria-label','市場管理');
     try {
-      const state=await request('market_admin',{},owner);
+      const state=await request('market_admin',{},owner,generation);
       if(generation!==accountGeneration || !mount.open)return;
       display.append(node('h3','市場管理'),node('p','公開出品 '+state.open_listings+'件 · 24時間の取引 '+state.trades_24h+'件 · 反復取引の要確認ペア '+state.repeated_pairs_24h+'件'));
       for(const [market,enabled] of Object.entries(state.controls)){
@@ -202,7 +209,7 @@
         if(enabled)row.append(button('停止',async()=>{
           if(generation!==accountGeneration || !window.confirm(market+' 市場を停止します。'))return;
           try{
-            await request('market_admin',{p_pause:market},owner);
+            await request('market_admin',{p_pause:market},owner,generation);
             if(generation===accountGeneration)await load();
           } catch { if(generation===accountGeneration)row.append(node('span','停止を確認できませんでした。')); }
         }));
@@ -213,7 +220,7 @@
       display.append(node('h4','監査履歴'),audit);
       content.append(display);
     } catch {
-      if(generation===accountGeneration)content.append(node('p','市場管理には担当権限とMFA認証が必要です。'));
+      if(isCurrent(owner,generation))content.append(node('p','市場管理には担当権限とMFA認証が必要です。'));
     }
   }
 
