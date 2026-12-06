@@ -45,11 +45,12 @@ test('changing the collection language updates real controls while keeping searc
   assert.equal(controls.lang, 'ko');
   assert.equal(elements.mv90Sort.options[0].textContent, '희귀도');
   for (const [language, title] of [['zh-Hans', '搜索卡片'], ['zh-Hant', '搜尋卡片'],
-    ['es', 'Buscar cartas'], ['en', 'Search cards'], ['ja', 'カード検索'], ['de', 'Search cards']]) {
+    ['es', 'Buscar cartas'], ['en', 'Search cards'], ['ja', 'カード検索'], ['fr', 'Rechercher des cartes'],
+    ['de', 'Karten suchen'], ['it', 'Search cards']]) {
     locale = language;
     events.get('mushiverse:language-changed')();
     assert.equal(labels.get('label[for="mv90Search"]').textContent, title);
-    assert.equal(controls.lang, language === 'de' ? 'en' : language);
+    assert.equal(controls.lang, language === 'it' ? 'en' : language);
     assert.equal(elements.mv90Search.value, '002');
     assert.equal(elements.mv90Sort.value, 'rarity');
     assert.equal(elements.mv90Filter.value, 'owned');
@@ -68,6 +69,10 @@ test('pagination retains the current range and updates empty copy when locale ch
   assert.equal(select.options[1].textContent, '25–48 / 50');
   assert.equal(page(0, 'es').start, 0);
   assert.equal(select.options[0].textContent, 'Resultados: 0');
+  page(0, 'fr');
+  assert.equal(select.options[0].textContent, 'Résultats: 0');
+  page(0, 'de');
+  assert.equal(select.options[0].textContent, 'Ergebnisse: 0');
   page(0, 'zh-Hans');
   assert.equal(select.options[0].textContent, '结果: 0');
 });
