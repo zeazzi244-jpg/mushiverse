@@ -50,6 +50,21 @@ test('catalogue numbers match the exact card with or without No. and zero paddin
   }
   assert.deepEqual(select('No.20', 'owned'), []);
   assert.deepEqual(select('No.0'), []);
+  assert.deepEqual(select('No.', 'owned'), [2, 102]);
+});
+
+test('rarity searches match a single tier and retain the ownership filter', () => {
+  const tools = load('collection-tools.js').mushiverseCollectionTools;
+  const cards = ['N', 'R', 'SR', 'SSR', 'LR'].map((rarity, index) =>
+    ({name: 'カード ' + index, rarity, number: index + 1, count: index === 2 ? 0 : 1}));
+  const search = (query, filter = 'all') =>
+    Array.from(tools.select(cards, {query, filter, sort: 'number'}), card => card.rarity);
+  assert.deepEqual(search('Ｒ'), ['R']);
+  assert.deepEqual(search('sr'), ['SR']);
+  assert.deepEqual(search('sr', 'owned'), []);
+  assert.deepEqual(search('ssr'), ['SSR']);
+  assert.deepEqual(search('lr'), ['LR']);
+  assert.deepEqual(search('カード'), ['N', 'R', 'SR', 'SSR', 'LR']);
 });
 
 test('winter reward is date-bound, idempotent and isolated from the wallet', () => {

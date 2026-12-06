@@ -7,13 +7,14 @@
   function select(cards, {query, filter, sort}) {
     const term = normalize(query);
     const catalogueNumber = /^(?:no)?([0-9]+)$/u.exec(term);
+    const rarity = term.toUpperCase();
     const result = cards.filter(card => {
       const matchesFilter = filter === 'all' || (filter === 'owned' && card.count > 0) ||
         (filter === 'missing' && card.count === 0) || (filter === 'favorite' && card.favorite);
       if (!matchesFilter) return false;
       if (catalogueNumber) return card.number === Number(catalogueNumber[1]);
-      return !term || [card.name, card.rarity, `No.${String(card.number).padStart(3, '0')}`]
-        .some(value => normalize(value).includes(term));
+      if (rarityOrder.has(rarity)) return card.rarity === rarity;
+      return !term || term === 'no' || normalize(card.name).includes(term);
     });
     if (sort === 'rarity') result.sort((a, b) => (rarityOrder.get(a.rarity) ?? 9) - (rarityOrder.get(b.rarity) ?? 9) || a.number - b.number);
     if (sort === 'copies') result.sort((a, b) => b.count - a.count || a.number - b.number);
