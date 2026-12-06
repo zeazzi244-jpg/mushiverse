@@ -17,7 +17,7 @@ function screen(language = 'es') {
   const panel = node();
   const window = {
     user: {id: 'alice'},
-    addEventListener() {},
+    addEventListener(name, callback) { events.set(name, callback); },
     db: {
       from(table) {
         const conditions = {table};
@@ -105,4 +105,26 @@ test('French and German missions show localized goals and progress', async () =>
     assert.equal(app.panel.lang, language);
     assert.ok(app.values()[0].includes(goal));
   }
+});
+
+test('reconnection refreshes immediately and ignores the request stalled before going offline',async()=>{
+  const app=screen('en');
+  const initial=app.open();
+  app.queries[0].resolve({data:[{observed_at:'2026-12-06',insect_name:'A'}],count:1});
+  await initial;
+  const delayed=app.open();
+  assert.equal(app.queries.length,2);
+  app.events.get('offline')();
+  assert.match(app.panel.children.at(-1).textContent,/Offline/);
+  assert.match(app.values()[0],/1 \/ 3/);
+  await app.open();
+  assert.equal(app.queries.length,2);
+  const connected=app.events.get('online')();
+  assert.equal(app.queries.length,3);
+  app.queries[2].resolve({data:[{observed_at:'2026-12-06',insect_name:'A'},{observed_at:'2026-12-06',insect_name:'B'}],count:2});
+  await connected;
+  app.queries[1].resolve({data:[],count:0});
+  await delayed;
+  assert.match(app.values()[0],/2 \/ 3/);
+  assert.notEqual(app.panel.children.at(-1).role,'status');
 });

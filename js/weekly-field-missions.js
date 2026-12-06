@@ -11,6 +11,16 @@
     de: ['Beobachtungsaufgaben der Woche', 'Erfasse drei Beobachtungen', 'Erfasse zwei verschiedene Insektennamen', 'Füge einer Beobachtung ein Foto hinzu', 'Erfasse Beobachtungen an zwei verschiedenen Tagen', 'Fortschritt wird geladen…', 'Fortschritt konnte nicht geladen werden.', 'Nur die jüngsten Beobachtungen werden gezählt.'],
     es: ['Misiones de observación semanales', 'Registra tres observaciones', 'Registra dos nombres distintos de insectos', 'Añade una foto a una observación', 'Registra observaciones en dos días distintos', 'Cargando el progreso…', 'No se pudo cargar el progreso.', 'El progreso se basa solo en registros recientes.']
   };
+  const offlineCopy = {
+    ja:'オフラインです。接続が戻ると進捗を更新します。',
+    en:'Offline. Progress will refresh when your connection returns.',
+    ko:'오프라인입니다. 연결되면 진행 상황을 새로고침합니다.',
+    'zh-Hans':'当前离线。恢复连接后将更新进度。',
+    'zh-Hant':'目前離線。恢復連線後將更新進度。',
+    es:'Sin conexión. El progreso se actualizará al volver a conectarte.',
+    fr:'Hors connexion. La progression sera actualisée au retour du réseau.',
+    de:'Offline. Der Fortschritt wird aktualisiert, sobald die Verbindung zurück ist.'
+  };
   const thresholds = [3, 2, 1, 2];
 
   function dayKey(date) {
@@ -46,6 +56,7 @@
     if (!panel) return;
     let request = null;
     let state = null;
+    let networkDown = typeof navigator !== 'undefined' && navigator.onLine === false;
     const account = () => document.body.classList.contains('mv128Kids') ? null : window.user?.id;
 
     function paint() {
@@ -78,7 +89,7 @@
         }
         panel.append(list);
       }
-      const status = !current ? labels[5] : current.error ? labels[6] : current.partial ? labels[7] : '';
+      const status = networkDown ? offlineCopy[lang] : !current ? labels[5] : current.error ? labels[6] : current.partial ? labels[7] : '';
       if (status) {
         const message = document.createElement('p');
         message.setAttribute('role', 'status');
@@ -96,6 +107,7 @@
         return;
       }
       if (document.hidden || document.body.dataset.screen !== 'home') return;
+      if (networkDown) { paint(); return; }
       const week = weekOf(new Date());
       if (request?.id === id && request.today === week.today) return;
       const active = {id, today: week.today};
@@ -129,7 +141,16 @@
     });
     document.addEventListener('mushiverse:language-changed', paint);
     document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('online', refresh);
+    window.addEventListener('offline', () => {
+      networkDown = true;
+      request = null; // A stalled response must not block or replace the next connected fetch.
+      paint();
+    });
+    window.addEventListener('online', () => {
+      networkDown = false;
+      paint();
+      return refresh();
+    });
     void refresh();
   }
 
