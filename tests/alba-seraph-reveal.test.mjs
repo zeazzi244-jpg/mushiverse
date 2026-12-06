@@ -52,9 +52,13 @@ test('a confirmed ten-draw shows all valid global serials after skipping once', 
   button.click();
   assert.equal(child(dialog,'mvAlbaRevealSerial').textContent,'Only 3 worldwide · Serial 001/003 / 003/003');
   assert.match(child(dialog,'mvAlbaRevealCard').children[0].src,/assets\/cards\/albaseraph\.webp$/u);
-  assert.equal(app.timers.size,0);
+  assert.equal(app.timers.size,1); // Only the brief LR haptic tail remains.
   assert.equal(app.calls.filter(n=>n==='mushiverse:rarity-reveal').length,1);
+  const stalePulse=[...app.timers.values()][0];
   button.click();
+  stalePulse();
+  assert.equal(app.calls.includes('light'),false);
+  assert.equal(app.timers.size,0);
   assert.equal(app.document.body.children.length,0);
   assert.equal(app.focused(),app.origin);
   assert.equal(app.show(result,'owner'),false);
@@ -93,4 +97,15 @@ test('an account switch closes a pending reveal without sound or private data', 
   assert.equal(app.document.body.children.length,0);
   assert.equal(app.timers.size,0);
   assert.deepEqual(app.calls,['mushiverse:gacha-audio-close']);
+});
+
+test('the LR haptic tail runs once while the same reveal remains visible',()=>{
+  const app=setup();
+  assert.equal(app.show(receipt([legendary(1)]),'owner'),true);
+  const runNext=()=>{const [[id,fn]]=[...app.timers];app.timers.delete(id);fn();};
+  runNext();
+  assert.equal(app.calls.filter(n=>n==='heavy').length,1);
+  runNext();
+  assert.equal(app.calls.filter(n=>n==='light').length,1);
+  assert.equal(app.calls.filter(n=>n==='mushiverse:rarity-reveal').length,1);
 });

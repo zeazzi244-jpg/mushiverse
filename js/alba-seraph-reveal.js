@@ -90,11 +90,12 @@
     button.type = 'button';
     card.hidden = true;
     dialog.append(scene, heading, subtitle, rank, card, details, button);
-    let timer, revealed = false, finished = false;
+    let timer, hapticTimer, revealed = false, finished = false;
     function dismiss() {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      clearTimeout(hapticTimer);
       active = undefined;
       dialog.remove();
       document.dispatchEvent(new Event('mushiverse:gacha-audio-close'));
@@ -113,6 +114,9 @@
       button.textContent = closeText;
       if (useMotion && !quiet()) {
         window.mushiverseGachaHaptic?.('heavy');
+        hapticTimer = setTimeout(()=>{
+          if(!finished && currentOwner(owner) && !quiet()) window.mushiverseGachaHaptic?.('light');
+        },130);
         document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
         document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:'LR',count:receipt.results.length}}));
       }

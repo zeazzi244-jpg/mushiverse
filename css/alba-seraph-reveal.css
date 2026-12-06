@@ -35,6 +35,13 @@
 .mvAlbaRevealSparks { background: repeating-conic-gradient(from 8deg, #fff3c955 0deg 1deg, transparent 2deg 27deg); border-radius: 100%; animation: mvAlbaGather 2s ease-out both; }
 .mvAlbaRevealBolt { background: #ffe1a2; clip-path: polygon(43% 0%, 56% 27%, 49% 28%, 64% 63%, 54% 61%, 59% 100%, 42% 55%, 50% 55%, 35% 22%, 43% 23%); animation: mvAlbaLightning 1.1s .35s ease-out both; }
 .mvAlbaRevealCard { position: relative; margin: .5rem auto; width: min(100%, 14rem); border: 2px solid #fff0cd; border-radius: .9rem; overflow: hidden; box-shadow: 0 0 1.4rem #efc66280; }
+.mvAlbaRevealCard::after {
+  content: ''; position: absolute; pointer-events: none; inset: 0;
+  background: linear-gradient(124deg, transparent 19%, #f6d9ff35 32%, #b5f7f742 45%, #fff1aa70 51%, #d7baff33 57%, transparent 76%);
+  mix-blend-mode: screen; opacity: .25;
+}
+.mvAlbaRevealDialog[data-mode="cinema"].is-revealed .mvAlbaRevealCard::after { animation: mvAlbaFoil 1s .1s ease-out both; }
+@keyframes mvAlbaFoil { from { transform: translateX(-100%); opacity: 0; } 45% { opacity: .68; } to { transform: translateX(40%); opacity: .25; } }
 .mvAlbaRevealCard img { display: block; width: 100%; height: auto; }
 .mvAlbaRevealBadge { position: absolute; top: .45rem; right: .45rem; padding: .2rem .45rem; border-radius: .35rem; background: #f9e5b0; color: #14121a; font-weight: 800; }
 .mvAlbaRevealDialog[data-mode="cinema"].is-revealed .mvAlbaRevealCard { animation: mvAlbaArrival .6s ease-out both; }
@@ -44,6 +51,7 @@
 @keyframes mvAlbaLightning { 0%, 100% { opacity: 0; } 45% { opacity: .7; } }
 @keyframes mvAlbaArrival { from { opacity: .55; transform: perspective(600px) rotateY(-17deg) scale(.88); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .mvAlbaRevealDialog *, .mvAlbaRevealDialog::backdrop { animation: none !important; }
+  .mvAlbaRevealDialog *, .mvAlbaRevealDialog *::after, .mvAlbaRevealDialog::backdrop { animation: none !important; }
 }
-body.forceReduce .mvAlbaRevealDialog *, body.mvGachaEco .mvAlbaRevealDialog * { animation: none !important; }
+body.forceReduce .mvAlbaRevealDialog *, body.mvGachaEco .mvAlbaRevealDialog *,
+body.forceReduce .mvAlbaRevealDialog *::after, body.mvGachaEco .mvAlbaRevealDialog *::after { animation: none !important; }
