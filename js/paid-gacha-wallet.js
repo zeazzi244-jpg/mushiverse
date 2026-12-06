@@ -13,6 +13,8 @@
   function resetAccountView() {
     account=''; balance=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
     if(legendaryDialog?.open)legendaryDialog.close();
+    legendaryDialog?.replaceChildren();
+    byID('mvPaidCoinHistory')?.replaceChildren();
     message('');
     render();
   }
@@ -68,7 +70,6 @@
       legendaryDialog=document.createElement('dialog');
       legendaryDialog.className='mvLegendaryCertificate';
       legendaryDialog.setAttribute('aria-label','アルバセラフ所有証明');
-      legendaryDialog.addEventListener('close',()=>document.dispatchEvent(new Event('mushiverse:gacha-audio-close')));
       document.body.append(legendaryDialog);
     }
     if(legendaryDialog.open)return;
@@ -78,18 +79,70 @@
     const name='創世の白蝶・アルバセラフ';
     const heading=document.createElement('h2');heading.textContent=name;
     const details=document.createElement('p');
-    details.textContent='世界限定 3枚 · シリアル '+String(edition).padStart(3,'0');
+    details.textContent='世界限定 3枚 · シリアル '+String(edition).padStart(3,'0')+'/003';
     const record=document.createElement('p');
     record.textContent='取得記録 '+receipt+(issuedAt?' · '+issuedAt:'');
     legendaryDialog.replaceChildren(close,heading,details,window.mushiverseCardArt(name,'LR',true),record);
     legendaryDialog.showModal();
     close.focus();
-    const reduced=document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if(!reduced){
-      window.mushiverseGachaHaptic?.('heavy');
-      document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
-      document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:'LR',count:1}}));
+  }
+
+  const certificateLabels = {
+    ja:'自分の所有証明', en:'My ownership certificate', ko:'내 소유 증명서',
+    'zh-Hans':'我的持有证明', 'zh-Hant':'我的持有證明', es:'Mi certificado de propiedad',
+    fr:'Mon certificat de propriété', de:'Mein Eigentumsnachweis'
+  };
+  const receiptId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  // Only use receipts from the rechecked, current account's server status response.
+  function catalogueCertificates(history) {
+    const proofs = new Map(), ambiguous = new Set();
+    for (const row of history) {
+      if (typeof row?.draw_id !== 'string' || !receiptId.test(row.draw_id) || !Array.isArray(row.results)) continue;
+      for (const card of row.results) {
+        const edition = card?.edition;
+        if (card?.card_id !== 101 || card.rarity !== 'LR' ||
+            !Number.isInteger(edition) || edition < 1 || edition > 3) continue;
+        if (proofs.has(edition) && proofs.get(edition).id !== row.draw_id) ambiguous.add(edition);
+        const date = typeof row.created_at === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(row.created_at)
+          ? row.created_at.slice(0,10) : '';
+        proofs.set(edition,{edition,id:row.draw_id,date});
+      }
     }
+    return [...proofs.values()].filter(proof=>!ambiguous.has(proof.edition)).sort((a,b)=>a.edition-b.edition);
+  }
+
+  let catalogueProofs;
+  function renderCatalogueProofs() {
+    const owner=account, epoch=accountEpoch;
+    const proofs=owner && isCurrent(owner,epoch) ? catalogueCertificates(draws) : [];
+    if (!proofs.length) {
+      catalogueProofs?.replaceChildren();
+      if (catalogueProofs) catalogueProofs.hidden=true;
+      return;
+    }
+    const catalogue=document.querySelector('#collection .mvAlbaseraph');
+    if (!catalogue) return;
+    if (!catalogueProofs || catalogueProofs.parentElement!==catalogue) {
+      catalogueProofs=document.createElement('div');
+      catalogueProofs.className='mvLROwnerProofs';
+      catalogue.append(catalogueProofs);
+    }
+    const locale=typeof globalPreferredLanguage==='function' ? globalPreferredLanguage() : 'ja';
+    const label=Object.hasOwn(certificateLabels,locale) ? certificateLabels[locale] : certificateLabels.en;
+    catalogueProofs.replaceChildren(...proofs.map(({edition,id,date})=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=label+' · '+String(edition).padStart(3,'0')+'/003';
+      button.addEventListener('click',()=>{
+        if (account===owner && isCurrent(owner,epoch) &&
+            catalogueCertificates(draws).some(proof=>proof.edition===edition && proof.id===id)) {
+          showLegendary(edition,id,date);
+        }
+      });
+      return button;
+    }));
+    catalogueProofs.hidden=false;
   }
 
   function cardElement(card, draw) {
@@ -98,8 +151,8 @@
     const roster = window.mushiverseClassicCards || [];
     const isLR = id === 101 && rarity === 'LR';
     const edition = card?.edition;
-    const name = isLR && Number.isInteger(edition) && edition >= 1 && edition <= 3
-      ? '創世の白蝶・アルバセラフ' : roster[id-1]?.name;
+    const validEdition = Number.isInteger(edition) && edition >= 1 && edition <= 3;
+    const name = isLR ? (validEdition ? '創世の白蝶・アルバセラフ' : undefined) : roster[id-1]?.name;
     const row = document.createElement('li');
     row.className = 'mvPaidCoinCard';
     if (!name || (rarity === 'LR' && !isLR) || !['N','R','SR','SSR','LR'].includes(rarity)) {
@@ -124,8 +177,9 @@
   }
 
   function render() {
+    renderCatalogueProofs();
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
-    panel.hidden = !account || kids();
+    panel.hidden = !account || !isCurrent(account,accountEpoch);
     if (panel.hidden) return;
     byID('mvPaidCoinBalance').textContent = balance.toLocaleString('ja-JP') + ' 購入コイン' +
       (refundHeld ? '（Apple返金の精算確認中）' : drawsEnabled ? '' : '（有料ガチャは現在停止中）');
@@ -219,6 +273,10 @@
       // Always recover from the server ledger, never fabricate paid cards locally.
       pendingSave(null);
       balance=receipt.balance;
+      if (!retry && receipt.replayed === false) {
+        try { window.mushiverseShowAlbaSeraph?.(receipt, user.id); }
+        catch { /* An optional animation must not affect a settled draw. */ }
+      }
       message('購入コインガチャ '+pending.count+'回の結果を確認しました。');
     } catch(error) {
       if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
@@ -255,6 +313,7 @@
     else gacha.append(panel);
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
+    style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
     document.head.append(style);
     render();void refresh();
   }
@@ -272,5 +331,6 @@
   document.addEventListener('click',event=>{
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
+  document.addEventListener('mushiverse:language-changed',renderCatalogueProofs);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 })();
