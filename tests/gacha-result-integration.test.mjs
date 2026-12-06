@@ -7,14 +7,16 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   const html=readFileSync('www/index.html','utf8');
   const code=html.slice(html.indexOf('function draw(n){'),html.indexOf('function installGachaCrank(){'));
   const elements=new Map();
+  const events=new Map();
+  let focused;
   const create=tag=>({
    tag,dataset:{},children:[],style:{setProperty(){}},
-   classList:{add(){},contains:k=>k==='forceReduce'},setAttribute(){},focus(){},
+   classList:{add(){},contains:k=>k==='forceReduce'},setAttribute(){},focus(){focused=this;},
    append(...v){this.children.push(...v);for(const el of v)if(el.id)elements.set(el.id,el)},
    before(){},replaceChildren(...nodes){this.children=nodes},remove(){elements.delete(this.id)},
-   querySelector(){return create('span')},addEventListener(){},
+   querySelector(){return create('span')},querySelectorAll(){return this.fields??[]},addEventListener(){},
   });
-  const document={body:create('body'),activeElement:create('button'),createElement:create,getElementById:id=>elements.get(id),addEventListener(){},removeEventListener(){},dispatchEvent(){}};
+  const document={body:create('body'),activeElement:create('button'),createElement:create,getElementById:id=>elements.get(id),addEventListener(name,listener){events.set(name,listener)},removeEventListener(name){events.delete(name)},dispatchEvent(){}};
   const window={mushiverseCardArt:()=>create('div')};
   const state={coins:500,tickets:0,cards:[],history:[]};
   let i=0;
@@ -27,6 +29,12 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
    return inner.children.find(n=>n.className==='mv88Results').children.map(c=>c.children.some(n=>n.className==='mv88New'));
   }
   assert.deepEqual(Array.from(badges()),[true]);
+  const fields=Array.from({length:3},()=>({...create('button'),closest:()=>null}));
+  elements.get('mv88Reveal').fields=fields;
+  events.get('keydown')({key:'Tab',shiftKey:true,preventDefault(){}});
+  assert.equal(focused,fields[2]);
+  events.get('keydown')({key:'Tab',shiftKey:false,preventDefault(){}});
+  assert.equal(focused,fields[0]);
   window.mvCloseGachaReveal();
   runInNewContext('draw(10);draw(10);',ctx);
   assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);
@@ -58,6 +66,10 @@ test('localized result controls retain their labels and costs in all eight langu
     assert.ok(t('need', 17).includes('17'));
     assert.notEqual(t('dialog'), t('back'));
     assert.equal(t('notAKey'), undefined);
+    assert.ok(t('phase', 2).includes('2'));
+    assert.notEqual(t('forest'), t('moon'));
+    assert.notEqual(t('legendaryHatch'), t('rareHatch'));
+    if(locale!=='ja')assert.notEqual(t('prelude'), 'ハンドルを回して、カプセルを取り出す…');
   }
   // Assert the actual dialog uses localized copy, while its handlers still call the existing draw entry point.
   assert.match(html, /aria-label',gachaResultText\('dialog'/);

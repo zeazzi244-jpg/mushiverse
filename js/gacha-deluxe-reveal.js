@@ -2,6 +2,23 @@
 (()=>{'use strict';
 const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
 const captions={
+ result_forest: ["森の共鳴","Forest Resonance","숲의 공명","森林共鸣","森林共鳴","Resonancia del bosque","Résonance de la forêt","Waldresonanz"],
+ result_stardust: ["星屑の召喚","Stardust Summoning","별가루 소환","星尘召唤","星塵召喚","Invocación estelar","Invocation stellaire","Sternenstaub-Beschwörung"],
+ result_ruins: ["古代遺跡の覚醒","Awakening of the Ruins","고대 유적의 각성","古代遗迹觉醒","古代遺跡覺醒","El despertar de las ruinas","L’éveil des ruines","Erwachen der Ruinen"],
+ result_moon: ["月光の羽化","Moonlit Emergence","달빛 속 우화","月光羽化","月光羽化","Eclosión a la luz lunar","Éclosion au clair de lune","Schlüpfen im Mondlicht"],
+ result_oneDraw: ["1回","1 draw","1회","单抽","單抽","1 tirada","1 tirage","1 Ziehung"],
+ result_tenDraws: ["10連","10 draws","10회","十连","十連","10 tiradas","10 tirages","10 Ziehungen"],
+ result_phase: ["第{n}段階","Stage {n}","{n}단계","第{n}阶段","第{n}階段","Fase {n}","Étape {n}","Phase {n}"],
+ result_life: ["小さな命が目覚める","A tiny life awakens","작은 생명이 깨어난다","小小的生命苏醒","小小的生命甦醒","Despierta una pequeña vida","Une petite vie s’éveille","Ein kleines Leben erwacht"],
+ result_change: ["光が集まり、姿が変わる","Light gathers and its form changes","빛이 모이며 모습이 변한다","光芒汇聚，形态变化","光芒匯聚，形態變化","La luz se reúne y su forma cambia","La lumière se rassemble et sa forme change","Licht sammelt sich, die Gestalt wandelt sich"],
+ result_legendaryHatch: ["伝説の羽化！","A legend emerges!","전설의 우화!","传说羽化！","傳說羽化！","¡Emerge una leyenda!","Une légende prend son envol !","Eine Legende schlüpft!"],
+ result_capsule: ["カプセル起動","Capsule activated","캡슐 작동","胶囊启动","膠囊啟動","Cápsula activada","Capsule activée","Kapsel aktiviert"],
+ result_resonance: ["共鳴が強まる","Resonance intensifies","공명이 강해진다","共鸣增强","共鳴增強","La resonancia aumenta","La résonance s’intensifie","Die Resonanz wird stärker"],
+ result_rareHatch: ["希少な羽化！","A rare emergence!","희귀한 우화!","稀有羽化！","稀有羽化！","¡Una eclosión excepcional!","Une éclosion rare !","Ein seltener Schlupf!"],
+ result_glimmer: ["光の判定","A glimmer takes shape","빛의 형태가 드러난다","光芒逐渐成形","光芒逐漸成形","Un destello toma forma","Une lueur prend forme","Ein Schimmer nimmt Form an"],
+ result_discovery: ["新たな発見！","A new discovery!","새로운 발견!","新发现！","新發現！","¡Un nuevo hallazgo!","Une nouvelle découverte !","Eine neue Entdeckung!"],
+ result_rainbow: ["逆転覚醒 · 虹色の羽化！","Surprise awakening · Rainbow emergence!","반전 각성 · 무지갯빛 우화!","逆转觉醒 · 彩虹羽化！","逆轉覺醒 · 彩虹羽化！","Despertar sorpresa · ¡Eclosión iridiscente!","Éveil inattendu · Éclosion irisée !","Unerwartetes Erwachen · Regenbogenschlupf!"],
+ result_prelude: ["ハンドルを回して、カプセルを取り出す…","The handle turns and a capsule appears…","손잡이가 돌아가고 캡슐이 나온다…","转动手柄，胶囊出现了…","轉動手柄，膠囊出現了…","La manivela gira y aparece una cápsula…","La manivelle tourne et une capsule apparaît…","Der Griff dreht sich und eine Kapsel erscheint…"],
  result_dialog: ["ガチャ結果","Gacha results","뽑기 결과","扭蛋结果","扭蛋結果","Resultados de la tirada","Résultats du tirage","Ziehungsergebnisse"],
  result_wait: ["光が集まっている…","Light is gathering…","빛이 모이고 있어요…","光芒正在汇聚…","光芒正在匯聚…","La luz se concentra…","La lumière se rassemble…","Das Licht sammelt sich…"],
  result_skip: ["演出をスキップして結果を見る","Skip animation and view results","연출을 건너뛰고 결과 보기","跳过动画并查看结果","略過動畫並查看結果","Saltar animación y ver resultados","Passer l’animation et voir les résultats","Animation überspringen und Ergebnisse sehen"],
