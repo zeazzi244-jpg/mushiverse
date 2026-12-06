@@ -18,9 +18,13 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
     };
   }
   const machine = {before(node) { elements.set(node.id, node); }, querySelector() {}};
+  const effects = element();
+  const mute = element();
   const unit = {
     ...element(), dataset: {},
-    querySelector(selector) { return selector === '.mvWoodMachine' ? machine : null; },
+    querySelector(selector) {
+      return ({'.mvWoodMachine':machine, '.mvWoodVolumeText':effects, '.mvWoodMuteText':mute})[selector] ?? null;
+    },
     prepend(node) { elements.set(node.id, node); },
     classList: {
       contains: name => classes.has(name),
@@ -59,13 +63,19 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   selected = 'en';
   events.get('pageshow')({persisted: true});
   assert.match(open.textContent, /Open full-screen gacha/);
+  assert.equal(effects.textContent,'Sound effects');
+  assert.equal(mute.textContent,'Mute');
   for (const [language, label] of [['de','Vollbild'],['ko','전체 화면'],['zh-Hans','全屏'],['zh-Hant','全螢幕'],['es','pantalla'],['fr','plein écran']]) {
     selected = language;
     events.get('mushiverse:language-changed')();
     assert.ok(open.textContent.includes(label));
     assert.equal(unit.lang, language);
   }
+  assert.equal(effects.textContent,'Effets sonores');
+  assert.equal(mute.textContent,'Couper le son');
   selected = 'ja';
   observeLanguage();
+  assert.equal(effects.textContent,'効果音');
+  assert.equal(mute.textContent,'消音');
   assert.match(open.textContent, /大画面/);
 });

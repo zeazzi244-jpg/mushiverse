@@ -2,6 +2,8 @@
 (()=>{'use strict';
 const stageLanguages=['ko','zh-Hans','zh-Hant','es','fr','de'];
 const stageCopy={
+  "Sound effects": ["효과음", "音效", "音效", "Efectos de sonido", "Effets sonores", "Soundeffekte"],
+  "Mute": ["음소거", "静音", "靜音", "Silenciar", "Couper le son", "Stummschalten"],
   "✦ Open full-screen gacha": [
     "✦ 전체 화면으로 열기",
     "✦ 全屏打开扭蛋机",
@@ -193,6 +195,9 @@ function init(){
   const texts=[['h2','✦ 幻想昆虫ガチャ','✦ Mythical Insect Gacha'],['.mvGachaOdds summary','全レア度の排出率（1回あたり）','Drop rates per draw'],['.mvGachaOdds p','LRは提供開始後、在庫がある間のみ0.01%。全サーバー合計3枚限定です。','LR: 0.01% after launch, while stock lasts. Only 3 cards worldwide.'],['.mvWoodCollection','所持カード・図鑑を見る','View owned cards'],['.mvWoodAudio summary','ガチャの音量','Gacha audio'],['.mvGachaRarityHint strong','SSR · 幻の昆虫','SSR · Mythical insect'],['.mvGachaRarityHint small','出現率 0.1% · 何が出るかはお楽しみ','Drop rate 0.1% · Discover what awaits'],['.mvGachaPrice','1回50コイン · 10連450コイン','1 draw: 50 coins · 10 draws: 450 coins']];
   for(const [selector,ja,en] of texts){const node=unit.querySelector(selector);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
   for(const [id,ja,en] of [['mv77Draw','1回引く · 50コイン／券1枚','Draw once · 50 coins / 1 ticket'],['mv77Ten','10回引く · 450コイン','Draw 10 · 450 coins'],['mvWoodStatus','指でハンドルを弧を描くように回し、光ったら離すと1回引けます。','Turn the handle in an arc, then release when it glows to draw once.']]){const node=document.getElementById(id);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
+  for(const [selector,ja,en] of [['.mvWoodVolumeText','効果音','Sound effects'],['.mvWoodMuteText','消音','Mute']]){
+   const node=unit.querySelector(selector);if(node)node.textContent=tr(ja,en);
+  }
   unit.setAttribute('aria-label',tr('ガシャポン筐体イラスト','Gacha machine'));
   unit.querySelector('.mvWoodHandle')?.setAttribute('aria-label',tr('ハンドルを回して1回引く','Turn the handle for one draw'));
   machine.querySelector('img')?.setAttribute('alt',tr('森の切り株に作られたガチャ筐体','Gacha machine carved into a forest tree stump'));
