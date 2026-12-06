@@ -10,7 +10,10 @@
   let accountEpoch = 0;
   let legendaryDialog;
   let refreshAfterSwitch = false;
+  let stockRequest;
   function resetAccountView() {
+    stockRequest=null;
+    try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
     account=''; balance=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
     if(legendaryDialog?.open)legendaryDialog.close();
     legendaryDialog?.replaceChildren();
@@ -112,10 +115,76 @@
     return [...proofs.values()].filter(proof=>!ambiguous.has(proof.edition)).sort((a,b)=>a.edition-b.edition);
   }
 
+  const heritageCopy={
+    ja:['神話の継承者','マイページに展示する（自分だけ）'],
+    en:['Heir of Myth','Show on My Page (only you)'],
+    ko:['신화의 계승자','마이페이지에 전시 (나만 보기)'],
+    'zh-Hans':['神话的继承者','在我的页面展示（仅自己可见）'],
+    'zh-Hant':['神話的繼承者','在我的頁面展示（僅自己可見）'],
+    es:['Heredero del mito','Mostrar en Mi página (solo tú)'],
+    fr:['Héritier du mythe','Afficher sur Ma page (vous uniquement)'],
+    de:['Erbe des Mythos','Auf meiner Seite zeigen (nur für dich)']
+  };
+
+  let showcase, showcaseContext;
+  function showcasePreference(owner, next) {
+    try {
+      const key='mushiverse-lr-showcase:'+owner;
+      if(next!==undefined) localStorage.setItem(key,next?'1':'0');
+      return localStorage.getItem(key)==='1';
+    } catch { return false; }
+  }
+
+  function renderShowcase(owner,epoch,proofs,locale) {
+    const host=byID('profile');
+    if(!owner || !proofs.length || !host) {
+      showcaseContext=null;
+      showcase?.replaceChildren();
+      if(showcase) showcase.hidden=true;
+      return;
+    }
+    const [title,label]=heritageCopy[locale]??heritageCopy.en;
+    const shown=showcasePreference(owner);
+    if(!showcase || showcase.parentElement!==host) {
+      showcase=document.createElement('section');
+      showcase.className='mvLRShowcase';
+      host.append(showcase);
+    }
+    const renderKey=JSON.stringify([owner,epoch,locale,shown]);
+    if(showcaseContext===renderKey && !showcase.hidden) return;
+    showcaseContext=renderKey;
+    const display=document.createElement('div');
+    display.className='mvLRPlatinum';
+    display.hidden=!shown;
+    if(shown) {
+      const mark=document.createElement('strong');
+      mark.textContent=title;
+      const art=window.mushiverseCardArt?.('創世の白蝶・アルバセラフ','LR',true);
+      display.append(mark);
+      if(art instanceof Element) display.append(art);
+    }
+    const toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.textContent=label;
+    toggle.setAttribute('aria-pressed',String(shown));
+    toggle.addEventListener('click',()=>{
+      const current=catalogueCertificates(draws);
+      if(account!==owner || !isCurrent(owner,epoch) || !current.length) return;
+      showcasePreference(owner,!showcasePreference(owner));
+      renderShowcase(owner,epoch,current,locale);
+      showcase.querySelector('button')?.focus();
+    });
+    showcase.replaceChildren(display,toggle);
+    showcase.hidden=false;
+  }
+
   let catalogueProofs;
   function renderCatalogueProofs() {
     const owner=account, epoch=accountEpoch;
     const proofs=owner && isCurrent(owner,epoch) ? catalogueCertificates(draws) : [];
+    const preference=typeof globalPreferredLanguage==='function' ? globalPreferredLanguage() : 'ja';
+    const locale=Object.hasOwn(heritageCopy,preference) ? preference : 'en';
+    renderShowcase(owner,epoch,proofs,locale);
     if (!proofs.length) {
       catalogueProofs?.replaceChildren();
       if (catalogueProofs) catalogueProofs.hidden=true;
@@ -125,12 +194,13 @@
     if (!catalogue) return;
     if (!catalogueProofs || catalogueProofs.parentElement!==catalogue) {
       catalogueProofs=document.createElement('div');
-      catalogueProofs.className='mvLROwnerProofs';
+      catalogueProofs.className='mvLROwnerProofs mvLRPlatinum';
       catalogue.append(catalogueProofs);
     }
-    const locale=typeof globalPreferredLanguage==='function' ? globalPreferredLanguage() : 'ja';
-    const label=Object.hasOwn(certificateLabels,locale) ? certificateLabels[locale] : certificateLabels.en;
-    catalogueProofs.replaceChildren(...proofs.map(({edition,id,date})=>{
+    const label=certificateLabels[locale];
+    const mark=document.createElement('strong');
+    mark.textContent=heritageCopy[locale][0];
+    catalogueProofs.replaceChildren(mark,...proofs.map(({edition,id,date})=>{
       const button=document.createElement('button');
       button.type='button';
       button.textContent=label+' · '+String(edition).padStart(3,'0')+'/003';
@@ -238,6 +308,23 @@
     finally { finishRequest(); }
   }
 
+  window.mushiverseRefreshAlbaStock=async()=>{
+    const owner=account, epoch=accountEpoch;
+    if(busy || stockRequest || !owner || !isCurrent(owner,epoch)) return;
+    const request={};
+    stockRequest=request;
+    const isFresh=()=>stockRequest===request && account===owner && isCurrent(owner,epoch);
+    try {
+      if((await sessionUser())?.id!==owner || !isFresh() || busy) return;
+      const result=await invoke({action:'legendary_status'});
+      if((await sessionUser())?.id!==owner || !isFresh()) return;
+      window.mushiverseAlbaStock?.update(result.ok===true ? result.legendary : null,owner);
+    } catch {
+      if(isFresh()) window.mushiverseAlbaStock?.update(null,owner);
+    }
+    finally { if(stockRequest===request) stockRequest=null; }
+  };
+
   async function draw(count, retry=false) {
     if(busy || kids() || !account || (!drawsEnabled && !retry)) return;
     const epoch=accountEpoch;
@@ -281,7 +368,10 @@
     } catch(error) {
       if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
     } finally { finishRequest(); }
-    if(isCurrent(user.id,epoch))await refresh();
+    if(isCurrent(user.id,epoch)) {
+      await refresh();
+      if(isCurrent(user.id,epoch)) window.mushiverseAlbaStock?.refresh?.();
+    }
   }
 
   function mount() {
@@ -293,7 +383,8 @@
     const heading=document.createElement('h2');heading.textContent='購入コイン専用ガチャ';
     const intro=document.createElement('p');intro.textContent='購入コインは無料コインと別管理です。1回50コイン、10回450コイン。抽選と残高の減算はサーバーが行います。';
     const odds=document.createElement('p');
-    odds.textContent='1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はNで、限定LRの在庫がある間はそのうち全抽選の0.01%がLRになります。10回とも同じ条件です。';
+    odds.className='mvAlbaPaidOdds';
+    odds.textContent='1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はN枠です。10回とも同じ条件です。';
     const amount=document.createElement('strong');amount.id='mvPaidCoinBalance';
     const actions=document.createElement('div');actions.className='mvPaidCoinActions';
     const make=(id,label,handler)=>{
@@ -314,6 +405,7 @@
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
     style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
+    style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
     document.head.append(style);
     render();void refresh();
   }

@@ -10,38 +10,41 @@ const card=edition=>({card_id:101,rarity:'LR',edition});
 const receipt=(draw_id,results)=>({draw_id,results,created_at:'2026-12-18T00:00:00Z'});
 const idle=()=>new Promise(resolve=>setImmediate(resolve));
 
-function wallet(scenarios) {
+function wallet(scenarios, stock) {
   const calls=[], events=[], listeners=new Map();
   const standard=new Set(['mvPaidCoinPanel','mvPaidCoinBalance','mvPaidCoinSingle','mvPaidCoinTen',
     'mvPaidCoinRetry','mvPaidCoinMore','mvPaidCoinHistory','mvPaidCoinMessage']);
-  const nodes={};
+  const nodes={}, settings=new Map(), stockUpdates=[];
   let childMode=false;
   class Element {
     constructor(tag) { this.tag=tag; this.children=[]; this.hidden=false; this.classList={contains:value=>childMode&&value==='mv128Kids'}; }
     append(...children) { for(const child of children){child.parentElement=this;this.children.push(child);} }
     replaceChildren(...children) { this.children=[];this.append(...children); }
-    setAttribute() {}
+    setAttribute(name,value) { this[name]=value; }
+    querySelector(tag) { return this.children.find(child=>child.tag===tag); }
     addEventListener(type,fn) { this[type==='close'?'onClose':type]=fn; }
     showModal() { this.open=true; }
     close() { this.open=false;this.onClose?.(); }
     focus() {}
   }
   const catalogue=new Element('details');
+  const profile=new Element('profile');
   let locale='ja';
   const document={
     readyState:'loading',body:new Element('body'),
     addEventListener(type,fn){listeners.set(type,fn);},
-    getElementById(id){return standard.has(id) ? (nodes[id]??=new Element(id)) : null;},
+    getElementById(id){if(id==='profile')return profile; return standard.has(id) ? (nodes[id]??=new Element(id)) : null;},
     querySelector(query){return query==='#collection .mvAlbaseraph' ? catalogue : null;},
     createElement:tag=>new Element(tag),
     dispatchEvent:e=>events.push(e.type)
   };
   const window={
-    user:{id:'alice'},mushiverseCardArt:()=>new Element('img'),
+    user:{id:'alice'},mushiverseAlbaStock:{update:(value,id)=>stockUpdates.push([value,id]),clear:()=>stockUpdates.push(null)},mushiverseCardArt:()=>new Element('img'),
     db:{
       auth:{async getSession(){return {data:{session:{user:window.user,access_token:'fixture'}}};}},
       functions:{async invoke(_service,{body}){
         calls.push(body.action);
+        if(body.action==='legendary_status' && stock) return {data:{ok:true,legendary:await stock()}};
         if(body.action!=='status')throw Error('certificate preview has no write calls');
         const scenario=scenarios[window.user.id];
         const draws=typeof scenario==='function'?await scenario():scenario;
@@ -49,12 +52,12 @@ function wallet(scenarios) {
       }}
     }
   };
-  runInNewContext(ui,{window,document,Element,localStorage:{getItem:()=>null},sessionStorage:{getItem:()=>null},
+  runInNewContext(ui,{window,document,Element,localStorage:{getItem:key=>settings.get(key)??null,setItem:(key,value)=>settings.set(key,value)},sessionStorage:{getItem:()=>null},
     Event:class {constructor(type){this.type=type;}},globalPreferredLanguage:()=>locale});
   return {
-    window,catalogue,calls,events,
+    window,catalogue,profile,calls,events,stockUpdates,settings,
     dialog:()=>document.body.children.find(child=>child.tag==='dialog'),
-    labels:()=>catalogue.children[0]?.children.map(button=>button.textContent)??[],
+    labels:()=>catalogue.children[0]?.children.filter(node=>node.tag==='button').map(button=>button.textContent)??[],
     activate(){listeners.get('mushiverse:profile-account')();},
     language(value){locale=value;listeners.get('mushiverse:language-changed')();},
     kids(){childMode=true;listeners.get('mushiverse:profile-account')();}
@@ -69,7 +72,7 @@ test('catalogue shows valid current owner certificates and clears private detail
   assert.deepEqual(app.labels(),['自分の所有証明 · 002/003']);
   app.language('fr');
   assert.deepEqual(app.labels(),['Mon certificat de propriété · 002/003']);
-  const staleButton=app.catalogue.children[0].children[0];
+  const staleButton=app.catalogue.children[0].children.find(node=>node.tag==='button');
   staleButton.click();
   assert.equal(app.dialog().open,true);
   assert.match(app.dialog().children.at(-1).textContent,new RegExp(proofA));
@@ -99,4 +102,51 @@ test('late previous owner status and conflicting serial receipts are not display
   app.kids();
   await idle();
   assert.deepEqual(app.labels(),[]);
+});
+
+test('my-page showcase is opt-in and its preference cannot grant another account a title',async()=>{
+  const app=wallet({alice:[receipt(proofA,[card(1)])],bob:[]});
+  app.activate();
+  await idle();
+  const showcase=app.profile.children[0];
+  assert.equal(showcase.children[0].hidden,true);
+  assert.equal(showcase.children[1]['aria-pressed'],'false');
+  assert.equal(app.catalogue.children[0].children[0].textContent,'神話の継承者');
+  showcase.children[1].click();
+  assert.equal(showcase.children[0].className,'mvLRPlatinum');
+  assert.equal(showcase.children[0].children[0].textContent,'神話の継承者');
+  app.language('fr');
+  assert.equal(showcase.children[0].children[0].textContent,'Héritier du mythe');
+  assert.equal(showcase.children[1]['aria-pressed'],'true');
+  const stale=showcase.children[1];
+  app.settings.set('mushiverse-lr-showcase:bob','1');
+  app.window.user={id:'bob'};
+  app.activate();
+  await idle();
+  assert.equal(showcase.hidden,true);
+  assert.equal(showcase.children.length,0);
+  stale.click();
+  assert.equal(showcase.hidden,true);
+  assert.deepEqual(app.calls,['status','status']);
+});
+
+test('dedicated stock reads preserve history and discard interrupted cross-account replies',async()=>{
+  const value={enabled:true,issued:1,remaining:2,cap:3};
+  let resolve, calls=0;
+  const second=new Promise(done=>{resolve=done;});
+  const app=wallet({alice:[receipt(proofA,[card(1)])],bob:[]},()=>++calls===1?value:second);
+  app.activate();
+  await idle();
+  await app.window.mushiverseRefreshAlbaStock();
+  assert.deepEqual(app.stockUpdates.at(-1),[value,'alice']);
+  assert.deepEqual(app.labels(),['自分の所有証明 · 001/003']);
+  const pending=app.window.mushiverseRefreshAlbaStock();
+  await idle();
+  app.window.user={id:'bob'};
+  app.activate();
+  resolve(value);
+  await pending;
+  await idle();
+  assert.equal(app.stockUpdates.at(-1),null);
+  assert.deepEqual(app.calls,['status','legendary_status','legendary_status','status']);
 });
