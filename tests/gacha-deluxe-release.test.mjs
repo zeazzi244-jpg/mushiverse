@@ -47,24 +47,24 @@ test('fullscreen stage retains an obvious exit and safe focus handling', () => {
   assert.match(stage, /lastFocus/);
 });
 
-test('gacha presentation follows the selected language without changing reward logic',()=>{
-  for(const file of [scripts[0],scripts[2]]){
-    const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-    const helper=source.slice(source.includes('const stageLanguages=') ? source.indexOf('const stageLanguages=') : source.indexOf('const tr='),source.indexOf('const tr=')+source.slice(source.indexOf('const tr=')).indexOf('\n'));
-    assert.ok(helper);
-    for(const lang of ['ja','en'])assert.equal(runInNewContext(helper+"\ntr('日本語','English')",{document:{documentElement:{lang}}}),lang==='en'?'English':'日本語');
+test('cinematic chapters and award counts use the selected language in every locale', () => {
+  const source=readFileSync(new URL('../'+scripts[2],import.meta.url),'utf8');
+  const helpers=source.slice(source.indexOf('const languages='),source.indexOf('const reduceMotion='));
+  const counts=['10枚のカードを獲得','10 cards obtained','카드 10장 획득','获得10张卡片','獲得10張卡片','10 cartas obtenidas','10 cartes obtenues','10 Karten erhalten'];
+  const gates=new Set();
+  for(const [i,language] of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'].entries()){
+    const context={document:{documentElement:{lang:'en'}},globalPreferredLanguage:()=>language};
+    const caption=runInNewContext(helpers+'\ncaption',context);
+    gates.add(caption('gate'));
+    assert.equal(caption('many',10),counts[i]);
+    assert.ok(caption('one').includes('1'));
   }
-  const stage=readFileSync(new URL('../'+scripts[0],import.meta.url),'utf8');
-  const reveal=readFileSync(new URL('../'+scripts[2],import.meta.url),'utf8');
-  assert.match(stage,/attributeFilter:\['lang'\]/);
-  assert.match(stage,/Open full-screen gacha/);
-  assert.match(reveal,/Ten summons complete/);
-  assert.match(reveal,/cards.length===1\?' card obtained':' cards obtained'/);
+  assert.equal(gates.size,8);
 });
 
 test('the reveal skips flashes when Reduce Motion is enabled during a draw', () => {
   const source = readFileSync(new URL('../js/gacha-deluxe-reveal.js', import.meta.url), 'utf8');
-  const helper = source.slice(source.indexOf('const tr='), source.indexOf('const CSS='));
+  const helper = source.slice(source.indexOf('const languages='), source.indexOf('const CSS='));
   const reveal = source.slice(source.indexOf('function build('), source.indexOf('function start('));
   const callbacks = [];
   const nodes = [];

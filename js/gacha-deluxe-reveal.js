@@ -1,6 +1,23 @@
 /* Deluxe reveal layer. Effects only: cannot charge, select rarities or change rewards. */
 (()=>{'use strict';
-const tr=(ja,en)=>document.documentElement.lang==='en'?en:ja;
+const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
+const captions={
+ legend: ["✦ 幻の存在、降臨 ✦", "✦ A legendary presence awakens ✦", "✦ 전설의 존재가 깨어난다 ✦", "✦ 传说中的生灵觉醒 ✦", "✦ 傳說中的生靈覺醒 ✦", "✦ Despierta un ser legendario ✦", "✦ Un être légendaire s’éveille ✦", "✦ Ein legendäres Wesen erwacht ✦"],
+ rare: ["✦ 希少な輝きを発見 ✦", "✦ A rare brilliance discovered ✦", "✦ 희귀한 빛을 발견했다 ✦", "✦ 发现稀有光芒 ✦", "✦ 發現稀有光芒 ✦", "✦ Un destello excepcional ✦", "✦ Un éclat rare apparaît ✦", "✦ Ein seltener Glanz erstrahlt ✦"],
+ ten: ["✦ 10連召喚、完了 ✦", "✦ Ten summons complete ✦", "✦ 10회 소환 완료 ✦", "✦ 十连召唤完成 ✦", "✦ 十連召喚完成 ✦", "✦ Diez invocaciones completadas ✦", "✦ Dix invocations terminées ✦", "✦ Zehn Beschwörungen abgeschlossen ✦"],
+ companion: ["✦ 新たな仲間を発見 ✦", "✦ A new companion discovered ✦", "✦ 새로운 동료를 발견했다 ✦", "✦ 发现新伙伴 ✦", "✦ 發現新夥伴 ✦", "✦ Un nuevo compañero ✦", "✦ Un nouveau compagnon ✦", "✦ Ein neuer Gefährte ✦"],
+ gate: ["Ⅰ · 森の扉、起動", "Ⅰ · The forest gate opens", "Ⅰ · 숲의 문이 열린다", "Ⅰ · 森林之门开启", "Ⅰ · 森林之門開啟", "Ⅰ · Se abre la puerta del bosque", "Ⅰ · La porte de la forêt s’ouvre", "Ⅰ · Das Waldtor öffnet sich"],
+ stars: ["Ⅱ · 星のエネルギー集中", "Ⅱ · Starlight gathers", "Ⅱ · 별빛이 모인다", "Ⅱ · 星光汇聚", "Ⅱ · 星光匯聚", "Ⅱ · Se reúne la luz de las estrellas", "Ⅱ · La lumière des étoiles se rassemble", "Ⅱ · Sternenlicht sammelt sich"],
+ emerge: ["Ⅲ · 幻想昆虫の羽化", "Ⅲ · A mythical insect emerges", "Ⅲ · 환상의 곤충이 우화한다", "Ⅲ · 幻想昆虫羽化", "Ⅲ · 幻想昆蟲羽化", "Ⅲ · Emerge un insecto fantástico", "Ⅲ · Un insecte fantastique émerge", "Ⅲ · Ein fantastisches Insekt schlüpft"],
+ one: ["カード1枚を獲得", "1 card obtained", "카드 1장 획득", "获得1张卡片", "獲得1張卡片", "1 carta obtenida", "1 carte obtenue", "1 Karte erhalten"],
+ many: ["{n}枚のカードを獲得", "{n} cards obtained", "카드 {n}장 획득", "获得{n}张卡片", "獲得{n}張卡片", "{n} cartas obtenidas", "{n} cartes obtenues", "{n} Karten erhalten"]
+};
+function caption(key,count){
+ const preference=typeof globalPreferredLanguage==='function'?globalPreferredLanguage():document.documentElement.lang;
+ const index=languages.indexOf(preference);
+ const phrase=captions[key][index<0?1:index];
+ return count===undefined?phrase:phrase.replace('{n}',String(count));
+}
 const reduceMotion=()=>document.body.classList.contains('forceReduce')||
  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CSS=`
@@ -89,8 +106,8 @@ function build(overlay){
    overlay.dataset.deluxeComplete='1';
    const cards=[...result.querySelectorAll('.mv88Card')];
    const rarity=cards.some(x=>x.classList.contains('mv88Card-SSR'))?'SSR':cards.some(x=>x.classList.contains('mv88Card-SR'))?'SR':cards.some(x=>x.classList.contains('mv88Card-R'))?'R':'N';
-   final.textContent=rarity==='SSR'?tr('✦ 幻の存在、降臨 ✦','✦ A legendary presence awakens ✦'):rarity==='SR'?tr('✦ 希少な輝きを発見 ✦','✦ A rare brilliance discovered ✦'):cards.length===10?tr('✦ 10連召喚、完了 ✦','✦ Ten summons complete ✦'):tr('✦ 新たな仲間を発見 ✦','✦ A new companion discovered ✦');
-   count.textContent=tr(cards.length+'枚のカードを獲得',cards.length+(cards.length===1?' card obtained':' cards obtained'));
+   final.textContent=rarity==='SSR'?caption('legend'):rarity==='SR'?caption('rare'):cards.length===10?caption('ten'):caption('companion');
+   count.textContent=caption(cards.length===1?'one':'many',cards.length);
    final.hidden=false;count.hidden=false;chapter.hidden=true;label.hidden=true;
    if(!reduceMotion()&&!document.hidden){
     const flash=document.createElement('div');flash.className='mvDeluxeSpotlight';flash.setAttribute('aria-hidden','true');overlay.append(flash);
@@ -105,7 +122,7 @@ function build(overlay){
   chapter.hidden=false;label.hidden=false;
   const current=Math.min(3,Math.max(1,Number(phase)||1));
   [...chapter.children].forEach((dot,i)=>{dot.className=i+1<current?'mvDeluxeDone':i+1===current?'mvDeluxeActive':''});
-  label.textContent=current===1?tr('Ⅰ · 森の扉、起動','Ⅰ · The forest gate opens'):current===2?tr('Ⅱ · 星のエネルギー集中','Ⅱ · Starlight gathers'):tr('Ⅲ · 幻想昆虫の羽化','Ⅲ · A mythical insect emerges');
+  label.textContent=current===1?caption('gate'):current===2?caption('stars'):caption('emerge');
  }
  rootObserver.observe(overlay,{subtree:true,attributes:true,attributeFilter:['data-phase','hidden'],childList:true});
  sync();
