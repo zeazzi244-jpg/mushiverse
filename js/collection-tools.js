@@ -8,7 +8,7 @@
     const input = String(query ?? '').normalize('NFKC').trim();
     const term = normalize(input);
     // Ignore separators in names, but do not join separate digits into a different card number.
-    const catalogueNumber = /^(?:no\s*\.?\s*|#\s*)?([0-9]+)$/iu.exec(input);
+    const catalogueNumber = /^(?:no\s*\.?\s*|#\s*|図鑑番号\s*)?([0-9]+)(?:\s*番)?$/iu.exec(input);
     const rarity = term.toUpperCase();
     const result = cards.filter(card => {
       const matchesFilter = filter === 'all' || (filter === 'owned' && card.count > 0) ||
