@@ -109,3 +109,21 @@ test('only the first newly discovered copy in a draw gets a badge', () => {
   assert.ok(results.every(card => !Object.hasOwn(card,'isNew')));
   assert.deepEqual(marked.map(card => card.name), results.map(card => card.name));
 });
+
+test('cached page restores the observer for subsequent full-screen reveals', () => {
+  const code = readFileSync(new URL('../js/gacha-deluxe-reveal.js', import.meta.url), 'utf8');
+  const start = code.slice(code.indexOf('function start(){'), code.indexOf('const s=document.createElement'));
+  const events = new Map();
+  let watching = false;
+  let scans = 0;
+  runInNewContext(start+'\nstart()', {
+    window: {addEventListener: (type, callback) => events.set(type, callback)},
+    document: {body:{}, getElementById() { scans++; }},
+    MutationObserver: class {observe() { watching=true; } disconnect() { watching=false; }}
+  });
+  events.get('pagehide')();
+  assert.equal(watching,false);
+  events.get('pageshow')({persisted:true});
+  assert.equal(watching,true);
+  assert.equal(scans,2);
+});

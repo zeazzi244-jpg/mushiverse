@@ -77,7 +77,12 @@ function decorate(overlay){
   const cards=[...results.querySelectorAll('.mv88Card')];
   cards.forEach((card,i)=>card.style.setProperty('--card-index',String(i)));
   // Reused card elements may receive new image/text content for the next draw.
-  const signature=cards.map(card=>[card.textContent, ...[...card.querySelectorAll('img')].map(img=>img.getAttribute('src')||'')].join('|')).join('||');
+  // Decoding artwork replaces previews and can change image URLs several times.
+  // Only the result's tier and name identify a new award on a reused node.
+  const signature=JSON.stringify(cards.map(card=>[
+   card.querySelector(':scope > strong')?.textContent,
+   card.querySelector(':scope > span:not(.mv88New)')?.textContent
+  ]));
   // Some draw paths replace cards without hiding the results container first.
   // Treat an empty result set or a wholly replaced card set as a new reveal.
   if(results.hidden||cards.length===0|| (previousCards.length>0&&cards.length>0&&!cards.some(card=>previousCards.includes(card))) || (previousSignature&&signature!==previousSignature))burstDone=false;

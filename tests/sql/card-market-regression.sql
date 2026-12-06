@@ -87,6 +87,16 @@ do $$ begin
   exception when raise_exception then if sqlerrm<>'market_paused' then raise; end if; end;
 end $$;
 reset role;
+-- Both halves of the swap transfer exactly once and keep their original serials.
+do $$ begin
+  assert exists (select 1 from mushiverse_market.cards where species_id='pilot-two'
+    and owner_id='10000000-0000-4000-8000-000000000001' and serial=1 and revision=2);
+  assert exists (select 1 from mushiverse_market.cards where species_id='pilot-three'
+    and owner_id='10000000-0000-4000-8000-000000000002' and serial=1 and revision=2);
+  assert exists (select 1 from mushiverse_market.trades where listing_id='30000000-0000-4000-8000-000000000003'
+    and swapped_card_id='20000000-0000-4000-8000-000000000002');
+  assert (select count(*) from mushiverse_market.listings where closed_at is null)=0;
+end $$;
 delete from auth.users where id='10000000-0000-4000-8000-000000000001';
 do $$ begin
   assert not mushiverse_market.allowed_member('10000000-0000-4000-8000-000000000001');
