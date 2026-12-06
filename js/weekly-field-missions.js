@@ -21,6 +21,64 @@
     fr:'Hors connexion. La progression sera actualisée au retour du réseau.',
     de:'Offline. Der Fortschritt wird aktualisiert, sobald die Verbindung zurück ist.'
   };
+  const missionCopy = {
+  "ja": [
+    "今日の観察",
+    "観察を1件記録",
+    "今月の観察",
+    "観察を10件記録",
+    "異なる昆虫名を3つ記録"
+  ],
+  "en": [
+    "Today’s observations",
+    "Log one observation",
+    "This month’s observations",
+    "Log ten observations",
+    "Record three different insect names"
+  ],
+  "ko": [
+    "오늘의 관찰",
+    "관찰 1건 기록하기",
+    "이번 달 관찰",
+    "관찰 10건 기록하기",
+    "서로 다른 곤충 이름 3개 기록하기"
+  ],
+  "zh-Hans": [
+    "今天的观察",
+    "记录一次观察",
+    "本月观察",
+    "记录十次观察",
+    "记录三个不同的昆虫名称"
+  ],
+  "zh-Hant": [
+    "今天的觀察",
+    "記錄一次觀察",
+    "本月觀察",
+    "記錄十次觀察",
+    "記錄三個不同的昆蟲名稱"
+  ],
+  "es": [
+    "Observaciones de hoy",
+    "Registra una observación",
+    "Observaciones del mes",
+    "Registra diez observaciones",
+    "Registra tres nombres distintos de insectos"
+  ],
+  "fr": [
+    "Observations du jour",
+    "Consignez une observation",
+    "Observations du mois",
+    "Consignez dix observations",
+    "Notez trois noms d’insectes différents"
+  ],
+  "de": [
+    "Heutige Beobachtungen",
+    "Erfasse eine Beobachtung",
+    "Beobachtungen dieses Monats",
+    "Erfasse zehn Beobachtungen",
+    "Erfasse drei verschiedene Insektennamen"
+  ]
+};
   const thresholds = [3, 2, 1, 2];
 
   function dayKey(date) {
@@ -33,10 +91,11 @@
     start.setDate(start.getDate() - (start.getDay() + 6) % 7);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
-    return {start, end, first: dayKey(start), today: dayKey(today)};
+    return {start, end, first: dayKey(start), today: dayKey(today),
+      monthFirst:dayKey(new Date(today.getFullYear(),today.getMonth(),1))};
   }
 
-  function progress(posts, week) {
+  function progress(posts, week, limits=thresholds) {
     const days = new Set();
     const names = new Set();
     let count = 0, photoCount = 0;
@@ -48,7 +107,7 @@
       if (photo) photoCount++;
       count++;
     }
-    return [count, names.size, photoCount, days.size].map((value, index) => Math.min(value, thresholds[index]));
+    return [count, names.size, photoCount, days.size].slice(0,limits.length).map((value, index) => Math.min(value, limits[index]));
   }
 
   function init() {
@@ -88,6 +147,24 @@
           list.append(item);
         }
         panel.append(list);
+        const titles=missionCopy[lang];
+        for(const [group,title,keys,values,limits] of [
+          ['day',titles[0],[titles[1]],current.daily,[1]],
+          ['month',titles[2],titles.slice(3),current.monthly,[10,3]]
+        ]){
+          const section=document.createElement('section');
+          section.dataset.period=group;
+          const header=document.createElement('h3');
+          header.textContent=title;
+          const goals=document.createElement('ul');
+          for(let i=0;i<limits.length;i++){
+            const item=document.createElement('li');
+            item.textContent=keys[i]+' · '+number.format(values[i])+' / '+number.format(limits[i]);
+            goals.append(item);
+          }
+          section.append(header,goals);
+          panel.append(section);
+        }
       }
       const status = networkDown ? offlineCopy[lang] : !current ? labels[5] : current.error ? labels[6] : current.partial ? labels[7] : '';
       if (status) {
@@ -111,13 +188,14 @@
       const week = weekOf(new Date());
       if (request?.id === id && request.today === week.today) return;
       const active = {id, today: week.today};
+      const first=week.monthFirst<week.first?week.monthFirst:week.first;
       request = active;
       paint();
       let result;
       try {
         result = await window.db.from('insect_posts')
           .select('observed_at,insect_name,image_url', {count: 'exact'})
-          .eq('user_id', id).gte('observed_at', week.first).lte('observed_at', week.today)
+          .eq('user_id', id).gte('observed_at', first).lte('observed_at', week.today)
           .order('observed_at', {ascending: false}).limit(1000);
       } catch {
         result = null;
@@ -127,7 +205,10 @@
       if (account() !== id || weekOf(new Date()).today !== week.today) return refresh();
       const rows = result?.data;
       state = Array.isArray(rows) && !result.error
-        ? {...active, values: progress(rows, week), partial: result.count > rows.length}
+        ? {...active, values: progress(rows, week),
+          daily:progress(rows,{first:week.today,today:week.today},[1]),
+          monthly:progress(rows,{first:week.monthFirst,today:week.today},[10,3]),
+          partial: result.count > rows.length}
         : {...active, error: true};
       paint();
     }

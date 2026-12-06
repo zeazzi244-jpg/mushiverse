@@ -10,7 +10,7 @@ function screen(language = 'es') {
   let now = new Date(2026, 11, 6, 21, 0);
   let kidMode = false;
   const node = () => ({
-    children: [], append(...values) { this.children.push(...values); },
+    children: [], dataset:{}, append(...values) { this.children.push(...values); },
     replaceChildren(...values) { this.children = values; },
     setAttribute(key, value) { this[key] = value; }
   });
@@ -72,8 +72,8 @@ test('weekly goals use the signed-in account and local calendar days, then reset
   app.nextDay();
   const next = app.open();
   const newWeek = app.queries[1];
-  assert.deepEqual(newWeek.conditions.first, ['observed_at', '2026-12-07']);
-  newWeek.resolve({data: [], count: 0});
+  assert.deepEqual(newWeek.conditions.first, ['observed_at', '2026-12-01']);
+  newWeek.resolve({data: [{observed_at:'2026-12-06',insect_name:'B'}], count: 1});
   await next;
   assert.deepEqual(app.values().map(value => value.slice(-5)), ['0 / 3', '0 / 2', '0 / 1', '0 / 2']);
 });
@@ -127,4 +127,22 @@ test('reconnection refreshes immediately and ignores the request stalled before 
   await delayed;
   assert.match(app.values()[0],/2 \/ 3/);
   assert.notEqual(app.panel.children.at(-1).role,'status');
+});
+
+test('daily, weekly and monthly goals share an account-level read but use distinct calendar boundaries',async()=>{
+  const app=screen('en');
+  const request=app.open();
+  app.queries[0].resolve({data:[
+    {observed_at:'2026-11-30',insect_name:'November'},
+    {observed_at:'2026-12-01',insect_name:'Earlier'},
+    {observed_at:'2026-12-06',insect_name:'Today'}
+  ],count:3});
+  await request;
+  assert.equal(app.queries.length,1);
+  assert.match(app.values()[0],/3 \/ 3/);
+  const daily=app.panel.children.find(node=>node.dataset.period==='day');
+  const monthly=app.panel.children.find(node=>node.dataset.period==='month');
+  assert.match(daily.children[1].children[0].textContent,/1 \/ 1/);
+  assert.match(monthly.children[1].children[0].textContent,/2 \/ 10/);
+  assert.match(monthly.children[1].children[1].textContent,/2 \/ 3/);
 });
