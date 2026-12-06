@@ -1,0 +1,49 @@
+/* Dedicated visual layer. No rules affect draw or receipt processing. */
+.mvAlbaRevealDialog {
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  width: min(29rem, calc(100% - 2rem));
+  max-height: min(90vh, 90dvh);
+  box-sizing: border-box;
+  border: 2px solid #f3dea5;
+  border-radius: 1.25rem;
+  background: #10141c;
+  color: #fff6df;
+  text-align: center;
+  padding: 1.15rem;
+  box-shadow: 0 0 32px #f5e0a45e;
+}
+.mvAlbaRevealDialog::backdrop { background: #0a0c13ef; }
+.mvAlbaRevealDialog [hidden] { display: none !important; }
+.mvAlbaRevealTitle { color: #fff6df; letter-spacing: .1em; font-size: clamp(1.35rem, 6vw, 2.2rem); }
+.mvAlbaRevealSubtitle, .mvAlbaRevealSerial { color: #fff6df; overflow-wrap: anywhere; }
+.mvAlbaRevealRank { color: #ffe1a2; font-size: 1.4rem; letter-spacing: .14em; }
+.mvAlbaRevealScene { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.mvAlbaRevealScene > span { position: absolute; display: block; inset: 7%; }
+.mvAlbaRevealRing { border: 2px solid #fff1c1; border-radius: 50%; box-shadow: 0 0 2rem #ffdb74aa, inset 0 0 2rem #ffdb7455; animation: mvAlbaGather 2.1s ease-out both; }
+.mvAlbaRevealWings {
+  background:
+    radial-gradient(ellipse at 25% 22%, #fff6d6 0%, transparent 25%),
+    radial-gradient(ellipse at 75% 22%, #fff6d6 0%, transparent 25%),
+    radial-gradient(ellipse at 20% 48%, #f9d58e 0%, transparent 24%),
+    radial-gradient(ellipse at 80% 48%, #f9d58e 0%, transparent 24%),
+    radial-gradient(ellipse at 29% 76%, #e9d6ff 0%, transparent 23%),
+    radial-gradient(ellipse at 71% 76%, #e9d6ff 0%, transparent 23%);
+  animation: mvAlbaWings 2.1s ease-out both;
+}
+.mvAlbaRevealSparks { background: repeating-conic-gradient(from 8deg, #fff3c955 0deg 1deg, transparent 2deg 27deg); border-radius: 100%; animation: mvAlbaGather 2s ease-out both; }
+.mvAlbaRevealBolt { background: #ffe1a2; clip-path: polygon(43% 0%, 56% 27%, 49% 28%, 64% 63%, 54% 61%, 59% 100%, 42% 55%, 50% 55%, 35% 22%, 43% 23%); animation: mvAlbaLightning 1.1s .35s ease-out both; }
+.mvAlbaRevealCard { position: relative; margin: .5rem auto; width: min(100%, 14rem); border: 2px solid #fff0cd; border-radius: .9rem; overflow: hidden; box-shadow: 0 0 1.4rem #efc66280; }
+.mvAlbaRevealCard img { display: block; width: 100%; height: auto; }
+.mvAlbaRevealBadge { position: absolute; top: .45rem; right: .45rem; padding: .2rem .45rem; border-radius: .35rem; background: #f9e5b0; color: #14121a; font-weight: 800; }
+.mvAlbaRevealDialog[data-mode="cinema"].is-revealed .mvAlbaRevealCard { animation: mvAlbaArrival .6s ease-out both; }
+.mvAlbaRevealButton { min-height: 44px; max-width: 100%; padding: .55rem .95rem; border: 1px solid #ffe6a7; border-radius: .6rem; background: #f9e5b0; color: #14121a; font-weight: 700; }
+@keyframes mvAlbaGather { from { opacity: .12; transform: scale(.45) rotate(-20deg); } to { opacity: .9; transform: scale(1) rotate(12deg); } }
+@keyframes mvAlbaWings { from { opacity: 0; transform: scale(.55); } to { opacity: .8; transform: scale(1.15); } }
+@keyframes mvAlbaLightning { 0%, 100% { opacity: 0; } 45% { opacity: .7; } }
+@keyframes mvAlbaArrival { from { opacity: .55; transform: perspective(600px) rotateY(-17deg) scale(.88); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mvAlbaRevealDialog *, .mvAlbaRevealDialog::backdrop { animation: none !important; }
+}
+body.forceReduce .mvAlbaRevealDialog *, body.mvGachaEco .mvAlbaRevealDialog * { animation: none !important; }
