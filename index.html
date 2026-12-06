@@ -688,7 +688,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
 <link rel="stylesheet" href="css/winter-collection.css">
 </head><body data-screen="profile"><a class="skipLink" href="#profile">メインコンテンツへ移動</a><div id="networkBanner" class="networkBanner" hidden>📡 オフラインです。閲覧できる内容が一部に限られます。</div><div class="wrap"><aside id="mv116Hud" class="mv116Hud" aria-label="プレイヤーステータス"><div class="mv116HudTop"><div class="mv116HudAvatar">🪲</div><div class="mv116HudIdentity"><b id="mv116Name">ゲスト</b><small id="mv116Rank">ランク 1 · たまご採集家</small></div><div class="mv116HudCoin"><svg class="mv117CoinIcon" viewBox="0 0 64 64" role="img" aria-label="ムシバースコイン" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="mv117Gold" cx="30%" cy="22%" r="80%"><stop stop-color="#fffac8"/><stop offset=".38" stop-color="#ffd64e"/><stop offset=".75" stop-color="#e69b1b"/><stop offset="1" stop-color="#9b5609"/></radialGradient><linearGradient id="mv117Edge" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff2a5"/><stop offset=".55" stop-color="#a96914"/><stop offset="1" stop-color="#ffe18a"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="#55330c"/><circle cx="32" cy="31" r="28" fill="url(#mv117Edge)" stroke="#fff2af" stroke-width="2"/><circle cx="32" cy="31" r="22.5" fill="url(#mv117Gold)" stroke="#a56d16" stroke-width="1.8"/><circle cx="32" cy="31" r="18.5" fill="none" stroke="#fff0a1" stroke-width="1.4" opacity=".8"/><g stroke="#a3680e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M25 26 17 22M24 32l-9 1m10 6-7 6M39 26l8-4m-7 10 9 1m-10 6 7 6"/></g><g fill="#955814" stroke="#ffe381" stroke-width="1.2"><ellipse cx="32" cy="36" rx="9" ry="12"/><path d="M24 29 Q24 17 32 18 Q40 17 40 29Z"/></g><path d="M32 25v21" stroke="#f9cf5e" stroke-width="1.6"/><path d="M28 21l-4-6m12 6 4-6" stroke="#a3680e" stroke-width="2" stroke-linecap="round"/><circle cx="25" cy="20" r="1.2" fill="#ffe17a"/><path d="M16 15 Q26 7 40 11" stroke="#fffbc9" stroke-width="2.8" stroke-linecap="round" fill="none" opacity=".75"/></svg> <span id="mv116Coins">—</span></div></div><div class="mv116HudBottom"><div><div class="mv116HudProgressLine"><span>EXP</span><span id="mv116Exp">0 / 3 投稿</span></div><div class="mv116HudTrack"><i id="mv116ExpBar"></i></div></div><button class="mv116HudAction" type="button" id="mv116GoGacha">ガチャ ›</button></div></aside><header><div class="eyebrow">🌿 昆虫との出会いを残そう</div><div class="brand"><img src="assets/MUSHIVERSE-AppIcon-1024.png" alt="" width="52" height="52" style="width:52px;height:52px;vertical-align:middle;border-radius:12px;margin-right:9px">ムシバース</div><div class="sub">見つけよう。集めよう。つながろう。</div><div class="topstats"><div class="stat"><strong id="statPosts">0</strong><small>採集記録</small></div><div class="stat"><strong id="statSpecies">0</strong><small>発見した種類</small></div></div><div class="globalBar"><div><div class="globalLabel">🌏 GLOBAL READY</div><div style="font-size:12px;color:#fff;font-weight:800">日本発 → 世界へ / From Japan to the world</div></div><select id="globalLanguage" aria-label="表示言語"><option value="ja">🇯🇵 日本語</option><option value="en">🇺🇸 English</option></select></div></header><main class="content"><section id="home" class="hide"><div class="mvAdventureHero"><div class="mvAdventureEyebrow">MUSHIVERSE · YOUR NEXT DISCOVERY</div><h1>まだ知らない世界が、<br>すぐそこに。</h1><p>小さな発見が、大きな冒険になる。<br>今日はどんな虫に出会えるだろう？</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.querySelector('[data-tab=post]')?.click()">発見を記録する <span aria-hidden="true">→</span></button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('[data-tab=collection]')?.click()">図鑑をひらく</button></div></div><h2 class="sectionTitle" data-en="Latest discoveries">みんなの発見をのぞいてみよう</h2><p class="hint" data-en="Every observation tells a story. Explore recent finds and discover your next adventure.">誰かの「見つけた！」が、次の冒険のヒントになる。気になる虫や地域を探してみよう。</p><section id="mv110FollowFeed" aria-label="フォロー中の新着採集"><h2>👥 フォロー中の新着採集</h2><button type="button" id="mv110Reload">更新する</button><div id="mv110FollowStatus" role="status">ログインするとフォロー中の投稿が見られます</div><ul id="mv110FollowList"></ul></section><div id="v41LaunchSprint" class="panel v41Panel" style="margin-bottom:16px"></div><div id="v38SyncShield" class="panel v38Panel" style="margin-bottom:16px"></div><div id="v37SystemStatus" class="panel v37System" style="margin-bottom:16px"></div><div id="globalWelcome" class="panel" style="margin-bottom:16px"></div><div id="globalDiscovery" class="panel" style="margin-bottom:16px"></div><div id="seasonBoard" class="panel seasonBoard" style="margin-bottom:16px"></div><div id="updateInbox" class="panel" style="margin-bottom:16px"></div><div id="inviteArrival" class="panel" style="margin-bottom:16px;display:none"></div><div id="homeInsights" class="panel" style="margin-bottom:16px"></div><div id="communityPulse" class="panel" style="margin-bottom:16px"></div><div id="communityGoal" class="panel" style="margin-bottom:16px"></div><div id="exploreSuggestions" class="panel" style="margin-bottom:16px"></div><div id="missionBoard" class="panel" style="margin-bottom:16px"></div><div id="weeklyQuest" class="panel" style="margin-bottom:16px"></div><div id="quickExplore" class="panel" style="margin-bottom:16px"></div><div id="personalizedDiscovery" class="panel" style="margin-bottom:16px"></div><div id="partnerSlot" class="panel partnerSlot" style="margin-bottom:16px;display:none"></div><div class="toolbar"><input id="search" placeholder="🔎 昆虫名・地域・AI判定・メモを検索" aria-label="昆虫名や地域で検索"><select id="filter" aria-label="昆虫の分類で絞り込み"><option value="">全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="sort" aria-label="投稿の並び順"><option value="new">新しい順</option><option value="likes">いいね順</option><option value="old">古い順</option></select><select id="areaFilter" aria-label="地域で絞り込み"><option value="">全地域</option></select><label class="mineToggle"><input id="mineOnly" type="checkbox"> 自分の投稿だけ</label><label class="mineToggle"><input id="bookmarkOnly" type="checkbox"> お気に入りだけ</label></div><div id="ranking" class="panel" style="margin-bottom:16px"></div><div id="feed"></div><button id="loadMore" class="btn outline" type="button" style="width:100%;margin-top:14px;display:none">さらに読み込む</button></section>
 <section id="post" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">FIELD JOURNAL</span><h1>その出会いを、冒険の記録に。</h1><p>見つけた瞬間のときめきを、あなただけの図鑑の1ページに残そう。</p></div><p class="hint">写真と昆虫の情報を登録しよう。発見場所は市区町村までにして、番地や施設名は入れないでね。</p><div id="postAssist" class="panel" style="margin-bottom:16px"></div><form id="recordForm" class="panel"><label class="field"><span>昆虫の名前 *</span><input id="species" maxlength="60" placeholder="例：ナナホシテントウ" required></label><label class="field"><span>分類 *</span><select id="category" required><option value="">選択してください</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select></label><label class="field"><span>写真（任意）</span><div id="mvKidPhotoActions" role="group" aria-label="昆虫の写真を追加"><button type="button" id="mvKidTakePhoto" class="btn">📷 写真を撮る</button><button type="button" id="mvKidChoosePhoto" class="btn outline">🖼️ 写真を選ぶ</button></div><input id="photo" type="file" accept="image/*" aria-describedby="photoHelp mvKidPhotoSelected" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"><small id="mvKidPhotoSelected" role="status" aria-live="polite">写真はまだ選ばれていません</small><small id="photoHelp">カメラで撮影するか、写真を選べます。アップロード前に画像を再生成し、位置情報などの写真メタデータを持ち込まない設計です。</small><img class="preview" id="preview" alt="選択した写真のプレビュー"></label><p class="hint">昆虫の名前は手入力できます。写真によるAI判定は現在休止中です。</p><label class="field"><span>見つけた日 *</span><input id="date" type="date" required></label><label class="field"><span>都道府県（任意）</span><select id="pref"><option value="">非公開・未設定</option></select><small>場所の特定を防ぐため、細かな位置情報は記録しません。</small></label><label class="field"><span>市区町村（任意）</span><input id="municipality" maxlength="80" placeholder="例：札幌市 / 八王子市"><small>番地や施設名は入れず、市区町村までにしてください。</small></label><label class="field"><span>天気（任意）</span><select id="weather"><option value="">未設定</option><option>晴れ</option><option>曇り</option><option>雨</option><option>雪</option></select></label><label class="field"><span>メモ（任意）</span><textarea id="notes" maxlength="500" placeholder="例：公園の木にとまっていた！"></textarea></label><div id="draftNote" class="mapNote" style="display:none;margin-bottom:12px">📝 入力途中の内容をこの端末に自動保存しています。</div><button class="btn" type="submit" style="width:100%">🌱 採集記録を保存する</button></form></section>
-<section id="collection" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">DISCOVERY COLLECTION</span><h1>世界の不思議を、ひとつずつ。</h1><p>出会った昆虫も、手に入れた幻のカードも。あなたの冒険が、ここに集まる。</p></div><p class="mv90Intro">野外で発見した昆虫と、ガチャカードは別々のコレクションで楽しめます。</p><div class="mv90Tabs" role="tablist" aria-label="図鑑の種類"><button type="button" id="mv90WildTab" role="tab" aria-selected="true" aria-controls="mv90Wild" class="mv90Active">📸 実際に記録した虫</button><button type="button" id="mv90GachaTab" role="tab" aria-selected="false" aria-controls="mv90Gacha">🎴 ガチャカード一覧</button></div><div id="mv90Wild" role="tabpanel" aria-labelledby="mv90WildTab"><p class="hint">発見した昆虫が種類ごとに並び、注目の虫や記録傾向も分かります。</p><div id="discoverySummary" class="panel" style="margin-bottom:16px"></div><div id="speciesSpotlight" class="panel" style="margin-bottom:16px"></div><div id="collectionInsights" class="panel" style="margin-bottom:16px"></div><div id="collectionProgress" class="panel" style="margin-bottom:16px"></div><div id="targetSpecies" class="panel" style="margin-bottom:16px"></div><div id="recentlyViewed" class="panel" style="margin-bottom:16px"></div><div class="collectionTools"><select id="collectionCategory" aria-label="図鑑の分類で絞り込み"><option value="">図鑑：全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="collectionSort" aria-label="図鑑の並び順"><option value="count">記録数が多い順</option><option value="name">名前順</option><option value="newest">最近記録した順</option></select></div><div id="collectionList" class="grid"></div></div><div id="mv90Gacha" role="tabpanel" aria-labelledby="mv90GachaTab" hidden><div class="mv90Notice">🎴 ガチャカードは野外での発見・撮影記録には加算されません。所持情報はこの端末のログインアカウント別に保存されています。</div><details class="mvAlbaseraph">
+<section id="collection" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">DISCOVERY COLLECTION</span><h1>世界の不思議を、ひとつずつ。</h1><p>出会った昆虫も、手に入れた幻のカードも。あなたの冒険が、ここに集まる。</p></div><p class="mv90Intro">野外で発見した昆虫と、ガチャカードは別々のコレクションで楽しめます。</p><div class="mv90Tabs" role="tablist" aria-label="図鑑の種類"><button type="button" id="mv90WildTab" role="tab" aria-selected="true" aria-controls="mv90Wild" class="mv90Active">📸 実際に記録した虫</button><button type="button" id="mv90GachaTab" role="tab" aria-selected="false" aria-controls="mv90Gacha">🎴 ガチャカード一覧</button></div><div id="mv90Wild" role="tabpanel" aria-labelledby="mv90WildTab"><p class="hint">発見した昆虫が種類ごとに並び、注目の虫や記録傾向も分かります。</p><div id="discoverySummary" class="panel" style="margin-bottom:16px"></div><div id="speciesSpotlight" class="panel" style="margin-bottom:16px"></div><div id="collectionInsights" class="panel" style="margin-bottom:16px"></div><div id="collectionProgress" class="panel" style="margin-bottom:16px"></div><div id="targetSpecies" class="panel" style="margin-bottom:16px"></div><div id="recentlyViewed" class="panel" style="margin-bottom:16px"></div><div class="collectionTools"><select id="collectionCategory" aria-label="図鑑の分類で絞り込み"><option value="">図鑑：全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="collectionSort" aria-label="図鑑の並び順"><option value="count">記録数が多い順</option><option value="name">名前順</option><option value="newest">最近記録した順</option></select></div><div id="collectionList" class="grid"></div></div><div id="mv90Gacha" role="tabpanel" aria-labelledby="mv90GachaTab" hidden><div class="mv90Notice" id="mv90CardNotice">ガチャカードは野外観察の記録に加算されません。</div><details class="mvAlbaseraph">
   <summary><span class="mvAlbaseraphTier">LR</span><strong>創世の白蝶・アルバセラフ</strong><span class="mvAlbaseraphState">先行公開</span></summary>
   <img src="./assets/cards/albaseraph.webp" width="768" height="1152" loading="lazy" decoding="async" alt="ダイヤモンドの翅を広げる白蝶。日食から放たれた光が地平線を照らす">
   <p>全サーバー合計3枚限定。提供開始後の排出率は、在庫がある間は1回につき0.01%です。</p>
@@ -4097,18 +4097,22 @@ window.mushiverseCardArt ??= () => {
 };
 </script>
 <script id="mv-v77-game">
-window.mushiverseCataloguePage=(select,total)=>{
+window.mushiverseCataloguePage=(select,total,message)=>{
   const size=24;
   const pages=Math.max(1,Math.ceil(total/size));
   const page=Math.min(Number(select.value)||0,pages-1);
-  if(select.dataset.total!==String(total)){
+  const lang=message?.lang||'ja';
+  if(select.dataset.total!==String(total)||select.dataset.locale!==lang){
     select.replaceChildren(...Array.from({length:pages},(_,index)=>{
       const option=document.createElement('option');
       option.value=String(index);
-      option.textContent=total?`${index*size+1}〜${Math.min(total,(index+1)*size)} / ${total}`:'0件';
+      const format=message?.format??String;
+      option.textContent=total?`${format(index*size+1)}–${format(Math.min(total,(index+1)*size))} / ${format(total)}`
+        :message?`${message.text('results')}: ${format(0)}`:'0件';
       return option;
     }));
     select.dataset.total=String(total);
+    select.dataset.locale=lang;
   }
   select.value=String(page);
   select.disabled=pages===1;
@@ -4639,12 +4643,32 @@ window.addEventListener('pageshow',clean);
 })();
 </script>
 <!-- Removed automatic beta coin grant before public release. -->
+<script src="js/collection-language.js"></script>
 <script src="js/collection-tools.js"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
 const species=window.mushiverseGachaCatalogue || [];
 const speciesNumbers=new Map(species.map(([name],index)=>[name,index+1]));
 const $=id=>document.getElementById(id);
+const copy=()=>window.mushiverseCollectionLanguage.forLocale(globalPreferredLanguage());
+function translateControls(){
+ const {lang,text}=copy();
+ const tabs=$('mv90WildTab').parentElement;
+ tabs.lang=lang;
+ tabs.setAttribute('aria-label',text('tabs'));
+ $('mv90WildTab').textContent=text('wild');
+ $('mv90GachaTab').textContent=text('cards');
+ $('mv90CardNotice').textContent=text('notice');
+ $('mv90CardNotice').lang=lang;
+ $('mv90Search').placeholder=text('searchHint');
+ $('mv90Search').closest('.mv90Tools').lang=lang;
+ for(const [id,key] of [['mv90Search','search'],['mv90Sort','sort'],['mv90Filter','filter'],['mv90Page','page']]){
+  document.querySelector(`label[for="${id}"]`).textContent=text(key);
+ }
+ for(const id of ['mv90Sort','mv90Filter']){
+  for(const option of $(id).options)option.textContent=text(option.value);
+ }
+}
 function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
 function updateProfileRate(){
  const output=$('mv86CardRate');if(!output)return;
@@ -4654,16 +4678,18 @@ function updateProfileRate(){
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
-function detail(name,rarity,count){let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label','閉じる');close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;const p=document.createElement('p');p.textContent='レア度：'+rarity+' ／ 所持：'+count+'枚';const note=document.createElement('p');const original=window.mushiverseOriginalCard?.(name);note.textContent=original?original.habitat+'に生息する架空の昆虫。'+original.description:'ガチャに登場する架空の昆虫です。野外で記録した昆虫とは別に管理されています。';const star=document.createElement('button');star.type='button';
+function detail(name,rarity,count){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;const note=document.createElement('p');const original=window.mushiverseOriginalCard?.(name);note.textContent=lang==='ja'&&original?original.habitat+'に生息する架空の昆虫。'+original.description:text('fictional');const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
-function paintStar(saved){star.textContent=saved?'★ お気に入り':'☆ お気に入り';star.setAttribute('aria-pressed',String(saved));}
+function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
-star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));render()}catch{window.toast?.('お気に入りを保存できませんでした。')}};
+star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));render()}catch{window.toast?.(text('favoriteError'))}};
 d.append(close,h,p,window.mushiverseCardArt(name,rarity,true),note,star);if(!d.open)d.showModal();close.focus()}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
  const mount=$('mv90CardList');if(!mount)return;
+ const message=copy(),{lang,text,format}=message;
+ mount.lang=lang;
  galleryObserver?.disconnect();
  galleryObserver=typeof IntersectionObserver==='function'?new IntersectionObserver((entries,observer)=>{
   for(const entry of entries){
@@ -4684,16 +4710,18 @@ function render(){
  const favorites=tools.readFavorites(localStorage,favoritesKey());
  const sort=$('mv90Sort').value;
  const owned=species.filter(([name])=>counts.has(name)).length;
- $('mv90Stats').textContent='所持 '+cards.length+'枚 ／ 収集 '+owned+' / '+species.length+'種類（'+Math.floor(owned*100/(species.length||1))+'%）';
+ const stats=$('mv90Stats');
+ stats.lang=lang;
+ stats.textContent=`${text('totalOwned')}: ${format(cards.length)} · ${text('collected')}: ${format(owned)} / ${format(species.length)} (${format(Math.floor(owned*100/(species.length||1)))}%)`;
  const numberCard=([name,rarity],i)=>({name,rarity,number:i+1,count:counts.get(name)?.count||0,favorite:favorites.has(name)});
  const additional=[...counts].filter(([name])=>!speciesNumbers.has(name)).map(([name,data])=>[name,data.rarity]);
  const catalogue=[...species,...additional].map(numberCard);
  const items=tools.select(catalogue,{query:$('mv90Search').value,filter:$('mv90Filter').value,sort});
- const page=window.mushiverseCataloguePage($('mv90Page'),items.length);
+ const page=window.mushiverseCataloguePage($('mv90Page'),items.length,message);
  mount.replaceChildren();
  if(!items.length){
   const empty=document.createElement('p');empty.className='mv90Empty';
-  empty.textContent='条件に一致するカードがありません。';mount.append(empty);return;
+  empty.textContent=text('empty');mount.append(empty);return;
  }
  const frag=document.createDocumentFragment();
  for(const {name,rarity,number,count,favorite} of items.slice(page.start,page.end)){
@@ -4703,15 +4731,21 @@ function render(){
   num.textContent='No.'+String(number).padStart(3,'0')+(favorite?' ★':'');
   const art=galleryObserver?document.createElement('span'):window.mushiverseCardArt(name,rarity);
   if(galleryObserver){art.className='mv90ArtPlaceholder';art.dataset.name=name;art.dataset.rarity=rarity;galleryObserver.observe(art)}
-  const title=document.createElement('strong');title.textContent=name;
+  const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
-  tier.textContent=rarity+(count?' · '+count+'枚':' · 未所持');
+  tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
   tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count));frag.append(tile);
  }
  mount.append(frag);
 }
 function activate(which){const isGacha=which==='gacha';$('mv90Wild').hidden=isGacha;$('mv90Gacha').hidden=!isGacha;$('mv90WildTab').classList.toggle('mv90Active',!isGacha);$('mv90GachaTab').classList.toggle('mv90Active',isGacha);$('mv90WildTab').setAttribute('aria-selected',String(!isGacha));$('mv90GachaTab').setAttribute('aria-selected',String(isGacha));if(isGacha)render()}
-function init(){if(!$('mv90WildTab'))return;updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate();if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+function init(){if(!$('mv90WildTab'))return;
+ translateControls();
+ document.addEventListener('mushiverse:language-changed',()=>{
+  translateControls();
+  if(!$('mv90Gacha').hidden)render();
+ });
+ updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate();if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>

@@ -1,0 +1,48 @@
+(() => {
+  'use strict';
+
+  const languages = ['ja', 'en', 'ko', 'zh-Hans', 'zh-Hant', 'es'];
+  const labels = {
+    tabs: ['図鑑の種類', 'Collection type', '도감 종류', '图鉴类型', '圖鑑類型', 'Tipo de colección'],
+    wild: ['📸 実際に記録した虫', '📸 Observed insects', '📸 관찰한 곤충', '📸 观察到的昆虫', '📸 觀察到的昆蟲', '📸 Insectos observados'],
+    cards: ['🎴 ガチャカード一覧', '🎴 Gacha cards', '🎴 뽑기 카드', '🎴 抽卡图鉴', '🎴 抽卡圖鑑', '🎴 Cartas de gacha'],
+    search: ['カード検索', 'Search cards', '카드 검색', '搜索卡片', '搜尋卡片', 'Buscar cartas'],
+    searchHint: ['名前・レア度・No.', 'Name, rarity, or No.', '이름, 희귀도, 번호', '名称、稀有度或编号', '名稱、稀有度或編號', 'Nombre, rareza o número'],
+    sort: ['並び順', 'Sort by', '정렬 기준', '排序方式', '排序方式', 'Ordenar por'],
+    number: ['図鑑番号', 'Card number', '도감 번호', '图鉴编号', '圖鑑編號', 'Número de carta'],
+    rarity: ['レア度', 'Rarity', '희귀도', '稀有度', '稀有度', 'Rareza'],
+    copies: ['所持枚数', 'Copies owned', '보유 수량', '持有数量', '持有數量', 'Copias en posesión'],
+    filter: ['カード表示', 'Show cards', '카드 표시', '显示卡片', '顯示卡片', 'Mostrar cartas'],
+    all: ['すべてのカード', 'All cards', '모든 카드', '所有卡片', '所有卡片', 'Todas las cartas'],
+    owned: ['所持カードのみ', 'Owned cards', '보유 카드', '已拥有的卡片', '已擁有的卡片', 'Cartas obtenidas'],
+    missing: ['未所持のみ', 'Missing cards', '미보유 카드', '未拥有的卡片', '未擁有的卡片', 'Cartas por conseguir'],
+    favorite: ['お気に入り', 'Favorites', '즐겨찾기', '收藏夹', '我的最愛', 'Favoritas'],
+    page: ['範囲', 'Page range', '페이지 범위', '页面范围', '頁面範圍', 'Intervalo de cartas'],
+    empty: ['条件に一致するカードがありません。', 'No cards match your search.', '조건에 맞는 카드가 없습니다.', '没有符合条件的卡片。', '沒有符合條件的卡片。', 'No hay cartas que coincidan con la búsqueda.'],
+    results: ['結果', 'Results', '결과', '结果', '結果', 'Resultados'],
+    collected: ['収集', 'Collected', '수집', '已收集', '已收集', 'Colección'],
+    totalOwned: ['所持', 'Owned', '보유', '已拥有', '已擁有', 'En posesión'],
+    unowned: ['未所持', 'Not owned', '미보유', '未拥有', '未擁有', 'Sin conseguir'],
+    close: ['閉じる', 'Close', '닫기', '关闭', '關閉', 'Cerrar'],
+    favoriteError: ['お気に入りを保存できませんでした。', 'Could not save this favorite.', '즐겨찾기를 저장하지 못했습니다.', '无法保存收藏。', '無法儲存我的最愛。', 'No se pudo guardar la carta en favoritas.'],
+    fictional: ['ガチャに登場する架空の昆虫です。', 'This fictional insect appears in the gacha collection.', '뽑기에 나오는 가상의 곤충입니다.', '这是抽卡图鉴中的虚构昆虫。', '這是抽卡圖鑑中的虛構昆蟲。', 'Este insecto ficticio forma parte de la colección de gacha.'],
+    notice: [
+      'ガチャカードは野外観察の記録に加算されません。所持情報はこの端末でアカウントごとに保存されます。',
+      'Gacha cards do not count toward field observations. Card ownership data is saved per account on this device.',
+      '뽑기 카드는 야외 관찰 기록에 포함되지 않습니다. 보유 정보는 이 기기에 계정별로 저장됩니다.',
+      '抽卡不会计入野外观察记录。持有信息按账号保存在此设备上。',
+      '抽卡不會計入野外觀察紀錄。持有資訊按帳號儲存在此裝置上。',
+      'Las cartas de gacha no cuentan como observaciones de campo. La información de posesión se guarda por cuenta en este dispositivo.'
+    ]
+  };
+
+  function forLocale(preference) {
+    const found = languages.indexOf(preference);
+    const index = found < 0 ? 1 : found;
+    const lang = languages[index];
+    const number = new Intl.NumberFormat(lang);
+    return {lang, text: key => labels[key][index], format: value => number.format(value)};
+  }
+
+  window.mushiverseCollectionLanguage = Object.freeze({forLocale});
+})();

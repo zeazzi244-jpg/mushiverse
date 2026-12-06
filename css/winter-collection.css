@@ -65,3 +65,9 @@ body.mv128Kids #mvCardMarket { display: none; }
   color: #f7ebca;
   font-variant-numeric: tabular-nums;
 }
+
+.mv90Tabs button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mv90Tools select { min-width: 0; max-width: 100%; }
