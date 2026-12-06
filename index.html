@@ -2098,9 +2098,14 @@ function renderWorldPreview(restoreFocus=false){
     chips.append(button);
   }
   const shown=worldCountryFilterV28==='ALL'?countries:[worldCountryFilterV28];
-  const list=make('ul');
-  for(const code of shown)list.append(make('li',copy.region(code)+' · '+copy.count(counts.get(code))));
-  el.append(chips,list);
+  const list=make('ol');
+  for(const row of world.rankedRegions(counts,copy)){
+    if(worldCountryFilterV28!=='ALL'&&row.code!==worldCountryFilterV28)continue;
+    const item=make('li',row.name+' · '+copy.count(row.count));
+    item.value=row.rank;
+    list.append(item);
+  }
+  el.append(chips,make('h3',copy.rankingTitle),list);
   if(restoreFocus)chips.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   const plotted=shown.filter(code=>Object.hasOwn(COUNTRY_CENTERS_V28,code));
   if(!window.L||!plotted.length)return;

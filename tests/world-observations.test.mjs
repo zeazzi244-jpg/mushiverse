@@ -57,3 +57,20 @@ test('the world preview lazily builds one map and never sends individual records
   assert.equal(mapCount, 1);
   assert.deepEqual(labels, ['Japón · 1']);
 });
+
+test('region rankings share ranks on ties and use the selected language', () => {
+  const window = {};
+  runInNewContext(source, {window});
+  const world = window.mushiverseWorldObservations;
+  for (const lang of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']) {
+    const copy = world.localized(lang);
+    assert.equal(copy.lang, lang);
+    assert.ok(copy.rankingTitle);
+    const counts = new Map([['JP',2],['ES',1],['DE',2]]);
+    const rows = world.rankedRegions(counts,copy);
+    assert.deepEqual(Array.from(rows, r => r.rank), [1,1,3]);
+    assert.equal(rows[2].code, 'ES');
+    assert.equal(rows[2].name, copy.region('ES'));
+    assert.equal(counts.get('JP'), 2);
+  }
+});
