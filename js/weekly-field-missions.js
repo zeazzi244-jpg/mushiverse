@@ -1,0 +1,136 @@
+(() => {
+  'use strict';
+
+  const copy = {
+    ja: ['今週の観察ミッション', '観察を3件記録', '異なる昆虫名を2つ記録', '写真付きの記録を1件残す', '異なる2日で観察を記録', '進捗を読み込み中…', '進捗を取得できませんでした。', '最近の記録のみで集計しています。'],
+    en: ['Weekly field missions', 'Log three observations', 'Record two different insect names', 'Add a photo to one observation', 'Log observations on two different days', 'Loading progress…', 'Could not load progress.', 'Progress is based on recent records only.'],
+    ko: ['이번 주 관찰 미션', '관찰 3건 기록하기', '서로 다른 곤충 이름 2개 기록하기', '사진이 있는 관찰 1건 기록하기', '서로 다른 이틀에 관찰 기록하기', '진행 상황을 불러오는 중…', '진행 상황을 불러오지 못했습니다.', '최근 기록만 집계했습니다.'],
+    'zh-Hans': ['本周观察任务', '记录三次观察', '记录两个不同的昆虫名称', '为一条观察记录添加照片', '在两个不同日期记录观察', '正在加载进度…', '无法加载进度。', '进度仅根据近期记录计算。'],
+    'zh-Hant': ['本週觀察任務', '記錄三次觀察', '記錄兩個不同的昆蟲名稱', '為一筆觀察紀錄新增照片', '在兩個不同日期記錄觀察', '正在載入進度…', '無法載入進度。', '進度僅根據近期紀錄計算。'],
+    es: ['Misiones de observación semanales', 'Registra tres observaciones', 'Registra dos nombres distintos de insectos', 'Añade una foto a una observación', 'Registra observaciones en dos días distintos', 'Cargando el progreso…', 'No se pudo cargar el progreso.', 'El progreso se basa solo en registros recientes.']
+  };
+  const thresholds = [3, 2, 1, 2];
+
+  function dayKey(date) {
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('-');
+  }
+
+  function weekOf(today) {
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    return {start, end, first: dayKey(start), today: dayKey(today)};
+  }
+
+  function progress(posts, week) {
+    const days = new Set();
+    const names = new Set();
+    let count = 0, photoCount = 0;
+    for (const {observed_at: day, insect_name: name, image_url: photo} of posts) {
+      if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < week.first || day > week.today) continue;
+      days.add(day);
+      const normalized = String(name ?? '').normalize('NFKC').trim().toLowerCase();
+      if (normalized) names.add(normalized);
+      if (photo) photoCount++;
+      count++;
+    }
+    return [count, names.size, photoCount, days.size].map((value, index) => Math.min(value, thresholds[index]));
+  }
+
+  function init() {
+    const panel = document.getElementById('weeklyQuest');
+    if (!panel) return;
+    let request = null;
+    let state = null;
+    const account = () => document.body.classList.contains('mv128Kids') ? null : window.user?.id;
+
+    function paint() {
+      const id = account();
+      const week = weekOf(new Date());
+      panel.hidden = !id;
+      if (!id) {
+        panel.replaceChildren();
+        return;
+      }
+      const preference = globalPreferredLanguage();
+      const lang = Object.hasOwn(copy, preference) ? preference : 'en';
+      const labels = copy[lang];
+      const heading = document.createElement('h2');
+      heading.textContent = labels[0];
+      const date = document.createElement('p');
+      date.className = 'muted';
+      const dateFormat = new Intl.DateTimeFormat(lang, {month: 'short', day: 'numeric'});
+      date.textContent = `${dateFormat.format(week.start)} – ${dateFormat.format(week.end)}`;
+      panel.lang = lang;
+      panel.replaceChildren(heading, date);
+      const current = state?.id === id && state?.today === week.today ? state : null;
+      if (current?.values) {
+        const list = document.createElement('ul');
+        const number = new Intl.NumberFormat(lang);
+        for (const [index, total] of thresholds.entries()) {
+          const item = document.createElement('li');
+          item.textContent = `${labels[index + 1]} · ${number.format(current.values[index])} / ${number.format(total)}`;
+          list.append(item);
+        }
+        panel.append(list);
+      }
+      const status = !current ? labels[5] : current.error ? labels[6] : current.partial ? labels[7] : '';
+      if (status) {
+        const message = document.createElement('p');
+        message.setAttribute('role', 'status');
+        message.textContent = status;
+        panel.append(message);
+      }
+    }
+
+    async function refresh() {
+      const id = account();
+      if (!id) {
+        request = null;
+        state = null;
+        paint();
+        return;
+      }
+      if (document.hidden || document.body.dataset.screen !== 'home') return;
+      const week = weekOf(new Date());
+      if (request?.id === id && request.today === week.today) return;
+      const active = {id, today: week.today};
+      request = active;
+      paint();
+      let result;
+      try {
+        result = await window.db.from('insect_posts')
+          .select('observed_at,insect_name,image_url', {count: 'exact'})
+          .eq('user_id', id).gte('observed_at', week.first).lte('observed_at', week.today)
+          .order('observed_at', {ascending: false}).limit(1000);
+      } catch {
+        result = null;
+      }
+      if (request !== active) return;
+      request = null;
+      if (account() !== id || weekOf(new Date()).today !== week.today) return refresh();
+      const rows = result?.data;
+      state = Array.isArray(rows) && !result.error
+        ? {...active, values: progress(rows, week), partial: result.count > rows.length}
+        : {...active, error: true};
+      paint();
+    }
+
+    document.addEventListener('mushiverse:home-opened', refresh);
+    document.addEventListener('mushiverse:profile-account', () => {
+      request = null;
+      state = null;
+      paint();
+      void refresh();
+    });
+    document.addEventListener('mushiverse:language-changed', paint);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    void refresh();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});
+  else init();
+})();

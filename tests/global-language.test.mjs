@@ -84,3 +84,26 @@ test('account language changes preserve login fields and existing authentication
   context.navigator.language='de-DE';runInNewContext('translateGlobalAuth()',context);
   assert.equal(input.placeholder,'E-Mail-Adresse');assert.equal(label.textContent,'Anmelden');
 });
+
+test('first steps follow the current language and preserve the collection action', () => {
+  const navigate = () => 'collection';
+  const elements = {
+    mvFirstSteps: {setAttribute(key, value) { this[key] = value; }},
+    mvFirstStepsTitle: {},
+    mvFirstStepsBody: {},
+    mvExploreGuide: {onclick: navigate}
+  };
+  const context = {
+    GLOBAL_LANG_KEY: 'language', navigator: {language: 'es-MX'}, user: null,
+    localStorage: {getItem: () => null}, $: id => elements[id]
+  };
+  runInNewContext(source + '\ntranslateGlobalAuth()', context);
+  assert.equal(elements.mvFirstSteps.lang, 'es');
+  assert.match(elements.mvFirstStepsBody.textContent, /datos personales/);
+  assert.equal(elements.mvExploreGuide.textContent, 'Abrir la guía de campo');
+  assert.equal(elements.mvExploreGuide.onclick, navigate);
+  context.navigator.language = 'zh-TW';
+  runInNewContext('translateGlobalAuth()', context);
+  assert.equal(elements.mvFirstSteps.lang, 'zh-Hant');
+  assert.equal(elements.mvExploreGuide.textContent, '開啟圖鑑');
+});

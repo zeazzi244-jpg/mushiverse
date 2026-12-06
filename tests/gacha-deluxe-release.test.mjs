@@ -61,3 +61,40 @@ test('gacha presentation follows the selected language without changing reward l
   assert.match(reveal,/Ten summons complete/);
   assert.match(reveal,/cards.length===1\?' card obtained':' cards obtained'/);
 });
+
+test('the reveal skips flashes when Reduce Motion is enabled during a draw', () => {
+  const source = readFileSync(new URL('../js/gacha-deluxe-reveal.js', import.meta.url), 'utf8');
+  const helper = source.slice(source.indexOf('const tr='), source.indexOf('const CSS='));
+  const reveal = source.slice(source.indexOf('function build('), source.indexOf('function start('));
+  const callbacks = [];
+  const nodes = [];
+  const node = () => ({
+    children: [], dataset: {}, hidden: true, isConnected: true,
+    style: {setProperty() {}}, setAttribute() {}, after() {}, before() {},
+    prepend(child) { this.children.unshift(child); },
+    append(child) { this.children.push(child); },
+    querySelectorAll() { return []; }
+  });
+  const result = node(), overlay = node();
+  const stage = node(), inner = node(), title = node();
+  overlay.querySelector = key => ({
+    '.mv88Inner': inner, '.mv88Stage': stage, '.mv88Results': result, '.mv88Title': title
+  })[key];
+  let reducedByApp = false;
+  const context = {
+    overlay, window: {matchMedia: () => ({matches: false})},
+    document: {
+      documentElement: {lang: 'en'},
+      body: {classList: {contains: () => reducedByApp}},
+      createElement() { const child = node(); nodes.push(child); return child; }
+    },
+    MutationObserver: class { constructor(callback) { callbacks.push(callback); } observe() {} }
+  };
+  runInNewContext(helper + reveal + '\nbuild(overlay)', context);
+  assert.ok(nodes.some(child => child.className === 'mvDeluxeGlyph'));
+  reducedByApp = true;
+  result.hidden = false;
+  callbacks[0]();
+  assert.equal(overlay.dataset.deluxeComplete, '1');
+  assert.equal(nodes.some(child => child.className === 'mvDeluxeSpotlight'), false);
+});
