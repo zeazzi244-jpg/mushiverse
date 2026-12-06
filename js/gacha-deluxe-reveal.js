@@ -2,6 +2,18 @@
 (()=>{'use strict';
 const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
 const captions={
+ result_dialog: ["ガチャ結果","Gacha results","뽑기 결과","扭蛋结果","扭蛋結果","Resultados de la tirada","Résultats du tirage","Ziehungsergebnisse"],
+ result_wait: ["光が集まっている…","Light is gathering…","빛이 모이고 있어요…","光芒正在汇聚…","光芒正在匯聚…","La luz se concentra…","La lumière se rassemble…","Das Licht sammelt sich…"],
+ result_skip: ["演出をスキップして結果を見る","Skip animation and view results","연출을 건너뛰고 결과 보기","跳过动画并查看结果","略過動畫並查看結果","Saltar animación y ver resultados","Passer l’animation et voir les résultats","Animation überspringen und Ergebnisse sehen"],
+ result_back: ["ガチャに戻る","Back to gacha","뽑기로 돌아가기","返回扭蛋","返回扭蛋","Volver a la máquina","Revenir au gacha","Zurück zur Ziehung"],
+ result_again: ["もう1回引く · 50コイン／券1枚","Draw again · 50 coins or 1 ticket","한 번 더 뽑기 · 50코인 또는 티켓 1장","再抽一次 · 50金币或1张券","再抽一次 · 50金幣或1張券","Tirar otra vez · 50 monedas o 1 boleto","Tirer encore · 50 pièces ou 1 ticket","Erneut ziehen · 50 Münzen oder 1 Ticket"],
+ result_ten: ["10回引く · 450コイン","Draw 10 · 450 coins","10회 뽑기 · 450코인","抽10次 · 450金币","抽10次 · 450金幣","Tirar 10 veces · 450 monedas","10 tirages · 450 pièces","10-mal ziehen · 450 Münzen"],
+ result_owned: ["所持カードを見る","View owned cards","보유 카드 보기","查看已拥有的卡片","查看已擁有的卡片","Ver mis cartas","Voir mes cartes","Eigene Karten ansehen"],
+ result_fairness: ["獲得カードは抽選時に確定済みです。演出・スキップ操作で結果や排出率は変わりません。","Cards are decided when you draw. Skipping the animation does not change results or odds.","카드는 뽑는 순간 결정돼요. 연출을 건너뛰어도 결과나 확률은 바뀌지 않아요.","卡片在抽取时已确定。跳过动画不会改变结果或概率。","卡片在抽取時已確定。略過動畫不會改變結果或機率。","Las cartas se deciden al tirar. Saltar la animación no cambia el resultado ni las probabilidades.","Les cartes sont déterminées au tirage. Passer l’animation ne change ni les résultats ni les probabilités.","Die Karten stehen bei der Ziehung fest. Das Überspringen der Animation ändert weder Ergebnis noch Chancen."],
+ result_saveError: ["保存に失敗しました。ブラウザの保存設定を確認してください。","Could not save. Check your browser’s storage settings.","저장하지 못했어요. 브라우저의 저장 설정을 확인해 주세요.","保存失败。请检查浏览器的存储设置。","儲存失敗。請檢查瀏覽器的儲存設定。","No se pudo guardar. Revisa los ajustes de almacenamiento del navegador.","Enregistrement impossible. Vérifiez le stockage dans votre navigateur.","Speichern fehlgeschlagen. Prüfe die Speichereinstellungen deines Browsers."],
+ result_insufficient: ["コインまたはチケットが足りません。","Not enough coins or tickets.","코인이나 티켓이 부족해요.","金币或抽奖券不足。","金幣或抽獎券不足。","No tienes suficientes monedas o boletos.","Vous manquez de pièces ou de tickets.","Du hast nicht genug Münzen oder Tickets."],
+ result_earn: ["今日のボーナスを受け取って、コインを集めよう。","Claim today’s bonus to earn coins.","오늘의 보너스를 받아 코인을 모으세요.","领取今日奖励来收集金币。","領取今日獎勵來收集金幣。","Reclama el bono de hoy para conseguir monedas.","Réclamez le bonus du jour pour gagner des pièces.","Hol dir den Tagesbonus, um Münzen zu sammeln."],
+ result_need: ["ガチャ1回まであと {n} コイン。","You need {n} more coins for one draw.","1회 뽑기에 {n}코인이 더 필요해요.","还差 {n} 金币即可抽一次。","還差 {n} 金幣即可抽一次。","Te faltan {n} monedas para una tirada.","Il vous manque {n} pièces pour un tirage.","Dir fehlen noch {n} Münzen für eine Ziehung."],
  legend: ["✦ 幻の存在、降臨 ✦", "✦ A legendary presence awakens ✦", "✦ 전설의 존재가 깨어난다 ✦", "✦ 传说中的生灵觉醒 ✦", "✦ 傳說中的生靈覺醒 ✦", "✦ Despierta un ser legendario ✦", "✦ Un être légendaire s’éveille ✦", "✦ Ein legendäres Wesen erwacht ✦"],
  rare: ["✦ 希少な輝きを発見 ✦", "✦ A rare brilliance discovered ✦", "✦ 희귀한 빛을 발견했다 ✦", "✦ 发现稀有光芒 ✦", "✦ 發現稀有光芒 ✦", "✦ Un destello excepcional ✦", "✦ Un éclat rare apparaît ✦", "✦ Ein seltener Glanz erstrahlt ✦"],
  ten: ["✦ 10連召喚、完了 ✦", "✦ Ten summons complete ✦", "✦ 10회 소환 완료 ✦", "✦ 十连召唤完成 ✦", "✦ 十連召喚完成 ✦", "✦ Diez invocaciones completadas ✦", "✦ Dix invocations terminées ✦", "✦ Zehn Beschwörungen abgeschlossen ✦"],
@@ -143,6 +155,7 @@ function start(){
  window.addEventListener('pagehide',()=>observer.disconnect());
  window.addEventListener('pageshow',event=>{if(event.persisted)resume()});
 }
+window.mushiverseGachaResultText=(key,count)=>Object.hasOwn(captions,'result_'+key)?caption('result_'+key,count):undefined;
 const s=document.createElement('style');s.id='mvDeluxeEffects';s.textContent=CSS;document.head.append(s);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

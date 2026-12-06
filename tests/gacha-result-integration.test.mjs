@@ -35,3 +35,34 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   assert.equal(state.history.length,2);
   assert.ok(state.cards.every(c=>!('isNew' in c)));
 });
+
+
+test('localized result controls retain their labels and costs in all eight languages', () => {
+  const html = readFileSync('www/index.html', 'utf8');
+  const deluxe = readFileSync('www/js/gacha-deluxe-reveal.js', 'utf8');
+  const dictionary = deluxe.slice(deluxe.indexOf('const languages='), deluxe.indexOf('const reduceMotion='));
+  const api = deluxe.match(/^window\.mushiverseGachaResultText=.*$/mu)[0];
+  for (const [locale, expectedSkip] of [
+    ['ja','演出をスキップして結果を見る'], ['en','Skip animation and view results'],
+    ['ko','연출을 건너뛰고 결과 보기'], ['zh-Hans','跳过动画并查看结果'],
+    ['zh-Hant','略過動畫並查看結果'], ['es','Saltar animación y ver resultados'],
+    ['fr','Passer l’animation et voir les résultats'], ['de','Animation überspringen und Ergebnisse sehen']
+  ]) {
+    const window = {};
+    const context = {window, document:{documentElement:{lang:'en'}}, globalPreferredLanguage:()=>locale};
+    runInNewContext(dictionary + api, context);
+    const t = window.mushiverseGachaResultText;
+    assert.equal(t('skip'), expectedSkip);
+    assert.ok(t('again').includes('50'));
+    assert.ok(t('ten').includes('450'));
+    assert.ok(t('need', 17).includes('17'));
+    assert.notEqual(t('dialog'), t('back'));
+    assert.equal(t('notAKey'), undefined);
+  }
+  // Assert the actual dialog uses localized copy, while its handlers still call the existing draw entry point.
+  assert.match(html, /aria-label',gachaResultText\('dialog'/);
+  assert.match(html, /btn\.textContent=gachaResultText\('skip'.*?aria-label',btn\.textContent/);
+  assert.match(html, /btn\.textContent=gachaResultText\('back'.*?aria-label',btn\.textContent/);
+  assert.match(html, /gachaResultText\('again'.*?close\(false\);draw\(1\)/);
+  assert.match(html, /gachaResultText\('ten'.*?close\(false\);draw\(10\)/);
+});
