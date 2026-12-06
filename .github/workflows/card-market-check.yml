@@ -62,5 +62,26 @@ jobs:
           test "$(sql -c "select points from mushiverse_market.accounts where user_id='50000000-0000-4000-8000-000000000001'")" = 15
           cat tests/sql/card-market-lr-fixture.sql \
             supabase/migrations/20261115013312_albaseraph_global_inventory.sql \
+            supabase/migrations/20261121185500_server_only_paid_draw_permission.sql \
             supabase/migrations/20261121195000_secure_lr_draw_rng.sql \
             tests/sql/card-market-lr-assertions.sql | sql
+          # Re-create only the synthetic LR fixture, then race two isolated sessions.
+          (cat tests/sql/card-market-lr-fixture.sql \
+            supabase/migrations/20261115013312_albaseraph_global_inventory.sql \
+            supabase/migrations/20261121185500_server_only_paid_draw_permission.sql \
+            supabase/migrations/20261121195000_secure_lr_draw_rng.sql; echo 'commit;') | sql
+          lr_draw() {
+            sql -c "set role service_role; select public.draw_with_purchased_gacha_coins_and_lr('lr-race-$1','90000000-0000-4000-8000-00000000000$1',10);"
+          }
+          lr_draw 1 > "$RUNNER_TEMP/lr-a.log" 2>&1 &
+          a=$!
+          lr_draw 2 > "$RUNNER_TEMP/lr-b.log" 2>&1 &
+          b=$!
+          lr_status=0
+          wait "$a" || lr_status=1
+          wait "$b" || lr_status=1
+          if [[ "$lr_status" != 0 ]]; then cat "$RUNNER_TEMP/lr-a.log" "$RUNNER_TEMP/lr-b.log"; exit 1; fi
+          test "$(sql -c 'select issued from public.albaseraph_inventory')" = 3
+          test "$(sql -c 'select count(*) from public.gacha_paid_draws where jsonb_array_length(results)=10')" = 2
+          test "$(sql -c "select string_agg(c->>'edition', ',' order by (c->>'edition')::int) from public.gacha_paid_draws, lateral jsonb_array_elements(results) c where c->>'rarity' = 'LR'")" = 1,2,3
+          test "$(sql -c "select count(*) from public.gacha_paid_draws, lateral jsonb_array_elements(results) c where c->>'rarity' = 'N'")" = 17
