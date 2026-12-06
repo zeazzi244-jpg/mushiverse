@@ -25,6 +25,7 @@
     unowned: ['未所持', 'Not owned', '미보유', '未拥有', '未擁有', 'Sin conseguir', 'Non obtenue', 'Nicht erhalten'],
     close: ['閉じる', 'Close', '닫기', '关闭', '關閉', 'Cerrar', 'Fermer', 'Schließen'],
     favoriteError: ['お気に入りを保存できませんでした。', 'Could not save this favorite.', '즐겨찾기를 저장하지 못했습니다.', '无法保存收藏。', '無法儲存我的最愛。', 'No se pudo guardar la carta en favoritas.', 'Impossible d’enregistrer ce favori.', 'Diese Karte konnte nicht als Favorit gespeichert werden.'],
+    zoom: ['イラストを拡大', 'Enlarge illustration', '일러스트 확대', '放大插画', '放大插畫', 'Ampliar ilustración', 'Agrandir l’illustration', 'Illustration vergrößern'],
     fictional: ['ガチャに登場する架空の昆虫です。', 'This fictional insect appears in the gacha collection.', '뽑기에 나오는 가상의 곤충입니다.', '这是抽卡图鉴中的虚构昆虫。', '這是抽卡圖鑑中的虛構昆蟲。', 'Este insecto ficticio forma parte de la colección de gacha.', 'Cet insecte fictif fait partie de la collection du gacha.', 'Dieses fiktive Insekt gehört zur Gacha-Sammlung.'],
     notice: [
       'ガチャカードは野外観察の記録に加算されません。所持情報はこの端末でアカウントごとに保存されます。',

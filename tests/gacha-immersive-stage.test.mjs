@@ -28,12 +28,13 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
     }
   };
   elements.set('mv101Machine', unit);
+  let selected = 'ja';
   const activeElement = element();
   const document = {
     readyState: 'complete', documentElement: {lang: 'ja'}, activeElement,
     body: {style: {overflow: 'auto'}}, head: {append() {}},
     getElementById: id => elements.get(id), createElement: element,
-    addEventListener() {}, querySelectorAll: () => []
+    addEventListener: (name, listener) => events.set(name, listener), querySelectorAll: () => []
   };
   class MutationObserver {
     constructor(listener) { this.listener = listener; }
@@ -41,7 +42,7 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
     disconnect() { observeLanguage = undefined; }
   }
   const window = {addEventListener: (name, listener) => events.set(name, listener)};
-  runInNewContext(readFileSync('www/js/gacha-immersive-stage.js', 'utf8'), {document, window, MutationObserver});
+  runInNewContext(readFileSync('www/js/gacha-immersive-stage.js', 'utf8'), {document, window, MutationObserver, globalPreferredLanguage: () => selected});
 
   const open = elements.get('mvImmersiveOpen');
   const close = elements.get('mvImmersiveClose');
@@ -55,10 +56,16 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   assert.equal(focused, activeElement);
   assert.equal(classes.has('mvImmersive'), false);
   assert.equal(observeLanguage, undefined);
-  document.documentElement.lang = 'de';
+  selected = 'en';
   events.get('pageshow')({persisted: true});
   assert.match(open.textContent, /Open full-screen gacha/);
-  document.documentElement.lang = 'ja';
+  for (const [language, label] of [['de','Vollbild'],['ko','전체 화면'],['zh-Hans','全屏'],['zh-Hant','全螢幕'],['es','pantalla'],['fr','plein écran']]) {
+    selected = language;
+    events.get('mushiverse:language-changed')();
+    assert.ok(open.textContent.includes(label));
+    assert.equal(unit.lang, language);
+  }
+  selected = 'ja';
   observeLanguage();
   assert.match(open.textContent, /大画面/);
 });

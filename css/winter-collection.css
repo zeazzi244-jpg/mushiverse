@@ -71,3 +71,28 @@ body.mv128Kids #mvCardMarket { display: none; }
   overflow-wrap: anywhere;
 }
 .mv90Tools select { min-width: 0; max-width: 100%; }
+
+#mv88Reveal .mv88Card { position: relative; }
+#mv88Reveal .mv88New, #mv88Reveal .mv88Card > strong {
+  position: absolute;
+  inset-block-start: .35rem;
+  padding: .15em .45em;
+  border-radius: .4rem;
+  background: #122d25;
+  color: #fff5cd;
+  font-size: .82rem;
+  line-height: 1.4;
+}
+#mv88Reveal .mv88New { inset-inline-start: .35rem; background: #f9dd8d; color: #29210e; }
+#mv88Reveal .mv88Card > strong { inset-inline-end: .35rem; }
+.mv90Dialog .mv90ArtZoom {
+  display: block;
+  width: min(60%, 13rem);
+  margin: .5rem auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.mv90Dialog .mv90ArtZoom[aria-pressed="true"] { width: 100%; cursor: zoom-out; }
+.mv90Dialog .mv90ArtZoom > * { width: 100%; height: auto; max-width: none; aspect-ratio: 1; }

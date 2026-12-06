@@ -7,6 +7,8 @@
     ko: ['이번 주 관찰 미션', '관찰 3건 기록하기', '서로 다른 곤충 이름 2개 기록하기', '사진이 있는 관찰 1건 기록하기', '서로 다른 이틀에 관찰 기록하기', '진행 상황을 불러오는 중…', '진행 상황을 불러오지 못했습니다.', '최근 기록만 집계했습니다.'],
     'zh-Hans': ['本周观察任务', '记录三次观察', '记录两个不同的昆虫名称', '为一条观察记录添加照片', '在两个不同日期记录观察', '正在加载进度…', '无法加载进度。', '进度仅根据近期记录计算。'],
     'zh-Hant': ['本週觀察任務', '記錄三次觀察', '記錄兩個不同的昆蟲名稱', '為一筆觀察紀錄新增照片', '在兩個不同日期記錄觀察', '正在載入進度…', '無法載入進度。', '進度僅根據近期紀錄計算。'],
+    fr: ['Missions d’observation de la semaine', 'Consignez trois observations', 'Notez deux noms d’insectes différents', 'Ajoutez une photo à une observation', 'Faites une observation sur deux jours distincts', 'Chargement de la progression…', 'Impossible de charger la progression.', 'Seules les observations récentes sont comptées.'],
+    de: ['Beobachtungsaufgaben der Woche', 'Erfasse drei Beobachtungen', 'Erfasse zwei verschiedene Insektennamen', 'Füge einer Beobachtung ein Foto hinzu', 'Erfasse Beobachtungen an zwei verschiedenen Tagen', 'Fortschritt wird geladen…', 'Fortschritt konnte nicht geladen werden.', 'Nur die jüngsten Beobachtungen werden gezählt.'],
     es: ['Misiones de observación semanales', 'Registra tres observaciones', 'Registra dos nombres distintos de insectos', 'Añade una foto a una observación', 'Registra observaciones en dos días distintos', 'Cargando el progreso…', 'No se pudo cargar el progreso.', 'El progreso se basa solo en registros recientes.']
   };
   const thresholds = [3, 2, 1, 2];

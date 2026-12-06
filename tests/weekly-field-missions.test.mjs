@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const source = readFileSync('www/js/weekly-field-missions.js', 'utf8');
 
-function screen() {
+function screen(language = 'es') {
   const events = new Map(), queries = [];
   let now = new Date(2026, 11, 6, 21, 0);
   let kidMode = false;
@@ -42,7 +42,7 @@ function screen() {
   class Clock extends Date {
     constructor(...args) { super(...(args.length ? args : [now.getTime()])); }
   }
-  runInNewContext(source, {window, document, Date: Clock, globalPreferredLanguage: () => 'es'});
+  runInNewContext(source, {window, document, Date: Clock, globalPreferredLanguage: () => language});
   const open = () => {
     document.body.dataset.screen = 'home';
     return events.get('mushiverse:home-opened')();
@@ -94,4 +94,15 @@ test('late account responses are discarded and children never issue a missions q
   app.queries[1].resolve({data: [], count: 0});
   await Promise.resolve();
   assert.deepEqual(app.panel.children, []);
+});
+
+test('French and German missions show localized goals and progress', async () => {
+  for (const [language, goal] of [['fr','Consignez trois observations'],['de','Erfasse drei Beobachtungen']]) {
+    const app = screen(language);
+    const pending = app.open();
+    app.queries[0].resolve({data: [], count: 0});
+    await pending;
+    assert.equal(app.panel.lang, language);
+    assert.ok(app.values()[0].includes(goal));
+  }
 });

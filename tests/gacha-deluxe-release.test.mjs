@@ -50,7 +50,7 @@ test('fullscreen stage retains an obvious exit and safe focus handling', () => {
 test('gacha presentation follows the selected language without changing reward logic',()=>{
   for(const file of [scripts[0],scripts[2]]){
     const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-    const helper=source.match(/^const tr=.*;$/m)?.[0];
+    const helper=source.slice(source.includes('const stageLanguages=') ? source.indexOf('const stageLanguages=') : source.indexOf('const tr='),source.indexOf('const tr=')+source.slice(source.indexOf('const tr=')).indexOf('\n'));
     assert.ok(helper);
     for(const lang of ['ja','en'])assert.equal(runInNewContext(helper+"\ntr('日本語','English')",{document:{documentElement:{lang}}}),lang==='en'?'English':'日本語');
   }
@@ -97,4 +97,15 @@ test('the reveal skips flashes when Reduce Motion is enabled during a draw', () 
   callbacks[0]();
   assert.equal(overlay.dataset.deluxeComplete, '1');
   assert.equal(nodes.some(child => child.className === 'mvDeluxeSpotlight'), false);
+});
+
+test('only the first newly discovered copy in a draw gets a badge', () => {
+  const source = html.slice(html.indexOf('function markNewCards('), html.indexOf('function showGachaReveal('));
+  const mark = runInNewContext(source + '\nmarkNewCards');
+  const owned = Object.freeze([{name:'A'}]);
+  const results = ['B','A','B','C'].map(name => Object.freeze({name, rarity:'R'}));
+  const marked = mark(results, owned);
+  assert.deepEqual(Array.from(marked, card => card.isNew), [true,false,false,true]);
+  assert.ok(results.every(card => !Object.hasOwn(card,'isNew')));
+  assert.deepEqual(marked.map(card => card.name), results.map(card => card.name));
 });
