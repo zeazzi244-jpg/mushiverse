@@ -50,6 +50,10 @@ test('catalogue numbers match the exact card with or without No. and zero paddin
   }
   assert.deepEqual(select('ｎｏ． ２０'), [20]);
   assert.deepEqual(select('#20'), [20]);
+  assert.deepEqual(select('２０番'), [20]);
+  assert.deepEqual(select('図鑑番号 ００２'), [2]);
+  assert.deepEqual(select('２０番', 'owned'), []);
+  assert.deepEqual(select('2 0番'), []);
   for (const query of ['2.0', '2 0', '-20', 'No.2-0']) {
     assert.deepEqual(select(query), [], query);
   }
