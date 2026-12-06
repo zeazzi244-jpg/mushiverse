@@ -54,13 +54,13 @@ const stageCopy={
     "Probabilités par tirage",
     "Chancen pro Ziehung"
   ],
-  "LR: 0.01% after launch, while stock lasts. Only 3 cards worldwide.": [
-    "LR: 출시 후 재고가 있는 동안 0.01%. 전 세계 총 3장 한정.",
-    "LR：推出后且仍有库存时为0.01%，全球限3张。",
-    "LR：推出後且仍有庫存時為0.01%，全球限3張。",
-    "LR: 0,01 % tras el lanzamiento y mientras queden cartas. Solo 3 en todo el mundo.",
-    "LR : 0,01 % après le lancement, dans la limite du stock. Seulement 3 cartes au monde.",
-    "LR: nach Einführung 0,01 %, solange verfügbar. Weltweit nur 3 Karten."
+  "LR is not available in the free gacha.": [
+    "무료 뽑기에는 LR이 나오지 않습니다.",
+    "免费扭蛋不包含 LR。",
+    "免費扭蛋不包含 LR。",
+    "El gacha gratuito no incluye cartas LR.",
+    "Le gacha gratuit ne contient pas de cartes LR.",
+    "In kostenlosen Ziehungen gibt es keine LR-Karten."
   ],
   "View owned cards": [
     "보유 카드 보기",
@@ -212,7 +212,7 @@ function init(){
   unit.lang=stageLanguage();
   open.textContent=tr('✦ 大画面でガチャを回す','✦ Open full-screen gacha');open.setAttribute('aria-label',tr('ガチャ筐体を全画面で開く','Open the gacha machine full screen'));
   close.textContent=tr('× 閉じる','× Close');instruction.textContent=tr('✦ ハンドルを回して運命のカプセルを召喚 ✦','✦ Turn the handle to summon a capsule ✦');
-  const texts=[['h2','✦ 幻想昆虫ガチャ','✦ Mythical Insect Gacha'],['.mvGachaOdds summary','全レア度の排出率（1回あたり）','Drop rates per draw'],['.mvGachaOdds p','LRは提供開始後、在庫がある間のみ0.01%。全サーバー合計3枚限定です。','LR: 0.01% after launch, while stock lasts. Only 3 cards worldwide.'],['.mvWoodCollection','所持カード・図鑑を見る','View owned cards'],['.mvWoodAudio summary','ガチャの音量と演出','Gacha audio and effects'],['.mvGachaRarityHint strong','SSR · 幻の昆虫','SSR · Mythical insect'],['.mvGachaRarityHint small','出現率 0.1% · 何が出るかはお楽しみ','Drop rate 0.1% · Discover what awaits'],['.mvGachaPrice','1回50コイン · 10連450コイン','1 draw: 50 coins · 10 draws: 450 coins']];
+  const texts=[['h2','✦ 幻想昆虫ガチャ','✦ Mythical Insect Gacha'],['.mvGachaOdds summary','全レア度の排出率（1回あたり）','Drop rates per draw'],['.mvGachaOdds p','無料ガチャにはLRは含まれません。','LR is not available in the free gacha.'],['.mvWoodCollection','所持カード・図鑑を見る','View owned cards'],['.mvWoodAudio summary','ガチャの音量と演出','Gacha audio and effects'],['.mvGachaRarityHint strong','SSR · 幻の昆虫','SSR · Mythical insect'],['.mvGachaRarityHint small','出現率 0.1% · 何が出るかはお楽しみ','Drop rate 0.1% · Discover what awaits'],['.mvGachaPrice','1回50コイン · 10連450コイン','1 draw: 50 coins · 10 draws: 450 coins']];
   for(const [selector,ja,en] of texts){const node=unit.querySelector(selector);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
   for(const [id,ja,en] of [['mv77Draw','1回引く · 50コイン／券1枚','Draw once · 50 coins / 1 ticket'],['mv77Ten','10回引く · 450コイン','Draw 10 · 450 coins'],['mvWoodStatus','指でハンドルを弧を描くように回し、光ったら離すと1回引けます。','Turn the handle in an arc, then release when it glows to draw once.']]){const node=document.getElementById(id);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
   for(const [selector,ja,en] of [['.mvWoodVolumeText','効果音','Sound effects'],['.mvWoodMuteText','消音','Mute'],['.mvGachaEcoText','ガチャの省電力モード','Gacha battery saver']]){
