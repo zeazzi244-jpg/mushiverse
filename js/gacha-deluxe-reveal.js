@@ -1,6 +1,8 @@
 /* Deluxe reveal layer. Effects only: cannot charge, select rarities or change rewards. */
 (()=>{'use strict';
 const tr=(ja,en)=>document.documentElement.lang==='en'?en:ja;
+const reduceMotion=()=>document.body.classList.contains('forceReduce')||
+ !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CSS=`
 #mv88Reveal{--deluxe:#7affe3}
 #mv88Reveal[data-variant="0"]{--deluxe:#86ffb1}
@@ -43,6 +45,10 @@ const CSS=`
 @keyframes mvDeluxeFinal{from{opacity:0;transform:translateY(30px) scale(.7)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes mvDeluxeFlash{0%{opacity:.95}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvDeluxeBackdrop::before,#mv88Reveal .mvDeluxeBackdrop::after,#mv88Reveal .mvDeluxePortal,#mv88Reveal .mvDeluxeGlyph,#mv88Reveal .mvDeluxeCapsuleGlow,#mv88Reveal .mvDeluxeFinal,#mv88Reveal .mvDeluxeSpotlight{animation:none!important}#mv88Reveal .mvDeluxeSpotlight{display:none}#mv88Reveal .mvDeluxeChapter span{transition:none}}
+.forceReduce #mv88Reveal .mvDeluxeSpotlight{display:none}
+#mv88Reveal:is([data-deluxe-complete],.mvSpectacleSuspended,.mvSpectacleHidden) .mvDeluxeBackdrop::before,
+#mv88Reveal:is([data-deluxe-complete],.mvSpectacleSuspended,.mvSpectacleHidden) .mvDeluxeBackdrop::after,
+#mv88Reveal.mvSpectacleSuspended :is(.mvDeluxePortal,.mvDeluxeGlyph,.mvDeluxeCapsuleGlow){animation-play-state:paused}
 `;
 function build(overlay){
  if(overlay.dataset.deluxeReady)return;
@@ -52,7 +58,6 @@ function build(overlay){
  const result=overlay.querySelector('.mv88Results');
  const title=overlay.querySelector('.mv88Title');
  if(!inner||!stage||!result||!title)return;
- const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const backdrop=document.createElement('div');backdrop.className='mvDeluxeBackdrop';backdrop.setAttribute('aria-hidden','true');overlay.prepend(backdrop);
  const chapter=document.createElement('div');chapter.className='mvDeluxeChapter';chapter.setAttribute('aria-hidden','true');
  for(let i=0;i<3;i++){const dot=document.createElement('span');chapter.append(dot)}
@@ -60,7 +65,7 @@ function build(overlay){
  const label=document.createElement('div');label.className='mvDeluxeSceneLabel';label.setAttribute('aria-live','off');chapter.after(label);
  const portal=document.createElement('div');portal.className='mvDeluxePortal';portal.setAttribute('aria-hidden','true');stage.prepend(portal);
  const glow=document.createElement('div');glow.className='mvDeluxeCapsuleGlow';glow.setAttribute('aria-hidden','true');stage.prepend(glow);
- if(!reduced){
+ if(!reduceMotion()){
   const glyphs=document.createElement('div');glyphs.className='mvDeluxeGlyphs';glyphs.setAttribute('aria-hidden','true');
   for(let i=0;i<12;i++){
    const p=document.createElement('span');p.className='mvDeluxeGlyph';p.textContent=i%3===0?'✧':i%3===1?'✦':'✳';
@@ -74,21 +79,25 @@ function build(overlay){
  const final=document.createElement('div');final.className='mvDeluxeFinal';final.hidden=true;
  const count=document.createElement('div');count.className='mvDeluxeResultCount';count.hidden=true;
  result.before(final,count);
- let completed=false,seenPhase='',revealTimer=null;
+ let completed=false,seenPhase='',flashTimer;
  const rootObserver=new MutationObserver(sync);
  function sync(){
   const done=!result.hidden;
   const phase=overlay.dataset.phase||'0';
   if(done){
    if(completed)return;completed=true;
+   overlay.dataset.deluxeComplete='1';
    const cards=[...result.querySelectorAll('.mv88Card')];
    const rarity=cards.some(x=>x.classList.contains('mv88Card-SSR'))?'SSR':cards.some(x=>x.classList.contains('mv88Card-SR'))?'SR':cards.some(x=>x.classList.contains('mv88Card-R'))?'R':'N';
    final.textContent=rarity==='SSR'?tr('✦ 幻の存在、降臨 ✦','✦ A legendary presence awakens ✦'):rarity==='SR'?tr('✦ 希少な輝きを発見 ✦','✦ A rare brilliance discovered ✦'):cards.length===10?tr('✦ 10連召喚、完了 ✦','✦ Ten summons complete ✦'):tr('✦ 新たな仲間を発見 ✦','✦ A new companion discovered ✦');
    count.textContent=tr(cards.length+'枚のカードを獲得',cards.length+(cards.length===1?' card obtained':' cards obtained'));
    final.hidden=false;count.hidden=false;chapter.hidden=true;label.hidden=true;
-   if(!reduced){
+   if(!reduceMotion()&&!document.hidden){
     const flash=document.createElement('div');flash.className='mvDeluxeSpotlight';flash.setAttribute('aria-hidden','true');overlay.append(flash);
-    flash.addEventListener('animationend',()=>flash.remove(),{once:true});
+    const removeFlash=()=>{clearTimeout(flashTimer);flash.remove()};
+    flash.addEventListener('animationend',removeFlash,{once:true});
+    flash.addEventListener('animationcancel',removeFlash,{once:true});
+    flashTimer=setTimeout(removeFlash,1000);
    }
    return;
   }
@@ -100,7 +109,7 @@ function build(overlay){
  }
  rootObserver.observe(overlay,{subtree:true,attributes:true,attributeFilter:['data-phase','hidden'],childList:true});
  sync();
- const cleanObserver=new MutationObserver(()=>{if(!overlay.isConnected){cleanObserver.disconnect();rootObserver.disconnect();if(revealTimer)clearTimeout(revealTimer)}});
+ const cleanObserver=new MutationObserver(()=>{if(!overlay.isConnected){cleanObserver.disconnect();rootObserver.disconnect();clearTimeout(flashTimer)}});
  cleanObserver.observe(document.body,{childList:true});
 }
 function start(){
