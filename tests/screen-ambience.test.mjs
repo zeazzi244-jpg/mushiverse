@@ -24,7 +24,7 @@ function harness({on=false,defer=false}={}) {
   class Context {
     constructor(){created++;this.state=defer?'suspended':'running';this.currentTime=4;}
     resume(){resumed++;return new Promise(r=>{resolve=()=>{this.state='running';r()}});}
-    createBuffer(channels,length,rate){const samples=new Float32Array(length);const buffer={channels,length,rate,samples,getChannelData:()=>samples};buffers.push(buffer);return buffer;}
+    createBuffer(channels,length,rate){const uncompressed=Array.from({length:channels},()=>new Float32Array(length));const buffer={channels,length,rate,samples:uncompressed[0],getChannelData:index=>uncompressed[index]};buffers.push(buffer);return buffer;}
     createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}}};}
   }
@@ -89,4 +89,24 @@ test('untrusted or delayed gesture resumes never play a former screen or duplica
   assert.ok(app.sources[0].buffer.samples[24055]!==0);
   app.send('click',{isTrusted:true});
   assert.equal(app.sources.length,1);
+});
+
+test('stereo atmosphere differs between ears with silent loop joins and at most five MiB for all tracks',()=>{
+  const app=harness({on:true});
+  app.send('click',{isTrusted:true});
+  app.go('post'); app.go('map');
+  let bytes=0;
+  for(const buffer of app.buffers){
+    assert.equal(buffer.channels,2);
+    const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+    bytes+=left.byteLength+right.byteLength;
+    assert.ok(left.some((sample,i)=>Math.abs(sample-right[i])>.005));
+    for(const samples of [left,right]){
+      assert.equal(Math.abs(samples[0]),0);
+      assert.equal(Math.abs(samples.at(-1)),0);
+      assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<.55));
+      assert.ok(Math.sqrt(samples.reduce((total,v)=>total+v*v,0)/samples.length)>.009);
+    }
+  }
+  assert.ok(bytes<5*1024*1024);
 });

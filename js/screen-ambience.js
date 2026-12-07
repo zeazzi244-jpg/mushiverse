@@ -12,7 +12,7 @@
   const buttons = [];
   const buffers = new Map();
   let enabled = saved(), context, current, fading, draw = false, pageHidden = false, unlock;
-  const duration = 12, sampleRate = 22050;
+  const duration = 12, sampleRate = 16000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
   const scores = {
@@ -27,35 +27,67 @@
 
   function soundFor(scene) {
     if (buffers.has(scene)) return buffers.get(scene);
-    const buffer = context.createBuffer(1, duration * sampleRate, sampleRate);
-    const samples = buffer.getChannelData(0);
-    const notes = scores[scene].map(([start,note]) => [start,hz(note)]);
-    let seed = 246813579, wind = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const time = i / sampleRate;
-      const edge = Math.min(1, time / .24, (duration - time) / .24);
-      let value = 0;
-      if (scene === 'gacha') {
-        value = .12 * (Math.sin(tau * 55 * time) + .34 * Math.sin(tau * 82.5 * time))
-          * (.7 + .3 * Math.sin(tau * time / 6));
-      } else if (scene === 'map') {
-        seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
-        wind = .94 * wind + .06 * (seed / 2147483648 - 1);
-        value = wind * (.38 + .12 * Math.sin(tau * time / 6));
-      }
-      for (const [start, frequency] of notes) {
-        const t = time - start;
-        if (t < 0 || t > (scene === 'map' ? .23 : 1.45)) continue;
-        if (scene === 'map') {
-          const envelope = Math.sin(Math.PI * t / .23) ** 2;
-          value += .11 * envelope * Math.sin(tau * (frequency * t + 440 * t * t + .09 * Math.sin(tau * 18 * t)));
+    // Bake the atmosphere and room reflections once. While playing, the audio
+    // graph is still only one looping buffer and one gain per active scene.
+    const buffer = context.createBuffer(2, duration * sampleRate, sampleRate);
+    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+    const end = left.length;
+    let seed = 246813579, wind = 0, rustle = 0;
+    if (scene !== 'record') {
+      for (let i = 0; i < end; i++) {
+        const t = i / sampleRate;
+        if (scene === 'gacha') {
+          const pulse = .72 + .28 * Math.sin(tau * t / 6);
+          const root = .097 * Math.sin(tau * 55 * t);
+          left[i] = pulse * (root + .032 * Math.sin(tau * 82.5 * t));
+          right[i] = pulse * (root + .032 * Math.sin(tau * 110 * t));
         } else {
-          const envelope = Math.min(1, t / .045, (1.45 - t) / .12) * Math.exp(-t * (scene === 'record' ? 3.7 : 2.5));
-          const overtone = scene === 'gacha' ? 2.76 : 2;
-          value += .22 * envelope * (Math.sin(tau * frequency * t) + .23 * Math.sin(tau * frequency * overtone * t));
+          seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+          const noise = seed / 2147483648 - 1;
+          wind = .95 * wind + .05 * noise;
+          rustle = .79 * rustle + .21 * noise;
+          const breeze = .42 + .20 * Math.sin(tau * t / 6);
+          const foliage = .052 * (rustle - wind) * (.5 + .5 * Math.sin(tau * t / 4));
+          left[i] = wind * breeze + foliage;
+          right[i] = wind * breeze - foliage;
         }
       }
-      samples[i] = value * edge;
+    }
+    for (const [index, [start,note]] of scores[scene].entries()) {
+      const pitch = hz(note);
+      const pan = scene === 'map' ? [-.62,.43,.52,.25,-.34,-.5,.28][index] : [-.24,.13,.31,-.12][index % 4];
+      const l = Math.sqrt((1-pan)/2), r = Math.sqrt((1+pan)/2);
+      const startFrame = Math.round(start * sampleRate);
+      const echo = Math.round((scene === 'map' ? .11 : .16) * sampleRate);
+      const length = scene === 'map' ? .23 : 1.45;
+      for (let j = 0; j < length * sampleRate; j++) {
+        const t = j / sampleRate;
+        let voice;
+        if (scene === 'map') {
+          const envelope = Math.sin(Math.PI * t / length) ** 2;
+          voice = .13 * envelope * Math.sin(tau * (pitch * t + 440 * t * t + .09 * Math.sin(tau * 18 * t)));
+        } else {
+          const decay = Math.exp(-t * (scene === 'record' ? 3.7 : 2.5));
+          const envelope = Math.min(1, t / .041, (length-t)/.12) * decay;
+          const partial = scene === 'gacha' ? 2.76 : 2;
+          voice = .24 * envelope * (Math.sin(tau*pitch*t) + .23 * Math.sin(tau * pitch * partial * t));
+        }
+        const frame = startFrame+j;
+        if (frame >= end) break;
+        left[frame] += voice*l;
+        right[frame] += voice*r;
+        if (frame+echo < end) {
+          left[frame+echo] += voice*r*.17;
+          right[frame+echo] += voice*l*.17;
+        }
+      }
+    }
+    // Taper the two loop edges without walking a third pass over all samples.
+    const taper = Math.floor(.20*sampleRate);
+    for (let i=0; i<taper; i++) {
+      const edge = i/taper;
+      left[i] *= edge; right[i] *= edge;
+      left[end-1-i] *= edge; right[end-1-i] *= edge;
     }
     buffers.set(scene, buffer);
     return buffer;
