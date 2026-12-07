@@ -11,6 +11,7 @@ function setup({eco=false, os=false, locale='ja'} = {}) {
   const calls = [];
   const documentEvents = new Map(), windowEvents = new Map(), timers = new Map();
   let focused, nextTimer = 0;
+  const delays=[];
   function node(tag) {
     const events = new Map();
     return {
@@ -36,8 +37,8 @@ function setup({eco=false, os=false, locale='ja'} = {}) {
   const window = {user:{id:'owner'}, addEventListener:(name,fn)=>windowEvents.set(name,fn),
     matchMedia:()=>({matches:os}), mushiverseGachaHaptic:kind=>calls.push(kind)};
   runInNewContext(readFileSync('www/js/alba-seraph-reveal.js','utf8'), {window,document,URL,Event,CustomEvent,
-    globalPreferredLanguage:()=>locale, setTimeout:fn=>{timers.set(++nextTimer,fn);return nextTimer}, clearTimeout:id=>timers.delete(id)});
-  return {window,document,documentEvents,windowEvents,calls,timers,origin,focused:()=>focused, show:window.mushiverseShowAlbaSeraph};
+    globalPreferredLanguage:()=>locale, setTimeout:(fn,delay)=>{delays.push(delay);timers.set(++nextTimer,fn);return nextTimer}, clearTimeout:id=>timers.delete(id)});
+  return {window,document,documentEvents,windowEvents,calls,timers,delays,origin,focused:()=>focused, show:window.mushiverseShowAlbaSeraph};
 }
 const child = (dialog,cls)=>dialog.children.find(n=>n.className===cls);
 
@@ -105,6 +106,10 @@ test('the LR haptic tail runs once while the same reveal remains visible',()=>{
   const runNext=()=>{const [[id,fn]]=[...app.timers];app.timers.delete(id);fn();};
   runNext();
   assert.equal(app.calls.filter(n=>n==='heavy').length,1);
+  const native=readFileSync('ios/App/App/MushiverseBridgeViewController.swift','utf8');
+  const cooldown=Number(native.match(/now - self\.lastImpact >= (\d+\.\d+)/)[1])*1000;
+  assert.ok(app.delays.at(-1)>cooldown,'the delayed light echo must survive the native debounce');
+  assert.match(native,/!ProcessInfo\.processInfo\.isLowPowerModeEnabled/);
   runNext();
   assert.equal(app.calls.filter(n=>n==='light').length,1);
   assert.equal(app.calls.filter(n=>n==='mushiverse:rarity-reveal').length,1);

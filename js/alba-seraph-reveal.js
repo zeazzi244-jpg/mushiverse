@@ -114,9 +114,10 @@
       button.textContent = closeText;
       if (useMotion && !quiet()) {
         window.mushiverseGachaHaptic?.('heavy');
+        // The native bridge ignores impacts within 180ms; leave room for the light echo.
         hapticTimer = setTimeout(()=>{
           if(!finished && currentOwner(owner) && !quiet()) window.mushiverseGachaHaptic?.('light');
-        },130);
+        },225);
         document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
         document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:'LR',count:receipt.results.length}}));
       }

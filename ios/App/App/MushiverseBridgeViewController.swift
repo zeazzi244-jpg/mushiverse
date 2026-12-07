@@ -99,6 +99,7 @@ final class MushiverseHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             let now = ProcessInfo.processInfo.systemUptime
             if !UIAccessibility.isReduceMotionEnabled,
+               !ProcessInfo.processInfo.isLowPowerModeEnabled,
                UIApplication.shared.applicationState == .active,
                now - self.lastImpact >= 0.18 {
                 self.lastImpact = now
