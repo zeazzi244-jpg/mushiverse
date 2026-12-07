@@ -1,6 +1,6 @@
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync} from 'node:fs';
-import {extname, isAbsolute, resolve, dirname, relative, sep} from 'node:path';
+import {lstatSync, mkdirSync, readFileSync, realpathSync} from 'node:fs';
+import {basename, extname, isAbsolute, resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const bundle = 'com.rikuto.mushiverse';
@@ -17,9 +17,35 @@ export function validateRequest({platform, root, archive, build, team}) {
   if (!/^[A-Z0-9]{10}$/u.test(team ?? '')) throw Error('Supply the existing Apple Team ID, not a credential.');
   if (!archive || !isAbsolute(archive) || extname(archive) !== '.xcarchive')
     throw Error('Supply a new absolute .xcarchive output path outside the checkout.');
-  const rel=relative(root,resolve(archive));
+  requireOutside(root,resolve(archive));
+}
+
+function requireOutside(root, archive) {
+  const rel=relative(root,archive);
   if (!rel || (rel !== '..' && !rel.startsWith('..'+sep)))
     throw Error('Keep signed output outside the checkout.');
+}
+
+function entryExists(path) {
+  try { lstatSync(path); return true; }
+  catch(error) { if (error.code === 'ENOENT') return false; throw error; }
+}
+
+// Check the physical location before creating directories or invoking Xcode.
+export function resolveArchiveOutput(root, archive) {
+  const physicalRoot=realpathSync(root);
+  let parent=dirname(resolve(archive));
+  const tail=[basename(archive)];
+  while (!entryExists(parent)) {
+    const ancestor=dirname(parent);
+    if (ancestor===parent) throw Error('Could not resolve the archive output directory.');
+    tail.unshift(basename(parent));
+    parent=ancestor;
+  }
+  const output=resolve(realpathSync(parent),...tail);
+  requireOutside(physicalRoot,output);
+  if (entryExists(output)) throw Error('Refusing to overwrite an existing archive.');
+  return output;
 }
 
 export function validateMetadata(metadata, build) {
@@ -51,7 +77,7 @@ function main() {
   if (extra.length) throw Error('Usage: node scripts/archive-ios-1.0.7-local.mjs /absolute/path/Mushiverse.xcarchive RESERVED_BUILD');
   const team=process.env.APPLE_TEAM_ID;
   validateRequest({platform:process.platform,root,archive,build,team});
-  if (existsSync(archive)) throw Error('Refusing to overwrite an existing archive.');
+  const output=resolveArchiveOutput(root,archive);
   const config=JSON.parse(readFileSync('capacitor.config.json','utf8'));
   const source=readFileSync(project+'/project.pbxproj','utf8');
   if (config.appId !== bundle ||
@@ -62,10 +88,11 @@ function main() {
   const identities=run('/usr/bin/security',['find-identity','-v','-p','codesigning'],'pipe');
   if (!/Apple Development:/u.test(identities))
     throw Error('No usable existing Apple Development identity was found in the local keychain.');
-  mkdirSync(dirname(archive),{recursive:true});
   run('npm',['run','ios:prepare']);
-  run('/usr/bin/xcodebuild',archiveArguments(archive,build,team));
-  const app=resolve(archive,'Products','Applications','App.app');
+  mkdirSync(dirname(output),{recursive:true});
+  if (resolveArchiveOutput(root,output) !== output) throw Error('Archive output changed during preparation.');
+  run('/usr/bin/xcodebuild',archiveArguments(output,build,team));
+  const app=resolve(output,'Products','Applications','App.app');
   const plist=resolve(app,'Info.plist');
   const data=Object.fromEntries([...Object.keys(plistFields),'CFBundleVersion'].map(key=>[
     key,run('/usr/libexec/PlistBuddy',['-c','Print :'+key,plist],'pipe')
