@@ -209,3 +209,58 @@ body.mv128Kids #mvCardMarket { display: none; }
   .mv90Dialog .mv90ArtZoom > .mvSharedCardArt[data-card-rarity] { border-color: CanvasText; }
   #mv90Dialog > button:focus-visible { outline-color: Highlight; }
 }
+
+/* Foil is display-only. Large visible cards get one pass; grid tiles never loop. */
+.mvSharedCardArt[data-card-rarity="N"] { --mvFoil: #abedbd; --mvFoilStrength: .18; }
+.mvSharedCardArt[data-card-rarity="R"] { --mvFoil: #85d6ff; --mvFoilStrength: .25; }
+.mvSharedCardArt[data-card-rarity="SR"] { --mvFoil: #d9b0ff; --mvFoilStrength: .32; }
+.mvSharedCardArt[data-card-rarity="SSR"] { --mvFoil: #ffe087; --mvFoilStrength: .39; }
+.mvSharedCardArt[data-card-rarity="LR"], .mvAlbaGuideArt { --mvFoil: #fff4cf; --mvFoilStrength: .45; }
+
+.mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable),
+#mv88Reveal .mv88Results:not([hidden]) .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable) {
+  overflow: hidden;
+  box-shadow: 0 0 .78rem color-mix(in srgb, var(--mvFoil) 46%, transparent);
+}
+.mv90Tile:not(.mv90Unowned):focus-visible {
+  outline: 3px solid var(--mv90-frame, #d0e8d8);
+  outline-offset: 2px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .mv90Tile:not(.mv90Unowned):hover { box-shadow: 0 0 .62rem color-mix(in srgb, var(--mv90-frame) 52%, transparent); }
+}
+
+/* ::after already contains the rarity badge. Foil stays beneath its text. */
+.mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
+#mv88Reveal .mv88Results:not([hidden]) .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
+.mvAlbaGuide[open] .mvAlbaGuideArt::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(116deg, transparent 36%, var(--mvFoil) 47%, #fff 50%, var(--mvFoil) 53%, transparent 63%);
+  background-size: 240% 100%;
+  background-position: 62% 50%;
+  opacity: calc(var(--mvFoilStrength) * .42);
+}
+.mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
+#mv88Reveal .mv88Results:not([hidden]) .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
+.mvAlbaGuide[open] .mvAlbaGuideArt::before {
+  background-image: linear-gradient(116deg, transparent 33%, #a6ecff 42%, #d2baff 46%, #fffbe8 50%, #ffdf8f 54%, #a5ffdc 58%, transparent 67%);
+}
+.mvAlbaGuide[open] .mvAlbaGuideArt figcaption { z-index: 2; }
+
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.forceReduce):not(.mvGachaEco) .mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
+  body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal:not(.mvSpectacleSuspended,.mvSpectacleHidden) .mv88Results:not([hidden]) >
+    .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable)::before,
+  body:not(.forceReduce):not(.mvGachaEco) .mvAlbaGuide[open] .mvAlbaGuideArt::before {
+    animation: mvCardFoilPass 1.05s ease-out both;
+  }
+}
+@keyframes mvCardFoilPass {
+  from { background-position: 100% 50%; opacity: 0; }
+  43% { opacity: var(--mvFoilStrength); }
+  to { background-position: 62% 50%; opacity: calc(var(--mvFoilStrength) * .42); }
+}
+@media (forced-colors:active) {
+  .mvSharedCardArt::before, .mvAlbaGuideArt::before { display: none; }
+  .mv90Tile:not(.mv90Unowned):focus-visible { outline-color: Highlight; }
+}
