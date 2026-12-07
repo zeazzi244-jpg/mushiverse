@@ -43,6 +43,8 @@
     progress.lang=locale;
     progress.textContent=format(labels[1],{done,total})+' · '+when+' · '+format(labels[5],{day:nextDay})+
       ' · '+format(labels[6],{coins:reward(nextDay)});
+    const season = window.mushiverseWinterEvent?.seasonStatus(locale, Date.now());
+    if (season) progress.textContent += ' · ' + season;
     let preview=previews.get(schedule);
     if(!preview){
       const disclosure=schedule.closest('details');

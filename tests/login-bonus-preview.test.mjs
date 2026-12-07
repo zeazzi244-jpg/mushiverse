@@ -16,7 +16,7 @@ function fixture(){
   const render=options=>window.mushiverseLoginBonusPreview.render({
     completed:29,total:365,claimed:false,reward,schedule,progress,locale:'en',...options
   });
-  return {render,summary,progress,calls,schedule,builds:()=>builds,
+  return {window,render,summary,progress,calls,schedule,builds:()=>builds,
     toggle(open){details.open=open;events.get('toggle')()}};
 }
 test('the existing reward callback supplies the amounts, and collapsed previews do not build rows',()=>{
@@ -66,4 +66,16 @@ test('an account change clears stale rows while collapsed before showing the new
   f.toggle(true);
   assert.doesNotMatch(f.schedule.children[0].textContent,/Claimed/);
   assert.equal(f.schedule.children[0]['aria-current'],'step');
+});
+
+test('the login calendar follows the seasonal status without changing its reward', () => {
+  const f=fixture();
+  let status='Christmas Forest Survey · Starts in 2d';
+  f.window.mushiverseWinterEvent={seasonStatus:()=>status};
+  f.render({});
+  assert.ok(f.progress.textContent.endsWith(status));
+  status='';
+  f.render({});
+  assert.ok(f.progress.textContent.endsWith('Day 30 · 20 coins'));
+  assert.deepEqual(f.calls,[30,30]);
 });

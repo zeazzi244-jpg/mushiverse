@@ -43,8 +43,24 @@
     de: ['Kalender für Saisonereignisse','Kommende Ereignisse sind in Planung. Termine und Belohnungen stehen noch nicht fest.','Jahreswechsel','Frühling','Sommer','Herbst']
   };
 
+  const dayMs = 86_400_000;
+  const startsIn = {
+    ja: '開始まであと{n}日', en: 'Starts in {n}d', ko: '시작까지 {n}일',
+    'zh-Hans': '距开始还有{n}天', 'zh-Hant': '距開始還有{n}天',
+    es: 'Días hasta el inicio: {n}', fr: 'Jours avant le début : {n}', de: 'Tage bis zum Start: {n}'
+  };
+
+  function seasonStatus(preference, now) {
+    const locale = Object.hasOwn(copy, preference) ? preference : 'en';
+    const phase = calendarPhase(now).label;
+    if (phase === 2) return '';
+    const days = Math.ceil((schedule.starts - now) / dayMs);
+    const label = phase === 0 ? startsIn[locale].replace('{n}', new Intl.NumberFormat(locale).format(days)) : calendarCopy[locale][1];
+    return copy[locale][0] + ' · ' + label;
+  }
+
   let preview;
-  function renderSeasonPreview(mount, locale, phase) {
+  function renderSeasonPreview(mount, locale, phase, now) {
     const parent = mount.parentElement;
     if (!parent) return;
     if (!preview || preview.parentElement !== parent) {
@@ -53,7 +69,9 @@
       preview.append(document.createElement('summary'), document.createElement('p'), document.createElement('ul'));
       parent.insertBefore(preview, mount.nextSibling);
     }
-    if (preview.lang === locale && preview.dataset.phase === String(phase)) return;
+    const status = seasonStatus(locale, now);
+    if (preview.lang === locale && preview.dataset.phase === String(phase) && preview.dataset.status === status) return;
+    preview.dataset.status = status;
     const [title, note, ...labels] = previewCopy[locale];
     const [summary, explanation, list] = preview.children;
     preview.lang = locale;
@@ -64,7 +82,7 @@
     winter.dataset.season = 'winter';
     const [first, last] = calendarRange(locale);
     const labelsForDates = calendarCopy[locale];
-    winter.textContent = `${copy[locale][0]} · ${labelsForDates[phase]} · ${first.label} – ${last.label} (${labelsForDates[3]})`;
+    winter.textContent = `${status || (copy[locale][0] + ' · ' + labelsForDates[phase])} · ${first.label} – ${last.label} (${labelsForDates[3]})`;
     list.replaceChildren(winter, ...plannedSeasons.map((season, index) => {
       const item = document.createElement('li');
       item.dataset.season = season;
@@ -120,11 +138,13 @@
     const active = phase === 1;
     if (nextBoundary !== null) {
       // Long timeouts overflow on some browsers. Resume events also recheck the clock.
-      boundaryTimer = window.setTimeout(render, Math.min(nextBoundary - now, 2_147_483_647));
+      const remaining = nextBoundary - now;
+      const delay = phase === 0 ? (remaining % dayMs || dayMs) : remaining;
+      boundaryTimer = window.setTimeout(render, Math.min(delay, 2_147_483_647));
     }
     const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const locale = Object.hasOwn(copy, lang) ? lang : 'en';
-    renderSeasonPreview(mount, locale, phase);
+    renderSeasonPreview(mount, locale, phase, now);
     const earned = deck.size === markerIds.length;
     mount.hidden = phase === 2 && !earned;
     if (mount.hidden) {
@@ -197,7 +217,7 @@
     }
   }
 
-  window.mushiverseWinterEvent = Object.freeze({isOpen, progress, record, calendarPhase, calendarRange});
+  window.mushiverseWinterEvent = Object.freeze({isOpen, progress, record, calendarPhase, calendarRange, seasonStatus});
   for (const name of ['DOMContentLoaded', 'mushiverse:profile-account', 'mushiverse:language-changed', 'visibilitychange']) document.addEventListener(name, render);
   window.addEventListener('pageshow', render);
   window.addEventListener('focus', render);

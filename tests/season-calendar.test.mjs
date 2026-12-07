@@ -93,3 +93,12 @@ test('future preview remains available after winter without enabling rewards', (
   assert.equal(panel.lang, 'fr');
   assert.equal(panel.children[2].children[2].textContent, 'Printemps');
 });
+
+test('the countdown uses Japan midnight and stops when the event closes', () => {
+  const {event} = openScreen();
+  const status = (at, lang='ja') => event.seasonStatus(lang, Date.parse(at));
+  assert.match(status('2026-12-16T23:59:59+09:00'), /あと2日/);
+  assert.match(status('2026-12-17T00:00:00+09:00'), /あと1日/);
+  assert.match(status('2026-12-18T00:00:00+09:00','de'), /Läuft/);
+  assert.equal(status('2026-12-27T00:00:00+09:00'), '');
+});
