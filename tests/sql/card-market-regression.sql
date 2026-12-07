@@ -73,6 +73,9 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002'
 do $$ begin
   perform public.market_write('accept','30000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000002');
   assert public.market_verify_certificate('20000000-0000-4000-8000-000000000003',2)->>'your_card'='true';
+  -- An existing listing must be frozen when the operator pauses the pilot.
+  assert public.market_write('list','30000000-0000-4000-8000-000000000005',
+    '20000000-0000-4000-8000-000000000003','pilot-two',null)->>'replayed'='false';
   begin
     perform public.market_admin('game');
     raise exception 'non_mfa_pause_succeeded';
@@ -86,7 +89,38 @@ do $$ begin
     raise exception 'paused_listing_succeeded';
   exception when raise_exception then if sqlerrm<>'market_paused' then raise; end if; end;
 end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+do $$ begin
+  begin
+    perform public.market_write('accept','30000000-0000-4000-8000-000000000005',
+      '20000000-0000-4000-8000-000000000002');
+    raise exception 'paused_accept_succeeded';
+  exception when raise_exception then if sqlerrm<>'market_paused' then raise; end if; end;
+  begin
+    perform public.market_write('cancel','30000000-0000-4000-8000-000000000005');
+    raise exception 'nonowner_cancellation_succeeded';
+  exception when raise_exception then if sqlerrm<>'listing_not_owned' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+do $$ begin
+  -- The seller can pull the listing from the paused market and safely retry.
+  assert public.market_write('cancel','30000000-0000-4000-8000-000000000005')->>'replayed'='false';
+  assert public.market_write('cancel','30000000-0000-4000-8000-000000000005')->>'replayed'='true';
+  assert public.market_verify_certificate('20000000-0000-4000-8000-000000000003',2)->>'your_card'='true';
+end $$;
 reset role;
+-- Both halves of the swap transfer exactly once and keep their original serials.
+do $$ begin
+  assert exists (select 1 from mushiverse_market.cards where species_id='pilot-two'
+    and owner_id='10000000-0000-4000-8000-000000000001' and serial=1 and revision=2);
+  assert exists (select 1 from mushiverse_market.cards where species_id='pilot-three'
+    and owner_id='10000000-0000-4000-8000-000000000002' and serial=1 and revision=2);
+  assert exists (select 1 from mushiverse_market.trades where listing_id='30000000-0000-4000-8000-000000000003'
+    and swapped_card_id='20000000-0000-4000-8000-000000000002');
+  assert (select count(*) from mushiverse_market.listings where closed_at is null)=0;
+  assert not exists(select 1 from mushiverse_market.trades where listing_id='30000000-0000-4000-8000-000000000005');
+  assert (select sum(points) from mushiverse_market.accounts)=80;
+end $$;
 delete from auth.users where id='10000000-0000-4000-8000-000000000001';
 do $$ begin
   assert not mushiverse_market.allowed_member('10000000-0000-4000-8000-000000000001');

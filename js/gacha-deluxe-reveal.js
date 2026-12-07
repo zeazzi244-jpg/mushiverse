@@ -1,6 +1,54 @@
 /* Deluxe reveal layer. Effects only: cannot charge, select rarities or change rewards. */
 (()=>{'use strict';
-const tr=(ja,en)=>document.documentElement.lang==='en'?en:ja;
+const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
+const captions={
+ result_forest: ["森の共鳴","Forest Resonance","숲의 공명","森林共鸣","森林共鳴","Resonancia del bosque","Résonance de la forêt","Waldresonanz"],
+ result_stardust: ["星屑の召喚","Stardust Summoning","별가루 소환","星尘召唤","星塵召喚","Invocación estelar","Invocation stellaire","Sternenstaub-Beschwörung"],
+ result_ruins: ["古代遺跡の覚醒","Awakening of the Ruins","고대 유적의 각성","古代遗迹觉醒","古代遺跡覺醒","El despertar de las ruinas","L’éveil des ruines","Erwachen der Ruinen"],
+ result_moon: ["月光の羽化","Moonlit Emergence","달빛 속 우화","月光羽化","月光羽化","Eclosión a la luz lunar","Éclosion au clair de lune","Schlüpfen im Mondlicht"],
+ result_oneDraw: ["1回","1 draw","1회","单抽","單抽","1 tirada","1 tirage","1 Ziehung"],
+ result_tenDraws: ["10連","10 draws","10회","十连","十連","10 tiradas","10 tirages","10 Ziehungen"],
+ result_phase: ["第{n}段階","Stage {n}","{n}단계","第{n}阶段","第{n}階段","Fase {n}","Étape {n}","Phase {n}"],
+ result_life: ["小さな命が目覚める","A tiny life awakens","작은 생명이 깨어난다","小小的生命苏醒","小小的生命甦醒","Despierta una pequeña vida","Une petite vie s’éveille","Ein kleines Leben erwacht"],
+ result_change: ["光が集まり、姿が変わる","Light gathers and its form changes","빛이 모이며 모습이 변한다","光芒汇聚，形态变化","光芒匯聚，形態變化","La luz se reúne y su forma cambia","La lumière se rassemble et sa forme change","Licht sammelt sich, die Gestalt wandelt sich"],
+ result_legendaryHatch: ["伝説の羽化！","A legend emerges!","전설의 우화!","传说羽化！","傳說羽化！","¡Emerge una leyenda!","Une légende prend son envol !","Eine Legende schlüpft!"],
+ result_capsule: ["カプセル起動","Capsule activated","캡슐 작동","胶囊启动","膠囊啟動","Cápsula activada","Capsule activée","Kapsel aktiviert"],
+ result_resonance: ["共鳴が強まる","Resonance intensifies","공명이 강해진다","共鸣增强","共鳴增強","La resonancia aumenta","La résonance s’intensifie","Die Resonanz wird stärker"],
+ result_rareHatch: ["希少な羽化！","A rare emergence!","희귀한 우화!","稀有羽化！","稀有羽化！","¡Una eclosión excepcional!","Une éclosion rare !","Ein seltener Schlupf!"],
+ result_glimmer: ["光の判定","A glimmer takes shape","빛의 형태가 드러난다","光芒逐渐成形","光芒逐漸成形","Un destello toma forma","Une lueur prend forme","Ein Schimmer nimmt Form an"],
+ result_discovery: ["新たな発見！","A new discovery!","새로운 발견!","新发现！","新發現！","¡Un nuevo hallazgo!","Une nouvelle découverte !","Eine neue Entdeckung!"],
+ result_rainbow: ["逆転覚醒 · 虹色の羽化！","Surprise awakening · Rainbow emergence!","반전 각성 · 무지갯빛 우화!","逆转觉醒 · 彩虹羽化！","逆轉覺醒 · 彩虹羽化！","Despertar sorpresa · ¡Eclosión iridiscente!","Éveil inattendu · Éclosion irisée !","Unerwartetes Erwachen · Regenbogenschlupf!"],
+ result_prelude: ["ハンドルを回して、カプセルを取り出す…","The handle turns and a capsule appears…","손잡이가 돌아가고 캡슐이 나온다…","转动手柄，胶囊出现了…","轉動手柄，膠囊出現了…","La manivela gira y aparece una cápsula…","La manivelle tourne et une capsule apparaît…","Der Griff dreht sich und eine Kapsel erscheint…"],
+ result_dialog: ["ガチャ結果","Gacha results","뽑기 결과","扭蛋结果","扭蛋結果","Resultados de la tirada","Résultats du tirage","Ziehungsergebnisse"],
+ result_wait: ["光が集まっている…","Light is gathering…","빛이 모이고 있어요…","光芒正在汇聚…","光芒正在匯聚…","La luz se concentra…","La lumière se rassemble…","Das Licht sammelt sich…"],
+ result_skip: ["演出をスキップして結果を見る","Skip animation and view results","연출을 건너뛰고 결과 보기","跳过动画并查看结果","略過動畫並查看結果","Saltar animación y ver resultados","Passer l’animation et voir les résultats","Animation überspringen und Ergebnisse sehen"],
+ result_back: ["ガチャに戻る","Back to gacha","뽑기로 돌아가기","返回扭蛋","返回扭蛋","Volver a la máquina","Revenir au gacha","Zurück zur Ziehung"],
+ result_again: ["もう1回引く · 50コイン／券1枚","Draw again · 50 coins or 1 ticket","한 번 더 뽑기 · 50코인 또는 티켓 1장","再抽一次 · 50金币或1张券","再抽一次 · 50金幣或1張券","Tirar otra vez · 50 monedas o 1 boleto","Tirer encore · 50 pièces ou 1 ticket","Erneut ziehen · 50 Münzen oder 1 Ticket"],
+ result_ten: ["10回引く · 450コイン","Draw 10 · 450 coins","10회 뽑기 · 450코인","抽10次 · 450金币","抽10次 · 450金幣","Tirar 10 veces · 450 monedas","10 tirages · 450 pièces","10-mal ziehen · 450 Münzen"],
+ result_owned: ["所持カードを見る","View owned cards","보유 카드 보기","查看已拥有的卡片","查看已擁有的卡片","Ver mis cartas","Voir mes cartes","Eigene Karten ansehen"],
+ result_fairness: ["獲得カードは抽選時に確定済みです。演出・スキップ操作で結果や排出率は変わりません。","Cards are decided when you draw. Skipping the animation does not change results or odds.","카드는 뽑는 순간 결정돼요. 연출을 건너뛰어도 결과나 확률은 바뀌지 않아요.","卡片在抽取时已确定。跳过动画不会改变结果或概率。","卡片在抽取時已確定。略過動畫不會改變結果或機率。","Las cartas se deciden al tirar. Saltar la animación no cambia el resultado ni las probabilidades.","Les cartes sont déterminées au tirage. Passer l’animation ne change ni les résultats ni les probabilités.","Die Karten stehen bei der Ziehung fest. Das Überspringen der Animation ändert weder Ergebnis noch Chancen."],
+ result_saveError: ["保存に失敗しました。ブラウザの保存設定を確認してください。","Could not save. Check your browser’s storage settings.","저장하지 못했어요. 브라우저의 저장 설정을 확인해 주세요.","保存失败。请检查浏览器的存储设置。","儲存失敗。請檢查瀏覽器的儲存設定。","No se pudo guardar. Revisa los ajustes de almacenamiento del navegador.","Enregistrement impossible. Vérifiez le stockage dans votre navigateur.","Speichern fehlgeschlagen. Prüfe die Speichereinstellungen deines Browsers."],
+ result_insufficient: ["コインまたはチケットが足りません。","Not enough coins or tickets.","코인이나 티켓이 부족해요.","金币或抽奖券不足。","金幣或抽獎券不足。","No tienes suficientes monedas o boletos.","Vous manquez de pièces ou de tickets.","Du hast nicht genug Münzen oder Tickets."],
+ result_earn: ["今日のボーナスを受け取って、コインを集めよう。","Claim today’s bonus to earn coins.","오늘의 보너스를 받아 코인을 모으세요.","领取今日奖励来收集金币。","領取今日獎勵來收集金幣。","Reclama el bono de hoy para conseguir monedas.","Réclamez le bonus du jour pour gagner des pièces.","Hol dir den Tagesbonus, um Münzen zu sammeln."],
+ result_need: ["ガチャ1回まであと {n} コイン。","You need {n} more coins for one draw.","1회 뽑기에 {n}코인이 더 필요해요.","还差 {n} 金币即可抽一次。","還差 {n} 金幣即可抽一次。","Te faltan {n} monedas para una tirada.","Il vous manque {n} pièces pour un tirage.","Dir fehlen noch {n} Münzen für eine Ziehung."],
+ legend: ["✦ 幻の存在、降臨 ✦", "✦ A legendary presence awakens ✦", "✦ 전설의 존재가 깨어난다 ✦", "✦ 传说中的生灵觉醒 ✦", "✦ 傳說中的生靈覺醒 ✦", "✦ Despierta un ser legendario ✦", "✦ Un être légendaire s’éveille ✦", "✦ Ein legendäres Wesen erwacht ✦"],
+ rare: ["✦ 希少な輝きを発見 ✦", "✦ A rare brilliance discovered ✦", "✦ 희귀한 빛을 발견했다 ✦", "✦ 发现稀有光芒 ✦", "✦ 發現稀有光芒 ✦", "✦ Un destello excepcional ✦", "✦ Un éclat rare apparaît ✦", "✦ Ein seltener Glanz erstrahlt ✦"],
+ ten: ["✦ 10連召喚、完了 ✦", "✦ Ten summons complete ✦", "✦ 10회 소환 완료 ✦", "✦ 十连召唤完成 ✦", "✦ 十連召喚完成 ✦", "✦ Diez invocaciones completadas ✦", "✦ Dix invocations terminées ✦", "✦ Zehn Beschwörungen abgeschlossen ✦"],
+ companion: ["✦ 新たな仲間を発見 ✦", "✦ A new companion discovered ✦", "✦ 새로운 동료를 발견했다 ✦", "✦ 发现新伙伴 ✦", "✦ 發現新夥伴 ✦", "✦ Un nuevo compañero ✦", "✦ Un nouveau compagnon ✦", "✦ Ein neuer Gefährte ✦"],
+ gate: ["Ⅰ · 森の扉、起動", "Ⅰ · The forest gate opens", "Ⅰ · 숲의 문이 열린다", "Ⅰ · 森林之门开启", "Ⅰ · 森林之門開啟", "Ⅰ · Se abre la puerta del bosque", "Ⅰ · La porte de la forêt s’ouvre", "Ⅰ · Das Waldtor öffnet sich"],
+ stars: ["Ⅱ · 星のエネルギー集中", "Ⅱ · Starlight gathers", "Ⅱ · 별빛이 모인다", "Ⅱ · 星光汇聚", "Ⅱ · 星光匯聚", "Ⅱ · Se reúne la luz de las estrellas", "Ⅱ · La lumière des étoiles se rassemble", "Ⅱ · Sternenlicht sammelt sich"],
+ emerge: ["Ⅲ · 幻想昆虫の羽化", "Ⅲ · A mythical insect emerges", "Ⅲ · 환상의 곤충이 우화한다", "Ⅲ · 幻想昆虫羽化", "Ⅲ · 幻想昆蟲羽化", "Ⅲ · Emerge un insecto fantástico", "Ⅲ · Un insecte fantastique émerge", "Ⅲ · Ein fantastisches Insekt schlüpft"],
+ one: ["カード1枚を獲得", "1 card obtained", "카드 1장 획득", "获得1张卡片", "獲得1張卡片", "1 carta obtenida", "1 carte obtenue", "1 Karte erhalten"],
+ many: ["{n}枚のカードを獲得", "{n} cards obtained", "카드 {n}장 획득", "获得{n}张卡片", "獲得{n}張卡片", "{n} cartas obtenidas", "{n} cartes obtenues", "{n} Karten erhalten"]
+};
+function caption(key,count){
+ const preference=typeof globalPreferredLanguage==='function'?globalPreferredLanguage():document.documentElement.lang;
+ const index=languages.indexOf(preference);
+ const phrase=captions[key][index<0?1:index];
+ return count===undefined?phrase:phrase.replace('{n}',String(count));
+}
+const reduceMotion=()=>document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||
+ !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CSS=`
 #mv88Reveal{--deluxe:#7affe3}
 #mv88Reveal[data-variant="0"]{--deluxe:#86ffb1}
@@ -23,6 +71,25 @@ const CSS=`
 #mv88Reveal .mvDeluxeGlyph{position:absolute;left:var(--lx);top:var(--ly);font-size:var(--fs);color:var(--deluxe);filter:drop-shadow(0 0 8px var(--deluxe));opacity:.8;animation:mvDeluxeRune var(--dur) ease-in-out var(--delay) infinite alternate}
 #mv88Reveal .mvDeluxeCapsuleGlow{position:absolute;width:clamp(155px,50vw,250px);aspect-ratio:1;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-55%);pointer-events:none;z-index:1;background:radial-gradient(circle,#ffffff77 0%,color-mix(in srgb,var(--deluxe) 80%,transparent) 12%,transparent 67%);filter:blur(25px);animation:mvDeluxePulse 1.2s ease-in-out infinite alternate}
 #mv88Reveal[data-phase="3"] .mvDeluxePortal{animation-duration:3s;filter:brightness(1.7)}
+/* Finite gold wings for the existing SSR reveal phase, not a rarity decision. */
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal.mv88-SSR[data-phase="3"]:not([data-deluxe-complete]):not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88Stage::before,
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal.mv88-SSR[data-phase="3"]:not([data-deluxe-complete]):not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88Stage::after {
+ content:"";position:absolute;inset:14% var(--mv-wing-end,50%) 14% var(--mv-wing-start,8%);z-index:0;pointer-events:none;
+ background:repeating-radial-gradient(ellipse at 100% 74%, transparent 0 12px, #fff0a279 13px 14px, transparent 16px 24px);
+ -webkit-mask-image:radial-gradient(ellipse 95% 65% at 90% 77%, #000 15%, transparent 75%);
+ mask-image:radial-gradient(ellipse 95% 65% at 90% 77%, #000 15%, transparent 75%);
+ border-radius:76% 30% 65% 40%;scale:var(--mv-wing-side,1) 1;
+ transform-origin:50% 70%;animation:mvDeluxeGoldWing .8s ease-out both;
+}
+#mv88Reveal.mv88-SSR .mv88Stage::after { --mv-wing-start:50%;--mv-wing-end:8%;--mv-wing-side:-1 }
+@keyframes mvDeluxeGoldWing {
+ from { transform:scale(.7,.4); opacity:0 }
+ 55% { opacity:.74 }
+ to { transform:scale(1.07,1); opacity:.38 }
+}
+@media(prefers-reduced-motion:reduce) {
+ #mv88Reveal.mv88-SSR .mv88Stage::before,#mv88Reveal.mv88-SSR .mv88Stage::after { display:none!important }
+}
 #mv88Reveal.mv103Rare .mvDeluxeBackdrop{filter:saturate(1.6)}
 #mv88Reveal .mvDeluxeFinal{font-weight:1000;letter-spacing:.1em;font-size:clamp(16px,5vw,27px);margin:10px auto;color:#fff1c0;text-shadow:0 0 22px var(--deluxe);text-align:center;animation:mvDeluxeFinal .55s ease-out both}
 #mv88Reveal.mv88-SSR .mvDeluxeFinal{background:linear-gradient(115deg,#fff7c4,#f7c04c,#fff,#e3ae47);background-clip:text;-webkit-background-clip:text;color:transparent}
@@ -43,16 +110,19 @@ const CSS=`
 @keyframes mvDeluxeFinal{from{opacity:0;transform:translateY(30px) scale(.7)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes mvDeluxeFlash{0%{opacity:.95}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvDeluxeBackdrop::before,#mv88Reveal .mvDeluxeBackdrop::after,#mv88Reveal .mvDeluxePortal,#mv88Reveal .mvDeluxeGlyph,#mv88Reveal .mvDeluxeCapsuleGlow,#mv88Reveal .mvDeluxeFinal,#mv88Reveal .mvDeluxeSpotlight{animation:none!important}#mv88Reveal .mvDeluxeSpotlight{display:none}#mv88Reveal .mvDeluxeChapter span{transition:none}}
+.forceReduce #mv88Reveal .mvDeluxeSpotlight{display:none}
+#mv88Reveal:is([data-deluxe-complete],.mvSpectacleSuspended,.mvSpectacleHidden) .mvDeluxeBackdrop::before,
+#mv88Reveal:is([data-deluxe-complete],.mvSpectacleSuspended,.mvSpectacleHidden) .mvDeluxeBackdrop::after,
+#mv88Reveal.mvSpectacleSuspended :is(.mvDeluxePortal,.mvDeluxeGlyph,.mvDeluxeCapsuleGlow){animation-play-state:paused}
 `;
 function build(overlay){
  if(overlay.dataset.deluxeReady)return;
- overlay.dataset.deluxeReady='1';
  const inner=overlay.querySelector('.mv88Inner');
  const stage=overlay.querySelector('.mv88Stage');
  const result=overlay.querySelector('.mv88Results');
  const title=overlay.querySelector('.mv88Title');
  if(!inner||!stage||!result||!title)return;
- const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ overlay.dataset.deluxeReady='1';
  const backdrop=document.createElement('div');backdrop.className='mvDeluxeBackdrop';backdrop.setAttribute('aria-hidden','true');overlay.prepend(backdrop);
  const chapter=document.createElement('div');chapter.className='mvDeluxeChapter';chapter.setAttribute('aria-hidden','true');
  for(let i=0;i<3;i++){const dot=document.createElement('span');chapter.append(dot)}
@@ -60,7 +130,7 @@ function build(overlay){
  const label=document.createElement('div');label.className='mvDeluxeSceneLabel';label.setAttribute('aria-live','off');chapter.after(label);
  const portal=document.createElement('div');portal.className='mvDeluxePortal';portal.setAttribute('aria-hidden','true');stage.prepend(portal);
  const glow=document.createElement('div');glow.className='mvDeluxeCapsuleGlow';glow.setAttribute('aria-hidden','true');stage.prepend(glow);
- if(!reduced){
+ if(!reduceMotion()){
   const glyphs=document.createElement('div');glyphs.className='mvDeluxeGlyphs';glyphs.setAttribute('aria-hidden','true');
   for(let i=0;i<12;i++){
    const p=document.createElement('span');p.className='mvDeluxeGlyph';p.textContent=i%3===0?'✧':i%3===1?'✦':'✳';
@@ -74,21 +144,25 @@ function build(overlay){
  const final=document.createElement('div');final.className='mvDeluxeFinal';final.hidden=true;
  const count=document.createElement('div');count.className='mvDeluxeResultCount';count.hidden=true;
  result.before(final,count);
- let completed=false,seenPhase='',revealTimer=null;
+ let completed=false,seenPhase='',flashTimer;
  const rootObserver=new MutationObserver(sync);
  function sync(){
   const done=!result.hidden;
   const phase=overlay.dataset.phase||'0';
   if(done){
    if(completed)return;completed=true;
+   overlay.dataset.deluxeComplete='1';
    const cards=[...result.querySelectorAll('.mv88Card')];
    const rarity=cards.some(x=>x.classList.contains('mv88Card-SSR'))?'SSR':cards.some(x=>x.classList.contains('mv88Card-SR'))?'SR':cards.some(x=>x.classList.contains('mv88Card-R'))?'R':'N';
-   final.textContent=rarity==='SSR'?tr('✦ 幻の存在、降臨 ✦','✦ A legendary presence awakens ✦'):rarity==='SR'?tr('✦ 希少な輝きを発見 ✦','✦ A rare brilliance discovered ✦'):cards.length===10?tr('✦ 10連召喚、完了 ✦','✦ Ten summons complete ✦'):tr('✦ 新たな仲間を発見 ✦','✦ A new companion discovered ✦');
-   count.textContent=tr(cards.length+'枚のカードを獲得',cards.length+(cards.length===1?' card obtained':' cards obtained'));
+   final.textContent=rarity==='SSR'?caption('legend'):rarity==='SR'?caption('rare'):cards.length===10?caption('ten'):caption('companion');
+   count.textContent=caption(cards.length===1?'one':'many',cards.length);
    final.hidden=false;count.hidden=false;chapter.hidden=true;label.hidden=true;
-   if(!reduced){
+   if(!reduceMotion()&&!document.hidden){
     const flash=document.createElement('div');flash.className='mvDeluxeSpotlight';flash.setAttribute('aria-hidden','true');overlay.append(flash);
-    flash.addEventListener('animationend',()=>flash.remove(),{once:true});
+    const removeFlash=()=>{clearTimeout(flashTimer);flash.remove()};
+    flash.addEventListener('animationend',removeFlash,{once:true});
+    flash.addEventListener('animationcancel',removeFlash,{once:true});
+    flashTimer=setTimeout(removeFlash,1000);
    }
    return;
   }
@@ -96,19 +170,28 @@ function build(overlay){
   chapter.hidden=false;label.hidden=false;
   const current=Math.min(3,Math.max(1,Number(phase)||1));
   [...chapter.children].forEach((dot,i)=>{dot.className=i+1<current?'mvDeluxeDone':i+1===current?'mvDeluxeActive':''});
-  label.textContent=current===1?tr('Ⅰ · 森の扉、起動','Ⅰ · The forest gate opens'):current===2?tr('Ⅱ · 星のエネルギー集中','Ⅱ · Starlight gathers'):tr('Ⅲ · 幻想昆虫の羽化','Ⅲ · A mythical insect emerges');
+  label.textContent=current===1?caption('gate'):current===2?caption('stars'):caption('emerge');
  }
  rootObserver.observe(overlay,{subtree:true,attributes:true,attributeFilter:['data-phase','hidden'],childList:true});
  sync();
- const cleanObserver=new MutationObserver(()=>{if(!overlay.isConnected){cleanObserver.disconnect();rootObserver.disconnect();if(revealTimer)clearTimeout(revealTimer)}});
+ const cleanObserver=new MutationObserver(()=>{if(!overlay.isConnected){cleanObserver.disconnect();rootObserver.disconnect();clearTimeout(flashTimer)}});
  cleanObserver.observe(document.body,{childList:true});
 }
 function start(){
- let obs;
- function scan(){const overlay=document.getElementById('mv88Reveal');if(overlay)build(overlay)}
- scan();obs=new MutationObserver(scan);obs.observe(document.body,{childList:true});
- window.addEventListener('pagehide',()=>obs.disconnect(),{once:true});
+ function scan(){
+  const overlay=document.getElementById('mv88Reveal');
+  if(overlay)build(overlay);
+ }
+ const observer=new MutationObserver(scan);
+ function resume(){
+  observer.observe(document.body,{childList:true});
+  scan();
+ }
+ resume();
+ window.addEventListener('pagehide',()=>observer.disconnect());
+ window.addEventListener('pageshow',event=>{if(event.persisted)resume()});
 }
+window.mushiverseGachaResultText=(key,count)=>Object.hasOwn(captions,'result_'+key)?caption('result_'+key,count):undefined;
 const s=document.createElement('style');s.id='mvDeluxeEffects';s.textContent=CSS;document.head.append(s);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

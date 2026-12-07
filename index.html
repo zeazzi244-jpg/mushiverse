@@ -509,7 +509,6 @@ html.v39-lite body{background-attachment:scroll!important}html.v39-lite *,html.v
 #home #partnerSlot,
 #home #personalizedDiscovery,
 #home #missionBoard,
-#home #weeklyQuest,
 #home #quickExplore,
 #home #exploreSuggestions {display:none!important}
 #home #mv82Quest {display:block!important;margin:16px 0 22px}
@@ -583,7 +582,7 @@ body .softChip,body .achievement{background:#e5f4e8;color:#245d40}
 .mv116HudTrack i{display:block;height:100%;width:0;background:linear-gradient(90deg,#90d876,#f2d76e);border-radius:inherit;transition:width .25s}
 .mv116HudAction{border:1px solid #88b28b;border-radius:9px;background:#327f58;color:white;font-size:12px;font-weight:800;padding:8px 11px;white-space:nowrap}
 @media(max-width:365px){.mv116Hud{padding:9px}.mv116HudCoin{font-size:13px;padding:6px}.mv116HudAvatar{width:34px;height:34px}}
-</style><style id="mv117CoinStyle">.mv117CoinIcon{display:block;width:29px;height:29px;flex:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}.mv116HudCoin{gap:7px;border-color:#c99739;background:linear-gradient(135deg,#092a21,#163e2b);box-shadow:inset 0 1px 0 #ffffff24}@media(max-width:365px){.mv117CoinIcon{width:25px;height:25px}}</style><style id="mv118CoinEverywhere">.mv118CoinRow{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}.mv118CoinRow .mv117CoinIcon{width:23px;height:23px}.mv118CoinRow span{white-space:nowrap}</style><style id="mv119ContrastFix">
+</style><style id="mv118CoinEverywhere">.mv118CoinRow{display:inline-flex;align-items:center;gap:6px;vertical-align:middle}.mv118CoinRow span{white-space:nowrap}</style><style id="mv119ContrastFix">
 /* Give the home hero stat labels and figures independent contrast from the light theme. */
 header .topstats .stat,header .topstats .stat strong,header .topstats .stat small{color:#174c35!important}
 header .topstats .stat{background:#f4fbf2!important;border:1px solid #b8d9c1!important;box-shadow:inset 0 1px 0 #fff8}
@@ -686,13 +685,16 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
 </script>
 <link rel="stylesheet" href="css/account-deletion.css">
 <link rel="stylesheet" href="css/winter-collection.css">
-</head><body data-screen="profile"><a class="skipLink" href="#profile">メインコンテンツへ移動</a><div id="networkBanner" class="networkBanner" hidden>📡 オフラインです。閲覧できる内容が一部に限られます。</div><div class="wrap"><aside id="mv116Hud" class="mv116Hud" aria-label="プレイヤーステータス"><div class="mv116HudTop"><div class="mv116HudAvatar">🪲</div><div class="mv116HudIdentity"><b id="mv116Name">ゲスト</b><small id="mv116Rank">ランク 1 · たまご採集家</small></div><div class="mv116HudCoin"><svg class="mv117CoinIcon" viewBox="0 0 64 64" role="img" aria-label="ムシバースコイン" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="mv117Gold" cx="30%" cy="22%" r="80%"><stop stop-color="#fffac8"/><stop offset=".38" stop-color="#ffd64e"/><stop offset=".75" stop-color="#e69b1b"/><stop offset="1" stop-color="#9b5609"/></radialGradient><linearGradient id="mv117Edge" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff2a5"/><stop offset=".55" stop-color="#a96914"/><stop offset="1" stop-color="#ffe18a"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="#55330c"/><circle cx="32" cy="31" r="28" fill="url(#mv117Edge)" stroke="#fff2af" stroke-width="2"/><circle cx="32" cy="31" r="22.5" fill="url(#mv117Gold)" stroke="#a56d16" stroke-width="1.8"/><circle cx="32" cy="31" r="18.5" fill="none" stroke="#fff0a1" stroke-width="1.4" opacity=".8"/><g stroke="#a3680e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M25 26 17 22M24 32l-9 1m10 6-7 6M39 26l8-4m-7 10 9 1m-10 6 7 6"/></g><g fill="#955814" stroke="#ffe381" stroke-width="1.2"><ellipse cx="32" cy="36" rx="9" ry="12"/><path d="M24 29 Q24 17 32 18 Q40 17 40 29Z"/></g><path d="M32 25v21" stroke="#f9cf5e" stroke-width="1.6"/><path d="M28 21l-4-6m12 6 4-6" stroke="#a3680e" stroke-width="2" stroke-linecap="round"/><circle cx="25" cy="20" r="1.2" fill="#ffe17a"/><path d="M16 15 Q26 7 40 11" stroke="#fffbc9" stroke-width="2.8" stroke-linecap="round" fill="none" opacity=".75"/></svg> <span id="mv116Coins">—</span></div></div><div class="mv116HudBottom"><div><div class="mv116HudProgressLine"><span>EXP</span><span id="mv116Exp">0 / 3 投稿</span></div><div class="mv116HudTrack"><i id="mv116ExpBar"></i></div></div><button class="mv116HudAction" type="button" id="mv116GoGacha">ガチャ ›</button></div></aside><header><div class="eyebrow">🌿 昆虫との出会いを残そう</div><div class="brand"><img src="assets/MUSHIVERSE-AppIcon-1024.png" alt="" width="52" height="52" style="width:52px;height:52px;vertical-align:middle;border-radius:12px;margin-right:9px">ムシバース</div><div class="sub">見つけよう。集めよう。つながろう。</div><div class="topstats"><div class="stat"><strong id="statPosts">0</strong><small>採集記録</small></div><div class="stat"><strong id="statSpecies">0</strong><small>発見した種類</small></div></div><div class="globalBar"><div><div class="globalLabel">🌏 GLOBAL READY</div><div style="font-size:12px;color:#fff;font-weight:800">日本発 → 世界へ / From Japan to the world</div></div><select id="globalLanguage" aria-label="表示言語"><option value="ja">🇯🇵 日本語</option><option value="en">🇺🇸 English</option></select></div></header><main class="content"><section id="home" class="hide"><div class="mvAdventureHero"><div class="mvAdventureEyebrow">MUSHIVERSE · YOUR NEXT DISCOVERY</div><h1>まだ知らない世界が、<br>すぐそこに。</h1><p>小さな発見が、大きな冒険になる。<br>今日はどんな虫に出会えるだろう？</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.querySelector('[data-tab=post]')?.click()">発見を記録する <span aria-hidden="true">→</span></button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('[data-tab=collection]')?.click()">図鑑をひらく</button></div></div><h2 class="sectionTitle" data-en="Latest discoveries">みんなの発見をのぞいてみよう</h2><p class="hint" data-en="Every observation tells a story. Explore recent finds and discover your next adventure.">誰かの「見つけた！」が、次の冒険のヒントになる。気になる虫や地域を探してみよう。</p><section id="mv110FollowFeed" aria-label="フォロー中の新着採集"><h2>👥 フォロー中の新着採集</h2><button type="button" id="mv110Reload">更新する</button><div id="mv110FollowStatus" role="status">ログインするとフォロー中の投稿が見られます</div><ul id="mv110FollowList"></ul></section><div id="v41LaunchSprint" class="panel v41Panel" style="margin-bottom:16px"></div><div id="v38SyncShield" class="panel v38Panel" style="margin-bottom:16px"></div><div id="v37SystemStatus" class="panel v37System" style="margin-bottom:16px"></div><div id="globalWelcome" class="panel" style="margin-bottom:16px"></div><div id="globalDiscovery" class="panel" style="margin-bottom:16px"></div><div id="seasonBoard" class="panel seasonBoard" style="margin-bottom:16px"></div><div id="updateInbox" class="panel" style="margin-bottom:16px"></div><div id="inviteArrival" class="panel" style="margin-bottom:16px;display:none"></div><div id="homeInsights" class="panel" style="margin-bottom:16px"></div><div id="communityPulse" class="panel" style="margin-bottom:16px"></div><div id="communityGoal" class="panel" style="margin-bottom:16px"></div><div id="exploreSuggestions" class="panel" style="margin-bottom:16px"></div><div id="missionBoard" class="panel" style="margin-bottom:16px"></div><div id="weeklyQuest" class="panel" style="margin-bottom:16px"></div><div id="quickExplore" class="panel" style="margin-bottom:16px"></div><div id="personalizedDiscovery" class="panel" style="margin-bottom:16px"></div><div id="partnerSlot" class="panel partnerSlot" style="margin-bottom:16px;display:none"></div><div class="toolbar"><input id="search" placeholder="🔎 昆虫名・地域・AI判定・メモを検索" aria-label="昆虫名や地域で検索"><select id="filter" aria-label="昆虫の分類で絞り込み"><option value="">全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="sort" aria-label="投稿の並び順"><option value="new">新しい順</option><option value="likes">いいね順</option><option value="old">古い順</option></select><select id="areaFilter" aria-label="地域で絞り込み"><option value="">全地域</option></select><label class="mineToggle"><input id="mineOnly" type="checkbox"> 自分の投稿だけ</label><label class="mineToggle"><input id="bookmarkOnly" type="checkbox"> お気に入りだけ</label></div><div id="ranking" class="panel" style="margin-bottom:16px"></div><div id="feed"></div><button id="loadMore" class="btn outline" type="button" style="width:100%;margin-top:14px;display:none">さらに読み込む</button></section>
+<link rel="stylesheet" href="assets/rainbow-insect-coin.css">
+<link rel="stylesheet" href="css/alba-seraph-reveal.css">
+<link rel="stylesheet" href="css/alba-seraph-guide.css">
+</head><body data-screen="profile"><a class="skipLink" href="#profile">メインコンテンツへ移動</a><div id="networkBanner" class="networkBanner" hidden>📡 オフラインです。閲覧できる内容が一部に限られます。</div><div class="wrap"><aside id="mv116Hud" class="mv116Hud" aria-label="プレイヤーステータス"><div class="mv116HudTop"><div class="mv116HudAvatar">🪲</div><div class="mv116HudIdentity"><b id="mv116Name">ゲスト</b><small id="mv116Rank">ランク 1 · たまご採集家</small></div><div class="mv116HudCoin"><span class="mvRainbowCoin" data-glow><img src="assets/rainbow-insect-coin.svg" alt="ムシバースコイン" width="64" height="64"></span> <span id="mv116Coins">—</span></div></div><div class="mv116HudBottom"><div><div class="mv116HudProgressLine"><span>EXP</span><span id="mv116Exp">0 / 3 投稿</span></div><div class="mv116HudTrack"><i id="mv116ExpBar"></i></div></div><button class="mv116HudAction" type="button" id="mv116GoGacha">ガチャ ›</button></div></aside><header><div class="eyebrow">🌿 昆虫との出会いを残そう</div><div class="brand"><img src="assets/MUSHIVERSE-AppIcon-1024.png" alt="" width="52" height="52" style="width:52px;height:52px;vertical-align:middle;border-radius:12px;margin-right:9px">ムシバース</div><div class="sub">見つけよう。集めよう。つながろう。</div><div class="topstats"><div class="stat"><strong id="statPosts">0</strong><small>採集記録</small></div><div class="stat"><strong id="statSpecies">0</strong><small>発見した種類</small></div></div><div class="globalBar"><div><div class="globalLabel">🌏 GLOBAL READY</div><div style="font-size:12px;color:#fff;font-weight:800">日本発 → 世界へ / From Japan to the world</div></div><select id="globalLanguage" aria-label="表示言語"><option value="ja">🇯🇵 日本語</option><option value="en">🇺🇸 English</option></select></div></header><main class="content"><section id="home" class="hide"><div class="mvAdventureHero"><div class="mvAdventureEyebrow">MUSHIVERSE · YOUR NEXT DISCOVERY</div><h1>まだ知らない世界が、<br>すぐそこに。</h1><p>小さな発見が、大きな冒険になる。<br>今日はどんな虫に出会えるだろう？</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.querySelector('[data-tab=post]')?.click()">発見を記録する <span aria-hidden="true">→</span></button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('[data-tab=collection]')?.click()">図鑑をひらく</button></div></div><h2 class="sectionTitle" data-en="Latest discoveries">みんなの発見をのぞいてみよう</h2><p class="hint" data-en="Every observation tells a story. Explore recent finds and discover your next adventure.">誰かの「見つけた！」が、次の冒険のヒントになる。気になる虫や地域を探してみよう。</p><section id="mv110FollowFeed" aria-label="フォロー中の新着採集"><h2>👥 フォロー中の新着採集</h2><button type="button" id="mv110Reload">更新する</button><div id="mv110FollowStatus" role="status">ログインするとフォロー中の投稿が見られます</div><ul id="mv110FollowList"></ul></section><div id="v41LaunchSprint" class="panel v41Panel" style="margin-bottom:16px"></div><div id="v38SyncShield" class="panel v38Panel" style="margin-bottom:16px"></div><div id="v37SystemStatus" class="panel v37System" style="margin-bottom:16px"></div><div id="globalWelcome" class="panel" style="margin-bottom:16px"></div><div id="globalDiscovery" class="panel" style="margin-bottom:16px"></div><div id="seasonBoard" class="panel seasonBoard" style="margin-bottom:16px"></div><div id="updateInbox" class="panel" style="margin-bottom:16px"></div><div id="inviteArrival" class="panel" style="margin-bottom:16px;display:none"></div><div id="homeInsights" class="panel" style="margin-bottom:16px"></div><div id="communityPulse" class="panel" style="margin-bottom:16px"></div><div id="communityGoal" class="panel" style="margin-bottom:16px"></div><div id="exploreSuggestions" class="panel" style="margin-bottom:16px"></div><div id="missionBoard" class="panel" style="margin-bottom:16px"></div><div id="weeklyQuest" class="panel" style="margin-bottom:16px" hidden></div><div id="quickExplore" class="panel" style="margin-bottom:16px"></div><div id="personalizedDiscovery" class="panel" style="margin-bottom:16px"></div><div id="partnerSlot" class="panel partnerSlot" style="margin-bottom:16px;display:none"></div><div class="toolbar"><input id="search" placeholder="🔎 昆虫名・地域・AI判定・メモを検索" aria-label="昆虫名や地域で検索"><select id="filter" aria-label="昆虫の分類で絞り込み"><option value="">全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="sort" aria-label="投稿の並び順"><option value="new">新しい順</option><option value="likes">いいね順</option><option value="old">古い順</option></select><select id="areaFilter" aria-label="地域で絞り込み"><option value="">全地域</option></select><label class="mineToggle"><input id="mineOnly" type="checkbox"> 自分の投稿だけ</label><label class="mineToggle"><input id="bookmarkOnly" type="checkbox"> お気に入りだけ</label></div><div id="ranking" class="panel" style="margin-bottom:16px"></div><div id="feed"></div><button id="loadMore" class="btn outline" type="button" style="width:100%;margin-top:14px;display:none">さらに読み込む</button></section>
 <section id="post" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">FIELD JOURNAL</span><h1>その出会いを、冒険の記録に。</h1><p>見つけた瞬間のときめきを、あなただけの図鑑の1ページに残そう。</p></div><p class="hint">写真と昆虫の情報を登録しよう。発見場所は市区町村までにして、番地や施設名は入れないでね。</p><div id="postAssist" class="panel" style="margin-bottom:16px"></div><form id="recordForm" class="panel"><label class="field"><span>昆虫の名前 *</span><input id="species" maxlength="60" placeholder="例：ナナホシテントウ" required></label><label class="field"><span>分類 *</span><select id="category" required><option value="">選択してください</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select></label><label class="field"><span>写真（任意）</span><div id="mvKidPhotoActions" role="group" aria-label="昆虫の写真を追加"><button type="button" id="mvKidTakePhoto" class="btn">📷 写真を撮る</button><button type="button" id="mvKidChoosePhoto" class="btn outline">🖼️ 写真を選ぶ</button></div><input id="photo" type="file" accept="image/*" aria-describedby="photoHelp mvKidPhotoSelected" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"><small id="mvKidPhotoSelected" role="status" aria-live="polite">写真はまだ選ばれていません</small><small id="photoHelp">カメラで撮影するか、写真を選べます。アップロード前に画像を再生成し、位置情報などの写真メタデータを持ち込まない設計です。</small><img class="preview" id="preview" alt="選択した写真のプレビュー"></label><p class="hint">昆虫の名前は手入力できます。写真によるAI判定は現在休止中です。</p><label class="field"><span>見つけた日 *</span><input id="date" type="date" required></label><label class="field"><span>都道府県（任意）</span><select id="pref"><option value="">非公開・未設定</option></select><small>場所の特定を防ぐため、細かな位置情報は記録しません。</small></label><label class="field"><span>市区町村（任意）</span><input id="municipality" maxlength="80" placeholder="例：札幌市 / 八王子市"><small>番地や施設名は入れず、市区町村までにしてください。</small></label><label class="field"><span>天気（任意）</span><select id="weather"><option value="">未設定</option><option>晴れ</option><option>曇り</option><option>雨</option><option>雪</option></select></label><label class="field"><span>メモ（任意）</span><textarea id="notes" maxlength="500" placeholder="例：公園の木にとまっていた！"></textarea></label><div id="draftNote" class="mapNote" style="display:none;margin-bottom:12px">📝 入力途中の内容をこの端末に自動保存しています。</div><button class="btn" type="submit" style="width:100%">🌱 採集記録を保存する</button></form></section>
-<section id="collection" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">DISCOVERY COLLECTION</span><h1>世界の不思議を、ひとつずつ。</h1><p>出会った昆虫も、手に入れた幻のカードも。あなたの冒険が、ここに集まる。</p></div><p class="mv90Intro">野外で発見した昆虫と、ガチャカードは別々のコレクションで楽しめます。</p><div class="mv90Tabs" role="tablist" aria-label="図鑑の種類"><button type="button" id="mv90WildTab" role="tab" aria-selected="true" aria-controls="mv90Wild" class="mv90Active">📸 実際に記録した虫</button><button type="button" id="mv90GachaTab" role="tab" aria-selected="false" aria-controls="mv90Gacha">🎴 ガチャカード一覧</button></div><div id="mv90Wild" role="tabpanel" aria-labelledby="mv90WildTab"><p class="hint">発見した昆虫が種類ごとに並び、注目の虫や記録傾向も分かります。</p><div id="discoverySummary" class="panel" style="margin-bottom:16px"></div><div id="speciesSpotlight" class="panel" style="margin-bottom:16px"></div><div id="collectionInsights" class="panel" style="margin-bottom:16px"></div><div id="collectionProgress" class="panel" style="margin-bottom:16px"></div><div id="targetSpecies" class="panel" style="margin-bottom:16px"></div><div id="recentlyViewed" class="panel" style="margin-bottom:16px"></div><div class="collectionTools"><select id="collectionCategory" aria-label="図鑑の分類で絞り込み"><option value="">図鑑：全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="collectionSort" aria-label="図鑑の並び順"><option value="count">記録数が多い順</option><option value="name">名前順</option><option value="newest">最近記録した順</option></select></div><div id="collectionList" class="grid"></div></div><div id="mv90Gacha" role="tabpanel" aria-labelledby="mv90GachaTab" hidden><div class="mv90Notice">🎴 ガチャカードは野外での発見・撮影記録には加算されません。所持情報はこの端末のログインアカウント別に保存されています。</div><details class="mvAlbaseraph">
-  <summary><span class="mvAlbaseraphTier">LR</span><strong>創世の白蝶・アルバセラフ</strong><span class="mvAlbaseraphState">先行公開</span></summary>
+<section id="collection" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">DISCOVERY COLLECTION</span><h1>世界の不思議を、ひとつずつ。</h1><p>出会った昆虫も、手に入れた幻のカードも。あなたの冒険が、ここに集まる。</p></div><p class="mv90Intro">野外で発見した昆虫と、ガチャカードは別々のコレクションで楽しめます。</p><div class="mv90Tabs" role="tablist" aria-label="図鑑の種類"><button type="button" id="mv90WildTab" role="tab" aria-selected="true" aria-controls="mv90Wild" class="mv90Active">📸 実際に記録した虫</button><button type="button" id="mv90GachaTab" role="tab" aria-selected="false" aria-controls="mv90Gacha">🎴 ガチャカード一覧</button></div><div id="mv90Wild" role="tabpanel" aria-labelledby="mv90WildTab"><p class="hint">発見した昆虫が種類ごとに並び、注目の虫や記録傾向も分かります。</p><div id="discoverySummary" class="panel" style="margin-bottom:16px"></div><div id="speciesSpotlight" class="panel" style="margin-bottom:16px"></div><div id="collectionInsights" class="panel" style="margin-bottom:16px"></div><div id="collectionProgress" class="panel" style="margin-bottom:16px"></div><div id="targetSpecies" class="panel" style="margin-bottom:16px"></div><div id="recentlyViewed" class="panel" style="margin-bottom:16px"></div><div class="collectionTools"><select id="collectionCategory" aria-label="図鑑の分類で絞り込み"><option value="">図鑑：全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><select id="collectionSort" aria-label="図鑑の並び順"><option value="count">記録数が多い順</option><option value="name">名前順</option><option value="newest">最近記録した順</option></select></div><div id="collectionList" class="grid"></div></div><div id="mv90Gacha" role="tabpanel" aria-labelledby="mv90GachaTab" hidden><div class="mv90Notice" id="mv90CardNotice">ガチャカードは野外観察の記録に加算されません。</div><details class="mvAlbaseraph">
+  <summary><span class="mvAlbaseraphTier">LR</span><strong data-mv-alba-name>アルバセラフ</strong><span class="mvAlbaseraphState" data-mv-alba-state>発行状況は未確認</span></summary>
   <img src="./assets/cards/albaseraph.webp" width="768" height="1152" loading="lazy" decoding="async" alt="ダイヤモンドの翅を広げる白蝶。日食から放たれた光が地平線を照らす">
-  <p>全サーバー合計3枚限定。提供開始後の排出率は、在庫がある間は1回につき0.01%です。</p>
-  <p>現在はイラスト公開中。ガチャからはまだ入手できません。</p>
+  <p data-mv-alba-count hidden></p>
+  <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
 <div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."> <label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select> <label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select> <label for="mv90Page">範囲</label> <select id="mv90Page"></select></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
@@ -701,7 +703,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <div class="mvMarketContent"></div>
 </details><script src="js/card-market.js"></script>
 </div></section>
-<section id="profile"><div class="mvSectionIntro"><span class="mvSectionKicker">YOUR ADVENTURE</span><h1>あなただけの冒険の物語。</h1><p>見つけた虫も、歩んだ道も。これまでの発見を振り返ろう。</p></div><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
+<section id="profile"><div class="mvSectionIntro"><span class="mvSectionKicker">YOUR ADVENTURE</span><h1>あなただけの冒険の物語。</h1><p>見つけた虫も、歩んだ道も。これまでの発見を振り返ろう。</p></div><button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
 <h2 style="margin:0 0 10px">💎 現在の会員プラン</h2>
 <p id="mvMembershipLabel" role="status" aria-live="polite">会員状態を確認中…</p>
 <button type="button" id="mvMembershipRefresh" style="background:#246044;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px">🔄 会員状態を再確認</button>
@@ -709,16 +711,17 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
 <a href="./rarity.html#premium">⭐ レア度ガイドの特典を見る</a>
 </section><div class="panel" id="mvCollectorPanel"><h2>🐛 昆虫採集家</h2><p class="fineprint">ログインすると採集記録を公開できます。プロフィールの集計は、あなた自身の投稿をもとに表示します。</p><div id="breakdown"></div><hr style="border:0;border-top:1px solid #e5ece3;margin:20px 0"><button class="btn outline" id="export" style="width:100%">📤 記録をJSONでバックアップ</button><p class="fineprint">写真も含めたバックアップを保存できます。保存先はブラウザの操作方法によって異なります。</p><label class="field"><span>バックアップを読み込む</span><input type="file" accept="application/json,.json" id="import"></label><p class="fineprint">同じ端末でもブラウザのデータを削除すると記録が消える場合があります。大事な記録は定期的にバックアップしてください。</p></div><div id="personalBest" class="panel" style="margin-top:16px"></div><div id="streakPanel" class="panel" style="margin-top:16px"></div><div id="recordCalendar" class="panel" style="margin-top:16px"></div><div id="expeditionPlanner" class="panel" style="margin-top:16px"></div><div id="activityTrail" class="panel" style="margin-top:16px"></div><div id="annualReport" class="panel" style="margin-top:16px"></div><div id="recordQuality" class="panel" style="margin-top:16px"></div><div id="shareStudio" class="panel" style="margin-top:16px"></div><div id="recordMaintenance" class="panel" style="margin-top:16px"></div><div id="backupCenter" class="panel" style="margin-top:16px"></div><div id="privacyCenter" class="panel" style="margin-top:16px"></div><div id="installGuide" class="panel" style="margin-top:16px"></div><div id="globalSettings" class="panel" style="margin-top:16px"></div><div id="speciesPassport" class="panel" style="margin-top:16px"></div><div id="globalRecordPassport" class="panel" style="margin-top:16px"></div><div id="globalMigrationCenter" class="panel" style="margin-top:16px"></div><div id="globalSchemaPlan" class="panel" style="margin-top:16px"></div><div id="globalLaunchLab" class="panel" style="margin-top:16px"></div><div id="translationCoverage" class="panel" style="margin-top:16px"></div><div id="globalRoadmap" class="panel" style="margin-top:16px"></div><div id="platformStatus" class="panel" style="margin-top:16px"></div><div id="appSettings" class="panel" style="margin-top:16px"></div><div id="communityGuidelines" class="panel" style="margin-top:16px"></div><div id="communitySafety" class="panel" style="margin-top:16px"></div><div id="v36BackendStatus" class="panel" style="margin-top:16px"></div><div id="v41ProductionFoundation" class="panel v41Panel" style="margin-top:16px"></div><div id="v36DataLifecycle" class="panel" style="margin-top:16px"></div><div id="v36ReleaseBridge" class="panel creatorRevenue" style="margin-top:16px"></div><div id="accountControl" class="panel" style="margin-top:16px"></div><div id="appStoreReadiness" class="panel creatorRevenue" style="margin-top:16px"></div><div id="nativeBridgeStatus" class="panel creatorRevenue" style="margin-top:16px"></div><div id="trustSafetyRoadmap" class="panel creatorRevenue" style="margin-top:16px"></div><div id="subscriptionValue" class="panel" style="margin-top:16px"></div><div id="dataTransparency" class="panel" style="margin-top:16px"></div><div id="releaseNotes" class="panel" style="margin-top:16px"></div><div id="appStoreLaunchCenter" class="panel creatorRevenue" style="margin-top:16px"></div><div id="moderationQueue" class="panel creatorRevenue" style="margin-top:16px"></div><div id="firstGuide" class="panel" style="margin-top:16px"></div><div id="premiumHub" class="panel premiumHub" style="margin-top:16px"></div><div id="premiumPreview" class="panel" style="margin-top:16px"></div><div id="premiumLab" class="panel" style="margin-top:16px"></div><div id="fieldIntel" class="panel" style="margin-top:16px"></div><div id="premiumTools" class="panel" style="margin-top:16px"></div><div id="smartScout" class="panel" style="margin-top:16px"></div><div id="billingReadiness" class="panel" style="margin-top:16px"></div><div id="legalCenter" class="panel" style="margin-top:16px"></div><div id="creatorCard" class="panel creatorCard" style="margin-top:16px"></div><div id="referralHub" class="panel" style="margin-top:16px"></div><div id="creatorRevenue" class="panel creatorRevenue" style="margin-top:16px"></div><div id="creatorGrowth" class="panel creatorRevenue" style="margin-top:16px"></div><div id="creatorFunnel" class="panel creatorRevenue" style="margin-top:16px"></div><div id="creatorAdmin" class="panel creatorRevenue" style="margin-top:16px"></div><div id="creatorReadinessScore" class="panel creatorRevenue" style="margin-top:16px"></div><div id="creatorExperiments" class="panel creatorRevenue" style="margin-top:16px"></div><div id="billingBackend" class="panel creatorRevenue" style="margin-top:16px"></div><div id="v44FinalQA" class="panel v44Panel" style="margin-top:16px"></div></section><section id="gacha" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">MYSTERY CAPSULE</span><h1>次の一匹が、伝説になる。</h1><p>カプセルの向こうには、まだ出会っていない幻想の昆虫たち。どんなカードが待っている？</p></div><div id="mv86GachaMount"><p id="mvGachaLoading">ガチャを準備しています…</p></div>
 <details class="mvAlbaseraph">
-  <summary><span class="mvAlbaseraphTier">LR</span><strong>創世の白蝶・アルバセラフ</strong><span class="mvAlbaseraphState">先行公開</span></summary>
+  <summary><span class="mvAlbaseraphTier">LR</span><strong data-mv-alba-name>アルバセラフ</strong><span class="mvAlbaseraphState" data-mv-alba-state>発行状況は未確認</span></summary>
   <img src="./assets/cards/albaseraph.webp" width="768" height="1152" loading="lazy" decoding="async" alt="ダイヤモンドの翅を広げる白蝶。日食から放たれた光が地平線を照らす">
-  <p>全サーバー合計3枚限定。提供開始後の排出率は、在庫がある間は1回につき0.01%です。</p>
-  <p>現在はイラスト公開中。ガチャからはまだ入手できません。</p>
+  <p data-mv-alba-count hidden></p>
+  <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
 <section id="mvWinterFieldEvent" hidden></section></section><section id="map" class="hide"><div class="mvSectionIntro"><span class="mvSectionKicker">EXPLORE THE WORLD</span><h1>次の冒険は、どこへ行く？</h1><p>みんなの発見が、世界をもっと面白くする。気になる地域を探してみよう。</p></div><p class="hint">地図上の記録は市区町村単位の目安です。正確な採集地点は表示しません。</p><div class="mapNote">🛡️ 正確な採集地点や現在地は表示しません。市区町村の代表地点付近にまとめて表示します。</div><div class="toolbar" style="margin:12px 0"><select id="mapCategory" aria-label="地図の分類絞り込み"><option value="">地図：全分類</option><option>甲虫</option><option>チョウ・ガ</option><option>トンボ</option><option>バッタ・コオロギ</option><option>カマキリ</option><option>セミ・カメムシ</option><option>ハチ・アリ</option><option>ハエ・アブ</option><option>その他</option></select><label class="mineToggle"><input id="mapMineOnly" type="checkbox"> 自分の記録だけ</label></div><div id="mapSummary" class="panel" style="margin-bottom:12px"></div><div id="areaRanking" class="panel" style="margin-bottom:12px"></div><div class="mapLegend"><span><i class="legendDot"></i>数字＝その地域の記録数</span><span>📍 市区町村単位の代表地点</span></div><div class="mapActions"><button id="mapFit" class="btn outline" type="button">🧭 投稿範囲に合わせる</button><button id="mapReset" class="btn outline" type="button">🇯🇵 日本全体</button></div><div class="mv86LocationControls"><button type="button" id="mv86Locate" class="btn">📍 現在地を地図に表示</button><span id="mv86LocationStatus" role="status">端末で許可した場合のみ現在地を表示します。地図サービスには周辺の地図画像をリクエストします。</span></div><div id="insectMap" aria-label="採集記録の地図"></div>
   <div id="mapPostList" style="margin-top:16px"></div>
 </section></main><footer class="appCopyright" aria-label="著作権情報"><div class="copyrightBrand">MUSHIVERSE / ムシバース <span class="versionPill">v90</span></div><div>© 2026 川村　陸都. All Rights Reserved.</div></footer></div>
 <nav class="nav" aria-label="メインメニュー"><button data-tab="home" class="navHomeBtn"><b>🏡</b>ホーム<span id="navNoticeBadge" class="navNoticeBadge" hidden>0</span></button><button data-tab="post"><b>➕</b>記録</button><button data-tab="gacha"><b><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="27" height="27" role="img" aria-label="ガシャポン" style="vertical-align:middle"><rect x="5" y="2" width="26" height="22" rx="5" fill="#e8f6e4" stroke="#2e6d4d" stroke-width="2"/><path d="M8 10a10 10 0 0 1 20 0v8H8z" fill="#8fd1bb"/><circle cx="13" cy="13" r="4" fill="#ffbe7d"/><circle cx="22" cy="12" r="4" fill="#c4a2f5"/><rect x="9" y="24" width="18" height="9" rx="2" fill="#236e53"/><circle cx="18" cy="22" r="5" fill="#fff" stroke="#236e53" stroke-width="2"/><path d="M18 19v6m-3-3h6" stroke="#236e53" stroke-width="2"/></svg></b>ガチャ</button><button data-tab="collection"><b>📗</b>図鑑</button><button data-tab="map"><b>🗺️</b>マップ</button><button data-tab="profile" class="active"><b>👤</b>マイページ</button></nav><div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="detailModal" class="detailModal" aria-hidden="true"><div class="detailSheet"><button id="detailClose" class="detailClose" type="button" aria-label="閉じる">×</button><div id="detailContent"></div></div></div><script src="assets/vendor/leaflet/leaflet.js"></script><script src="assets/vendor/supabase/supabase.js"></script>
+<script src="js/world-observations.js"></script>
 <script>
 (()=>{'use strict';
 const SUPABASE_URL='https://jhowxtdemlsmetcwhekr.supabase.co';
@@ -828,9 +831,12 @@ async function resolveMapPoint(pref,municipality){
 }
 const gsiStandardTiles='https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png';
 const gsiMapAttribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル（国土地理院）</a>';
+let mapRenderGeneration=0;
 async function renderMap(){
   const el=$('insectMap');if(!el||!window.L)return;
   const list=$('mapPostList');
+  const generation=++mapRenderGeneration;
+  list?.replaceChildren();
   if(!insectMap){
     insectMap=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView([36.4,138.2],5);window.mv86InsectMap=insectMap;
     const satellite=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg',{
@@ -846,7 +852,7 @@ async function renderMap(){
   const grouped={};
   const mapCategory=$('mapCategory')?.value||'';
   const mapMineOnly=$('mapMineOnly')?.checked||false;
-  const mapRecords=records.filter(r=>(!mapCategory||r.category===mapCategory)&&(!mapMineOnly||(user&&r.user_id===user.id)));
+  const mapRecords=records.filter(r=>observationVisible(r)&&(!mapCategory||r.category===mapCategory)&&(!mapMineOnly||(user&&r.user_id===user.id)));
   for(const r of mapRecords){
     if(!r.prefecture||!prefCoords[r.prefecture])continue;
     const muni=(r.municipality||'').trim();
@@ -876,7 +882,7 @@ async function renderMap(){
   await Promise.all(entries.map(async group=>{
     const {pref,municipality,items}=group;
     const point=await resolveMapPoint(pref,municipality);
-    if(!point)return;placedPoints.push(point);
+    if(!point||generation!==mapRenderGeneration)return;placedPoints.push(point);
     const names=[...new Set(items.map(x=>x.insect_name).filter(Boolean))];
     const preview=names.slice(0,5).map(x=>'・'+esc(x)).join('<br>');
     const more=names.length>5?`<br>ほか ${names.length-5}種類`:'';
@@ -891,6 +897,7 @@ async function renderMap(){
     );
     marker.on('click',()=>showAreaPosts(pref,municipality,items))
   }));
+  if(generation!==mapRenderGeneration)return;
   if(list&&!list.innerHTML.trim()){
     list.innerHTML='<div class="mapNote">地図の数字付きピンをタップすると、その市区町村の投稿一覧がここに表示されます。</div>'
   }
@@ -899,9 +906,9 @@ async function renderMap(){
     const ranked=entries.map(g=>({name:g.municipality?`${g.pref} ${g.municipality}`:g.pref,count:g.items.length,species:new Set(g.items.map(x=>x.insect_name).filter(Boolean)).size})).sort((a,b)=>b.count-a.count).slice(0,5);
     $('areaRanking').innerHTML=`<h2 style="margin:0 0 8px">📍 記録が多い地域</h2>${ranked.length?`<div class="areaRankList">${ranked.map((x,i)=>`<div class="areaRankRow"><span class="areaRankNo">${i+1}</span><span><b>${esc(x.name)}</b><small class="muted" style="display:block">${x.species}種類</small></span><b>${x.count}件</b></div>`).join('')}</div>`:'<p class="muted">地図に表示できる地域がまだありません。</p>'}`;
   }
-  setTimeout(()=>{insectMap.invalidateSize();if(placedPoints.length===1)insectMap.setView(placedPoints[0],8);else if(placedPoints.length>1)insectMap.fitBounds(placedPoints,{padding:[28,28],maxZoom:9})},80)
+  setTimeout(()=>{if(generation!==mapRenderGeneration)return;insectMap.invalidateSize();if(placedPoints.length===1)insectMap.setView(placedPoints[0],8);else if(placedPoints.length>1)insectMap.fitBounds(placedPoints,{padding:[28,28],maxZoom:9})},80)
 }
-function tab(name){if(document.body.classList.contains('mv128Kids')&&(name==='post'||name==='map'))return;document.body.dataset.screen=name;document.querySelector('.skipLink').href='#'+name;document.querySelectorAll('main > section').forEach(el=>el.classList.toggle('hide',el.id!==name));document.querySelectorAll('.nav button').forEach(el=>el.classList.toggle('active',el.dataset.tab===name));if(name==='map')renderMap();window.scrollTo({top:0,behavior:'smooth'})}
+function tab(name){if(document.body.classList.contains('mv128Kids')&&(name==='post'||name==='map'))return;document.body.dataset.screen=name;document.querySelector('.skipLink').href='#'+name;document.querySelectorAll('main > section').forEach(el=>el.classList.toggle('hide',el.id!==name));document.querySelectorAll('.nav button').forEach(el=>el.classList.toggle('active',el.dataset.tab===name));if(name==='map'){renderMap();renderWorldPreview()}if(name==='home')document.dispatchEvent(new Event('mushiverse:home-opened'));window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function safePhoto(r,cls='photo'){if(!r.image_url)return `<div class="${cls==='photo'?'placeholder':'miniPlaceholder'}">🪲</div>`;try{const u=new URL(r.image_url);if(u.protocol!=='https:')throw Error();return `<img src="${esc(u.href)}" class="${cls}" loading="lazy" alt="${esc(r.insect_name)}の写真">`}catch{return '<div class="placeholder">🪲</div>'}}
 
@@ -1044,10 +1051,11 @@ function renderCollectionProgress(){
   const covered=categories.filter(c=>catCounts[c]>0).length,coveragePct=Math.round(covered/categories.length*100),max=Math.max(1,...categories.map(c=>catCounts[c]||0));
   el.innerHTML=`<h2 style="margin:0 0 10px">🎯 図鑑の達成度</h2><div class="progressRow"><div class="completionRing" style="--p:${species>=100?100:pct}"><b>${species}</b></div><div class="progressText"><h3>${species>=100?'100種類達成！':`次の目標：${next}種類`}</h3><div class="muted">${species>=100?'すごい！大図鑑になってきたね。':`あと ${Math.max(0,next-species)}種類で次の節目`}</div><div class="wallpaperNote">分類カバー率 ${covered}/${categories.length}（${coveragePct}%）</div></div></div><div class="categoryCoverage">${categories.map(c=>`<div class="coverRow"><span>${esc(c)}</span><div class="coverTrack"><div class="coverFill" style="width:${Math.max(catCounts[c]?12:0,Math.round((catCounts[c]||0)/max*100))}%"></div></div><b>${catCounts[c]||0}</b></div>`).join('')}</div>`
 }
+function observationVisible(record){return !hiddenPosts.has(String(record.id))&&!blockedUsers.has(String(record.user_id||''));}
 function renderMapSummary(){
   const el=$('mapSummary');if(!el)return;
   const mapCategory=$('mapCategory')?.value||'',mineOnly=$('mapMineOnly')?.checked||false;
-  const list=records.filter(r=>(!mapCategory||r.category===mapCategory)&&(!mineOnly||(user&&r.user_id===user.id)));
+  const list=records.filter(r=>observationVisible(r)&&(!mapCategory||r.category===mapCategory)&&(!mineOnly||(user&&r.user_id===user.id)));
   const species=new Set(list.map(r=>String(r.insect_name||'').trim().toLocaleLowerCase('ja-JP')).filter(Boolean)).size;
   const areas=new Set(list.map(r=>[r.prefecture,r.municipality].filter(Boolean).join(' ')).filter(Boolean)).size;
   el.innerHTML=`<h2 style="margin:0 0 9px">🗺️ 地図サマリー</h2><div class="mapSummaryGrid"><div class="mapSummaryCell"><small>表示中の記録</small><b>${list.length}件</b></div><div class="mapSummaryCell"><small>種類</small><b>${species}</b></div><div class="mapSummaryCell"><small>地域</small><b>${areas}</b></div></div>`
@@ -1734,9 +1742,6 @@ function loadAppSettings(){try{return {...{compact:false,lowWallpaper:false,redu
 function saveAppSettings(v){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(v))}catch{}}
 function applyAppSettings(){const v=loadAppSettings();document.body.classList.toggle('compactMode',!!v.compact);document.body.classList.toggle('lowWallpaper',!!v.lowWallpaper);document.body.classList.toggle('forceReduce',!!v.reduceMotion);const sort=$('sort');if(sort&&![...sort.options].some(o=>o.value===sort.value&&sort.dataset.touched==='1'))sort.value=v.defaultSort||'new'}
 function renderAppSettings(){const el=$('appSettings');if(!el)return;const v=loadAppSettings();el.innerHTML=`<div class="muted">APP SETTINGS</div><h2 style="margin:4px 0">⚙️ アプリ設定</h2><div class="muted">端末ごとに表示や操作感を調整できます。</div><div class="settingGrid"><label class="settingRow"><span><b>コンパクト表示</b><small>投稿カードの余白を少し小さくします。</small></span><span class="switch"><input id="setCompact" type="checkbox" ${v.compact?'checked':''}><span></span></span></label><label class="settingRow"><span><b>背景を軽くする</b><small>森の壁紙を薄くして読みやすさを優先します。</small></span><span class="switch"><input id="setWallpaper" type="checkbox" ${v.lowWallpaper?'checked':''}><span></span></span></label><label class="settingRow"><span><b>動きを減らす</b><small>アニメーションや画面遷移を最小限にします。</small></span><span class="switch"><input id="setMotion" type="checkbox" ${v.reduceMotion?'checked':''}><span></span></span></label><label class="settingRow"><span><b>ホームの初期並び順</b><small>次回以降の標準表示に使います。</small></span><select id="setSort"><option value="new" ${v.defaultSort==='new'?'selected':''}>新しい順</option><option value="likes" ${v.defaultSort==='likes'?'selected':''}>いいね順</option><option value="old" ${v.defaultSort==='old'?'selected':''}>古い順</option></select></label></div>`;const update=()=>{const n={compact:$('setCompact').checked,lowWallpaper:$('setWallpaper').checked,reduceMotion:$('setMotion').checked,defaultSort:$('setSort').value};saveAppSettings(n);applyAppSettings();toast('設定を保存しました')};['setCompact','setWallpaper','setMotion','setSort'].forEach(id=>{const x=$(id);if(x)x.onchange=update})}
-function isoWeekKey(d=new Date()){const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=x.getUTCDay()||7;x.setUTCDate(x.getUTCDate()+4-day);const y=new Date(Date.UTC(x.getUTCFullYear(),0,1));return `${x.getUTCFullYear()}-W${String(Math.ceil((((x-y)/86400000)+1)/7)).padStart(2,'0')}`}
-function currentWeekRange(){const n=new Date(),d=n.getDay()||7,start=new Date(n);start.setHours(0,0,0,0);start.setDate(n.getDate()-d+1);const end=new Date(start);end.setDate(start.getDate()+6);return [start,end]}
-function renderWeeklyQuest(){const el=$('weeklyQuest');if(!el)return;const [start,end]=currentWeekRange(),mine=user?records.filter(r=>r.user_id===user.id):[];const wk=mine.filter(r=>{const d=new Date(r.observed_at||r.created_at||0);const next=new Date(end);next.setDate(end.getDate()+1);return d>=start&&d<next});const species=new Set(wk.map(r=>String(r.insect_name||'').trim().toLocaleLowerCase('ja-JP')).filter(Boolean)).size,photos=wk.filter(r=>r.image_url).length;const goals=[['🌱','今週3件記録',wk.length,3],['📗','2種類の虫を記録',species,2],['📸','写真付き記録を1件',photos,1],['📅','異なる2日で記録',new Set(wk.map(recordDateKey)).size,2]];const done=goals.filter(g=>g[2]>=g[3]).length;el.innerHTML=`<div class="questTop"><div><div class="muted">WEEKLY QUEST</div><h2 style="margin:4px 0">🎯 今週の採集クエスト</h2><div class="muted">${start.getMonth()+1}/${start.getDate()}〜${end.getMonth()+1}/${end.getDate()} · ${esc(isoWeekKey())}</div></div><span class="questBadge">${done}/${goals.length} 達成</span></div><div class="questList">${goals.map(([ic,label,val,max])=>{const p=Math.min(100,Math.round(val/max*100));return `<div class="questRow"><span class="questIcon">${ic}</span><span><b>${label}</b><div class="questProgress"><i style="width:${p}%"></i></div><small class="muted">${Math.min(val,max)} / ${max}</small></span><span class="questDone ${val>=max?'':'pending'}">${val>=max?'✓ 達成':'挑戦中'}</span></div>`}).join('')}</div><div class="reviewNote">クエストはゲーム感覚で記録を続けるための機能です。達成による金銭的報酬や抽選はありません。</div>`}
 function renderCommunityGuidelines(){const el=$('communityGuidelines');if(!el)return;el.innerHTML=`<div class="muted">COMMUNITY RULES</div><h2 style="margin:4px 0">🛡️ コミュニティガイドライン</h2><div class="muted">みんなが安心して昆虫記録を楽しむための基本ルールです。</div><div class="guidelineList"><div class="guidelineRow"><span class="guidelineIcon">📍</span><span><b>正確な居場所を書かない</b><small class="muted">希少種・自宅・学校などを特定できる番地や施設名は投稿しません。</small></span></div><div class="guidelineRow"><span class="guidelineIcon">🤝</span><span><b>他の人を攻撃しない</b><small class="muted">嫌がらせ、差別、脅迫、個人情報の公開は認めません。</small></span></div><div class="guidelineRow"><span class="guidelineIcon">🪲</span><span><b>昆虫・自然を大切にする</b><small class="muted">危険な捕獲や保護対象種への不適切な行為を推奨しません。</small></span></div><div class="guidelineRow"><span class="guidelineIcon">⚑</span><span><b>問題のある投稿は通報</b><small class="muted">投稿詳細から非表示・投稿者ブロック・通報ができます。</small></span></div></div><div class="guidelineNote">現在の通報は端末内の安全機能が中心です。App Store公開前に、運営へ届くサーバー通報・審査・対応フローを接続します。</div>`}
 function nativeHandlerReady(name){return !!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers[name])}
 function renderNativeBridgeStatus(){const el=$('nativeBridgeStatus');if(!el)return;const items=[['mushiversePurchase','Apple課金'],['mushiverseShare','共有'],['mushiverseReport','サーバー通報'],['mushiverseDeleteAccount','アカウント削除'],['mushiverseHaptic','触覚フィードバック'],['mushiverseNotifications','通知']];el.innerHTML=`<div class="muted">NATIVE BRIDGE CONTRACT</div><h2 style="margin:4px 0">🍎 iOSネイティブ連携口</h2><div class="muted">Web版を壊さず、iOSアプリのSwift側から機能を差し込める接続口です。</div><div class="bridgeGrid">${items.map(([id,label])=>`<div class="bridgeRow"><b>${label}</b><span class="bridgeState ${nativeHandlerReady(id)?'ready':''}">${nativeHandlerReady(id)?'接続済み':'待機中'}</span></div>`).join('')}</div><div class="reviewNote">GitHub Pages上では「待機中」で正常です。App Store版のネイティブ容器を作った時だけ接続されます。</div>`}
@@ -1904,6 +1909,21 @@ function translateGlobalAuth(){
   const messages=user?['写真と昆虫の記録を公開できます。','You can publish photos and insect observations.','사진과 곤충 관찰 기록을 게시할 수 있습니다.','可以发布照片和昆虫观察记录。','可以發布照片和昆蟲觀察紀錄。','Puedes publicar fotos y observaciones de insectos.','Vous pouvez publier des photos et des observations d’insectes.','Du kannst Fotos und Insektenbeobachtungen veröffentlichen.']:['発見を投稿するにはログインが必要です。','Sign in to publish your discoveries.','발견을 게시하려면 로그인하세요.','登录后发布你的发现。','登入後發布你的發現。','Inicia sesión para publicar tus descubrimientos.','Connectez-vous pour publier vos découvertes.','Melde dich an, um deine Entdeckungen zu veröffentlichen.'];
   const message=$('postAuthMessage');if(message){message.textContent=messages[index];message.setAttribute?.('lang',lang)}
   for(const id of ['mvPostSignIn','mvStartSignIn']){const button=$(id);if(button){button.textContent=['登録・ログイン','Create account / Sign in','가입 / 로그인','注册 / 登录','註冊 / 登入','Registrarse / Iniciar sesión','Créer un compte / Se connecter','Registrieren / Anmelden'][index];button.setAttribute?.('lang',lang)}}
+  const firstSteps=$('mvFirstSteps');
+  if(firstSteps){
+    const guide=[
+      ['最初の昆虫を見つけよう','まず図鑑で身近な昆虫を探しましょう。写真付きの観察記録を投稿するにはアカウントが必要です。投稿前に、写真や文章に住所などの個人情報がないことを確認しましょう。','図鑑を見る'],
+      ['Find your first insect','Start by browsing the field guide for insects near you. You need an account to post an observation with a photo. Check the photo and text for personal details, like an address, before sharing.','Open the field guide'],
+      ['첫 곤충을 찾아보세요','먼저 도감에서 주변의 곤충을 찾아보세요. 사진이 있는 관찰 기록을 게시하려면 계정이 필요합니다. 게시하기 전에 사진과 글에 주소 같은 개인정보가 없는지 확인하세요.','도감 열기'],
+      ['寻找你的第一只昆虫','先在图鉴里寻找身边的昆虫。发布带照片的观察记录需要账号。分享前，请确认照片和文字中没有地址等个人信息。','打开图鉴'],
+      ['尋找你的第一隻昆蟲','先在圖鑑裡尋找身邊的昆蟲。發布附照片的觀察紀錄需要帳號。分享前，請確認照片和文字中沒有地址等個人資訊。','開啟圖鑑'],
+      ['Encuentra tu primer insecto','Empieza buscando insectos de tu zona en la guía. Necesitas una cuenta para publicar una observación con foto. Antes de compartir, revisa que la foto y el texto no incluyan datos personales, como tu dirección.','Abrir la guía de campo'],
+      ['Trouve ton premier insecte','Commence par chercher les insectes de ta région dans le guide. Un compte est nécessaire pour publier une observation avec photo. Avant de partager, vérifie que la photo et le texte ne contiennent pas de données personnelles, comme ton adresse.','Ouvrir le guide de terrain'],
+      ['Entdecke dein erstes Insekt','Suche zuerst im Naturführer nach Insekten in deiner Nähe. Für einen Beobachtungsbeitrag mit Foto brauchst du ein Konto. Achte darauf, dass Foto und Text keine persönlichen Daten wie deine Adresse enthalten.','Naturführer öffnen']
+    ];
+    for(const [offset,id] of ['mvFirstStepsTitle','mvFirstStepsBody','mvExploreGuide'].entries())$(id).textContent=guide[index][offset];
+    firstSteps.setAttribute('lang',lang);
+  }
   const copy={
     '👤 Signed in':['👤 로그인 중','👤 已登录','👤 已登入','👤 Sesión iniciada','👤 Connecté','👤 Angemeldet'],
     'Sign out':['로그아웃','退出登录','登出','Cerrar sesión','Se déconnecter','Abmelden'],
@@ -2026,9 +2046,8 @@ function renderTranslationCoverage(){
 
 // ===== MUSHIVERSE v28: Global compatibility + world preview layer =====
 const GLOBAL_DB_FIELDS_V28=['country_code','region','locality','english_name','scientific_name'];
-const COUNTRY_CENTERS_V28={JP:[36.2,138.2],US:[39.5,-98.35],CA:[56.1,-106.3],GB:[54.3,-2.6],AU:[-25.3,133.8],DE:[51.1,10.4],FR:[46.2,2.2],KR:[36.4,127.9],TW:[23.7,121.0],BR:[-14.2,-51.9]};
-const COUNTRY_LABELS_V28={JP:'🇯🇵 Japan',US:'🇺🇸 United States',CA:'🇨🇦 Canada',GB:'🇬🇧 United Kingdom',AU:'🇦🇺 Australia',DE:'🇩🇪 Germany',FR:'🇫🇷 France',KR:'🇰🇷 Korea',TW:'🇹🇼 Taiwan',BR:'🇧🇷 Brazil'};
-let worldPreviewMapV28=null,worldPreviewLayerV28=null,worldCountryFilterV28='ALL';
+const COUNTRY_CENTERS_V28={JP:[36.2,138.2],US:[39.5,-98.35],CA:[56.1,-106.3],GB:[54.3,-2.6],AU:[-25.3,133.8],DE:[51.1,10.4],FR:[46.2,2.2],KR:[36.4,127.9],TW:[23.7,121.0],BR:[-14.2,-51.9],CN:[35,104],ES:[40,-4],MX:[23,-102]};
+let worldPreviewMapV28=null,worldCountryFilterV28='ALL',worldPreviewKeyV28;
 function globalCompatV28(r){
   const meta=globalRecordMeta?globalRecordMeta():{};const lm=meta[String(r?.id)]||{};
   const aliases=speciesAliases?speciesAliases():{};const key=String(r?.insect_name||'').trim().toLocaleLowerCase('ja-JP');const a=aliases[key]||{};
@@ -2050,106 +2069,66 @@ function renderGlobalCompatibility(){
   const dbDetected=records.some(r=>GLOBAL_DB_FIELDS_V28.some(f=>Object.prototype.hasOwnProperty.call(r,f)));
   el.innerHTML=`<div class="v28Badge">🌐 GLOBAL COMPATIBILITY v28</div><h2>${en?'Global DB compatibility layer':'世界DB互換レイヤー'}</h2><div class="v28Lead">${en?'The app now reads future Supabase global columns first, then safely falls back to your local passport and existing Japan fields. This lets us migrate without breaking current records.':'将来Supabaseに追加する世界向け列を最優先で読み、まだ無い場合は端末内パスポート → 既存の日本向け項目へ安全にフォールバックします。既存投稿を壊さず移行するための層です。'}</div><div class="compatGrid"><div class="compatCell"><b>${mine.length}</b><span>${en?'your records':'自分の投稿'}</span></div><div class="compatCell"><b>${countries.size||0}</b><span>${en?'countries ready':'準備済み国数'}</span></div><div class="compatCell"><b>${scientific}</b><span>${en?'scientific names':'学名準備済み'}</span></div></div><div class="compatStatus"><strong>${dbDetected?(en?'DB global columns detected':'世界DB列を検出'):(en?'Safe fallback mode':'安全な互換モード')}</strong><br>${dbDetected?(en?'Global fields are already present in returned records. The app will use them automatically.':'取得した投稿に世界向け列が存在します。以後は自動でDB側の値を優先します。'):(en?'Supabase has not exposed the new global fields yet, so v28 continues using your current data without errors.':'Supabase側の新しい世界向け列はまだ取得されていないため、v28は現在のデータのままエラーなく動作します。')}</div><div style="margin-top:10px">${GLOBAL_DB_FIELDS_V28.map(f=>`<div class="worldMigrationRow"><code>${f}</code><span class="${dbDetected?'v28Ready':'v28Pending'}">${dbDetected?(en?'AUTO-READ':'自動読込'):(en?'READY TO ADD':'追加待ち')}</span></div>`).join('')}</div>`;
 }
-function renderWorldPreview(){
-  const el=$('worldPreviewV28');if(!el)return;const en=globalLang&&globalLang()==='en';
-  const grouped={};for(const r of records){const g=globalCompatV28(r);if(worldCountryFilterV28!=='ALL'&&g.country_code!==worldCountryFilterV28)continue;(grouped[g.country_code]??=[]).push({r,g});}
-  const allCountries=[...new Set(records.map(r=>globalCompatV28(r).country_code))].sort();
-  el.innerHTML=`<div class="v28Badge">🗺️ WORLD MAP PREVIEW</div><h2>${en?'Worldwide observation preview':'世界観察マップ・プレビュー'}</h2><div class="v28Lead">${en?'A country-level preview that works before the full global geocoding migration. Exact locations are not shown.':'世界ジオコーディングを正式移行する前でも使える国単位のプレビューです。正確な位置は表示しません。'}</div><div class="worldCountryChips"><button data-v28-country="ALL" class="${worldCountryFilterV28==='ALL'?'active':''}">${en?'All':'すべて'}</button>${allCountries.map(c=>`<button data-v28-country="${esc(c)}" class="${worldCountryFilterV28===c?'active':''}">${COUNTRY_LABELS_V28[c]||('🌐 '+esc(c))}</button>`).join('')}</div><div id="worldLeafletV28" class="worldMapV28"></div><div class="worldLegendV28"><span><i class="worldLegendDot"></i>${en?'Approximate country center':'国の代表地点（概算）'}</span><span>🔒 ${en?'No exact user location':'正確な現在地は不使用'}</span></div>`;
-  el.querySelectorAll('[data-v28-country]').forEach(b=>b.onclick=()=>{worldCountryFilterV28=b.dataset.v28Country||'ALL';renderWorldPreview()});
-  if(!window.L)return;const mapEl=$('worldLeafletV28');if(!mapEl)return;
-  if(worldPreviewMapV28){try{worldPreviewMapV28.remove()}catch{}worldPreviewMapV28=null;worldPreviewLayerV28=null;}
-  worldPreviewMapV28=L.map(mapEl,{zoomControl:true,scrollWheelZoom:false,worldCopyJump:true}).setView([22,10],2);
-  L.tileLayer(gsiStandardTiles,{maxNativeZoom:8,maxZoom:8,attribution:gsiMapAttribution}).addTo(worldPreviewMapV28);worldPreviewLayerV28=L.layerGroup().addTo(worldPreviewMapV28);
-  const pts=[];Object.entries(grouped).forEach(([code,items])=>{const p=COUNTRY_CENTERS_V28[code];if(!p)return;pts.push(p);const names=[...new Set(items.map(x=>x.r.insect_name).filter(Boolean))];L.circleMarker(p,{radius:Math.min(18,7+Math.log2(items.length+1)*3),weight:2,fillOpacity:.72}).bindPopup(`<b>${COUNTRY_LABELS_V28[code]||esc(code)}</b><br>${items.length} ${en?'records':'件'}<br><small>${names.slice(0,5).map(esc).join(' / ')}</small>`).addTo(worldPreviewLayerV28)});
-  if(pts.length===1)worldPreviewMapV28.setView(pts[0],4);else if(pts.length>1)try{worldPreviewMapV28.fitBounds(pts,{padding:[30,30],maxZoom:4})}catch{}
-  setTimeout(()=>worldPreviewMapV28?.invalidateSize(),60);
+function renderWorldPreview(restoreFocus=false){
+  const el=$('worldPreviewV28');
+  if(!el||document.body.dataset.screen!=='map'||document.body.classList.contains('mv128Kids'))return;
+  const world=window.mushiverseWorldObservations;
+  const counts=world.summarize(records,hiddenPosts,blockedUsers,prefecture=>Object.hasOwn(prefCoords,prefecture));
+  const copy=world.localized(globalPreferredLanguage());
+  if(!counts.has(worldCountryFilterV28))worldCountryFilterV28='ALL';
+  const countries=[...counts.keys()].sort((a,b)=>copy.region(a).localeCompare(copy.region(b),copy.lang));
+  const key=JSON.stringify([copy.lang,worldCountryFilterV28,Boolean(window.L),countries.map(code=>[code,counts.get(code)])]);
+  if(key===worldPreviewKeyV28){
+    worldPreviewMapV28?.invalidateSize();
+    return;
+  }
+  worldPreviewKeyV28=key;
+  worldPreviewMapV28?.remove();
+  worldPreviewMapV28=null;
+  el.lang=copy.lang;
+  const make=(tag,value)=>{const node=document.createElement(tag);if(value)node.textContent=value;return node};
+  el.replaceChildren(make('h2',copy.title),make('p',copy.description));
+  if(!countries.length){el.append(make('p',copy.empty));return}
+  const chips=make('div');
+  chips.className='worldCountryChips';
+  for(const code of ['ALL',...countries]){
+    const button=make('button',code==='ALL'?copy.all:copy.region(code));
+    const selected=worldCountryFilterV28===code;
+    button.type='button';
+    button.classList.toggle('active',selected);
+    button.setAttribute('aria-pressed',String(selected));
+    button.onclick=()=>{worldCountryFilterV28=code;renderWorldPreview(true)};
+    chips.append(button);
+  }
+  const shown=worldCountryFilterV28==='ALL'?countries:[worldCountryFilterV28];
+  const list=make('ol');
+  for(const row of world.rankedRegions(counts,copy)){
+    if(worldCountryFilterV28!=='ALL'&&row.code!==worldCountryFilterV28)continue;
+    const item=make('li',row.name+' · '+copy.count(row.count));
+    item.value=row.rank;
+    list.append(item);
+  }
+  el.append(chips,make('h3',copy.rankingTitle),list);
+  if(restoreFocus)chips.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+  const plotted=shown.filter(code=>Object.hasOwn(COUNTRY_CENTERS_V28,code));
+  if(!window.L||!plotted.length)return;
+  const map=make('div');
+  map.className='worldMapV28';
+  el.append(map);
+  worldPreviewMapV28=L.map(map,{zoomControl:true,scrollWheelZoom:false,worldCopyJump:true}).setView([22,10],2);
+  L.tileLayer(gsiStandardTiles,{maxNativeZoom:8,maxZoom:8,attribution:gsiMapAttribution}).addTo(worldPreviewMapV28);
+  for(const code of plotted){
+    const point=COUNTRY_CENTERS_V28[code];
+    const count=counts.get(code);
+    const label=make('span',copy.region(code)+' · '+copy.count(count));
+    L.circleMarker(point,{radius:Math.min(18,7+Math.log2(count+1)*3),weight:2,fillOpacity:.72})
+      .bindPopup(label).addTo(worldPreviewMapV28);
+  }
+  const points=plotted.map(code=>COUNTRY_CENTERS_V28[code]);
+  if(points.length===1)worldPreviewMapV28.setView(points[0],4);
+  else worldPreviewMapV28.fitBounds(points,{padding:[30,30],maxZoom:4});
 }
 
-
-
-// ===== MUSHIVERSE v30: launch candidate hardening + diagnostics =====
-let globalDbCapabilityV30={checked:false,checking:false,available:false,error:''};
-// v66: legacy diagnostics live in separate script tags; preserve live DB state.
-Object.defineProperty(window,'globalDbCapabilityV30',{configurable:true,get:()=>globalDbCapabilityV30,set:v=>{globalDbCapabilityV30=v;}});
-let lastSyncV30=null;
-const runtimeErrorsV30=[];
-// v69: expose the live runtime error list to later classic script blocks.
-Object.defineProperty(window,'runtimeErrorsV30',{configurable:true,get:()=>runtimeErrorsV30});
-let renderingRuntimeErrorV70=false;
-function pushRuntimeErrorV30(msg){const m=String(msg||'').slice(0,180);if(!m)return;if(runtimeErrorsV30[0]?.message===m)return;runtimeErrorsV30.unshift({at:new Date().toISOString(),message:m});if(runtimeErrorsV30.length>5)runtimeErrorsV30.length=5;if(renderingRuntimeErrorV70)return;renderingRuntimeErrorV70=true;try{renderLaunchCandidateV30()}catch(e){console.warn('Diagnostics render failed:',e)}finally{renderingRuntimeErrorV70=false}}
-window.addEventListener('error',e=>{const loc=e?.filename?` (${String(e.filename).split('/').pop()}:${e.lineno||0}:${e.colno||0})`:'';pushRuntimeErrorV30((e?.message||'runtime error')+loc)});
-window.addEventListener('unhandledrejection',e=>pushRuntimeErrorV30(e?.reason?.message||e?.reason||'promise rejection'));
-async function detectGlobalDbV30(force=false){
- if(!db||globalDbCapabilityV30.checking)return;
- if(globalDbCapabilityV30.checked&&!force)return;
- globalDbCapabilityV30={checked:false,checking:true,available:false,error:''};renderLaunchCandidateV30();
- try{
-  const {error}=await db.from('insect_posts').select('id,country_code,region,locality,english_name,scientific_name').limit(1);
-  globalDbCapabilityV30={checked:true,checking:false,available:!error,error:error?.message||''};
- }catch(e){globalDbCapabilityV30={checked:true,checking:false,available:false,error:e?.message||String(e)}}
- renderLaunchCandidateV30();
-}
-function ensureV30UI(){
- const profile=$('profile');if(profile&&!$('launchCandidateV30')){const x=document.createElement('div');x.id='launchCandidateV30';x.className='panel v30Panel';profile.appendChild(x)}
-}
-function v30SyncText(){if(!lastSyncV30)return globalLang()==='en'?'Not synced in this session yet':'この起動中はまだ同期記録なし';try{return new Intl.DateTimeFormat(globalLang()==='en'?'en-US':'ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(lastSyncV30)}catch{return lastSyncV30.toLocaleTimeString()}}
-function renderLaunchCandidateV30(){
- ensureV30UI();const el=$('launchCandidateV30');if(!el)return;const en=globalLang()==='en';
- const online=navigator.onLine;const logged=!!user;const dbState=globalDbCapabilityV30.checking?(en?'Checking…':'確認中…'):(globalDbCapabilityV30.available?(en?'Global columns detected':'世界DB列を検出'):(globalDbCapabilityV30.checked?(en?'Legacy schema active':'現行DBで稼働中'):(en?'Not checked':'未確認')));
- const errs=runtimeErrorsV30.length;
- el.innerHTML=`<div class="v30Badge">🛡️ LAUNCH CANDIDATE v30</div><h2 style="margin:8px 0 3px">${en?'Stability & server preflight':'安定性・本番接続の最終確認'}</h2><div class="v30Lead">${en?'v30 focuses on reliability before the next backend migration. It checks connectivity and schema capability without modifying server data.':'v30は新機能を増やすより、本番移行前の安定性を優先。サーバーデータを書き換えず、通信・DB互換性・同期状態を確認します。'}</div><div class="v30StatusGrid"><div class="v30Status"><small>${en?'Network':'ネットワーク'}</small><b><span class="v30Dot ${online?'good':'bad'}"></span>${online?(en?'Online':'オンライン'):(en?'Offline':'オフライン')}</b></div><div class="v30Status"><small>${en?'Account':'アカウント'}</small><b><span class="v30Dot ${logged?'good':'warn'}"></span>${logged?(en?'Signed in':'ログイン済み'):(en?'Guest':'未ログイン')}</b></div><div class="v30Status"><small>${en?'Last feed sync':'最終フィード同期'}</small><b>${esc(v30SyncText())}</b></div><div class="v30Status"><small>${en?'Global DB compatibility':'世界DB互換性'}</small><b><span class="v30Dot ${globalDbCapabilityV30.available?'good':(globalDbCapabilityV30.checked?'warn':'')} "></span>${esc(dbState)}</b></div><div class="v30Status"><small>${en?'Loaded records':'取得済み投稿'}</small><b>${records.length}</b></div><div class="v30Status"><small>${en?'Runtime errors':'この起動中のエラー'}</small><b><span class="v30Dot ${errs?'warn':'good'}"></span>${errs}</b></div></div><div class="v30Actions"><button class="btn outline" type="button" data-v30-refresh>↻ ${en?'Refresh now':'今すぐ再同期'}</button><button class="btn outline" type="button" data-v30-dbcheck>🧱 ${en?'Check DB':'DB互換性を確認'}</button><button class="btn outline" type="button" data-v30-diag>📋 ${en?'Copy diagnostics':'診断情報をコピー'}</button></div><div class="v30Callout">${globalDbCapabilityV30.available?(en?'✅ The global columns are already readable. The app can move to the next migration stage without changing the legacy Japan fields.':'✅ 世界向け列を読み取れています。既存の日本フィールドを残したまま次の移行段階へ進めます。'):(en?'🧩 Legacy mode is safe. Global posting remains locked until the server migration is intentionally completed.':'🧩 現行DBのままでも安全に動作します。世界投稿は、サーバー移行を意図的に完了するまで開放しません。')}</div><div class="v30Mini">${en?'Privacy-safe diagnostics contain only app/runtime status and counts — no email address, user ID, photo, exact location or post text.':'診断情報にはアプリ状態と件数だけを含め、メールアドレス・ユーザーID・写真・正確な位置・投稿本文は含めません。'}</div>`;
-}
-function diagnosticsV30(){return {app:'MUSHIVERSE',version:APP_VERSION,generated_at:new Date().toISOString(),runtime:runtimeMode(),online:navigator.onLine,signed_in:!!user,records_loaded:records.length,likes_loaded:likes.length,last_sync:lastSyncV30?lastSyncV30.toISOString():null,global_db:{checked:globalDbCapabilityV30.checked,available:globalDbCapabilityV30.available,error_code:globalDbCapabilityV30.error?'schema_not_ready_or_unavailable':null},runtime_errors:runtimeErrorsV30.map(x=>({at:x.at,message:x.message}))}}
-async function copyDiagnosticsV30(){const t=JSON.stringify(diagnosticsV30(),null,2);try{await navigator.clipboard.writeText(t);toast(globalLang()==='en'?'Diagnostics copied':'診断情報をコピーしました')}catch{try{prompt(globalLang()==='en'?'Copy diagnostics':'診断情報をコピー',t)}catch{}}}
-function renderV30(){ensureV30UI();renderLaunchCandidateV30();if(!globalDbCapabilityV30.checked&&!globalDbCapabilityV30.checking)detectGlobalDbV30()}
-window.addEventListener('online',renderLaunchCandidateV30);window.addEventListener('offline',renderLaunchCandidateV30);
-document.addEventListener('click',async e=>{const r=e.target.closest?.('[data-v30-refresh]');if(r){r.disabled=true;try{await load();toast(globalLang()==='en'?'Synced':'再同期しました')}finally{r.disabled=false}return}const d=e.target.closest?.('[data-v30-dbcheck]');if(d){d.disabled=true;try{await detectGlobalDbV30(true);toast(globalDbCapabilityV30.available?(globalLang()==='en'?'Global DB ready':'世界DB列を確認しました'):(globalLang()==='en'?'Legacy schema active':'現行DBで安全に稼働中'))}finally{d.disabled=false}return}if(e.target.closest?.('[data-v30-diag]')){copyDiagnosticsV30();return}});
-
-
-// ===== MUSHIVERSE v31: launch shield + recovery checkpoints =====
-const V31_SNAPSHOT_KEY='mushiverse-launch-snapshot-v31';
-let v31Smoke={ran:false,at:null,checks:[]};
-let v31RenderCount=0;
-function v31StorageOK(){try{const k='__mv31__';localStorage.setItem(k,'1');localStorage.removeItem(k);return true}catch{return false}}
-function v31Snapshot(){try{return JSON.parse(localStorage.getItem(V31_SNAPSHOT_KEY)||'null')}catch{return null}}
-function saveSnapshotV31(){
- try{
-  const mine=user?records.filter(r=>r.user_id===user.id):[];
-  const species=new Set(mine.map(r=>String(r.insect_name||'').trim().toLocaleLowerCase('ja-JP')).filter(Boolean));
-  const snap={at:new Date().toISOString(),records_total:records.length,my_records:mine.length,my_species:species.size,likes_total:likes.length,app_version:APP_VERSION};
-  localStorage.setItem(V31_SNAPSHOT_KEY,JSON.stringify(snap));
- }catch{}
-}
-function ensureV31UI(){
- const profile=$('profile');if(!profile)return;
- if(!$('launchShieldV31')){const x=document.createElement('div');x.id='launchShieldV31';x.className='panel v31Panel';profile.appendChild(x)}
- if(!$('creatorGateV31')){const x=document.createElement('div');x.id='creatorGateV31';x.className='panel v31Panel v31Creator';profile.appendChild(x)}
-}
-function runSmokeTestsV31(){
- const tests=[
-  ['core-dom',!!$('home')&&!!$('record')&&!!$('collection')&&!!$('profile'),'主要画面','Core screens'],
-  ['supabase-client',!!db,'Supabase接続ライブラリ','Supabase client'],
-  ['storage',v31StorageOK(),'端末内保存','Local storage'],
-  ['leaflet',!!window.L,'地図ライブラリ','Map library'],
-  ['records-array',Array.isArray(records),'投稿データ構造','Record data'],
-  ['i18n',typeof globalLang==='function','日英切替基盤','JP/EN framework'],
-  ['global-compat',typeof globalCompatV28==='function','世界DB互換レイヤー','Global compatibility'],
-  ['runtime-errors',runtimeErrorsV30.length===0,'実行時エラーなし','No runtime errors'],
-  ['online',navigator.onLine,'ネット接続','Network'],
-  ['version',/^\d+\.\d+\.\d+$/.test(APP_VERSION),'現在版番号','Current version']
- ];
- v31Smoke={ran:true,at:new Date(),checks:tests};renderLaunchShieldV31();renderCreatorGateV31();return tests;
-}
-function v31Score(){const checks=v31Smoke.ran?v31Smoke.checks:runSmokeTestsV31();const weighted=checks.filter(x=>x[0]!=='online');return Math.round(weighted.filter(x=>x[1]).length/Math.max(1,weighted.length)*100)}
-function v31LastCheckpointText(){const s=v31Snapshot();if(!s?.at)return globalLang()==='en'?'No checkpoint yet':'チェックポイント未作成';try{return new Intl.DateTimeFormat(globalLang()==='en'?'en-US':'ja-JP',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s.at))}catch{return String(s.at)}}
-function renderLaunchShieldV31(){
- ensureV31UI();const el=$('launchShieldV31');if(!el)return;const en=globalLang()==='en';const score=v31Smoke.ran?v31Score():null;const snap=v31Snapshot();const ok=v31Smoke.ran?v31Smoke.checks.filter(x=>x[1]).length:0,total=v31Smoke.ran?v31Smoke.checks.length:0;
- el.innerHTML=`<div class="v31Badge">🧰 LAUNCH SHIELD v31</div><h2 style="margin:8px 0 3px">${en?'Reliability & recovery center':'安定性・復旧チェックセンター'}</h2><div class="v31Lead">${en?'v31 adds a lightweight launch gate, safe checkpoints and privacy-safe diagnostics so failures are easier to spot before public growth.':'v31では公開規模を広げる前に、不具合を見つけやすくする起動テスト・安全なチェックポイント・診断書き出しを追加しました。'}</div><div class="v31Grid"><div class="v31Card"><small>${en?'Smoke test':'起動スモークテスト'}</small><b>${v31Smoke.ran?`${ok}/${total} ${en?'passed':'合格'}`:(en?'Not run yet':'未実行')}</b></div><div class="v31Card"><small>${en?'Launch score':'起動健全度'}</small><b>${score===null?'—':score+'%'}</b></div><div class="v31Card"><small>${en?'Last safe checkpoint':'最終安全チェックポイント'}</small><b>${esc(v31LastCheckpointText())}</b></div><div class="v31Card"><small>${en?'Cached summary':'保存済み概要'}</small><b>${snap?`${snap.records_total} ${en?'records':'件'} / ${snap.my_species} ${en?'my species':'自分の種類'}`:(en?'None yet':'まだありません')}</b></div></div>${v31Smoke.ran?`<div class="v31Checks">${v31Smoke.checks.map(c=>`<div class="v31Check"><span>${c[1]?'✅':'⚠️'}</span><strong>${en?c[3]:c[2]}</strong><span class="v31State ${c[1]?'ok':(c[0]==='online'?'warn':'block')}">${c[1]?(en?'PASS':'合格'):(c[0]==='online'?(en?'OFFLINE':'オフライン'):(en?'CHECK':'要確認'))}</span></div>`).join('')}</div>`:''}<div class="v31Actions"><button class="btn outline" type="button" data-v31-smoke>🧪 ${en?'Run checks':'起動テスト実行'}</button><button class="btn outline" type="button" data-v31-checkpoint>💾 ${en?'Save checkpoint':'安全チェックポイント保存'}</button><button class="btn outline" type="button" data-v31-report>📦 ${en?'Export launch report':'公開前レポートを書き出す'}</button></div><div class="v31Note">${en?'The checkpoint stores only counts, timestamps and app version on this device. It does not copy photos, post text, email, user ID or exact location.':'チェックポイントはこの端末に「件数・時刻・アプリ版」だけを保存します。写真・投稿本文・メール・ユーザーID・正確な位置は保存しません。'}</div>`;
-}
-function launchReportV31(){
- const snap=v31Snapshot();return {app:'MUSHIVERSE',version:APP_VERSION,generated_at:new Date().toISOString(),runtime:runtimeMode(),online:navigator.onLine,smoke_test:{ran:v31Smoke.ran,score:v31Smoke.ran?v31Score():null,checks:(v31Smoke.checks||[]).map(c=>({id:c[0],pass:c[1]}))},server:{signed_in:!!user,global_db_checked:globalDbCapabilityV30.checked,global_db_available:globalDbCapabilityV30.available},data_counts:{records:records.length,likes:likes.length},safe_checkpoint:snap?{at:snap.at,records_total:snap.records_total,my_records:snap.my_records,my_species:snap.my_species}:null,runtime_errors:runtimeErrorsV30.map(x=>({at:x.at,message:x.message}))};
-}
-function exportLaunchReportV31(){const blob=new Blob([JSON.stringify(launchReportV31(),null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mushiverse-launch-report-v31-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);toast(globalLang()==='en'?'Launch report exported':'公開前レポートを書き出しました')}
 function renderCreatorGateV31(){
  ensureV31UI();const el=$('creatorGateV31');if(!el)return;const creator=typeof isCreatorMode==='function'&&isCreatorMode();el.classList.toggle('show',creator);if(!creator)return;const en=globalLang()==='en';const backend=[['🗄️','Global DB columns',globalDbCapabilityV30.available],['🚨','Server-side reports',false],['🧹','Full account deletion',false],['💳','Production billing',MONETIZATION?.billingEnabled===true],['🍎','Apple IAP / native shell',NATIVE_SHELL&&false],['🔔','Push notifications',false],['🧪','TestFlight / App Review',false]];const ready=backend.filter(x=>x[2]).length;const pct=Math.round(ready/backend.length*100);
  el.innerHTML=`<div class="v31Badge">🚦 CREATOR LAUNCH GATE</div><h2 style="margin:8px 0 3px">${en?'Backend launch blockers':'本番公開の残りブロッカー'}</h2><div class="v31Lead">${en?'Client-side readiness is high, but these server/App Store items must be completed before a full commercial iOS launch.':'画面側の完成度は高くなっていますが、商用・App Store本番公開には下のサーバー／iOS工程を完了する必要があります。'}</div><div style="display:flex;justify-content:space-between;align-items:end;margin-top:12px"><b>${en?'Backend gate progress':'本番接続進捗'}</b><strong style="font-size:24px">${pct}%</strong></div><div class="v31Progress"><i style="width:${pct}%"></i></div><div class="v31Blockers">${backend.map(x=>`<div class="v31Blocker"><b>${x[0]} ${x[1]}</b>${x[2]?(en?'Connected / detected':'接続済み・検出済み'):(en?'Not live yet — keep gated':'未本番化。公開前に接続する')}</div>`).join('')}</div><div class="v31Note">${en?'This gate is intentionally strict. UI placeholders do not count as server completion.':'この判定は意図的に厳しめです。画面だけ用意されていても、サーバー実装が未完了なら「完成」には数えません。'}</div>`;
@@ -2163,8 +2142,6 @@ function ensureV29UI(){
   const profile=$('profile');
   if(profile&&!$('launchReadinessV29')){const x=document.createElement('div');x.id='launchReadinessV29';x.className='panel v29Panel';profile.appendChild(x)}
   if(profile&&!$('dataAuditV29')){const x=document.createElement('div');x.id='dataAuditV29';x.className='panel v29Panel';profile.appendChild(x)}
-  const world=$('worldPreviewV28');
-  if(world&&!$('globalRegionExplorerV29')){const x=document.createElement('div');x.id='globalRegionExplorerV29';x.className='panel v29Panel';world.insertAdjacentElement('afterend',x)}
 }
 function v29Has(id){return !!$(id)}
 function renderLaunchReadinessV29(){
@@ -2187,12 +2164,6 @@ function renderLaunchReadinessV29(){
  const done=checks.filter(x=>x[0]).length,score=Math.round(done/checks.length*100);
  el.innerHTML=`<div class="v29Badge">🚀 RELEASE READINESS v29</div><h2 style="margin:8px 0 3px">${en?'From web app to global product':'完成版へ向けた公開準備'}</h2><div class="v29Lead">${en?'v29 stops treating every feature as equally urgent. It separates what is already stable from the server and App Store work that must be finished before a full launch.':'v29からは機能を増やすだけでなく、「すでに使える部分」と「本番公開前に必ず接続する部分」を分けて管理します。'}</div><div class="v29Release"><div><small>${en?'Current release channel':'現在のリリース段階'}</small><b>Web Stable / Global Beta / iOS Prep</b></div><span class="v29ReleaseTag">v29</span></div><div style="display:flex;justify-content:space-between;gap:10px;align-items:end;margin-top:12px"><b>${en?'Readiness score':'公開準備スコア'}</b><strong style="font-size:25px">${score}%</strong></div><div class="v29Progress"><i style="width:${score}%"></i></div><div class="v29CheckList">${checks.map(c=>`<div class="v29Check"><span>${c[1]}</span><strong>${c[2]}</strong><span class="v29State ${c[3]}">${c[0]?(en?'READY':'準備済み'):(c[3]==='wait'?(en?'BACKEND NEXT':'本番接続待ち'):(en?'APP STORE NEXT':'iOS工程'))}</span></div>`).join('')}</div>`;
 }
-function renderGlobalRegionExplorerV29(){
- const el=$('globalRegionExplorerV29');if(!el)return;const en=globalLang&&globalLang()==='en';
- const groups={};for(const r of records){const g=globalCompatV28(r);const c=g.country_code||'JP';groups[c]??={rows:[],regions:{},species:new Set()};groups[c].rows.push(r);if(g.region)groups[c].regions[g.region]=(groups[c].regions[g.region]||0)+1;if(r.insect_name)groups[c].species.add(String(r.insect_name).trim().toLocaleLowerCase('ja-JP'))}
- const entries=Object.entries(groups).sort((a,b)=>b[1].rows.length-a[1].rows.length);
- el.innerHTML=`<div class="v29Badge">🌍 GLOBAL REGION INTELLIGENCE</div><h2 style="margin:8px 0 3px">${en?'Country & region readiness':'国・地域ごとの世界対応状況'}</h2><div class="v29Lead">${en?'This view uses the same compatibility layer as the future database, so legacy Japan posts and new global metadata can coexist.':'既存の日本投稿と将来の海外投稿を同じ互換レイヤーで集計。世界DBへ移行してもこの表示をそのまま育てられます。'}</div>${entries.length?`<div class="v29CountryList">${entries.slice(0,12).map(([code,g])=>{const regs=Object.entries(g.regions).sort((a,b)=>b[1]-a[1]).slice(0,6);return `<div class="v29Country"><div class="v29CountryHead"><b>${COUNTRY_LABELS_V28[code]||('🌐 '+esc(code))}</b><span class="v29State ready">${g.rows.length} ${en?'records':'件'}</span></div><div class="v29CountryMeta">${g.species.size} ${en?'species names':'種類名'} · ${Object.keys(g.regions).length} ${en?'regions':'地域'}</div>${regs.length?`<div class="v29RegionChips">${regs.map(([r,n])=>`<span class="v29RegionChip">${esc(r)} · ${n}</span>`).join('')}</div>`:''}</div>`}).join('')}</div>`:`<div class="empty"><div class="emoji">🌏</div><b>${en?'No global data yet':'世界データはまだありません'}</b></div>`}`;
-}
 function renderDataAuditV29(){
  const el=$('dataAuditV29');if(!el)return;const en=globalLang&&globalLang()==='en';const mine=user?records.filter(r=>r.user_id===user.id):[];
  const missPhoto=mine.filter(r=>!r.image_url).length,missArea=mine.filter(r=>!r.prefecture&&!globalCompatV28(r).region).length,missCat=mine.filter(r=>!r.category).length,missDate=mine.filter(r=>!r.observed_at&&!r.created_at).length,missSci=mine.filter(r=>!globalCompatV28(r).scientific_name).length;
@@ -2200,9 +2171,9 @@ function renderDataAuditV29(){
  const complete=mine.length?Math.round(mine.filter(r=>r.insect_name&&(r.observed_at||r.created_at)&&(r.prefecture||globalCompatV28(r).region)&&r.category&&r.image_url).length/mine.length*100):0;
  el.innerHTML=`<div class="v29Badge">🧪 DATA QUALITY AUDIT</div><h2 style="margin:8px 0 3px">${en?'Record quality before global migration':'世界DB移行前のデータ品質チェック'}</h2><div class="v29Lead">${en?'Nothing is deleted automatically. This audit only shows what would benefit from cleanup before global launch.':'自動削除や自動修正はしません。世界公開前に整えると良い項目だけを安全に確認できます。'}</div><div class="v29Grid"><div class="v29Cell"><b>${mine.length}</b><span>${en?'your records':'自分の投稿'}</span></div><div class="v29Cell"><b>${complete}%</b><span>${en?'fully enriched':'基本項目の充実率'}</span></div></div><div class="v29Audit"><div class="v29AuditCell"><b>${missPhoto}</b><small>${en?'no photo':'写真なし'}</small></div><div class="v29AuditCell"><b>${missArea}</b><small>${en?'no region':'地域なし'}</small></div><div class="v29AuditCell"><b>${missCat}</b><small>${en?'no category':'分類なし'}</small></div><div class="v29AuditCell"><b>${missDate}</b><small>${en?'no date':'日付なし'}</small></div><div class="v29AuditCell"><b>${missSci}</b><small>${en?'no scientific name':'学名なし'}</small></div><div class="v29AuditCell"><b>${dup}</b><small>${en?'possible duplicates':'重複候補'}</small></div></div>`;
 }
-function renderV29(){ensureV29UI();renderLaunchReadinessV29();renderGlobalRegionExplorerV29();renderDataAuditV29()}
+function renderV29(){ensureV29UI();renderLaunchReadinessV29();renderDataAuditV29()}
 
-function render(){ensureV28UI();renderV29();renderV30();renderV31();renderV32();renderV33();renderV36();renderGlobalCompatibility();renderWorldPreview();if(insectMap)renderMap();const names=new Set(records.map(r=>r.insect_name.trim().toLocaleLowerCase('ja-JP')));$('statPosts').textContent=records.length;$('statSpecies').textContent=names.size;const counts={};for(const l of likes)counts[l.post_id]=(counts[l.post_id]||0)+1;const mine=new Set(user?likes.filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);const term=$('search').value.trim().toLocaleLowerCase('ja-JP');const selectedCategory=$('filter').value;const sortMode=$('sort')?.value||'new',mineOnly=$('mineOnly')?.checked||false,bookmarkOnly=$('bookmarkOnly')?.checked||false,area=$('areaFilter')?.value||'';let filtered=records.filter(r=>{if(hiddenPosts.has(String(r.id))||blockedUsers.has(String(r.user_id||'')))return false;const gm=recordGlobalMeta(r.id);const haystack=[r.insect_name,r.prefecture,r.municipality,gm.country_code,gm.region,gm.locality,r.ai_name,r.comment,r.category].filter(Boolean).join(' ').toLocaleLowerCase('ja-JP');const areaText=[r.prefecture,r.municipality].filter(Boolean).join(' ');return(!term||haystack.includes(term))&&(!selectedCategory||r.category===selectedCategory)&&(!area||areaText===area)&&(!mineOnly||(user&&r.user_id===user.id))&&(!bookmarkOnly||bookmarks.has(r.id))});filtered=[...filtered].sort((a,b)=>sortMode==='likes'?(counts[b.id]||0)-(counts[a.id]||0)||String(b.created_at||'').localeCompare(String(a.created_at||'')):sortMode==='old'?String(a.created_at||'').localeCompare(String(b.created_at||'')):String(b.created_at||'').localeCompare(String(a.created_at||'')));$('feed').innerHTML=filtered.length?filtered.map(r=>`<article class="card mv114Post">
+function render(){ensureV28UI();renderV29();renderV30();renderV31();renderV32();renderV33();renderV36();renderGlobalCompatibility();renderWorldPreview();if(insectMap)renderMap();const names=new Set(records.map(r=>r.insect_name.trim().toLocaleLowerCase('ja-JP')));$('statPosts').textContent=records.length;$('statSpecies').textContent=names.size;const counts={};for(const l of likes)counts[l.post_id]=(counts[l.post_id]||0)+1;const mine=new Set(user?likes.filter(l=>l.user_id===user.id).map(l=>l.post_id):[]);const term=$('search').value.trim().toLocaleLowerCase('ja-JP');const selectedCategory=$('filter').value;const sortMode=$('sort')?.value||'new',mineOnly=$('mineOnly')?.checked||false,bookmarkOnly=$('bookmarkOnly')?.checked||false,area=$('areaFilter')?.value||'';let filtered=records.filter(r=>{if(!observationVisible(r))return false;const gm=recordGlobalMeta(r.id);const haystack=[r.insect_name,r.prefecture,r.municipality,gm.country_code,gm.region,gm.locality,r.ai_name,r.comment,r.category].filter(Boolean).join(' ').toLocaleLowerCase('ja-JP');const areaText=[r.prefecture,r.municipality].filter(Boolean).join(' ');return(!term||haystack.includes(term))&&(!selectedCategory||r.category===selectedCategory)&&(!area||areaText===area)&&(!mineOnly||(user&&r.user_id===user.id))&&(!bookmarkOnly||bookmarks.has(r.id))});filtered=[...filtered].sort((a,b)=>sortMode==='likes'?(counts[b.id]||0)-(counts[a.id]||0)||String(b.created_at||'').localeCompare(String(a.created_at||'')):sortMode==='old'?String(a.created_at||'').localeCompare(String(b.created_at||'')):String(b.created_at||'').localeCompare(String(a.created_at||'')));$('feed').innerHTML=filtered.length?filtered.map(r=>`<article class="card mv114Post">
 <div class="mv114PostHeader"><div class="mv114Avatar" aria-hidden="true">🪲</div><div class="mv114PostAuthor"><b>${user?.id===r.user_id?'あなたの採集記録':'みんなの採集記録'}</b><small>${esc((r.observed_at||r.created_at||'').slice(0,10))} ${r.prefecture?' · 📍 '+esc(r.prefecture):''}${r.municipality?' '+esc(r.municipality):''}</small></div><span class="mv114Public">${user?.id===r.user_id?'自分の投稿':'公開'}</span></div>
 <div class="mv114PostPhoto">${safePhoto(r)}</div>
 <div class="cardbody mv114PostBody"><h2 class="species mv114Species">${esc(r.insect_name)}</h2>
@@ -2211,7 +2182,7 @@ ${recordGlobalMeta(r.id)?.country_code?`<div class="countryPill">${flagForCountr
 ${r.comment?`<p class="notes mv114PostNote">${esc(r.comment)}</p>`:''}
 <div class="mv114Actions"><button type="button" class="mv114Action likebtn ${mine.has(r.id)?'liked':''}" data-like="${esc(r.id)}" aria-label="いいね">${mine.has(r.id)?'♥':'♡'} <span>${counts[r.id]||0}</span></button><button type="button" class="mv114Action bookmarkBtn ${bookmarks.has(r.id)?'active':''}" data-bookmark="${esc(r.id)}" aria-label="お気に入り">${bookmarks.has(r.id)?'★':'☆'}</button><button type="button" class="mv114Action mv115Share" data-share-feed="${esc(r.id)}" aria-label="この投稿を共有">↗ 共有</button><button type="button" class="mv114Action mv114Detail" data-detail="${esc(r.id)}">詳細を見る</button>${user?.id===r.user_id?`<button type="button" class="mv114Action" data-edit="${esc(r.id)}">編集</button><button type="button" class="mv114Action mv114Delete" data-delete="${esc(r.id)}">削除</button>`:''}</div>
 </div></article>`).join(''):'<div class="empty"><div class="emoji">🍃</div><b>まだ記録がありません</b><p>ログインして最初の昆虫を投稿しよう！</p></div>';
- const ranking=[...records].sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)||String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,3);$('ranking').innerHTML=`<h2 style="margin:0 0 8px">🏆 人気の採集記録</h2>${ranking.length?`<div class="rankList">${ranking.map((r,i)=>`<button class="rankItem" type="button" data-detail="${esc(r.id)}"><span class="rankNo">${i+1}</span><span><b>${esc(r.insect_name)}</b><small class="muted" style="display:block">${esc([r.prefecture,r.municipality].filter(Boolean).join(' ')||'地域未設定')} · ♥ ${counts[r.id]||0}</small></span></button>`).join('')}</div>`:'<p class="muted">まだランキング対象の投稿がありません。</p>'}`; if($('discoverySummary')){const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,monthRecords=records.filter(r=>String(r.observed_at||r.created_at||'').slice(0,7)===ym);const cat={};for(const r of records)if(r.category)cat[r.category]=(cat[r.category]||0)+1;const topCat=Object.entries(cat).sort((a,b)=>b[1]-a[1])[0];const areas={};for(const r of records){const a=[r.prefecture,r.municipality].filter(Boolean).join(' ');if(a)areas[a]=(areas[a]||0)+1}const topArea=Object.entries(areas).sort((a,b)=>b[1]-a[1])[0];$('discoverySummary').innerHTML=`<h2 style="margin:0 0 10px">📊 発見サマリー</h2><div class="summaryGrid"><div class="summaryCell"><small>今月の記録</small><b>${monthRecords.length}件</b></div><div class="summaryCell"><small>お気に入り</small><b>${bookmarks.size}件</b></div><div class="summaryCell"><small>一番多い分類</small><b>${esc(topCat?.[0]||'まだなし')}</b></div><div class="summaryCell"><small>よく記録する地域</small><b>${esc(topArea?.[0]||'まだなし')}</b></div></div>`}if($('profileStats')){const my=user?records.filter(r=>r.user_id===user.id):[],mySpecies=new Set(my.map(r=>r.insect_name.trim().toLocaleLowerCase('ja-JP'))).size,myLikes=my.reduce((n,r)=>n+(counts[r.id]||0),0),myAreas=new Set(my.map(r=>[r.prefecture,r.municipality].filter(Boolean).join(' ')).filter(Boolean)).size;$('profileStats').innerHTML=user?`<div class="profileGrid"><div class="profileStat"><small>自分の投稿</small><b>${my.length}</b></div><div class="profileStat"><small>発見した種類</small><b>${mySpecies}</b></div><div class="profileStat"><small>もらったいいね</small><b>${myLikes}</b></div><div class="profileStat"><small>記録した地域</small><b>${myAreas}</b></div></div>`:'';const badges=[];if(my.length>=1)badges.push('🌱 はじめての記録');if(my.length>=10)badges.push('🪲 10投稿達成');if(mySpecies>=5)badges.push('📗 5種類発見');if(myAreas>=3)badges.push('🗺️ 3地域を記録');if(myLikes>=5)badges.push('♥ 人気の採集家');$('badges').innerHTML=user?`<h3 style="margin:0 0 8px">🏅 バッジ</h3><div class="badgeRow">${badges.length?badges.map(x=>`<span class="achievement">${x}</span>`).join(''):'<span class="muted">投稿するとバッジが増えていくよ。</span>'}</div>`:''} renderCollectionGrid();renderSeasonBoard();renderUpdateInbox();renderNavNotice();renderHomeInsights();renderCommunityGoal();renderExploreSuggestions();renderMissionBoard();renderSpeciesSpotlight();renderCollectionInsights();renderCollectionProgress();renderTargetSpecies();renderRecentlyViewed();renderCollectorLevel();renderProfileAvatar();renderPersonalBest();renderPostAssist();renderMapSummary();renderStreakPanel();renderRecordCalendar();renderExpeditionPlanner();renderActivityTrail();renderQuickExplore();renderFirstGuide();renderPremiumHub();renderPremiumPreview();renderPartnerSlot();renderCreatorCard();renderBillingReadiness();renderLegalCenter();renderReferralHub();renderReferralServerState();renderPremiumLab();renderFieldIntel();renderCreatorRevenue();renderCreatorGrowth();renderCreatorFunnel();renderCreatorAdmin();renderBillingBackend();renderPremiumTools();renderInviteArrival();renderCommunityPulse();renderAnnualReport();renderRecordMaintenance();renderBackupCenter();renderPrivacyCenter();renderInstallGuide();renderSmartScout();renderCreatorReadinessScore();renderCreatorExperiments();renderPlatformStatus();renderAppSettings();renderCommunityGuidelines();renderWeeklyQuest();renderSubscriptionValue();renderDataTransparency();renderPersonalizedDiscovery();renderRecordQuality();renderShareStudio();renderGlobalWelcome();renderGlobalDiscovery();renderGlobalSettings();renderSpeciesPassport();renderGlobalRoadmap();renderV23ReleaseNotes();renderAppStoreLaunchCenter();renderModerationQueue();renderCommunitySafety();renderAccountControl();renderAppStoreReadiness();renderNativeBridgeStatus();renderTrustSafetyRoadmap();}
+ const ranking=[...records].sort((a,b)=>(counts[b.id]||0)-(counts[a.id]||0)||String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,3);$('ranking').innerHTML=`<h2 style="margin:0 0 8px">🏆 人気の採集記録</h2>${ranking.length?`<div class="rankList">${ranking.map((r,i)=>`<button class="rankItem" type="button" data-detail="${esc(r.id)}"><span class="rankNo">${i+1}</span><span><b>${esc(r.insect_name)}</b><small class="muted" style="display:block">${esc([r.prefecture,r.municipality].filter(Boolean).join(' ')||'地域未設定')} · ♥ ${counts[r.id]||0}</small></span></button>`).join('')}</div>`:'<p class="muted">まだランキング対象の投稿がありません。</p>'}`; if($('discoverySummary')){const now=new Date(),ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,monthRecords=records.filter(r=>String(r.observed_at||r.created_at||'').slice(0,7)===ym);const cat={};for(const r of records)if(r.category)cat[r.category]=(cat[r.category]||0)+1;const topCat=Object.entries(cat).sort((a,b)=>b[1]-a[1])[0];const areas={};for(const r of records){const a=[r.prefecture,r.municipality].filter(Boolean).join(' ');if(a)areas[a]=(areas[a]||0)+1}const topArea=Object.entries(areas).sort((a,b)=>b[1]-a[1])[0];$('discoverySummary').innerHTML=`<h2 style="margin:0 0 10px">📊 発見サマリー</h2><div class="summaryGrid"><div class="summaryCell"><small>今月の記録</small><b>${monthRecords.length}件</b></div><div class="summaryCell"><small>お気に入り</small><b>${bookmarks.size}件</b></div><div class="summaryCell"><small>一番多い分類</small><b>${esc(topCat?.[0]||'まだなし')}</b></div><div class="summaryCell"><small>よく記録する地域</small><b>${esc(topArea?.[0]||'まだなし')}</b></div></div>`}if($('profileStats')){const my=user?records.filter(r=>r.user_id===user.id):[],mySpecies=new Set(my.map(r=>r.insect_name.trim().toLocaleLowerCase('ja-JP'))).size,myLikes=my.reduce((n,r)=>n+(counts[r.id]||0),0),myAreas=new Set(my.map(r=>[r.prefecture,r.municipality].filter(Boolean).join(' ')).filter(Boolean)).size;$('profileStats').innerHTML=user?`<div class="profileGrid"><div class="profileStat"><small>自分の投稿</small><b>${my.length}</b></div><div class="profileStat"><small>発見した種類</small><b>${mySpecies}</b></div><div class="profileStat"><small>もらったいいね</small><b>${myLikes}</b></div><div class="profileStat"><small>記録した地域</small><b>${myAreas}</b></div></div>`:'';const badges=[];if(my.length>=1)badges.push('🌱 はじめての記録');if(my.length>=10)badges.push('🪲 10投稿達成');if(mySpecies>=5)badges.push('📗 5種類発見');if(myAreas>=3)badges.push('🗺️ 3地域を記録');if(myLikes>=5)badges.push('♥ 人気の採集家');$('badges').innerHTML=user?`<h3 style="margin:0 0 8px">🏅 バッジ</h3><div class="badgeRow">${badges.length?badges.map(x=>`<span class="achievement">${x}</span>`).join(''):'<span class="muted">投稿するとバッジが増えていくよ。</span>'}</div>`:''} renderCollectionGrid();renderSeasonBoard();renderUpdateInbox();renderNavNotice();renderHomeInsights();renderCommunityGoal();renderExploreSuggestions();renderMissionBoard();renderSpeciesSpotlight();renderCollectionInsights();renderCollectionProgress();renderTargetSpecies();renderRecentlyViewed();renderCollectorLevel();renderProfileAvatar();renderPersonalBest();renderPostAssist();renderMapSummary();renderStreakPanel();renderRecordCalendar();renderExpeditionPlanner();renderActivityTrail();renderQuickExplore();renderFirstGuide();renderPremiumHub();renderPremiumPreview();renderPartnerSlot();renderCreatorCard();renderBillingReadiness();renderLegalCenter();renderReferralHub();renderReferralServerState();renderPremiumLab();renderFieldIntel();renderCreatorRevenue();renderCreatorGrowth();renderCreatorFunnel();renderCreatorAdmin();renderBillingBackend();renderPremiumTools();renderInviteArrival();renderCommunityPulse();renderAnnualReport();renderRecordMaintenance();renderBackupCenter();renderPrivacyCenter();renderInstallGuide();renderSmartScout();renderCreatorReadinessScore();renderCreatorExperiments();renderPlatformStatus();renderAppSettings();renderCommunityGuidelines();renderSubscriptionValue();renderDataTransparency();renderPersonalizedDiscovery();renderRecordQuality();renderShareStudio();renderGlobalWelcome();renderGlobalDiscovery();renderGlobalSettings();renderSpeciesPassport();renderGlobalRoadmap();renderV23ReleaseNotes();renderAppStoreLaunchCenter();renderModerationQueue();renderCommunitySafety();renderAccountControl();renderAppStoreReadiness();renderNativeBridgeStatus();renderTrustSafetyRoadmap();}
 if($('sort'))$('sort').addEventListener('change',()=>{$('sort').dataset.touched='1'});if($('globalLanguage'))$('globalLanguage').addEventListener('change',e=>setGlobalLanguage(e.target.value));applyAppSettings();applyGlobalLanguage();
 async function load(){if(!db){toast('通信ライブラリを読み込めませんでした');return}const [postsRes,likesRes]=await Promise.all([db.from('insect_posts').select('id,user_id,insect_name,image_url,observed_at,prefecture,municipality,comment,category,ai_name,ai_confidence,created_at,country_code,region,locality,english_name,scientific_name').order('created_at',{ascending:false}).limit(postLimit),db.from('post_likes').select('post_id,user_id')]);if(postsRes.error){toast('投稿の取得に失敗：'+postsRes.error.message);return}if(likesRes.error){toast('いいねの取得に失敗：'+likesRes.error.message);likes=[]}else likes=likesRes.data||[];records=postsRes.data||[];lastSyncV30=new Date();saveSnapshotV31();renderLaunchCandidateV30();const areaSelect=$('areaFilter');if(areaSelect){const current=areaSelect.value,areas=[...new Set(records.map(r=>[r.prefecture,r.municipality].filter(Boolean).join(' ')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));areaSelect.innerHTML='<option value="">全地域</option>'+areas.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('');if(areas.includes(current))areaSelect.value=current}const more=$('loadMore');if(more)more.style.display=records.length>=postLimit?'block':'none';render();const requested=new URLSearchParams(location.search).get('post');if(requested&&records.some(r=>r.id===requested)&&!$('detailModal').classList.contains('open'))openDetail(requested)}
 $('search').oninput=render;$('filter').disabled=false;$('filter').title='';$('filter').onchange=render;$('sort').onchange=render;$('areaFilter').onchange=render;$('mineOnly').onchange=render;$('bookmarkOnly').onchange=render;$('mapCategory').onchange=()=>{renderMap();renderMapSummary()};$('mapMineOnly').onchange=()=>{renderMap();renderMapSummary()};$('mapFit').onclick=()=>{if(!insectMap)return;if(lastMapPoints.length===1)insectMap.setView(lastMapPoints[0],8);else if(lastMapPoints.length>1)insectMap.fitBounds(lastMapPoints,{padding:[28,28],maxZoom:9});else toast('表示できる投稿地点がありません')};$('mapReset').onclick=()=>{if(insectMap)insectMap.setView([36.4,138.2],5)};$('areaRanking').onclick=e=>{const row=e.target.closest('[data-area-jump]');if(!row)return;const area=row.dataset.areaJump||'';const hit=records.find(r=>[r.prefecture,r.municipality].filter(Boolean).join(' ')===area);if(hit)jumpToArea(hit.prefecture,hit.municipality)};$('loadMore').onclick=async()=>{postLimit+=100;$('loadMore').disabled=true;await load();$('loadMore').disabled=false};$('ranking').onclick=e=>{const b=e.target.closest('[data-detail]');if(b)openDetail(b.dataset.detail)};$('collectionList').onclick=e=>{const b=e.target.closest('[data-detail]');if(b)openDetail(b.dataset.detail)};$('collectionCategory').onchange=renderCollectionGrid;$('collectionSort').onchange=renderCollectionGrid;
@@ -4096,19 +4067,24 @@ window.mushiverseCardArt ??= () => {
  return fallback;
 };
 </script>
+<script src="js/login-bonus-preview.js"></script>
 <script id="mv-v77-game">
-window.mushiverseCataloguePage=(select,total)=>{
+window.mushiverseCataloguePage=(select,total,message)=>{
   const size=24;
   const pages=Math.max(1,Math.ceil(total/size));
   const page=Math.min(Number(select.value)||0,pages-1);
-  if(select.dataset.total!==String(total)){
+  const lang=message?.lang||'ja';
+  if(select.dataset.total!==String(total)||select.dataset.locale!==lang){
     select.replaceChildren(...Array.from({length:pages},(_,index)=>{
       const option=document.createElement('option');
       option.value=String(index);
-      option.textContent=total?`${index*size+1}〜${Math.min(total,(index+1)*size)} / ${total}`:'0件';
+      const format=message?.format??String;
+      option.textContent=total?`${format(index*size+1)}–${format(Math.min(total,(index+1)*size))} / ${format(total)}`
+        :message?`${message.text('results')}: ${format(0)}`:'0件';
       return option;
     }));
     select.dataset.total=String(total);
+    select.dataset.locale=lang;
   }
   select.value=String(page);
   select.disabled=pages===1;
@@ -4146,7 +4122,7 @@ function applyFreeCoinGrant(){
   if(account.app_metadata?.mushiverse_free_coin_grant_v4===100000&&!state.freeCoinGrantV4)state={...state,coins:state.coins+100000,freeCoinGrantV4:true};
   if(state!==before&&!save())state=before;
 }
-function save(){try{localStorage.setItem(storageKey(),JSON.stringify(state));return true}catch{drawStatus('保存に失敗しました。ブラウザの保存設定を確認してください。');return false}}
+function save(){try{localStorage.setItem(storageKey(),JSON.stringify(state));return true}catch{drawStatus(gachaResultText('saveError','保存に失敗しました。ブラウザの保存設定を確認してください。'));return false}}
 function message(t){const n=el('mv77Result');if(n)n.textContent=t}
 function drawStatus(t){message(t);const status=el('mvWoodStatus');if(status)status.textContent=t}
 function bonusCoins(day){
@@ -4154,6 +4130,11 @@ function bonusCoins(day){
   return day%30===0?20:DAILY_LOGIN_COINS;
 }
 function renderBonusSchedule(claimed){
+  if(typeof window.mushiverseLoginBonusPreview?.render==='function'){
+    window.mushiverseLoginBonusPreview.render({completed:state.bonusDay,total:BONUS_DAYS,claimed,reward:bonusCoins,ownerKey:lastUserKey,
+      schedule:el('mv77BonusSchedule'),progress:el('mv77BonusProgress'),locale:typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'});
+    return;
+  }
   const nextDay=state.bonusDay%BONUS_DAYS+1;
   el('mv77BonusProgress').textContent='受取 '+state.bonusDay+' / '+BONUS_DAYS+' 日 · '+(claimed?'次回':'本日')+' '+nextDay+'日目 '+bonusCoins(nextDay)+'コイン';
   const schedule=el('mv77BonusSchedule');
@@ -4169,27 +4150,36 @@ function renderBonusSchedule(claimed){
   schedule.replaceChildren(...entries);
 }
 function ensure(){const profile=el('profile');if(!profile)return;let panel=el('mvDailyGame');if(!panel){panel=document.createElement('section');panel.id='mvDailyGame';panel.setAttribute('aria-label','ログインボーナスとムシガチャ');panel.innerHTML=`<h2>🎁 ログインボーナス</h2><p class="mv77Sub">1日1回受け取れます。受け取れない日があっても、365日分の進み具合は引き継がれます。</p><p id="mv77BonusProgress" class="mv77Sub"></p><details><summary>365日分の報酬を見る</summary><ol id="mv77BonusSchedule" style="max-height:14rem;overflow:auto;list-style:none;padding-inline-start:1rem"></ol></details><div class="mv77Stats"><span class="mv77Stat" id="mv77Coins"></span><span class="mv77Stat" id="mv77Tickets"></span><span class="mv77Stat" id="mv77Streak"></span></div><button type="button" id="mv77Claim">🎁 今日のボーナスを受け取る</button><h3>🪲 ムシガチャ</h3><p class="mv77Sub">1回50コイン、またはチケット1枚。10連は450コイン。SSR 0.1% / SR 1.9% / R 18% / N 80%。各回独立抽選・天井なし。</p><p id="mv77DrawHint" class="mv77Sub" hidden></p><button type="button" id="mv77Draw" aria-describedby="mv77DrawHint">1回引く · 50コイン／券1枚</button><button type="button" id="mv77Ten">10回引く · 450コイン</button><div id="mv77Result" class="mv77Result" role="status" aria-live="polite"></div><h3>📗 ガチャコレクション <span id="mv77Count"></span></h3><div id="mv79Progress" class="mv79Progress" aria-live="polite"></div><p class="mv79Note">ガチャで獲得したカードです。野外で発見・撮影した昆虫の図鑑記録とは別に管理されます。カードをタップすると詳細を表示します。</p><label for="mv81Page">ラインナップ</label> <select id="mv81Page"></select><div id="mv81Catalogue" class="mv81Catalogue" aria-label="架空昆虫のガチャカード図鑑"></div><h3>🎴 所持カード</h3><div id="mv77Cards" class="mv77Cards"></div><h3>📜 最近のガチャ履歴</h3><div id="mv78History" class="mv78History"></div><p class="mv77Warn">無料ボーナスとカードはこの端末に保存されます。アプリの削除や端末の変更で失われる場合があります。</p>`;const membership=el('mvMembershipStatus');if(membership&&membership.parentElement===profile)membership.insertAdjacentElement('afterend',panel);else profile.querySelector('h1')?.insertAdjacentElement('afterend',panel);panel.addEventListener('click',e=>{const id=e.target?.id;if(id==='mv77Claim')claim()});el('mv81Page').addEventListener('change',render)}const gachaMount=el('mv86GachaMount');if(gachaMount&&panel.parentElement!==gachaMount){el('mvGachaLoading')?.remove();gachaMount.append(panel)}return panel}
-function render(){if(!ensure())return;const key=userKey();if(key!==lastUserKey||!state){lastUserKey=key;state=read()}applyFreeCoinGrant();const claimed=state.lastClaim>=today();renderBonusSchedule(claimed);el('mv77Coins').innerHTML='<span class="mv118CoinRow">'+(document.querySelector('.mv117CoinIcon')?.outerHTML||'●')+'<span>'+Math.max(0,Math.floor(Number(state.coins)||0)).toLocaleString('ja-JP')+' コイン</span></span>';el('mv77Tickets').textContent='🎟️ '+state.tickets+' 枚';el('mv77Streak').textContent='🔥 連続 '+state.streak+' 日';el('mv77Claim').disabled=claimed||working;el('mv77Claim').textContent=claimed?'✓ 本日は受取済み':'🎁 今日のボーナスを受け取る';const needsCoins=state.coins<COST&&state.tickets<1;
+function render(){if(!ensure())return;const key=userKey();if(key!==lastUserKey||!state){lastUserKey=key;state=read()}applyFreeCoinGrant();const claimed=state.lastClaim>=today();renderBonusSchedule(claimed);el('mv77Coins').innerHTML='<span class="mv118CoinRow"><span class="mvRainbowCoin" aria-hidden="true"><img src="assets/rainbow-insect-coin.svg" alt="" width="64" height="64"></span><span>'+Math.max(0,Math.floor(Number(state.coins)||0)).toLocaleString('ja-JP')+' コイン</span></span>';el('mv77Tickets').textContent='🎟️ '+state.tickets+' 枚';el('mv77Streak').textContent='🔥 連続 '+state.streak+' 日';el('mv77Claim').disabled=claimed||working;el('mv77Claim').textContent=claimed?'✓ 本日は受取済み':'🎁 今日のボーナスを受け取る';const needsCoins=state.coins<COST&&state.tickets<1;
 const cards=displayCards(state.cards);
 const drawHint=el('mv77DrawHint');
 drawHint.hidden=!needsCoins;
 const shortfall=COST-state.coins;
-drawHint.textContent=needsCoins?(claimed?'ガチャ1回まであと '+shortfall+' コイン。':'今日のボーナスを受け取って、コインを集めよう。'):'';
+drawHint.textContent=needsCoins?(claimed?gachaResultText('need','ガチャ1回まであと '+shortfall+' コイン。',shortfall):gachaResultText('earn','今日のボーナスを受け取って、コインを集めよう。')):'';
 el('mv77Draw').disabled=working||needsCoins;el('mv77Ten').disabled=working||state.coins<450;for(const id of ['mv77Draw','mv77Ten'])el(id).setAttribute('aria-busy',String(working));el('mv77Count').textContent='('+cards.length+'枚)';const ownedNames=new Set(cards.map(c=>c?.name));const collected=INSECTS.filter(([name])=>ownedNames.has(name)).length;const progress=el('mv79Progress');if(progress)progress.textContent='収集 '+collected+' / '+INSECTS.length+' 種類 · '+Math.floor(collected/INSECTS.length*100)+'%';const catalogue=el('mv81Catalogue');if(catalogue){const owned=ownedNames;const page=window.mushiverseCataloguePage(el('mv81Page'),INSECTS.length);catalogue.replaceChildren(...INSECTS.slice(page.start,page.end).map(([name,rarity],i)=>{const tile=document.createElement('div');tile.className='mv81Tile mv123Tier-'+rarity+' '+(owned.has(name)?'mv81Owned':'mv81Locked');const num=document.createElement('small');num.textContent=String(page.start+i+1).padStart(3,'0');const symbol=window.mushiverseCardArt(name,rarity);const label=document.createElement('strong');label.textContent=name;const tier=document.createElement('small');tier.textContent=rarity+' · '+(owned.has(name)?'所持':'未所持');tile.append(num,symbol,label,tier);tile.setAttribute('role','button');tile.tabIndex=0;tile.addEventListener('click',()=>openCardDetail(name));tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCardDetail(name)}});return tile}))}const counts={};for(const card of cards){const name=String(card?.name||'');if(!name)continue;counts[name]=(counts[name]||0)+1}el('mv77Cards').replaceChildren(...Object.entries(counts).slice(-30).reverse().map(([name,n])=>{const item=document.createElement('div');item.className='mv77Card mv78Collectible';const sample=cards.find(c=>c?.name===name);const rarity=['N','R','SR','SSR','LR'].includes(sample?.rarity)?sample.rarity:'N';item.classList.add('mv123Tier-'+rarity);const emoji=name.includes('チョウ')?'🦋':name.includes('テントウ')?'🐞':'🪲';const art=window.mushiverseCardArt(name,rarity);const title=document.createElement('strong');title.textContent=name;const meta=document.createElement('span');meta.className='mv78Rarity mv78'+rarity;meta.textContent=rarity+' · '+n+'枚';item.classList.add('mv78Tier'+rarity);item.setAttribute('role','button');item.setAttribute('tabindex','0');item.setAttribute('aria-label',name+'の詳細を見る');item.addEventListener('click',()=>openCardDetail(name));item.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCardDetail(name)}});item.append(art,title,meta);return item}));if(!cards.length)el('mv77Cards').textContent='まだカードがありません。';const history=el('mv78History');if(history){history.replaceChildren(...state.history.slice(-5).reverse().map(h=>{const row=document.createElement('div');row.className='mv78HistoryRow';const date=document.createElement('small');const d=new Date(h.at);date.textContent=Number.isNaN(d.getTime())?'ガチャ履歴':d.toLocaleString('ja-JP');const result=document.createElement('span');result.textContent=Array.isArray(h.results)?h.results.map(result=>typeof result==='string'?result.replace(/^((?:N|R|SR|SSR|LR):)(.+)$/u,(_,tier,name)=>tier+(window.mushiverseGachaDisplayName?.(name)??name)):result).join(' / '):'';row.append(date,result);return row}));if(!state.history.length)history.textContent='まだガチャ履歴はありません。'}}
-function claim(){if(working)return;working=true;try{render();const date=today();if(state.lastClaim>=date){message('今日はすでに受け取り済みです。');return}const before={...state};const day=state.bonusDay%BONUS_DAYS+1;const reward=bonusCoins(day);state.coins+=reward;state.bonusDay=day;state.streak=dayNumber(date)-dayNumber(state.lastClaim)===1?state.streak+1:1;state.lastClaim=date;if(!save()){state=before;return}message('ログインボーナス '+day+'日目：'+reward+'コインを受け取りました。')}finally{working=false;render()}}
+function claim(){if(working)return;working=true;try{render();const date=today();if(state.lastClaim>=date){message('今日はすでに受け取り済みです。');return}const before={...state};const day=state.bonusDay%BONUS_DAYS+1;const reward=bonusCoins(day);state.coins+=reward;state.bonusDay=day;state.streak=dayNumber(date)-dayNumber(state.lastClaim)===1?state.streak+1:1;state.lastClaim=date;if(!save()){state=before;return}document.dispatchEvent(new Event('mushiverse:coin-reward'));message('ログインボーナス '+day+'日目：'+reward+'コインを受け取りました。')}finally{working=false;render()}}
 function pick(){const roll=Math.floor(Math.random()*1000);const rarity=roll<1?'SSR':roll<20?'SR':roll<200?'R':'N';const pool=pools[rarity];const [name,,,id]=pool[Math.floor(Math.random()*pool.length)];return {name,rarity,...(id?{id}:{}),at:new Date().toISOString()}}
-function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{render();const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||'コインまたはチケットが足りません。';drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent='角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(got);message('🎉 '+got.map(x=>'['+x.rarity+'] '+x.name).join(' / '))}finally{working=false;render()}}
+function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{render();const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||gachaResultText('insufficient','コインまたはチケットが足りません。');drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent='角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(markNewCards(got,displayCards(before.cards)));message('🎉 '+got.map(x=>'['+x.rarity+'] '+x.name).join(' / '))}finally{working=false;render()}}
+function markNewCards(results, owned){
+ const seen=new Set(owned.map(card=>card?.name));
+ return results.map(card=>{
+  const isNew=!seen.has(card.name);
+  seen.add(card.name);
+  return {...card,isNew};
+ });
+}
+function gachaResultText(key,fallback,count){return window.mushiverseGachaResultText?.(key,count)??fallback}
 function showGachaReveal(got){
  const rank={N:0,R:1,SR:2,SSR:3};const top=got.reduce((a,c)=>rank[c.rarity]>rank[a]?c.rarity:a,'N');
  if(typeof window.mvCloseGachaReveal==='function')window.mvCloseGachaReveal();else document.getElementById('mv88Reveal')?.remove();
- const overlay=document.createElement('div');overlay.dataset.count=String(got.length);overlay.id='mv88Reveal';overlay.className='mv88Reveal';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','ガチャ結果');
+ const overlay=document.createElement('div');overlay.dataset.count=String(got.length);overlay.id='mv88Reveal';overlay.className='mv88Reveal';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',gachaResultText('dialog','ガチャ結果'));
  const inner=document.createElement('div');inner.className='mv88Inner';
- const title=document.createElement('div');title.className='mv88Title';title.textContent=got.length===10?'✨ 10連ガチャ ✨':'✨ ムシガチャ ✨';
- const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo"></div><div class="mv88Capsule">🪲</div><div class="mv88Wait"></div>';stage.querySelector('.mv88Wait').textContent='光が集まっている…';// Rarity sounds and visual hints begin only after the reveal; no premature spoiler.
- const variants=['森の共鳴','星屑の召喚','古代遺跡の覚醒','月光の羽化'];
+ const title=document.createElement('div');title.className='mv88Title';
+ const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo"></div><div class="mv88Capsule">🪲</div><div class="mv88Wait"></div>';stage.querySelector('.mv88Wait').textContent=gachaResultText('wait','光が集まっている…');// Rarity sounds and visual hints begin only after the reveal; no premature spoiler.
+ const variants=[['forest','森の共鳴'],['stardust','星屑の召喚'],['ruins','古代遺跡の覚醒'],['moon','月光の羽化']];
  const variantIndex=Math.floor(Math.random()*variants.length);overlay.dataset.variant=String(variantIndex);
- title.textContent=variants[variantIndex]+' · '+(got.length===10?'10連':'1回');
- const phase=document.createElement('div');phase.className='mv88Phase';phase.setAttribute('aria-live','polite');
+ title.textContent=gachaResultText(...variants[variantIndex])+' · '+(got.length===10?gachaResultText('tenDraws','10連'):gachaResultText('oneDraw','1回'));
+ const phase=document.createElement('div');phase.className='mv88Phase';phase.setAttribute('aria-live','polite');phase.setAttribute('aria-atomic','true');
  const result=document.createElement('div');result.className='mv88Results';result.hidden=true;
  const summary=document.createElement('p');summary.className='mv88DrawSummary';summary.hidden=true;
  summary.setAttribute('role','status');
@@ -4202,20 +4192,22 @@ function showGachaReveal(got){
   summary.hidden=false;
  }
 
- const btn=document.createElement('button');btn.type='button';btn.className='mv88Close';btn.textContent='演出をスキップして結果を見る';btn.setAttribute('aria-label','演出をスキップして獲得カードを確認');
- const note=document.createElement('p');note.className='mv88Fairness';note.textContent='獲得カードは抽選時に確定済みです。演出・スキップ操作で結果や排出率は変わりません。';const next=document.createElement('div');next.className='mvGachaNext';next.hidden=true;
+ const btn=document.createElement('button');btn.type='button';btn.className='mv88Close';btn.textContent=gachaResultText('skip','演出をスキップして結果を見る');btn.setAttribute('aria-label',btn.textContent);
+ const note=document.createElement('p');note.className='mv88Fairness';note.textContent=gachaResultText('fairness','獲得カードは抽選時に確定済みです。演出・スキップ操作で結果や排出率は変わりません。');const next=document.createElement('div');next.className='mvGachaNext';next.hidden=true;
  const action=(label,handler)=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',handler);next.append(button);return button};
- const again=action('もう1回引く · 50コイン／券1枚',()=>{close(false);draw(1)});
- const ten=action('10回引く · 450コイン',()=>{close(false);draw(10)});
- action('所持カードを見る',()=>{close(false);document.querySelector('.mvWoodCollection')?.click()});
+ const again=action(gachaResultText('again','もう1回引く · 50コイン／券1枚'),()=>{close(false);draw(1)});
+ again.classList.add('mvRainbowCoinPrice');
+ const ten=action(gachaResultText('ten','10回引く · 450コイン'),()=>{close(false);draw(10)});
+ ten.classList.add('mvRainbowCoinPrice');
+ action(gachaResultText('owned','所持カードを見る'),()=>{close(false);document.querySelector('.mvWoodCollection')?.click()});
  inner.append(title,phase,stage,summary,result,note,next,btn);overlay.append(inner);document.body.append(overlay);
  let revealed=false;let timer;let phaseTimer;let preludeTimer;const previous=document.activeElement;
- const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;card.append(emblem,tier,name);return card}));next.hidden=false;again.disabled=state.coins<COST&&state.tickets<1;ten.disabled=state.coins<450;btn.textContent='ガチャに戻る';btn.setAttribute('aria-label','ガチャ画面に戻る');if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
+ const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;card.append(emblem,tier,name);if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.disabled=state.coins<COST&&state.tickets<1;ten.disabled=state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
  const close=(restoreFocus=true)=>{clearTimeout(timer);clearTimeout(preludeTimer);clearInterval(phaseTimer);document.dispatchEvent(new Event('mushiverse:gacha-audio-close'));overlay.remove();if(window.mvCloseGachaReveal===close)delete window.mvCloseGachaReveal;document.removeEventListener('keydown',keyHandler);if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true})};
- const keyHandler=e=>{if(e.key==='Escape'){e.preventDefault();if(!revealed)reveal();else close()}if(e.key==='Tab'){const fields=[...overlay.querySelectorAll('button:not(:disabled)')].filter(button=>!button.closest('[hidden]'));const current=fields.indexOf(document.activeElement);e.preventDefault();fields[(current+(e.shiftKey?-1:1)+fields.length)%fields.length]?.focus()}};
+ const keyHandler=e=>{if(e.key==='Escape'){e.preventDefault();if(!revealed)reveal();else close()}if(e.key==='Tab'){const fields=[...overlay.querySelectorAll('button:not(:disabled)')].filter(button=>!button.closest('[hidden]'));if(!fields.length)return;const current=fields.indexOf(document.activeElement);const nextIndex=current<0?(e.shiftKey?fields.length-1:0):(current+(e.shiftKey?-1:1)+fields.length)%fields.length;e.preventDefault();fields[nextIndex].focus()}};
  window.mvCloseGachaReveal=close;document.addEventListener('keydown',keyHandler);btn.addEventListener('click',()=>revealed?close():reveal());
  // Taps outside the button never dismiss the result by accident.
- const reduced=document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const reduced=document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const prelude=document.createElement('div');prelude.className='mvWoodPrelude';prelude.hidden=true;
  prelude.setAttribute('aria-hidden','true');stage.before(prelude);
  const awakening=top==='SSR' && !reduced;
@@ -4228,13 +4220,13 @@ function showGachaReveal(got){
  }
  const awakeningLabel=document.createElement('div');awakeningLabel.className='mvAwakeningLabel';awakeningLabel.setAttribute('aria-live','off');stage.append(awakeningLabel);
  const phases=top==='SSR'
- ?[['小さな命が目覚める','🪲'],['光が集まり、姿が変わる','✦'],['伝説の羽化！','🦋']]
+ ?[['life','小さな命が目覚める','🪲'],['change','光が集まり、姿が変わる','✦'],['legendaryHatch','伝説の羽化！','🦋']]
  :top==='SR'
- ?[['カプセル起動','🪲'],['共鳴が強まる','✦'],['希少な羽化！','🦋']]
- :[['カプセル起動','🪲'],['光の判定','✦'],['新たな発見！','🦋']];
+ ?[['capsule','カプセル起動','🪲'],['resonance','共鳴が強まる','✦'],['rareHatch','希少な羽化！','🦋']]
+ :[['capsule','カプセル起動','🪲'],['glimmer','光の判定','✦'],['discovery','新たな発見！','🦋']];
  const duration=reduced?0:top==='SSR'?10500:top==='SR'?8500:got.length===10?3200:2400;
  let phaseIndex=0;
- const updatePhase=()=>{const p=phases[phaseIndex];phase.textContent='第'+(phaseIndex+1)+'段階 · '+p[0];const capsule=stage.querySelector('.mv88Capsule');capsule.textContent=p[1];if(silhouette){silhouette.hidden=phaseIndex!==2;capsule.hidden=!silhouette.hidden}overlay.dataset.phase=String(phaseIndex+1);if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));awakeningLabel.textContent=awakening&&phaseIndex===2?'逆転覚醒 · 虹色の羽化！':'';if(awakening&&phaseIndex===2){overlay.classList.add('mvAwakeningBurst');window.mushiverseGachaHaptic?.('light')}};
+ const updatePhase=()=>{const p=phases[phaseIndex];phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+gachaResultText(p[0],p[1]);const capsule=stage.querySelector('.mv88Capsule');capsule.textContent=p[2];if(silhouette){silhouette.hidden=phaseIndex!==2;capsule.hidden=!silhouette.hidden}overlay.dataset.phase=String(phaseIndex+1);if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));awakeningLabel.textContent=awakening&&phaseIndex===2?gachaResultText('rainbow','逆転覚醒 · 虹色の羽化！'):'';if(awakening&&phaseIndex===2){overlay.classList.add('mvAwakeningBurst');window.mushiverseGachaHaptic?.('light')}};
  const startPhases=()=>{
  prelude.hidden=true;stage.hidden=false;
  updatePhase();
@@ -4244,7 +4236,7 @@ function showGachaReveal(got){
  if(reduced)startPhases();
  else{
   stage.hidden=true;prelude.hidden=false;
-  phase.textContent='ハンドルを回して、カプセルを取り出す…';
+  phase.textContent=gachaResultText('prelude','ハンドルを回して、カプセルを取り出す…');
   document.dispatchEvent(new Event('mushiverse:gacha-audio-prelude'));
   preludeTimer=setTimeout(startPhases,1050);
  }
@@ -4303,6 +4295,7 @@ function installGachaCrank(){
 }
 
 function start(){ensure();render();
+ document.addEventListener('mushiverse:language-changed',()=>{if(state&&lastUserKey===userKey())renderBonusSchedule(state.lastClaim>=today())});
  installGachaCrank();
  document.addEventListener('click',event=>{
   const control=event.target.closest?.('.mvWoodHandle,#mv77Draw,#mv77Ten');
@@ -4381,7 +4374,7 @@ function save(key,profile){try{localStorage.setItem(key,JSON.stringify(profile))
 function initProfile(){
  const root=$('profile');if(!root||$('mv86ProfileCard'))return;
  const card=document.createElement('section');card.id='mv86ProfileCard';
- card.innerHTML='<div id="mv86Cover"><div class="mvProfileActions"><button type="button" id="mv86ProfileEdit" aria-expanded="false" aria-controls="mv86ProfileEditor">プロフィール編集</button><button id="mv86CoverButton" type="button">背景を変更</button></div><div class="mvProfileIdentity"><img id="mv86Avatar" alt="プロフィール画像"><h2 id="mv86Name">昆虫採集家</h2><p id="mv86Username" hidden></p></div></div><div id="mv86ProfileBody"><p id="mv86Bio"></p><section id="mvFirstSteps" aria-labelledby="mvFirstStepsTitle"><h3 id="mvFirstStepsTitle">最初の昆虫を見つけよう</h3><p>図鑑はログインせずに見られます。写真を撮って発見を投稿するには、アカウントが必要です。</p><div class="mvFirstStepActions"><button type="button" id="mvExploreGuide" class="btn">図鑑を見る</button><button type="button" id="mvStartSignIn" class="btn outline">登録・ログイン</button></div></section><div id="mv86Stats"><div><b id="mv86Posts">0</b><small>採集記録</small></div><div><b id="mv109Followers">0</b><small>フォロワー</small></div><div><b id="mv86Following">0</b><small>フォロー</small></div><div><b id="mv86Species">0</b><small>発見した種類</small></div><div><b id="mv86CardRate">0%</b><small>カード収集率</small></div></div><div id="mv86ProfileEditor" hidden><form id="mv86UsernameForm"><label for="mv86EditUsername">ユーザー名</label><input id="mv86EditUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="mv86UsernameHelp" placeholder="例 mushi_123"><small id="mv86UsernameHelp">半角英数字と _ で3〜24文字。英字は小文字で登録されます。</small><button type="submit" id="mv86SaveUsername" class="btn">ユーザー名を保存</button><p id="mv86UsernameStatus" role="status"></p></form><label>表示名<input id="mv86EditName" type="text" maxlength="30" placeholder="表示名"></label><label>自己紹介<textarea id="mv86EditBio" rows="3" maxlength="160" placeholder="好きな昆虫や採集のこと"></textarea></label><label>プロフィール写真<input id="mv86AvatarFile" type="file" accept="image/*"></label><label><input id="mv86RemoveAvatar" type="checkbox"> プロフィール写真を削除</label><label>カバー写真<input id="mv86CoverFile" type="file" accept="image/*"></label><label><input id="mv86RemoveCover" type="checkbox"> カバー写真を削除</label><button type="button" id="mv86ImportLegacy" hidden>以前の端末プロフィールを読み込む</button><button type="button" id="mv86SaveProfile" class="btn">保存する</button><button type="button" id="mv86CancelProfile">キャンセル</button><p id="mv86ProfileStatus" role="status"></p><p style="font-size:11px">表示名・自己紹介・写真はこの端末内に保存されます。</p></div><section id="mv86RecentPosts" aria-label="自分の投稿"></section></div>';
+ card.innerHTML='<div id="mv86Cover"><div class="mvProfileActions"><button type="button" id="mv86ProfileEdit" aria-expanded="false" aria-controls="mv86ProfileEditor">プロフィール編集</button><button id="mv86CoverButton" type="button">背景を変更</button></div><div class="mvProfileIdentity"><img id="mv86Avatar" alt="プロフィール画像"><h2 id="mv86Name">昆虫採集家</h2><p id="mv86Username" hidden></p></div></div><div id="mv86ProfileBody"><p id="mv86Bio"></p><section id="mvFirstSteps" aria-labelledby="mvFirstStepsTitle"><h3 id="mvFirstStepsTitle">最初の昆虫を見つけよう</h3><p id="mvFirstStepsBody">まず図鑑で身近な昆虫を探しましょう。写真付きの観察記録を投稿するにはアカウントが必要です。投稿前に、写真や文章に住所などの個人情報がないことを確認しましょう。</p><div class="mvFirstStepActions"><button type="button" id="mvExploreGuide" class="btn">図鑑を見る</button><button type="button" id="mvStartSignIn" class="btn outline">登録・ログイン</button></div></section><div id="mv86Stats"><div><b id="mv86Posts">0</b><small>採集記録</small></div><div><b id="mv109Followers">0</b><small>フォロワー</small></div><div><b id="mv86Following">0</b><small>フォロー</small></div><div><b id="mv86Species">0</b><small>発見した種類</small></div><div><b id="mv86CardRate">0%</b><small>カード収集率</small></div></div><div id="mv86ProfileEditor" hidden><form id="mv86UsernameForm"><label for="mv86EditUsername">ユーザー名</label><input id="mv86EditUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="mv86UsernameHelp" placeholder="例 mushi_123"><small id="mv86UsernameHelp">半角英数字と _ で3〜24文字。英字は小文字で登録されます。</small><button type="submit" id="mv86SaveUsername" class="btn">ユーザー名を保存</button><p id="mv86UsernameStatus" role="status"></p></form><label>表示名<input id="mv86EditName" type="text" maxlength="30" placeholder="表示名"></label><label>自己紹介<textarea id="mv86EditBio" rows="3" maxlength="160" placeholder="好きな昆虫や採集のこと"></textarea></label><label>プロフィール写真<input id="mv86AvatarFile" type="file" accept="image/*"></label><label><input id="mv86RemoveAvatar" type="checkbox"> プロフィール写真を削除</label><label>カバー写真<input id="mv86CoverFile" type="file" accept="image/*"></label><label><input id="mv86RemoveCover" type="checkbox"> カバー写真を削除</label><button type="button" id="mv86ImportLegacy" hidden>以前の端末プロフィールを読み込む</button><button type="button" id="mv86SaveProfile" class="btn">保存する</button><button type="button" id="mv86CancelProfile">キャンセル</button><p id="mv86ProfileStatus" role="status"></p><p style="font-size:11px">表示名・自己紹介・写真はこの端末内に保存されます。</p></div><section id="mv86RecentPosts" aria-label="自分の投稿"></section></div>';
  root.prepend(card);
  const toggle=document.createElement('button');toggle.id='mv86AdvancedToggle';toggle.type='button';toggle.textContent='⚙️ 設定・その他の機能を表示';card.after(toggle);
  toggle.setAttribute('aria-expanded','false');
@@ -4639,31 +4632,77 @@ window.addEventListener('pageshow',clean);
 })();
 </script>
 <!-- Removed automatic beta coin grant before public release. -->
+<script src="js/weekly-field-missions.js"></script>
+<script src="js/collection-language.js"></script>
+<script src="js/original-card-lore.js"></script>
 <script src="js/collection-tools.js"></script>
+<script src="js/collector-showcase.js"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
 const species=window.mushiverseGachaCatalogue || [];
 const speciesNumbers=new Map(species.map(([name],index)=>[name,index+1]));
 const $=id=>document.getElementById(id);
+const copy=()=>window.mushiverseCollectionLanguage.forLocale(globalPreferredLanguage());
+function translateControls(){
+ const {lang,text}=copy();
+ const tabs=$('mv90WildTab').parentElement;
+ tabs.lang=lang;
+ tabs.setAttribute('aria-label',text('tabs'));
+ $('mv90WildTab').textContent=text('wild');
+ $('mv90GachaTab').textContent=text('cards');
+ $('mv90CardNotice').textContent=text('notice');
+ $('mv90CardNotice').lang=lang;
+ $('mv90Search').placeholder=text('searchHint');
+ $('mv90Search').closest('.mv90Tools').lang=lang;
+ for(const [id,key] of [['mv90Search','search'],['mv90Sort','sort'],['mv90Filter','filter'],['mv90Page','page']]){
+  document.querySelector(`label[for="${id}"]`).textContent=text(key);
+ }
+ for(const id of ['mv90Sort','mv90Filter']){
+  for(const option of $(id).options)option.textContent=text(option.value);
+ }
+}
 function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
-function updateProfileRate(){
+let previousCollector;
+let levelCelebration;
+function updateProfileRate(onDraw=false){
  const output=$('mv86CardRate');if(!output)return;
- const owned=new Set(readCards().map(card=>card?.name));
+ const cards=readCards();
+ const owned=new Set(cards.map(card=>card?.name));
  const found=species.filter(([name])=>owned.has(name)).length;
  output.textContent=Math.floor(found*100/(species.length||1))+'%';
+ const progress=window.mushiverseCollectionTools.collectorProgress(found,species.length);
+ const owner=window.user?.id??null;
+ const showcase=window.mushiverseCollectorShowcase;
+ const data=showcase?.summarize(species,cards,window.mushiverseCollectionTools.readFavorites(localStorage,favoritesKey()));
+ if(data)showcase.renderProfile($('mv86ProfileCard'),data,copy().lang,localStorage,owner,card=>{
+  if((window.user?.id??null)!==owner)return;
+  const current=readCards().filter(entry=>entry?.name===card.name).length;
+  if(current)detail(card.name,card.rarity,current,speciesNumbers.get(card.name));
+ });
+ if(!progress || previousCollector?.owner!==owner)levelCelebration=null;
+ if(onDraw && progress && previousCollector?.owner===owner && (progress.level>previousCollector.level || (data?.achieved??0)>previousCollector.achieved)){
+  levelCelebration={owner,level:progress.level,leveled:progress.level>previousCollector.level,data};
+ }
+ previousCollector=progress?{owner,level:progress.level,achieved:data?.achieved??0}:null;
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
-function detail(name,rarity,count){let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label','閉じる');close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;const p=document.createElement('p');p.textContent='レア度：'+rarity+' ／ 所持：'+count+'枚';const note=document.createElement('p');const original=window.mushiverseOriginalCard?.(name);note.textContent=original?original.habitat+'に生息する架空の昆虫。'+original.description:'ガチャに登場する架空の昆虫です。野外で記録した昆虫とは別に管理されています。';const star=document.createElement('button');star.type='button';
+function detail(name,rarity,count,number){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
-function paintStar(saved){star.textContent=saved?'★ お気に入り':'☆ お気に入り';star.setAttribute('aria-pressed',String(saved));}
+function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
-star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));render()}catch{window.toast?.('お気に入りを保存できませんでした。')}};
-d.append(close,h,p,window.mushiverseCardArt(name,rarity,true),note,star);if(!d.open)d.showModal();close.focus()}
+star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));updateProfileRate();render()}catch{window.toast?.(text('favoriteError'))}};
+const art=document.createElement('button');art.type='button';art.className='mv90ArtZoom';art.dataset.owned=String(count>0);
+art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
+art.append(window.mushiverseCardArt(name,rarity,true));
+art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
+d.append(close,h,p,art,lore??note,star);if(!d.open)d.showModal();close.focus()}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
  const mount=$('mv90CardList');if(!mount)return;
+ const message=copy(),{lang,text,format}=message;
+ mount.lang=lang;
  galleryObserver?.disconnect();
  galleryObserver=typeof IntersectionObserver==='function'?new IntersectionObserver((entries,observer)=>{
   for(const entry of entries){
@@ -4684,16 +4723,45 @@ function render(){
  const favorites=tools.readFavorites(localStorage,favoritesKey());
  const sort=$('mv90Sort').value;
  const owned=species.filter(([name])=>counts.has(name)).length;
- $('mv90Stats').textContent='所持 '+cards.length+'枚 ／ 収集 '+owned+' / '+species.length+'種類（'+Math.floor(owned*100/(species.length||1))+'%）';
+ const stats=$('mv90Stats');
+ stats.lang=lang;
+ stats.textContent=`${text('totalOwned')}: ${format(cards.length)} · ${text('collected')}: ${format(owned)} / ${format(species.length)} (${format(Math.floor(owned*100/(species.length||1)))}%)`;
+ if(species.length){
+  const rank=document.createElement('span');
+  rank.className='mv90Milestone';
+  rank.textContent=message.collectorSummary(tools.collectorProgress(owned,species.length));
+  stats.append(rank);
+  const showcase=window.mushiverseCollectorShowcase;
+  if(showcase){
+   const achievement=document.createElement('span');
+   achievement.className='mv90Milestone mv90AchievementSummary';
+   achievement.textContent=showcase.catalogueLabel(showcase.summarize(species,cards,favorites),lang);
+   if(achievement.textContent)stats.append(achievement);
+  }
+  if(levelCelebration && levelCelebration.owner===(window.user?.id??null) && document.body.dataset.screen==='collection'){
+   const badge=document.createElement('span');
+   badge.className='mv90LevelUp';
+   badge.setAttribute('role','status');
+   const achievement=window.mushiverseCollectorShowcase?.unlockLabel(levelCelebration.data,lang);
+   badge.textContent=[levelCelebration.leveled?text('levelUp').replace('{level}',format(levelCelebration.level)):'',achievement].filter(Boolean).join(' · ');
+   stats.append(badge);
+   levelCelebration=null;
+  }
+  const goal=tools.nextMilestone(owned,species.length);
+  const milestone=document.createElement('span');
+  milestone.className='mv90Milestone';
+  milestone.textContent=goal===null?text('complete'):text('nextGoal').replace('{goal}',format(goal)).replace('{left}',format(goal-owned));
+  stats.append(milestone);
+ }
  const numberCard=([name,rarity],i)=>({name,rarity,number:i+1,count:counts.get(name)?.count||0,favorite:favorites.has(name)});
  const additional=[...counts].filter(([name])=>!speciesNumbers.has(name)).map(([name,data])=>[name,data.rarity]);
  const catalogue=[...species,...additional].map(numberCard);
  const items=tools.select(catalogue,{query:$('mv90Search').value,filter:$('mv90Filter').value,sort});
- const page=window.mushiverseCataloguePage($('mv90Page'),items.length);
+ const page=window.mushiverseCataloguePage($('mv90Page'),items.length,message);
  mount.replaceChildren();
  if(!items.length){
   const empty=document.createElement('p');empty.className='mv90Empty';
-  empty.textContent='条件に一致するカードがありません。';mount.append(empty);return;
+  empty.textContent=text('empty');mount.append(empty);return;
  }
  const frag=document.createDocumentFragment();
  for(const {name,rarity,number,count,favorite} of items.slice(page.start,page.end)){
@@ -4703,15 +4771,22 @@ function render(){
   num.textContent='No.'+String(number).padStart(3,'0')+(favorite?' ★':'');
   const art=galleryObserver?document.createElement('span'):window.mushiverseCardArt(name,rarity);
   if(galleryObserver){art.className='mv90ArtPlaceholder';art.dataset.name=name;art.dataset.rarity=rarity;galleryObserver.observe(art)}
-  const title=document.createElement('strong');title.textContent=name;
+  const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
-  tier.textContent=rarity+(count?' · '+count+'枚':' · 未所持');
-  tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count));frag.append(tile);
+  tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
+  tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count,number));frag.append(tile);
  }
  mount.append(frag);
 }
 function activate(which){const isGacha=which==='gacha';$('mv90Wild').hidden=isGacha;$('mv90Gacha').hidden=!isGacha;$('mv90WildTab').classList.toggle('mv90Active',!isGacha);$('mv90GachaTab').classList.toggle('mv90Active',isGacha);$('mv90WildTab').setAttribute('aria-selected',String(!isGacha));$('mv90GachaTab').setAttribute('aria-selected',String(isGacha));if(isGacha)render()}
-function init(){if(!$('mv90WildTab'))return;updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate();if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+function init(){if(!$('mv90WildTab'))return;
+ translateControls();
+ document.addEventListener('mushiverse:language-changed',()=>{
+  translateControls();
+  updateProfileRate();
+  if(!$('mv90Gacha').hidden)render();
+ });
+ updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
@@ -4762,7 +4837,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 function init(){
  const mount=document.getElementById('mv86GachaMount');if(!mount||document.getElementById('mv101Machine'))return;
  const unit=document.createElement('section');unit.id='mv101Machine';unit.setAttribute('aria-label','ガシャポン筐体イラスト');
- unit.innerHTML='<h2>✦ 幻想昆虫ガチャ</h2><p class="mvWoodBalance" aria-label="所持コイン"></p><details class="mvGachaOdds"><summary>全レア度の排出率（1回あたり）</summary><dl><div><dt>SSR</dt><dd>0.1%</dd></div><div><dt>SR</dt><dd>1.9%</dd></div><div><dt>R</dt><dd>18%</dd></div><div><dt>N</dt><dd>80%</dd></div><div><dt>LR</dt><dd>0%（配信前）</dd></div></dl><p>LRは提供開始後、在庫がある間のみ0.01%。全サーバー合計3枚限定です。</p></details><div class="mvWoodMachine"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt="森の切り株に作られたガチャ筐体"><button type="button" class="mvWoodHandle" aria-label="ハンドルを回して1回引く" aria-describedby="mvWoodStatus"><span aria-hidden="true">↻</span></button></div><div class="mvWoodActions"></div><p id="mvWoodStatus" role="status">指でハンドルを弧を描くように回し、光ったら離すと1回引けます。</p><button type="button" class="mvWoodCollection">所持カード・図鑑を見る</button><details class="mvWoodAudio"><summary>ガチャの音量</summary><label>効果音 <input type="range" class="mvWoodVolume" min="0" max="60" value="35"></label><label><input type="checkbox" class="mvWoodMute"> 消音</label></details><div class="mvGachaRarityHint" aria-label="SSRの紹介"><span class="mvGachaMystery" aria-hidden="true">✦ ? ✦</span><span><strong>SSR · 幻の昆虫</strong><small>出現率 0.1% · 何が出るかはお楽しみ</small></span></div><p class="mvGachaPrice" style="margin:10px 0 0;font-size:13px">1回50コイン · 10連450コイン</p>';
+ unit.innerHTML='<h2>✦ 幻想昆虫ガチャ</h2><p class="mvWoodBalance" aria-label="所持コイン"></p><details class="mvGachaOdds"><summary>全レア度の排出率（1回あたり）</summary><dl><div><dt>SSR</dt><dd>0.1%</dd></div><div><dt>SR</dt><dd>1.9%</dd></div><div><dt>R</dt><dd>18%</dd></div><div><dt>N</dt><dd>80%</dd></div><div><dt>LR</dt><dd>0%</dd></div></dl><p>無料ガチャにはLRは含まれません。</p></details><div class="mvWoodMachine"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt="森の切り株に作られたガチャ筐体"><button type="button" class="mvWoodHandle" aria-label="ハンドルを回して1回引く" aria-describedby="mvWoodStatus"><span aria-hidden="true">↻</span></button></div><div class="mvWoodActions"></div><p id="mvWoodStatus" role="status">指でハンドルを弧を描くように回し、光ったら離すと1回引けます。</p><button type="button" class="mvWoodCollection">所持カード・図鑑を見る</button><details class="mvWoodAudio"><summary>ガチャの音量と演出</summary><label><span class="mvWoodVolumeText">効果音</span> <input type="range" class="mvWoodVolume" min="0" max="60" value="35"></label><label><input type="checkbox" class="mvWoodMute"> <span class="mvWoodMuteText">消音</span></label><label><input type="checkbox" class="mvGachaEcoToggle"> <span class="mvGachaEcoText">ガチャの省電力モード</span></label></details><div class="mvGachaRarityHint" aria-label="SSRの紹介"><span class="mvGachaMystery" aria-hidden="true">✦ ? ✦</span><span><strong>SSR · 幻の昆虫</strong><small>出現率 0.1% · 何が出るかはお楽しみ</small></span></div><p class="mvGachaPrice" style="margin:10px 0 0;font-size:13px">1回50コイン · 10連450コイン</p>';
  const volume=unit.querySelector('.mvWoodVolume');
  const mute=unit.querySelector('.mvWoodMute');
  const volumeKey='mushiverse-gacha-volume';
@@ -4913,6 +4988,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 @media(prefers-reduced-motion:reduce){.mv88Reveal.mv103Rare .mv88Title{animation:none!important}}
 </style>
 <script src="js/forest-gacha-audio.js"></script>
+<script src="js/screen-ambience.js"></script>
+<script src="js/coin-celebration.js"></script>
 <script src="js/gacha-haptics.js"></script>
 
 <style id="mv104-ranking-style">
@@ -5386,6 +5463,8 @@ const nativeShop=()=>window.Capacitor?.isNativePlatform?.()===true?window.Capaci
 function mount(){const gacha=document.getElementById('gacha');if(!gacha||!nativeShop()||document.getElementById('mv134CoinStore'))return;
 const section=document.createElement('section');section.id='mv134CoinStore';section.setAttribute('aria-label','ガチャコインショップ');
 const h=document.createElement('h2');h.textContent='ムシバース ショップ';
+const coin=document.createElement('img');coin.src='assets/rainbow-insect-coin.svg';coin.alt='';coin.width=64;coin.height=64;
+const emblem=document.createElement('span');emblem.className='mvRainbowCoin';emblem.dataset.glow='';emblem.setAttribute('aria-hidden','true');emblem.append(coin);h.prepend(emblem);
 section.append(h);
   const open=document.createElement('button');open.type='button';open.textContent='Appleの商品情報を見る';
   const status=document.createElement('p');status.setAttribute('role','status');section.append(open,status);
@@ -5417,6 +5496,26 @@ gacha.append(section)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script>
+<dialog id="mvAlbaGuide" class="mvAlbaGuide" aria-labelledby="mvAlbaGuideTitle">
+  <button type="button" class="mvAlbaGuideButton mvAlbaGuideClose" data-alba-guide="close">閉じる</button>
+  <header class="mvAlbaGuideHero">
+    <h2 id="mvAlbaGuideTitle" lang="en">ALBA SERAPH</h2>
+    <p data-alba-guide="subtitle">創世の白蝶</p>
+    <div class="mvAlbaGuideTags"><span data-alba-guide="rarity">神話級 LR</span><span data-alba-guide="limit">世界に3枚だけ</span></div>
+    <figure class="mvAlbaGuideArt"><img src="./assets/cards/albaseraph.webp" width="768" height="1152" loading="lazy" decoding="async" data-alba-guide="art" alt="白金の光輪を背に六つの翅を広げる神話級の昆虫"><figcaption aria-hidden="true">LR</figcaption></figure>
+    <button type="button" class="mvAlbaGuideButton" data-alba-guide="zoom" aria-pressed="false">イラストを拡大</button>
+  </header>
+  <p data-alba-guide="lore"></p>
+  <div class="mvAlbaGuideFacts" role="status">
+    <p data-mv-alba-state>発行状況は未確認</p>
+    <p data-mv-alba-count hidden></p>
+    <p data-mv-alba-stock-odds hidden></p>
+  </div>
+  <button type="button" class="mvAlbaGuideButton" data-alba-guide="catalogue">図鑑・自分の所有証明へ</button>
+</dialog>
+<script src="js/alba-seraph-reveal.js"></script>
+<script src="js/alba-seraph-stock.js"></script>
+<script src="js/alba-seraph-guide.js"></script>
 <script src="js/paid-gacha-wallet.js"></script>
 <script src="js/purchased-gacha-ui.js"></script>
 <script src="js/gacha-immersive-stage.js"></script>

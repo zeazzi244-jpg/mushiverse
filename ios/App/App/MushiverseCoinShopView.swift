@@ -90,7 +90,10 @@ struct MushiverseCoinShopView: View {
             Text(Self.localized("価格はAppleの商品情報から表示します。", "Prices are provided by Apple."))
                 .font(.footnote)
 
-            Text(Self.localized("ガチャコイン", "Gacha Coins")).font(.headline)
+            HStack(spacing: 8) {
+                coinIcon
+                Text(Self.localized("ガチャコイン", "Gacha Coins")).font(.headline)
+            }
             productRow(id: MushiverseCoinStore.sandboxProductID, coins: 100)
             ForEach(MushiverseCoinStore.productIDs
                 .filter { $0 != MushiverseCoinStore.sandboxProductID }
@@ -144,11 +147,22 @@ struct MushiverseCoinShopView: View {
         .onDisappear { store.stop() }
     }
 
+    private var coinIcon: some View {
+        Image("RainbowInsectCoin")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 28, height: 28)
+            .accessibilityHidden(true)
+    }
+
     private func productRow(id: String, coins: Int) -> some View {
         let product = store.products.first { $0.id == id }
         let available = store.canOffer(id) && product != nil
         return VStack(alignment: .leading, spacing: 8) {
-            Text("\(coins.formatted()) \(Self.localized("コイン", "coins"))").font(.headline)
+            HStack(spacing: 8) {
+                coinIcon
+                Text("\(coins.formatted()) \(Self.localized("コイン", "coins"))").font(.headline)
+            }
             if let product {
                 Text(product.displayPrice).font(.subheadline.weight(.semibold))
             } else {

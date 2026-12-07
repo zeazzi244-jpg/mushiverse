@@ -1,0 +1,28 @@
+.mvAlbaGuideLauncher,.mvAlbaGuideButton {
+  min-height: 44px; max-width:100%; padding:.55rem .9rem; border:1px solid #f2dca2;
+  border-radius:.65rem; font-weight:650; white-space:normal; cursor:pointer;
+}
+.mvAlbaGuideLauncher {margin:.55rem 0;color:#181924;background:#f7e7bc}
+.mvAlbaGuide {
+  width:min(46rem,calc(100% - 1.25rem)); max-height:92dvh; box-sizing:border-box;
+  border:1px solid #f4d9a1; border-radius:1.2rem; overflow:auto; padding:clamp(.75rem,4vw,1.55rem);
+  color:#fff9ed; background:radial-gradient(ellipse at 50% 10%,#353753 0%,#1b2030 47%,#0e1420 80%);
+  box-shadow:0 0 40px #e7c48044; overflow-wrap:anywhere;
+}
+.mvAlbaGuide::backdrop {background:#081018ed}
+.mvAlbaGuide :is(h2,p) {color:inherit}
+.mvAlbaGuide h2 {font-size:clamp(1.55rem,6.2vw,3rem); margin:.2rem 0;letter-spacing:.1em}
+.mvAlbaGuideClose {display:block;margin-inline-start:auto}
+.mvAlbaGuideButton {color:#151a23;background:#f9e4af}
+.mvAlbaGuideHero {text-align:center}
+.mvAlbaGuideTags {display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center}
+.mvAlbaGuideTags span {color:#231e27;background:#f8e4b4;padding:.25rem .65rem; border-radius:999px; font-weight:650}
+.mvAlbaGuideArt {width:min(100%,15rem); margin:.85rem auto;position:relative;border:2px solid #f9e8bd;border-radius:1rem;
+  overflow:hidden; box-shadow:0 0 2rem #dbc48663}
+.mvAlbaGuide[data-zoom="true"] .mvAlbaGuideArt {width:min(100%,25rem)}
+.mvAlbaGuideArt img {width:100%;height:auto;display:block}
+.mvAlbaGuideArt figcaption {position:absolute;top:.45rem;inset-inline-end:.5rem;
+  background:#f8e4b4;color:#201923;border-radius:.4rem;padding:.18rem .5rem;font-weight:800}
+.mvAlbaGuideFacts {border:1px solid #ceb887;border-radius:.9rem;padding:.65rem 1rem;margin:.95rem 0;background:#111827}
+.mvAlbaGuideFacts p {margin:.15rem 0;line-height:1.5}
+.mvAlbaGuide [hidden] {display:none!important}

@@ -1,0 +1,82 @@
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+import assert from 'node:assert/strict';
+
+test('a single draw and a ten-draw keep their first-discovery badges and ignore duplicate activations', () => {
+  const html=readFileSync('www/index.html','utf8');
+  const code=html.slice(html.indexOf('function draw(n){'),html.indexOf('function installGachaCrank(){'));
+  const elements=new Map();
+  const events=new Map();
+  let focused;
+  let motionMode='forceReduce';
+  const create=tag=>({
+   tag,dataset:{},children:[],style:{setProperty(){}},
+   classList:{add(){},contains:k=>k===motionMode},setAttribute(){},focus(){focused=this;},
+   append(...v){this.children.push(...v);for(const el of v)if(el.id)elements.set(el.id,el)},
+   before(){},replaceChildren(...nodes){this.children=nodes},remove(){elements.delete(this.id)},
+   querySelector(){return create('span')},querySelectorAll(){return this.fields??[]},addEventListener(){},
+  });
+  const document={body:create('body'),activeElement:create('button'),createElement:create,getElementById:id=>elements.get(id),addEventListener(name,listener){events.set(name,listener)},removeEventListener(name){events.delete(name)},dispatchEvent(){}};
+  const window={mushiverseCardArt:()=>create('div')};
+  const state={coins:500,tickets:0,cards:[],history:[]};
+  let i=0;
+  const ctx={window,document,state,working:false,render(){},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},clearTimeout,clearInterval};
+  runInNewContext(code+'\ndraw(1);draw(1);',ctx);
+  assert.equal(state.coins,450);
+  assert.equal(state.cards.length,1);
+  function badges(){
+   const inner=elements.get('mv88Reveal').children[0];
+   return inner.children.find(n=>n.className==='mv88Results').children.map(c=>c.children.some(n=>n.className==='mv88New'));
+  }
+  assert.deepEqual(Array.from(badges()),[true]);
+  const fields=Array.from({length:3},()=>({...create('button'),closest:()=>null}));
+  elements.get('mv88Reveal').fields=fields;
+  events.get('keydown')({key:'Tab',shiftKey:true,preventDefault(){}});
+  assert.equal(focused,fields[2]);
+  events.get('keydown')({key:'Tab',shiftKey:false,preventDefault(){}});
+  assert.equal(focused,fields[0]);
+  window.mvCloseGachaReveal();
+  motionMode='mvGachaEco';
+  runInNewContext('draw(10);draw(10);',ctx);
+  assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);
+  assert.equal(state.coins,0);
+  assert.equal(state.cards.length,11);
+  assert.equal(state.history.length,2);
+  assert.ok(state.cards.every(c=>!('isNew' in c)));
+});
+
+
+test('localized result controls retain their labels and costs in all eight languages', () => {
+  const html = readFileSync('www/index.html', 'utf8');
+  const deluxe = readFileSync('www/js/gacha-deluxe-reveal.js', 'utf8');
+  const dictionary = deluxe.slice(deluxe.indexOf('const languages='), deluxe.indexOf('const reduceMotion='));
+  const api = deluxe.match(/^window\.mushiverseGachaResultText=.*$/mu)[0];
+  for (const [locale, expectedSkip] of [
+    ['ja','演出をスキップして結果を見る'], ['en','Skip animation and view results'],
+    ['ko','연출을 건너뛰고 결과 보기'], ['zh-Hans','跳过动画并查看结果'],
+    ['zh-Hant','略過動畫並查看結果'], ['es','Saltar animación y ver resultados'],
+    ['fr','Passer l’animation et voir les résultats'], ['de','Animation überspringen und Ergebnisse sehen']
+  ]) {
+    const window = {};
+    const context = {window, document:{documentElement:{lang:'en'}}, globalPreferredLanguage:()=>locale};
+    runInNewContext(dictionary + api, context);
+    const t = window.mushiverseGachaResultText;
+    assert.equal(t('skip'), expectedSkip);
+    assert.ok(t('again').includes('50'));
+    assert.ok(t('ten').includes('450'));
+    assert.ok(t('need', 17).includes('17'));
+    assert.notEqual(t('dialog'), t('back'));
+    assert.equal(t('notAKey'), undefined);
+    assert.ok(t('phase', 2).includes('2'));
+    assert.notEqual(t('forest'), t('moon'));
+    assert.notEqual(t('legendaryHatch'), t('rareHatch'));
+    if(locale!=='ja')assert.notEqual(t('prelude'), 'ハンドルを回して、カプセルを取り出す…');
+  }
+  // Assert the actual dialog uses localized copy, while its handlers still call the existing draw entry point.
+  assert.match(html, /aria-label',gachaResultText\('dialog'/);
+  assert.match(html, /btn\.textContent=gachaResultText\('skip'.*?aria-label',btn\.textContent/);
+  assert.match(html, /btn\.textContent=gachaResultText\('back'.*?aria-label',btn\.textContent/);
+  assert.match(html, /gachaResultText\('again'.*?close\(false\);draw\(1\)/);
+  assert.match(html, /gachaResultText\('ten'.*?close\(false\);draw\(10\)/);
+});

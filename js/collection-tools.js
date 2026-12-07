@@ -5,16 +5,39 @@
   const rarityOrder = new Map(['LR', 'SSR', 'SR', 'R', 'N'].map((rarity, index) => [rarity, index]));
 
   function select(cards, {query, filter, sort}) {
-    const term = normalize(query);
+    const input = String(query ?? '').normalize('NFKC').trim();
+    const term = normalize(input);
+    // Ignore separators in names, but do not join separate digits into a different card number.
+    const catalogueNumber = /^(?:no\s*\.?\s*|#\s*|図鑑番号\s*)?([0-9]+)(?:\s*番)?$/iu.exec(input);
+    const rarity = term.toUpperCase();
     const result = cards.filter(card => {
       const matchesFilter = filter === 'all' || (filter === 'owned' && card.count > 0) ||
         (filter === 'missing' && card.count === 0) || (filter === 'favorite' && card.favorite);
-      return matchesFilter && (!term || [card.name, card.rarity, `No.${String(card.number).padStart(3, '0')}`]
-        .some(value => normalize(value).includes(term)));
+      if (!matchesFilter) return false;
+      if (catalogueNumber) return card.number === Number(catalogueNumber[1]);
+      if (rarityOrder.has(rarity)) return card.rarity === rarity;
+      return !term || term === 'no' || normalize(card.name).includes(term);
     });
     if (sort === 'rarity') result.sort((a, b) => (rarityOrder.get(a.rarity) ?? 9) - (rarityOrder.get(b.rarity) ?? 9) || a.number - b.number);
     if (sort === 'copies') result.sort((a, b) => b.count - a.count || a.number - b.number);
     return result;
+  }
+
+  const milestones = [10, 25, 50, 100, 200, 300];
+  function nextMilestone(owned, total) {
+    if (total <= 0 || owned >= total) return null;
+    return milestones.find(goal => goal > owned && goal < total) ?? total;
+  }
+
+  // Display only: one unique catalogue species is worth 10 XP. No storage or rewards.
+  function collectorProgress(owned,total) {
+    if(!Number.isSafeInteger(total) || total < 1 || total > Math.floor(Number.MAX_SAFE_INTEGER/10)) return null;
+    const count = Number.isSafeInteger(owned) ? Math.max(0,Math.min(owned,total)) : 0;
+    const goals = [...milestones.filter(goal=>goal<total),total];
+    const level = 1 + goals.filter(goal=>goal<=count).length;
+    const rank = count===total ? 'rankMaster' : level>=5 ? 'rankResearcher' : level>=3 ? 'rankExplorer' : 'rankBeginner';
+    const next = nextMilestone(count,total);
+    return {level,rank,xp:count*10,nextXp:next===null?null:next*10};
   }
 
   function readFavorites(storage, key) {
@@ -34,5 +57,5 @@
     return favorites.has(name);
   }
 
-  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite});
+  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite, nextMilestone, collectorProgress});
 })();

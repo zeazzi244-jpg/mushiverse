@@ -65,3 +65,249 @@ body.mv128Kids #mvCardMarket { display: none; }
   color: #f7ebca;
   font-variant-numeric: tabular-nums;
 }
+
+.mv90Tabs button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mv90Tools select { min-width: 0; max-width: 100%; }
+
+#mv88Reveal .mv88Card { position: relative; }
+#mv88Reveal .mv88New {
+  position: absolute;
+  inset-block-start: .35rem;
+  padding: .15em .45em;
+  border-radius: .4rem;
+  inset-inline-start: .35rem;
+  z-index: 1;
+  background: #f9dd8d;
+  color: #29210e;
+  font-size: .82rem;
+  line-height: 1.4;
+}
+/* The illustration already draws the tier. Keep the textual tier for assistive technology. */
+#mv88Reveal .mv88Card > strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mv90Dialog .mv90ArtZoom {
+  display: block;
+  width: min(60%, 13rem);
+  margin: .5rem auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.mv90Dialog .mv90ArtZoom[aria-pressed="true"] { width: 100%; cursor: zoom-out; }
+.mv90Dialog .mv90ArtZoom > * { width: 100%; height: auto; max-width: none; aspect-ratio: 1; }
+
+#mv88Reveal[data-deluxe-complete]::before,
+#mv88Reveal[data-deluxe-complete]::after,
+#mv88Reveal.mvSpectacleSuspended::before,
+#mv88Reveal.mvSpectacleSuspended::after { animation-play-state: paused; }
+
+.mv90Milestone { display: block; margin-block-start: .25rem; }
+
+.mvWinterSeasonPreview {
+  margin-block: 1rem;
+  padding: .25rem 1rem .5rem;
+  border: 1px solid #6f9383;
+  border-radius: 1rem;
+  background: #132d25;
+  color: #eef7f0;
+  overflow-wrap: anywhere;
+}
+.mvWinterSeasonPreview > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.mvWinterSeasonPreview > p { color: inherit; }
+
+.mv90ArtZoom[data-owned="false"] .mvSharedCardArt > :is(img,svg) { filter: brightness(0); }
+.mv90LevelUp {
+  display: block;
+  width: fit-content;
+  margin-block: .3rem;
+  padding: .25rem .65rem;
+  border-radius: .5rem;
+  color: #ffe9a9;
+  background: #163c2e;
+  animation: mvCollectorArrival 320ms ease-out;
+}
+@keyframes mvCollectorArrival { from { transform: translateY(.3rem); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mv90LevelUp { animation: none; } }
+.forceReduce .mv90LevelUp { animation: none; }
+
+/* Static rarity frames; the existing rarity text remains visible. */
+.mv90Tile.mv90TierN,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="N"] { --mv90-frame: #a3bdab; }
+.mv90Tile.mv90TierR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="R"] { --mv90-frame: #8fc9f1; }
+.mv90Tile.mv90TierSR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="SR"] { --mv90-frame: #d4b3f5; }
+.mv90Tile.mv90TierSSR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="SSR"] { --mv90-frame: #edcd76; }
+.mv90Tile.mv90TierLR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="LR"] { --mv90-frame: #ffe9a5; }
+
+.mv90Grid .mv90Tile:is(.mv90TierN,.mv90TierR,.mv90TierSR,.mv90TierSSR,.mv90TierLR) {
+  background: #132d25;
+  color: #f4fff6;
+  border-color: var(--mv90-frame);
+}
+.mv90Grid .mv90Tile:not(.mv90Unowned) :is(.mv90Num,.mv90Tier) { color: #d8ebdf; }
+.mv90Dialog .mv90ArtZoom > .mvSharedCardArt[data-card-rarity] {
+  box-sizing: border-box;
+  border: 3px solid var(--mv90-frame, #a3bdab);
+  border-radius: .9rem;
+  background: #192e27;
+  overflow: hidden;
+}
+
+#mv90Dialog {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom)));
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #8fb39f;
+  background: #132d25;
+  color: #f4fff6;
+}
+#mv90Dialog :is(h2,p) { color: inherit; overflow-wrap: anywhere; }
+#mv90Dialog h2 { padding-right: 0; padding-inline-end: calc(max(44px, 2.75rem) + .5rem); }
+#mv90Dialog > button { min-inline-size: max(44px, 2.75rem); min-block-size: max(44px, 2.75rem); }
+#mv90Dialog > button:not(.mv90ArtZoom) {
+  max-inline-size: 100%;
+  padding: .35rem .7rem;
+  overflow-wrap: anywhere;
+  border: 1px solid #8fb39f;
+  border-radius: .65rem;
+  background: #23483c;
+  color: #f4fff6;
+}
+#mv90Dialog > button[aria-pressed="true"]:not(.mv90ArtZoom) {
+  background: #f1d888;
+  color: #29210e;
+}
+#mv90Dialog .mv90ArtZoom:focus-visible,
+#mv90Dialog > button:focus-visible {
+  outline: 3px solid #f7e39e;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  #mv90Dialog,
+  #mv90Dialog > button:not(.mv90ArtZoom),
+  .mv90Dialog .mv90ArtZoom > .mvSharedCardArt[data-card-rarity] { border-color: CanvasText; }
+  #mv90Dialog > button:focus-visible { outline-color: Highlight; }
+}
+
+/* Foil is display-only. A single strip per eligible surface moves once. */
+.mvSharedCardArt[data-card-rarity="N"] { --mvFoil: #abedbd; --mvFoilStrength: .18; }
+.mvSharedCardArt[data-card-rarity="R"] { --mvFoil: #85d6ff; --mvFoilStrength: .25; }
+.mvSharedCardArt[data-card-rarity="SR"] { --mvFoil: #d9b0ff; --mvFoilStrength: .32; }
+.mvSharedCardArt[data-card-rarity="SSR"] { --mvFoil: #ffe087; --mvFoilStrength: .39; }
+.mvSharedCardArt[data-card-rarity="LR"], .mvAlbaGuideArt { --mvFoil: #fff4cf; --mvFoilStrength: .45; }
+
+.mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable),
+#mv88Reveal .mv88Results:not([hidden]) >
+  .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable) {
+  overflow: hidden;
+  box-shadow: 0 0 .58rem color-mix(in srgb, var(--mvFoil) 42%, transparent);
+}
+.mv90Tile:not(.mv90Unowned):focus-visible {
+  outline: 3px solid var(--mv90-frame, #d0e8d8);
+  outline-offset: 2px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .mv90Tile:not(.mv90Unowned):hover { box-shadow: 0 0 .62rem color-mix(in srgb, var(--mv90-frame) 52%, transparent); }
+}
+
+/* The single foil strip moves beneath the rarity badge. Unowned art and secondary results have no layer. */
+.mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
+#mv88Reveal .mv88Results:not([hidden]) >
+  .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable)::before,
+.mvAlbaGuide[open] .mvAlbaGuideArt::before {
+  content: ""; position: absolute; inset-block: -12%; inset-inline: 21%; z-index: 1; pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 6%, var(--mvFoil) 27%, transparent 38%, var(--mvFoil) 47%, #fff 51%, var(--mvFoil) 57%, transparent 83%);
+  transform: translateX(0) skewX(-17deg);
+  opacity: calc(var(--mvFoilStrength) * .42);
+}
+:is(.mv90Dialog[open] .mv90ArtZoom[data-owned="true"], #mv88Reveal .mv88Results:not([hidden]) > .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR))) >
+  .mvSharedCardArt:is([data-card-rarity="SR"],[data-card-rarity="SSR"]):not(.mvCardArtUnavailable)::before {
+  background-image:
+    radial-gradient(circle at 45% 23%, #fff 0 1px, var(--mvFoil) 2px, transparent 5px),
+    radial-gradient(circle at 66% 66%, #fff 0 1px, var(--mvFoil) 2px, transparent 4px),
+    linear-gradient(90deg, transparent 4%, var(--mvFoil) 23%, transparent 33%, var(--mvFoil) 43%, #fff 47%, var(--mvFoil) 50%, transparent 60%, var(--mvFoil) 69%, transparent 88%);
+}
+.mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
+#mv88Reveal .mv88Results:not([hidden]) >
+  .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
+.mvAlbaGuide[open] .mvAlbaGuideArt::before {
+  background-image:
+    radial-gradient(circle at 39% 26%, #fff 0 1px, #a6ecff 2px, transparent 5px),
+    radial-gradient(circle at 61% 47%, #fffbe8 0 1px, #ffdf8f 2px, transparent 5px),
+    radial-gradient(circle at 32% 74%, #fff 0 1px, #d2baff 2px, transparent 4px),
+    linear-gradient(90deg, transparent 2%, #a6ecff 25%, transparent 34%, #d2baff 42%, #fffbe8 48%, #ffdf8f 54%, #a5ffdc 62%, transparent 69%, #a6ecff 75%, transparent 93%);
+}
+.mvAlbaGuide[open] .mvAlbaGuideArt figcaption { z-index: 2; }
+
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.forceReduce):not(.mvGachaEco) .mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
+  body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal:not(.mvSpectacleSuspended,.mvSpectacleHidden) .mv88Results:not([hidden]) >
+    .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable)::before,
+  body:not(.forceReduce):not(.mvGachaEco) .mvAlbaGuide[open] .mvAlbaGuideArt::before {
+    animation: mvCardFoilPass 900ms ease-out 1;
+  }
+}
+@keyframes mvCardFoilPass {
+  from { transform: translateX(-125%) skewX(-17deg); opacity: 0; }
+  52% { opacity: var(--mvFoilStrength); }
+  to { transform: translateX(0) skewX(-17deg); opacity: calc(var(--mvFoilStrength) * .42); }
+}
+@media (forced-colors:active) {
+  .mvSharedCardArt::before, .mvAlbaGuideArt::before { display: none; }
+  .mv90Tile:not(.mv90Unowned):focus-visible { outline-color: Highlight; }
+}
+
+#mv86ProfileCard .mvCollectorShowcase {
+  --mvShowcaseRim:#abcdad; margin:1rem; padding:1rem; border:1px solid var(--mvShowcaseRim);
+  border-radius:1rem; background:#132d26; color:#f4fff6; overflow-wrap:anywhere;
+  box-shadow:inset 0 1px 0 #ffffff30;
+}
+#mv86ProfileCard .mvCollectorShowcase[data-tier="R"] { --mvShowcaseRim:#88cffa; }
+#mv86ProfileCard .mvCollectorShowcase[data-tier="SR"] { --mvShowcaseRim:#d9baff; }
+#mv86ProfileCard .mvCollectorShowcase[data-tier="SSR"] { --mvShowcaseRim:#ffe098; }
+#mv86ProfileCard .mvCollectorShowcase :is(h3,p,li,summary) { color:inherit; }
+.mvCollectorShowcase progress { display:block; width:100%; accent-color:var(--mvShowcaseRim); }
+.mvCollectorShowcase :is(button,summary) { min-height:44px; cursor:pointer; }
+.mvCollectorShowcase summary { align-content:center; }
+.mvCollectorShowcase button {
+  padding:.45rem .7rem; border:1px solid var(--mvShowcaseRim); border-radius:.6rem;
+  background:#203e34; color:#f2fff4; overflow-wrap:anywhere; white-space:normal;
+}
+.mvCollectorShowcase button[aria-pressed="true"] { background:#def0ce; color:#193127; }
+.mvCollectorShowcase :is(button,summary):focus-visible { outline:3px solid #ffe29c; outline-offset:2px; }
+.mvCollectorFeatured:not([hidden]) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); gap:.5rem; margin-block-start:.65rem;
+}
+.mvCollectorFeatured button { min-width:0; }
+.mvCollectorFeatured .mvSharedCardArt { width:100%; aspect-ratio:1; margin:0 auto .25rem; border-radius:.5rem; overflow:hidden; }
+
+.mv90Dialog .mv90OriginalLore {
+  margin:.85rem 0; padding:.85rem; border:1px solid #9b9978; border-radius:.8rem;
+  background:#172f28; color:#f4fff6; overflow-wrap:anywhere;
+}
+.mv90Dialog .mv90OriginalLore h3 { margin:0; color:#fff0bb; }
+.mv90OriginalLore dl { margin:.55rem 0; }
+.mv90OriginalLore dt { margin-top:.55rem; font-weight:700; color:#c8dfb7; }
+.mv90OriginalLore dd { margin-inline-start:0; line-height:1.5; }
+.mv90OriginalLore small { display:block; color:#cce0d4; }

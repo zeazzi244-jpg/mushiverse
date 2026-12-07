@@ -44,7 +44,8 @@ const style=document.createElement('style');style.id='mvGachaSpectacleStyle';sty
 @media(max-width:390px){#mv88Reveal .mv88Results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mv88Stage:before,#mv88Reveal .mv88Stage:after,#mv88Reveal .mv88Capsule,#mv88Reveal .mvSpectacleParticle,#mv88Reveal .mvSpectacleBurst,#mv88Reveal .mv88Card,#mv88Reveal .mv88Card::before,#mv88Reveal .mv88Results{animation:none!important;transition:none!important}}
 `;if(!document.getElementById(style.id))document.head.append(style);
-const reduce=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduce=()=>document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||
+ !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const mounted=new WeakMap();
 function decorate(overlay){
  const stage=overlay.querySelector('.mv88Stage'),results=overlay.querySelector('.mv88Results');
@@ -76,7 +77,12 @@ function decorate(overlay){
   const cards=[...results.querySelectorAll('.mv88Card')];
   cards.forEach((card,i)=>card.style.setProperty('--card-index',String(i)));
   // Reused card elements may receive new image/text content for the next draw.
-  const signature=cards.map(card=>[card.textContent, ...[...card.querySelectorAll('img')].map(img=>img.getAttribute('src')||'')].join('|')).join('||');
+  // Decoding artwork replaces previews and can change image URLs several times.
+  // Only the result's tier and name identify a new award on a reused node.
+  const signature=JSON.stringify(cards.map(card=>[
+   card.querySelector(':scope > strong')?.textContent,
+   card.querySelector(':scope > span:not(.mv88New)')?.textContent
+  ]));
   // Some draw paths replace cards without hiding the results container first.
   // Treat an empty result set or a wholly replaced card set as a new reveal.
   if(results.hidden||cards.length===0|| (previousCards.length>0&&cards.length>0&&!cards.some(card=>previousCards.includes(card))) || (previousSignature&&signature!==previousSignature))burstDone=false;

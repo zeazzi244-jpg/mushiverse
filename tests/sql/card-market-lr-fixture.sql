@@ -15,7 +15,8 @@ begin
   select results into card from public.gacha_paid_draws where draw_id=p_draw_id and user_id=p_user_id;
   replay:=found;
   if not replay then
-    card:='[{"card_id":1,"rarity":"N"}]';
+    select jsonb_agg('{"card_id":1,"rarity":"N"}'::jsonb) into card
+    from generate_series(1, p_count);
     insert into public.gacha_paid_draws values(p_draw_id,p_user_id,card);
   end if;
   return jsonb_build_object('ok',true,'replayed',replay,'results',card);

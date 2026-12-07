@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import test from 'node:test';
+
+const html = readFileSync('www/index.html', 'utf8');
+const moduleSource = readFileSync('www/js/collection-language.js', 'utf8');
+const collectionScript = html.match(/<script id="mv90-collection-script">([\s\S]*?)<\/script>/)[1];
+const paginationScript = html.slice(
+  html.indexOf('window.mushiverseCataloguePage='),
+  html.indexOf("(()=>{'use strict';\nconst PREFIX='mushiverse-v77-game:'")
+);
+
+test('changing the collection language updates real controls while keeping search and filters', () => {
+  let locale = 'ko';
+  const events = new Map();
+  const section = {hidden: true};
+  const tabs = {setAttribute(key, value) { this[key] = value; }};
+  const controls = {};
+  const select = (...values) => ({
+    value: values[0], options: values.map(value => ({value})), addEventListener() {}
+  });
+  const tab = () => ({parentElement: tabs, addEventListener() {}});
+  const elements = {
+    mv90WildTab: tab(), mv90GachaTab: tab(), mv90Gacha: section,
+    mv90Search: {value: '002', closest: () => controls, addEventListener() {}},
+    mv90Sort: select('rarity', 'number', 'copies'),
+    mv90Filter: select('owned', 'all', 'missing', 'favorite'),
+    mv90Page: select('2'), mv90CardNotice: {}
+  };
+  const labels = new Map();
+  const window = {addEventListener() {}};
+  const document = {
+    readyState: 'complete',
+    getElementById: id => elements[id],
+    querySelector(selector) {
+      if (!labels.has(selector)) labels.set(selector, {});
+      return labels.get(selector);
+    },
+    addEventListener: (name, listener) => events.set(name, listener)
+  };
+  runInNewContext(moduleSource + collectionScript, {document, window, globalPreferredLanguage: () => locale});
+
+  assert.equal(tabs['aria-label'], '도감 종류');
+  assert.equal(controls.lang, 'ko');
+  assert.equal(elements.mv90Sort.options[0].textContent, '희귀도');
+  for (const [language, title] of [['zh-Hans', '搜索卡片'], ['zh-Hant', '搜尋卡片'],
+    ['es', 'Buscar cartas'], ['en', 'Search cards'], ['ja', 'カード検索'], ['fr', 'Rechercher des cartes'],
+    ['de', 'Karten suchen'], ['it', 'Search cards']]) {
+    locale = language;
+    events.get('mushiverse:language-changed')();
+    assert.equal(labels.get('label[for="mv90Search"]').textContent, title);
+    assert.equal(controls.lang, language === 'it' ? 'en' : language);
+    assert.equal(elements.mv90Search.value, '002');
+    assert.equal(elements.mv90Sort.value, 'rarity');
+    assert.equal(elements.mv90Filter.value, 'owned');
+    assert.equal(elements.mv90Page.value, '2');
+  }
+});
+
+test('pagination retains the current range and updates empty copy when locale changes', () => {
+  const window = {};
+  runInNewContext(moduleSource + paginationScript, {window, document: {createElement: () => ({})}});
+  const {forLocale} = window.mushiverseCollectionLanguage;
+  const select = {value: '1', dataset: {}, replaceChildren(...children) { this.options = children; }};
+  const page = (total, locale) => window.mushiverseCataloguePage(select, total, forLocale(locale));
+  assert.equal(page(50, 'ja').start, 24);
+  assert.equal(page(50, 'es').start, 24);
+  assert.equal(select.options[1].textContent, '25–48 / 50');
+  assert.equal(page(0, 'es').start, 0);
+  assert.equal(select.options[0].textContent, 'Resultados: 0');
+  page(0, 'fr');
+  assert.equal(select.options[0].textContent, 'Résultats: 0');
+  page(0, 'de');
+  assert.equal(select.options[0].textContent, 'Ergebnisse: 0');
+  page(0, 'zh-Hans');
+  assert.equal(select.options[0].textContent, '结果: 0');
+});

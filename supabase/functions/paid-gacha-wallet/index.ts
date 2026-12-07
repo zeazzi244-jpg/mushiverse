@@ -52,6 +52,20 @@ Deno.serve(async(request: Request)=>{
     let body:Record<string,unknown>;
     try{body=await parseBody(request);}catch{return respond({error:"invalid_request"},400);}
     const admin=createClient(url,service);
+    // Authenticated read-only aggregate. Never look up wallet data for this action.
+    if(body.action==="legendary_status"){
+      if(Object.keys(body).some(key=>key!=="action"))
+        return respond({error:"invalid_request"},400);
+      try{
+        const {data:stock,error}=await admin.rpc("read_albaseraph_stock");
+        if(!error&&stock&&stock.cap===3&&typeof stock.enabled==="boolean"&&
+           Number.isInteger(stock.issued)&&stock.issued>=0&&stock.issued<=3&&
+           stock.remaining===3-stock.issued)
+          return respond({ok:true,legendary:{enabled:stock.enabled,issued:stock.issued,
+            remaining:stock.remaining,cap:3}});
+      }catch{/* An unavailable read must not fabricate a count. */}
+      return respond({ok:true,legendary:null});
+    }
     // Retrieve a committed draw during a sale pause or refund hold. This
     // branch deliberately never calls a mutation or relies on paid draw gates.
     if(body.action==="receipt"){

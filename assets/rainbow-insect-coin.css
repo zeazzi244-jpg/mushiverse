@@ -1,0 +1,62 @@
+:root { --mvRainbowCoin: url("rainbow-insect-coin.svg"); }
+.mvRainbowCoin {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  inline-size: var(--mvCoinSize, 1.5em); block-size: var(--mvCoinSize, 1.5em); vertical-align: middle;
+}
+.mvRainbowCoin > img { display: block; inline-size: 100%; block-size: 100%; }
+.mv116HudCoin { --mvCoinSize: 29px; color:#f8fff4; border-color:#ad9bcc; }
+.mv118CoinRow { --mvCoinSize: 25px; }
+#mv134CoinStore > h2 .mvRainbowCoin { margin-inline-end:.4em; }
+@media (max-width:365px) { .mv116HudCoin { --mvCoinSize: 25px; gap:4px; } }
+
+#mv77BonusProgress:not(:empty)::before, #mv77BonusSchedule > li::before, #mv77Claim::before,
+#mv77Draw::before, #mv77Ten::before, #mvPaidBalance:not(:empty)::before,
+#mvPaidCoinBalance:not(:empty)::before, #mvPaidOne::before, #mvPaidTen::before,
+#mvPaidCoinSingle::before, #mvPaidCoinTen::before, .mvRainbowCoinPrice::before,
+.mvGachaPrice:not(:empty)::before, #mv77DrawHint:not([hidden]):not(:empty)::before {
+  content:""; display:inline-block; flex:none; inline-size:1.2em; block-size:1.2em;
+  margin-inline-end:.32em; vertical-align:-.24em; background:var(--mvRainbowCoin) center / contain no-repeat;
+}
+
+.mvRainbowCoin[data-glow]::after {
+  content:""; position:absolute; inset:2%; border-radius:50%; pointer-events:none;
+  background:linear-gradient(115deg,#ff4c7d88,#ffe67b80,#6cf9bb88,#63a8ff88,#d688ff88);
+  background-size:250% 100%; mix-blend-mode:screen; opacity:0;
+  animation:mvCoinGlow 8s ease-in-out infinite;
+}
+@keyframes mvCoinGlow {
+  0%,100% { opacity:.08; background-position:0% 50%; }
+  50% { opacity:.38; background-position:100% 50%; }
+}
+.mvCoinBurst {
+  position:fixed; z-index:2147483000; pointer-events:none; inset:0;
+  overflow:hidden; contain:strict;
+}
+.mvCoinBurstCoin, .mvCoinSpark {
+  position:absolute; inset-inline-start:var(--mvX); inset-block-start:var(--mvY); pointer-events:none;
+}
+.mvCoinBurstCoin {
+  inline-size:52px; block-size:52px;
+  background:var(--mvRainbowCoin) center / contain no-repeat;
+  animation:mvCoinLift 780ms ease-out both;
+}
+.mvCoinSpark {
+  inline-size:7px; block-size:7px; border-radius:50%;
+  background:hsl(var(--mvHue) 95% 74%); box-shadow:0 0 8px hsl(var(--mvHue) 90% 67%);
+  animation:mvCoinSpark 740ms ease-out both;
+}
+@keyframes mvCoinLift {
+  0% { transform:translate(-50%,-50%) scale(.62); opacity:0; }
+  32% { transform:translate(-50%,-95%) scale(1); opacity:1; }
+  100% { transform:translate(-50%,-170%) scale(.88); opacity:0; }
+}
+@keyframes mvCoinSpark {
+  0% { transform:translate(-50%,-50%) scale(.45); opacity:0; }
+  24% { opacity:.85; }
+  100% { transform:translate(var(--mvDX),var(--mvDY)) scale(.28); opacity:0; }
+}
+body.forceReduce .mvRainbowCoin::after, body.mvGachaEco .mvRainbowCoin::after,
+body.forceReduce .mvCoinBurst, body.mvGachaEco .mvCoinBurst { display:none; }
+@media (prefers-reduced-motion:reduce) {
+  .mvRainbowCoin::after, .mvCoinBurst { display:none; animation:none; }
+}
