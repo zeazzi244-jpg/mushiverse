@@ -71,6 +71,25 @@ const CSS=`
 #mv88Reveal .mvDeluxeGlyph{position:absolute;left:var(--lx);top:var(--ly);font-size:var(--fs);color:var(--deluxe);filter:drop-shadow(0 0 8px var(--deluxe));opacity:.8;animation:mvDeluxeRune var(--dur) ease-in-out var(--delay) infinite alternate}
 #mv88Reveal .mvDeluxeCapsuleGlow{position:absolute;width:clamp(155px,50vw,250px);aspect-ratio:1;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-55%);pointer-events:none;z-index:1;background:radial-gradient(circle,#ffffff77 0%,color-mix(in srgb,var(--deluxe) 80%,transparent) 12%,transparent 67%);filter:blur(25px);animation:mvDeluxePulse 1.2s ease-in-out infinite alternate}
 #mv88Reveal[data-phase="3"] .mvDeluxePortal{animation-duration:3s;filter:brightness(1.7)}
+/* Finite gold wings for the existing SSR reveal phase, not a rarity decision. */
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal.mv88-SSR[data-phase="3"]:not([data-deluxe-complete]):not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88Stage::before,
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal.mv88-SSR[data-phase="3"]:not([data-deluxe-complete]):not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88Stage::after {
+ content:"";position:absolute;inset:14% var(--mv-wing-end,50%) 14% var(--mv-wing-start,8%);z-index:0;pointer-events:none;
+ background:repeating-radial-gradient(ellipse at 100% 74%, transparent 0 12px, #fff0a279 13px 14px, transparent 16px 24px);
+ -webkit-mask-image:radial-gradient(ellipse 95% 65% at 90% 77%, #000 15%, transparent 75%);
+ mask-image:radial-gradient(ellipse 95% 65% at 90% 77%, #000 15%, transparent 75%);
+ border-radius:76% 30% 65% 40%;scale:var(--mv-wing-side,1) 1;
+ transform-origin:50% 70%;animation:mvDeluxeGoldWing .8s ease-out both;
+}
+#mv88Reveal.mv88-SSR .mv88Stage::after { --mv-wing-start:50%;--mv-wing-end:8%;--mv-wing-side:-1 }
+@keyframes mvDeluxeGoldWing {
+ from { transform:scale(.7,.4); opacity:0 }
+ 55% { opacity:.74 }
+ to { transform:scale(1.07,1); opacity:.38 }
+}
+@media(prefers-reduced-motion:reduce) {
+ #mv88Reveal.mv88-SSR .mv88Stage::before,#mv88Reveal.mv88-SSR .mv88Stage::after { display:none!important }
+}
 #mv88Reveal.mv103Rare .mvDeluxeBackdrop{filter:saturate(1.6)}
 #mv88Reveal .mvDeluxeFinal{font-weight:1000;letter-spacing:.1em;font-size:clamp(16px,5vw,27px);margin:10px auto;color:#fff1c0;text-shadow:0 0 22px var(--deluxe);text-align:center;animation:mvDeluxeFinal .55s ease-out both}
 #mv88Reveal.mv88-SSR .mvDeluxeFinal{background:linear-gradient(115deg,#fff7c4,#f7c04c,#fff,#e3ae47);background-clip:text;-webkit-background-clip:text;color:transparent}

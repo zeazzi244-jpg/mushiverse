@@ -127,3 +127,13 @@ test('cached page restores the observer for subsequent full-screen reveals', () 
   assert.equal(watching,true);
   assert.equal(scans,2);
 });
+
+test('gold wings are an SSR-only reveal decoration and do not linger on results', () => {
+  const text = readFileSync(new URL('../js/gacha-deluxe-reveal.js', import.meta.url), 'utf8');
+  const wings = text.slice(text.indexOf('/* Finite gold wings'),text.indexOf('.mv103Rare .mvDeluxeBackdrop'));
+  assert.match(wings,/body:not\(\.forceReduce\):not\(\.mvGachaEco\).*\.mv88-SSR\[data-phase="3"\]:not\(\[data-deluxe-complete\]\):not\(\.mvSpectacleSuspended\):not\(\.mvSpectacleHidden\)/);
+  assert.match(wings,/pointer-events:none/);
+  assert.match(wings,/animation:mvDeluxeGoldWing \.8s ease-out both/);
+  assert.doesNotMatch(wings,/infinite|\.mv88-LR/);
+  assert.match(wings,/@media\(prefers-reduced-motion:reduce\)[\s\S]*display:none/);
+});
