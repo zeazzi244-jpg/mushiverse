@@ -115,6 +115,19 @@
     if (!panel) return;
     let request = null;
     let state = null;
+    let rolloverTimer;
+    function stopRollover() {
+      if (rolloverTimer !== undefined) window.clearTimeout(rolloverTimer);
+      rolloverTimer = undefined;
+    }
+    function scheduleRollover(now) {
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      stopRollover();
+      rolloverTimer = window.setTimeout(() => {
+        rolloverTimer = undefined;
+        if (!document.hidden && document.body.dataset.screen === 'home') void refresh();
+      }, Math.max(1, next.getTime() - now.getTime()));
+    }
     let networkDown = typeof navigator !== 'undefined' && navigator.onLine === false;
     const account = () => document.body.classList.contains('mv128Kids') ? null : window.user?.id;
 
@@ -178,14 +191,20 @@
     async function refresh() {
       const id = account();
       if (!id) {
+        stopRollover();
         request = null;
         state = null;
         paint();
         return;
       }
-      if (document.hidden || document.body.dataset.screen !== 'home') return;
+      if (document.hidden || document.body.dataset.screen !== 'home') {
+        stopRollover();
+        return;
+      }
+      const now = new Date();
+      scheduleRollover(now);
       if (networkDown) { paint(); return; }
-      const week = weekOf(new Date());
+      const week = weekOf(now);
       if (request?.id === id && request.today === week.today) return;
       const active = {id, today: week.today};
       const first=week.monthFirst<week.first?week.monthFirst:week.first;
@@ -222,6 +241,13 @@
     });
     document.addEventListener('mushiverse:language-changed', paint);
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pagehide', stopRollover);
+    window.addEventListener('pageshow', event => { if (event.persisted) void refresh(); });
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(() => {
+        if (document.body.dataset.screen !== 'home') stopRollover();
+      }).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
+    }
     window.addEventListener('offline', () => {
       networkDown = true;
       request = null; // A stalled response must not block or replace the next connected fetch.

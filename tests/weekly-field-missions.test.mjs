@@ -5,9 +5,10 @@ import test from 'node:test';
 
 const source = readFileSync('www/js/weekly-field-missions.js', 'utf8');
 
-function screen(language = 'es') {
+function screen(language = 'es', initialDate = new Date(2026, 11, 6, 21, 0)) {
   const events = new Map(), queries = [];
-  let now = new Date(2026, 11, 6, 21, 0);
+  let now = initialDate, timerId = 0;
+  const timers = new Map();
   let kidMode = false;
   const node = () => ({
     children: [], dataset:{}, append(...values) { this.children.push(...values); },
@@ -17,6 +18,8 @@ function screen(language = 'es') {
   const panel = node();
   const window = {
     user: {id: 'alice'},
+    setTimeout(callback,delay) { timers.set(++timerId,{callback,at:now.getTime()+delay});return timerId; },
+    clearTimeout(id) { timers.delete(id); },
     addEventListener(name, callback) { events.set(name, callback); },
     db: {
       from(table) {
@@ -47,7 +50,9 @@ function screen(language = 'es') {
     document.body.dataset.screen = 'home';
     return events.get('mushiverse:home-opened')();
   };
-  return {window, panel, queries, events, open, nextDay: () => { now = new Date(2026, 11, 7, 0, 1); },
+  return {window, panel, queries, events, open,
+    timerCount:()=>timers.size,
+    fireMidnight() { assert.equal(timers.size,1); const [[id,timer]]=timers; timers.delete(id); now=new Date(timer.at); timer.callback(); return now; }, nextDay: () => { now = new Date(2026, 11, 7, 0, 1); },
     kids: () => { kidMode = true; }, values: () => panel.children[2].children.map(child => child.textContent)};
 }
 
@@ -145,4 +150,49 @@ test('daily, weekly and monthly goals share an account-level read but use distin
   assert.match(daily.children[1].children[0].textContent,/1 \/ 1/);
   assert.match(monthly.children[1].children[0].textContent,/2 \/ 10/);
   assert.match(monthly.children[1].children[1].textContent,/2 \/ 3/);
+});
+
+test('missions roll over on local midnight without reopening the Home screen', async () => {
+  const app=screen('en',new Date(2026,11,31,23,59,59));
+  const pending=app.open();
+  app.queries[0].resolve({data:[{observed_at:'2026-12-31',insect_name:'Year end'}],count:1});
+  await pending;
+  assert.match(app.panel.children.find(n=>n.dataset.period==='day').children[1].children[0].textContent,/1 \/ 1/);
+  const midnight=app.fireMidnight();
+  assert.deepEqual([midnight.getFullYear(),midnight.getMonth(),midnight.getDate(),midnight.getHours()],[2027,0,1,0]);
+  assert.equal(app.queries.length,2);
+  assert.deepEqual(app.queries[1].conditions.last,['observed_at','2027-01-01']);
+  assert.deepEqual(app.queries[1].conditions.first,['observed_at','2026-12-28']);
+  assert.match(app.panel.children.at(-1).textContent,/Loading/);
+  app.queries[1].resolve({data:[{observed_at:'2026-12-31',insect_name:'Year end'}],count:1});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(app.values()[0],/1 \/ 3/);
+  assert.match(app.panel.children.find(n=>n.dataset.period==='day').children[1].children[0].textContent,/0 \/ 1/);
+  assert.match(app.panel.children.find(n=>n.dataset.period==='month').children[1].children[0].textContent,/0 \/ 10/);
+});
+
+test('offline local midnight removes stale period figures without making a request', async () => {
+  const app=screen('en');
+  const pending=app.open();
+  app.queries[0].resolve({data:[{observed_at:'2026-12-06',insect_name:'A'}],count:1});
+  await pending;
+  app.events.get('offline')();
+  const midnight=app.fireMidnight();
+  assert.equal(midnight.getHours(),0);
+  assert.equal(app.queries.length,1);
+  assert.equal(app.panel.children.some(n=>n.dataset.period==='day'),false);
+  assert.match(app.panel.children.at(-1).textContent,/Offline/);
+});
+
+test('pagehide clears the active timer and the restored home view resumes midnight rollover',async()=>{
+  const app=screen('en');
+  const pending=app.open();
+  assert.equal(app.timerCount(),1);
+  app.events.get('pagehide')();
+  assert.equal(app.timerCount(),0);
+  app.events.get('pageshow')({persisted:true});
+  assert.equal(app.timerCount(),1);
+  assert.equal(app.queries.length,1);
+  app.queries[0].resolve({data:[],count:0});
+  await pending;
 });
