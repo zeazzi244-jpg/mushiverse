@@ -119,11 +119,17 @@
     paint();
   }
 
+  function catalogueLabel(data,locale) {
+    if(!data?.total)return '';
+    const {labels,format}=strings(locale);
+    return labels[1]+' · '+labels[7+data.title]+'  |  '+labels[2]+' '+format(data.achieved)+' / '+format(data.goals.length);
+  }
+
   function unlockLabel(data,locale) {
     if(!data?.achieved)return '';
     const {labels,format}=strings(locale);
     const goal=data.goals[data.achieved-1];
     return labels[2]+' · '+(goal===data.total?labels[4]:labels[3].replace('{n}',format(goal)));
   }
-  window.mushiverseCollectorShowcase=Object.freeze({summarize,renderProfile,unlockLabel});
+  window.mushiverseCollectorShowcase=Object.freeze({summarize,renderProfile,unlockLabel,catalogueLabel});
 })();

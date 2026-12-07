@@ -26,6 +26,7 @@ test('only unique canonical cards count; foreign entries, duplicates and unowned
   assert.deepEqual([data.count,data.total,data.tier,data.title,data.achieved],[2,4,'R',1,1]);
   assert.deepEqual(Array.from(data.favoriteCards,c=>c.name),['A']);
   assert.match(api.unlockLabel(data,'ja'),/1種/);
+  assert.match(api.catalogueLabel(data,'ja'),/森の観察者.*実績 1 \/ 2/);
   const max=api.summarize(canonical,canonical.map(([name])=>({name})),new Set(['A','B','C','D']));
   assert.equal(max.title,4);
   assert.equal(max.tier,'SSR');
@@ -72,5 +73,6 @@ test('eight languages show achievements; index refreshes presentation on confirm
   assert.equal(new Set(titles).size,7);
   assert.match(head,/<script src="js\/collector-showcase\.js"><\/script>/);
   assert.match(head,/showcase\.renderProfile\(\$\('mv86ProfileCard'\)/);
+  assert.match(head,/showcase\.catalogueLabel\(showcase\.summarize\(species,cards,favorites\),lang\)/);
   assert.match(head,/for\(const event of \['mushiverse:gacha-drawn','mushiverse:profile-account'\]\)/);
 });

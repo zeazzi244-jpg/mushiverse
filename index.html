@@ -4731,6 +4731,13 @@ function render(){
   rank.className='mv90Milestone';
   rank.textContent=message.collectorSummary(tools.collectorProgress(owned,species.length));
   stats.append(rank);
+  const showcase=window.mushiverseCollectorShowcase;
+  if(showcase){
+   const achievement=document.createElement('span');
+   achievement.className='mv90Milestone mv90AchievementSummary';
+   achievement.textContent=showcase.catalogueLabel(showcase.summarize(species,cards,favorites),lang);
+   if(achievement.textContent)stats.append(achievement);
+  }
   if(levelCelebration && levelCelebration.owner===(window.user?.id??null) && document.body.dataset.screen==='collection'){
    const badge=document.createElement('span');
    badge.className='mv90LevelUp';
