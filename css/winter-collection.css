@@ -142,3 +142,70 @@ body.mv128Kids #mvCardMarket { display: none; }
 @keyframes mvCollectorArrival { from { transform: translateY(.3rem); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .mv90LevelUp { animation: none; } }
 .forceReduce .mv90LevelUp { animation: none; }
+
+/* Static rarity frames; the existing rarity text remains visible. */
+.mv90Tile.mv90TierN,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="N"] { --mv90-frame: #a3bdab; }
+.mv90Tile.mv90TierR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="R"] { --mv90-frame: #8fc9f1; }
+.mv90Tile.mv90TierSR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="SR"] { --mv90-frame: #d4b3f5; }
+.mv90Tile.mv90TierSSR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="SSR"] { --mv90-frame: #edcd76; }
+.mv90Tile.mv90TierLR,
+.mv90Dialog .mvSharedCardArt[data-card-rarity="LR"] { --mv90-frame: #ffe9a5; }
+
+.mv90Grid .mv90Tile:is(.mv90TierN,.mv90TierR,.mv90TierSR,.mv90TierSSR,.mv90TierLR) {
+  background: #132d25;
+  color: #f4fff6;
+  border-color: var(--mv90-frame);
+}
+.mv90Grid .mv90Tile:not(.mv90Unowned) :is(.mv90Num,.mv90Tier) { color: #d8ebdf; }
+.mv90Dialog .mv90ArtZoom > .mvSharedCardArt[data-card-rarity] {
+  box-sizing: border-box;
+  border: 3px solid var(--mv90-frame, #a3bdab);
+  border-radius: .9rem;
+  background: #192e27;
+  overflow: hidden;
+}
+
+#mv90Dialog {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)) - max(1rem, env(safe-area-inset-bottom)));
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #8fb39f;
+  background: #132d25;
+  color: #f4fff6;
+}
+#mv90Dialog :is(h2,p) { color: inherit; overflow-wrap: anywhere; }
+#mv90Dialog h2 { padding-right: 0; padding-inline-end: calc(max(44px, 2.75rem) + .5rem); }
+#mv90Dialog > button { min-inline-size: max(44px, 2.75rem); min-block-size: max(44px, 2.75rem); }
+#mv90Dialog > button:not(.mv90ArtZoom) {
+  max-inline-size: 100%;
+  padding: .35rem .7rem;
+  overflow-wrap: anywhere;
+  border: 1px solid #8fb39f;
+  border-radius: .65rem;
+  background: #23483c;
+  color: #f4fff6;
+}
+#mv90Dialog > button[aria-pressed="true"]:not(.mv90ArtZoom) {
+  background: #f1d888;
+  color: #29210e;
+}
+#mv90Dialog .mv90ArtZoom:focus-visible,
+#mv90Dialog > button:focus-visible {
+  outline: 3px solid #f7e39e;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  #mv90Dialog,
+  #mv90Dialog > button:not(.mv90ArtZoom),
+  .mv90Dialog .mv90ArtZoom > .mvSharedCardArt[data-card-rarity] { border-color: CanvasText; }
+  #mv90Dialog > button:focus-visible { outline-color: Highlight; }
+}
