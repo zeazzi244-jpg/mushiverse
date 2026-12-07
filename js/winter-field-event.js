@@ -43,6 +43,17 @@
     de: ['Kalender für Saisonereignisse','Kommende Ereignisse sind in Planung. Termine und Belohnungen stehen noch nicht fest.','Jahreswechsel','Frühling','Sommer','Herbst']
   };
 
+  const previewThemes = {
+    ja: ['雪明かりの観察','芽吹きと花の観察','夜に活動する虫の観察','落ち葉の下の観察'],
+    en: ['Observing by snowlight','Buds and blossoms','Nocturnal insects','Beneath the fallen leaves'],
+    ko: ['눈빛 아래 관찰','새싹과 꽃 관찰','밤에 활동하는 곤충','낙엽 아래 관찰'],
+    'zh-Hans': ['雪光下的观察','新芽与花朵观察','夜间活动的昆虫','落叶下的观察'],
+    'zh-Hant': ['雪光下的觀察','新芽與花朵觀察','夜間活動的昆蟲','落葉下的觀察'],
+    es: ['Observación a la luz de la nieve','Brotes y flores','Insectos nocturnos','Bajo las hojas caídas'],
+    fr: ['Observation à la lueur de la neige','Bourgeons et fleurs','Insectes nocturnes','Sous les feuilles mortes'],
+    de: ['Beobachtungen im Schneelicht','Knospen und Blüten','Nachtaktive Insekten','Unter dem Laub']
+  };
+
   const dayMs = 86_400_000;
   const startsIn = {
     ja: '開始まであと{n}日', en: 'Starts in {n}d', ko: '시작까지 {n}일',
@@ -80,13 +91,13 @@
     explanation.textContent = note;
     const winter = document.createElement('li');
     winter.dataset.season = 'winter';
-    const [first, last] = calendarRange(locale);
     const labelsForDates = calendarCopy[locale];
-    winter.textContent = `${status || (copy[locale][0] + ' · ' + labelsForDates[phase])} · ${first.label} – ${last.label} (${labelsForDates[3]})`;
+    winter.textContent = (status || (copy[locale][0] + ' · ' + labelsForDates[phase])) + ' · ';
+    winter.append(...calendarDates(locale));
     list.replaceChildren(winter, ...plannedSeasons.map((season, index) => {
       const item = document.createElement('li');
       item.dataset.season = season;
-      item.textContent = labels[index];
+      item.textContent = labels[index] + ' · ' + previewThemes[locale][index];
       return item;
     }));
   }
@@ -105,6 +116,20 @@
       const parts = Object.fromEntries(iso.formatToParts(value).map(part => [part.type, part.value]));
       return {label: date.format(value), day: `${parts.year}-${parts.month}-${parts.day}`};
     });
+  }
+
+  function calendarDates(locale) {
+    const [first, last] = calendarRange(locale).map(({label, day}) => {
+      const time = document.createElement('time');
+      time.dateTime = day;
+      time.textContent = label;
+      return time;
+    });
+    const separator = document.createElement('span');
+    separator.textContent = ' – ';
+    const zone = document.createElement('span');
+    zone.textContent = ` (${calendarCopy[locale][3]})`;
+    return [first, separator, last, zone];
   }
 
   function isOpen(now) { return calendarPhase(now).label === 1; }
@@ -160,17 +185,7 @@
     caption.textContent = intro;
     const calendar = document.createElement('span');
     calendar.textContent = ` ${labels[phase]} · `;
-    const [firstDay, lastDay] = calendarRange(locale).map(({label, day}) => {
-      const time = document.createElement('time');
-      time.dateTime = day;
-      time.textContent = label;
-      return time;
-    });
-    const separator = document.createElement('span');
-    separator.textContent = ' – ';
-    const zone = document.createElement('span');
-    zone.textContent = ` (${labels[3]})`;
-    calendar.append(firstDay, separator, lastDay, zone);
+    calendar.append(...calendarDates(locale));
     caption.append(calendar);
     const status = document.createElement('p');
     status.setAttribute('role', 'status');

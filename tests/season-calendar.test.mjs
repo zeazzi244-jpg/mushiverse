@@ -91,7 +91,7 @@ test('future preview remains available after winter without enabling rewards', (
   assert.equal(screen.siblings.length, 1);
   assert.equal(panel.open, true);
   assert.equal(panel.lang, 'fr');
-  assert.equal(panel.children[2].children[2].textContent, 'Printemps');
+  assert.equal(panel.children[2].children[2].textContent, 'Printemps · Bourgeons et fleurs');
 });
 
 test('the countdown uses Japan midnight and stops when the event closes', () => {
@@ -101,4 +101,34 @@ test('the countdown uses Japan midnight and stops when the event closes', () => 
   assert.match(status('2026-12-17T00:00:00+09:00'), /あと1日/);
   assert.match(status('2026-12-18T00:00:00+09:00','de'), /Läuft/);
   assert.equal(status('2026-12-27T00:00:00+09:00'), '');
+});
+
+test('annual programme shows translated concepts, with dates on the confirmed winter row only', () => {
+  const screen = openScreen({earned: false});
+  for (const [lang, summer] of [
+    ['ja','夜に活動する虫の観察'],['en','Nocturnal insects'],['ko','밤에 활동하는 곤충'],
+    ['zh-Hans','夜间活动的昆虫'],['zh-Hant','夜間活動的昆蟲'],['es','Insectos nocturnos'],
+    ['fr','Insectes nocturnes'],['de','Nachtaktive Insekten']
+  ]) {
+    screen.render('2027-01-01T00:00:00+09:00', lang);
+    const rows = screen.siblings[0].children[2].children;
+    assert.deepEqual(rows[0].children.filter(node=>node.tag==='time').map(node=>node.dateTime),
+      ['2026-12-18','2026-12-26']);
+    assert.ok(rows.find(row=>row.dataset.season==='summer').textContent.includes(summer),lang);
+    assert.ok(rows.slice(1).every(row=>row.children.length===0),lang);
+    assert.equal(screen.mount.hidden,true);
+  }
+});
+
+test('planned seasons cannot open the event or record even a real winter marker', () => {
+  const {event} = openScreen({earned: false});
+  const readOnly={
+    getItem:()=>null,
+    setItem(){assert.fail('Do not earn rewards outside the confirmed winter window');}
+  };
+  for(const instant of ['2026-12-31','2027-01-01','2027-04-01','2027-08-01','2027-10-01','2027-12-18']){
+    const now=Date.parse(instant+'T09:00:00+09:00');
+    assert.equal(event.isOpen(now),false);
+    assert.equal(event.record(readOnly,'guest','cedar',now).size,0);
+  }
 });
