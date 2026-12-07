@@ -12,7 +12,8 @@
 #mv77BonusProgress:not(:empty)::before, #mv77BonusSchedule > li::before, #mv77Claim::before,
 #mv77Draw::before, #mv77Ten::before, #mvPaidBalance:not(:empty)::before,
 #mvPaidCoinBalance:not(:empty)::before, #mvPaidOne::before, #mvPaidTen::before,
-#mvPaidCoinSingle::before, #mvPaidCoinTen::before, .mvRainbowCoinPrice::before {
+#mvPaidCoinSingle::before, #mvPaidCoinTen::before, .mvRainbowCoinPrice::before,
+.mvGachaPrice:not(:empty)::before, #mv77DrawHint:not([hidden]):not(:empty)::before {
   content:""; display:inline-block; flex:none; inline-size:1.2em; block-size:1.2em;
   margin-inline-end:.32em; vertical-align:-.24em; background:var(--mvRainbowCoin) center / contain no-repeat;
 }

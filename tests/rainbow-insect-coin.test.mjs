@@ -20,6 +20,8 @@ test('web and native use the same vector, keeping decorative icons out of spoken
   const swift=readFileSync('ios/App/App/MushiverseCoinShopView.swift','utf8');
   assert.match(swift,/Image\("RainbowInsectCoin"\)[\s\S]*\.accessibilityHidden\(true\)/);
   assert.ok(swift.includes('Text(product.displayPrice)'));
+  assert.match(css,/\.mvGachaPrice:not\(:empty\)::before/);
+  assert.match(css,/#mv77DrawHint:not\(\[hidden\]\):not\(:empty\)::before/);
 });
 
 test('the existing daily-bonus grant only signals a strictly successful save and does not replay',()=>{

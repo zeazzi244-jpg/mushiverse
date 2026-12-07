@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readdirSync, readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
@@ -31,8 +32,15 @@ function assertStaticCardWebP(bytes) {
   assert.ok(height >= 360 && height <= 1024, 'unexpected height: ' + height);
 }
 
+function requireUniqueArtwork(seen, bytes, path) {
+  const digest=createHash('sha256').update(bytes).digest('hex');
+  assert.ok(!seen.has(digest),path+' reuses the artwork from '+seen.get(digest));
+  seen.set(digest,path);
+}
+
 test('offline 400-card WebPs stay structurally intact, static and within mobile budgets', () => {
   let totalBytes = 0;
+  const artwork = new Map();
   for (const [directory, count, filename] of cardSets) {
     const files = readdirSync(directory).filter(name => filename.test(name));
     assert.equal(files.length, count, directory);
@@ -41,6 +49,7 @@ test('offline 400-card WebPs stay structurally intact, static and within mobile 
       const bytes = readFileSync(path);
       try {
         assertStaticCardWebP(bytes);
+        requireUniqueArtwork(artwork,bytes,path);
         assert.ok(bytes.length <= 256 * KiB, 'single image exceeds 256 KiB');
       } catch (cause) {
         throw new Error(path + ': ' + cause.message, {cause});
@@ -48,6 +57,7 @@ test('offline 400-card WebPs stay structurally intact, static and within mobile 
       totalBytes += bytes.length;
     }
   }
+  assert.equal(artwork.size,400);
   assert.ok(totalBytes <= 32 * MiB, '400-card payload exceeds 32 MiB');
 });
 
@@ -84,4 +94,11 @@ test('the 400 canonical card names do not collide across typographic variants', 
     names.set(key, id);
   }
   assert.equal(names.size, 400);
+});
+
+test('an identical artwork reused across different set directories fails the release audit',()=>{
+  const seen=new Map(), sample=readFileSync('www/assets/ai-insects/AI-001.webp');
+  requireUniqueArtwork(seen,sample,'archived/AI-001.webp');
+  assert.throws(()=>requireUniqueArtwork(seen,Buffer.from(sample),'original/original-199.webp'),
+    /original-199\.webp reuses the artwork from archived\/AI-001\.webp/);
 });
