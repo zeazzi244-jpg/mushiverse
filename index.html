@@ -4635,6 +4635,7 @@ window.addEventListener('pageshow',clean);
 <script src="js/weekly-field-missions.js"></script>
 <script src="js/collection-language.js"></script>
 <script src="js/collection-tools.js"></script>
+<script src="js/collector-showcase.js"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
 const species=window.mushiverseGachaCatalogue || [];
@@ -4664,16 +4665,24 @@ let previousCollector;
 let levelCelebration;
 function updateProfileRate(onDraw=false){
  const output=$('mv86CardRate');if(!output)return;
- const owned=new Set(readCards().map(card=>card?.name));
+ const cards=readCards();
+ const owned=new Set(cards.map(card=>card?.name));
  const found=species.filter(([name])=>owned.has(name)).length;
  output.textContent=Math.floor(found*100/(species.length||1))+'%';
  const progress=window.mushiverseCollectionTools.collectorProgress(found,species.length);
  const owner=window.user?.id??null;
+ const showcase=window.mushiverseCollectorShowcase;
+ const data=showcase?.summarize(species,cards,window.mushiverseCollectionTools.readFavorites(localStorage,favoritesKey()));
+ if(data)showcase.renderProfile($('mv86ProfileCard'),data,copy().lang,localStorage,owner,card=>{
+  if((window.user?.id??null)!==owner)return;
+  const current=readCards().filter(entry=>entry?.name===card.name).length;
+  if(current)detail(card.name,card.rarity,current,speciesNumbers.get(card.name));
+ });
  if(!progress || previousCollector?.owner!==owner)levelCelebration=null;
- if(onDraw && progress && previousCollector?.owner===owner && progress.level>previousCollector.level){
-  levelCelebration={owner,level:progress.level};
+ if(onDraw && progress && previousCollector?.owner===owner && (progress.level>previousCollector.level || (data?.achieved??0)>previousCollector.achieved)){
+  levelCelebration={owner,level:progress.level,leveled:progress.level>previousCollector.level,data};
  }
- previousCollector=progress?{owner,level:progress.level}:null;
+ previousCollector=progress?{owner,level:progress.level,achieved:data?.achieved??0}:null;
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
@@ -4681,7 +4690,7 @@ function detail(name,rarity,count,number){const {lang,text,format}=copy();let d=
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
 function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
-star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));render()}catch{window.toast?.(text('favoriteError'))}};
+star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));updateProfileRate();render()}catch{window.toast?.(text('favoriteError'))}};
 const art=document.createElement('button');art.type='button';art.className='mv90ArtZoom';art.dataset.owned=String(count>0);
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
@@ -4724,7 +4733,9 @@ function render(){
   if(levelCelebration && levelCelebration.owner===(window.user?.id??null) && document.body.dataset.screen==='collection'){
    const badge=document.createElement('span');
    badge.className='mv90LevelUp';
-   badge.textContent=text('levelUp').replace('{level}',format(levelCelebration.level));
+   badge.setAttribute('role','status');
+   const achievement=window.mushiverseCollectorShowcase?.unlockLabel(levelCelebration.data,lang);
+   badge.textContent=[levelCelebration.leveled?text('levelUp').replace('{level}',format(levelCelebration.level)):'',achievement].filter(Boolean).join(' · ');
    stats.append(badge);
    levelCelebration=null;
   }
@@ -4764,9 +4775,10 @@ function init(){if(!$('mv90WildTab'))return;
  translateControls();
  document.addEventListener('mushiverse:language-changed',()=>{
   translateControls();
+  updateProfileRate();
   if(!$('mv90Gacha').hidden)render();
  });
- updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+ updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
