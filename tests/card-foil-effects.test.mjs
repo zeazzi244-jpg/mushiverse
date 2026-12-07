@@ -22,3 +22,15 @@ test('the grid is static; one owned detail or one rare result can animate only w
   assert.doesNotMatch(animation,/\.mv90Tile|infinite/);
   assert.doesNotMatch(rules,/data-owned="false"/);
 });
+
+test('extra sparkles share a single rare-result layer and its animation changes only transform and opacity',()=>{
+  const foil=rules.slice(rules.indexOf('/* The single foil strip'),
+    rules.indexOf('@media (prefers-reduced-motion:no-preference)'));
+  assert.doesNotMatch(foil,/#mv88Reveal \.mv88Results:not\(\[hidden\]\) \.mvSharedCardArt/);
+  assert.match(foil,/\.mv88Card:nth-child\(1 of :is\(\.mv88Card-SR,\.mv88Card-SSR,\.mv88Card-LR\)\) > \.mvSharedCardArt/);
+  assert.match(foil,/radial-gradient\(circle at .*?transparent 5px\)/);
+  const keyframes=rules.slice(rules.indexOf('@keyframes mvCardFoilPass'),rules.indexOf('@media (forced-colors:active)'));
+  assert.deepEqual([...new Set([...keyframes.matchAll(/(\b[\w-]+):\s/g)].map(x=>x[1]))].sort(),['opacity','transform']);
+  assert.match(rules,/mvCardFoilPass 900ms ease-out 1;/);
+  assert.doesNotMatch(rules,/will-change|infinite|background-position/);
+});

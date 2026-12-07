@@ -210,7 +210,7 @@ body.mv128Kids #mvCardMarket { display: none; }
   #mv90Dialog > button:focus-visible { outline-color: Highlight; }
 }
 
-/* Foil is display-only. Large visible cards get one pass; grid tiles never loop. */
+/* Foil is display-only. A single strip per eligible surface moves once. */
 .mvSharedCardArt[data-card-rarity="N"] { --mvFoil: #abedbd; --mvFoilStrength: .18; }
 .mvSharedCardArt[data-card-rarity="R"] { --mvFoil: #85d6ff; --mvFoilStrength: .25; }
 .mvSharedCardArt[data-card-rarity="SR"] { --mvFoil: #d9b0ff; --mvFoilStrength: .32; }
@@ -218,9 +218,10 @@ body.mv128Kids #mvCardMarket { display: none; }
 .mvSharedCardArt[data-card-rarity="LR"], .mvAlbaGuideArt { --mvFoil: #fff4cf; --mvFoilStrength: .45; }
 
 .mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable),
-#mv88Reveal .mv88Results:not([hidden]) .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable) {
+#mv88Reveal .mv88Results:not([hidden]) >
+  .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable) {
   overflow: hidden;
-  box-shadow: 0 0 .78rem color-mix(in srgb, var(--mvFoil) 46%, transparent);
+  box-shadow: 0 0 .58rem color-mix(in srgb, var(--mvFoil) 42%, transparent);
 }
 .mv90Tile:not(.mv90Unowned):focus-visible {
   outline: 3px solid var(--mv90-frame, #d0e8d8);
@@ -230,20 +231,32 @@ body.mv128Kids #mvCardMarket { display: none; }
   .mv90Tile:not(.mv90Unowned):hover { box-shadow: 0 0 .62rem color-mix(in srgb, var(--mv90-frame) 52%, transparent); }
 }
 
-/* ::after already contains the rarity badge. Foil stays beneath its text. */
+/* The single foil strip moves beneath the rarity badge. Unowned art and secondary results have no layer. */
 .mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
-#mv88Reveal .mv88Results:not([hidden]) .mvSharedCardArt[data-card-rarity]:not(.mvCardArtUnavailable)::before,
+#mv88Reveal .mv88Results:not([hidden]) >
+  .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable)::before,
 .mvAlbaGuide[open] .mvAlbaGuideArt::before {
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(116deg, transparent 36%, var(--mvFoil) 47%, #fff 50%, var(--mvFoil) 53%, transparent 63%);
-  background-size: 240% 100%;
-  background-position: 62% 50%;
+  content: ""; position: absolute; inset-block: -12%; inset-inline: 21%; z-index: 1; pointer-events: none;
+  background-image: linear-gradient(90deg, transparent 6%, var(--mvFoil) 27%, transparent 38%, var(--mvFoil) 47%, #fff 51%, var(--mvFoil) 57%, transparent 83%);
+  transform: translateX(0) skewX(-17deg);
   opacity: calc(var(--mvFoilStrength) * .42);
 }
+:is(.mv90Dialog[open] .mv90ArtZoom[data-owned="true"], #mv88Reveal .mv88Results:not([hidden]) > .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR))) >
+  .mvSharedCardArt:is([data-card-rarity="SR"],[data-card-rarity="SSR"]):not(.mvCardArtUnavailable)::before {
+  background-image:
+    radial-gradient(circle at 45% 23%, #fff 0 1px, var(--mvFoil) 2px, transparent 5px),
+    radial-gradient(circle at 66% 66%, #fff 0 1px, var(--mvFoil) 2px, transparent 4px),
+    linear-gradient(90deg, transparent 4%, var(--mvFoil) 23%, transparent 33%, var(--mvFoil) 43%, #fff 47%, var(--mvFoil) 50%, transparent 60%, var(--mvFoil) 69%, transparent 88%);
+}
 .mv90Dialog[open] .mv90ArtZoom[data-owned="true"] > .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
-#mv88Reveal .mv88Results:not([hidden]) .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
+#mv88Reveal .mv88Results:not([hidden]) >
+  .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt[data-card-rarity="LR"]:not(.mvCardArtUnavailable)::before,
 .mvAlbaGuide[open] .mvAlbaGuideArt::before {
-  background-image: linear-gradient(116deg, transparent 33%, #a6ecff 42%, #d2baff 46%, #fffbe8 50%, #ffdf8f 54%, #a5ffdc 58%, transparent 67%);
+  background-image:
+    radial-gradient(circle at 39% 26%, #fff 0 1px, #a6ecff 2px, transparent 5px),
+    radial-gradient(circle at 61% 47%, #fffbe8 0 1px, #ffdf8f 2px, transparent 5px),
+    radial-gradient(circle at 32% 74%, #fff 0 1px, #d2baff 2px, transparent 4px),
+    linear-gradient(90deg, transparent 2%, #a6ecff 25%, transparent 34%, #d2baff 42%, #fffbe8 48%, #ffdf8f 54%, #a5ffdc 62%, transparent 69%, #a6ecff 75%, transparent 93%);
 }
 .mvAlbaGuide[open] .mvAlbaGuideArt figcaption { z-index: 2; }
 
@@ -252,13 +265,13 @@ body.mv128Kids #mvCardMarket { display: none; }
   body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal:not(.mvSpectacleSuspended,.mvSpectacleHidden) .mv88Results:not([hidden]) >
     .mv88Card:nth-child(1 of :is(.mv88Card-SR,.mv88Card-SSR,.mv88Card-LR)) > .mvSharedCardArt:not(.mvCardArtUnavailable)::before,
   body:not(.forceReduce):not(.mvGachaEco) .mvAlbaGuide[open] .mvAlbaGuideArt::before {
-    animation: mvCardFoilPass 1.05s ease-out both;
+    animation: mvCardFoilPass 900ms ease-out 1;
   }
 }
 @keyframes mvCardFoilPass {
-  from { background-position: 100% 50%; opacity: 0; }
-  43% { opacity: var(--mvFoilStrength); }
-  to { background-position: 62% 50%; opacity: calc(var(--mvFoilStrength) * .42); }
+  from { transform: translateX(-125%) skewX(-17deg); opacity: 0; }
+  52% { opacity: var(--mvFoilStrength); }
+  to { transform: translateX(0) skewX(-17deg); opacity: calc(var(--mvFoilStrength) * .42); }
 }
 @media (forced-colors:active) {
   .mvSharedCardArt::before, .mvAlbaGuideArt::before { display: none; }
