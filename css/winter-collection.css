@@ -301,3 +301,13 @@ body.mv128Kids #mvCardMarket { display: none; }
 }
 .mvCollectorFeatured button { min-width:0; }
 .mvCollectorFeatured .mvSharedCardArt { width:100%; aspect-ratio:1; margin:0 auto .25rem; border-radius:.5rem; overflow:hidden; }
+
+.mv90Dialog .mv90OriginalLore {
+  margin:.85rem 0; padding:.85rem; border:1px solid #9b9978; border-radius:.8rem;
+  background:#172f28; color:#f4fff6; overflow-wrap:anywhere;
+}
+.mv90Dialog .mv90OriginalLore h3 { margin:0; color:#fff0bb; }
+.mv90OriginalLore dl { margin:.55rem 0; }
+.mv90OriginalLore dt { margin-top:.55rem; font-weight:700; color:#c8dfb7; }
+.mv90OriginalLore dd { margin-inline-start:0; line-height:1.5; }
+.mv90OriginalLore small { display:block; color:#cce0d4; }
