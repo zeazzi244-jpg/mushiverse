@@ -127,3 +127,18 @@ body.mv128Kids #mvCardMarket { display: none; }
   cursor: pointer;
 }
 .mvWinterSeasonPreview > p { color: inherit; }
+
+.mv90ArtZoom[data-owned="false"] .mvSharedCardArt > :is(img,svg) { filter: brightness(0); }
+.mv90LevelUp {
+  display: block;
+  width: fit-content;
+  margin-block: .3rem;
+  padding: .25rem .65rem;
+  border-radius: .5rem;
+  color: #ffe9a9;
+  background: #163c2e;
+  animation: mvCollectorArrival 320ms ease-out;
+}
+@keyframes mvCollectorArrival { from { transform: translateY(.3rem); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .mv90LevelUp { animation: none; } }
+.forceReduce .mv90LevelUp { animation: none; }

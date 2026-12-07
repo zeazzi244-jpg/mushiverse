@@ -4657,20 +4657,29 @@ function translateControls(){
  }
 }
 function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
-function updateProfileRate(){
+let previousCollector;
+let levelCelebration;
+function updateProfileRate(onDraw=false){
  const output=$('mv86CardRate');if(!output)return;
  const owned=new Set(readCards().map(card=>card?.name));
  const found=species.filter(([name])=>owned.has(name)).length;
  output.textContent=Math.floor(found*100/(species.length||1))+'%';
+ const progress=window.mushiverseCollectionTools.collectorProgress(found,species.length);
+ const owner=window.user?.id??null;
+ if(!progress || previousCollector?.owner!==owner)levelCelebration=null;
+ if(onDraw && progress && previousCollector?.owner===owner && progress.level>previousCollector.level){
+  levelCelebration={owner,level:progress.level};
+ }
+ previousCollector=progress?{owner,level:progress.level}:null;
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
-function detail(name,rarity,count){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;const note=document.createElement('p');const original=window.mushiverseOriginalCard?.(name);note.textContent=lang==='ja'&&original?original.habitat+'に生息する架空の昆虫。'+original.description:text('fictional');const star=document.createElement('button');star.type='button';
+function detail(name,rarity,count,number){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;const note=document.createElement('p');const original=window.mushiverseOriginalCard?.(name);note.textContent=lang==='ja'&&original?original.habitat+'に生息する架空の昆虫。'+original.description:text('fictional');const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
 function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
 star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));render()}catch{window.toast?.(text('favoriteError'))}};
-const art=document.createElement('button');art.type='button';art.className='mv90ArtZoom';
+const art=document.createElement('button');art.type='button';art.className='mv90ArtZoom';art.dataset.owned=String(count>0);
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
@@ -4709,6 +4718,13 @@ function render(){
   rank.className='mv90Milestone';
   rank.textContent=message.collectorSummary(tools.collectorProgress(owned,species.length));
   stats.append(rank);
+  if(levelCelebration && levelCelebration.owner===(window.user?.id??null) && document.body.dataset.screen==='collection'){
+   const badge=document.createElement('span');
+   badge.className='mv90LevelUp';
+   badge.textContent=text('levelUp').replace('{level}',format(levelCelebration.level));
+   stats.append(badge);
+   levelCelebration=null;
+  }
   const goal=tools.nextMilestone(owned,species.length);
   const milestone=document.createElement('span');
   milestone.className='mv90Milestone';
@@ -4736,7 +4752,7 @@ function render(){
   const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
-  tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count));frag.append(tile);
+  tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count,number));frag.append(tile);
  }
  mount.append(frag);
 }
@@ -4747,7 +4763,7 @@ function init(){if(!$('mv90WildTab'))return;
   translateControls();
   if(!$('mv90Gacha').hidden)render();
  });
- updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate();if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+ updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});$('mv90WildTab').addEventListener('click',()=>activate('wild'));$('mv90GachaTab').addEventListener('click',()=>activate('gacha'));for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>

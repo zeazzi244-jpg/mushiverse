@@ -37,3 +37,21 @@ test('collector summary is localized in eight languages and omits a target after
   }
   assert.equal(forLocale('it').collectorSummary(done),forLocale('en').collectorSummary(done));
 });
+
+test('a draw queues a level-up only for the owner who crossed a threshold',()=>{
+  const html=readFileSync('www/index.html','utf8');
+  const source=html.slice(html.indexOf('let previousCollector;'),html.indexOf('function emojiFor',html.indexOf('let previousCollector;')));
+  let count=9;
+  const species=Array.from({length:40},(_,i)=>['species-'+i]);
+  const player={user:{id:'first'},mushiverseCollectionTools:{collectorProgress}};
+  const ctx={window:player,species,$:()=>({}),readCards:()=>species.slice(0,count).map(([name])=>({name}))};
+  runInNewContext(source,ctx);
+  const update=draw=>runInNewContext('updateProfileRate('+draw+'); levelCelebration',ctx);
+  assert.ok(!update(false));
+  count=10;
+  assert.equal(update(true).level,2);
+  player.user={id:'second'};
+  count=25;
+  assert.equal(update(true),null);
+  assert.equal(update(true),null);
+});

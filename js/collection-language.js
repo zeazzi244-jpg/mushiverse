@@ -32,6 +32,7 @@
     rankMaster: ["図鑑マスター","Catalogue master","도감 마스터","图鉴大师","圖鑑大師","Maestro del catálogo","Maître du catalogue","Katalogmeister"],
     nextGoal: ['次の目標は{goal}種。あと{left}種！', 'Next goal: {goal} species. {left} to go!', '다음 목표는 {goal}종. {left}종 남았어요!', '下一目标：{goal}种，还差{left}种！', '下一個目標：{goal}種，還差{left}種！', 'Próxima meta: {goal} especies. Faltan {left}.', 'Prochain objectif : {goal} espèces. Encore {left} !', 'Nächstes Ziel: {goal} Arten. Es fehlen noch {left}.'],
     complete: ['全種類を発見しました！', 'Every species discovered!', '모든 종류를 발견했어요!', '已发现全部种类！', '已發現全部種類！', '¡Has descubierto todas las especies!', 'Toutes les espèces ont été découvertes !', 'Alle Arten entdeckt!'],
+    levelUp: ['レベルアップ！ Lv.{level}', 'Level up! Lv. {level}', '레벨 업! Lv. {level}', '升级！Lv.{level}', '升級！Lv.{level}', '¡Subiste al nivel {level}!', 'Niveau {level} atteint !', 'Stufe {level} erreicht!'],
     zoom: ['イラストを拡大', 'Enlarge illustration', '일러스트 확대', '放大插画', '放大插畫', 'Ampliar ilustración', 'Agrandir l’illustration', 'Illustration vergrößern'],
     fictional: ['ガチャに登場する架空の昆虫です。', 'This fictional insect appears in the gacha collection.', '뽑기에 나오는 가상의 곤충입니다.', '这是抽卡图鉴中的虚构昆虫。', '這是抽卡圖鑑中的虛構昆蟲。', 'Este insecto ficticio forma parte de la colección de gacha.', 'Cet insecte fictif fait partie de la collection du gacha.', 'Dieses fiktive Insekt gehört zur Gacha-Sammlung.'],
     notice: [
