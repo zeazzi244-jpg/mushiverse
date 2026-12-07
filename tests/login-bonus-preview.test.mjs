@@ -79,3 +79,66 @@ test('the login calendar follows the seasonal status without changing its reward
   assert.ok(f.progress.textContent.endsWith('Day 30 · 20 coins'));
   assert.deepEqual(f.calls,[30,30]);
 });
+
+test('the completed calendar labels the next cycle as tomorrow or claimable today',()=>{
+  const f=fixture();
+  f.render({locale:'en',completed:365,claimed:true});
+  assert.match(f.progress.textContent,/Next cycle · Next · Day 1/);
+  f.render({locale:'en',completed:365,claimed:false});
+  assert.match(f.progress.textContent,/Next cycle · Today · Day 1/);
+});
+
+test('the real saved claim completes 365 reward days, survives reload, and starts the next cycle once',()=>{
+  const html=readFileSync('www/index.html','utf8');
+  const start=html.indexOf('<script id="mv-v77-game">');
+  const section=html.slice(start,html.indexOf('</script>',start));
+  const block=(from,to)=>{
+    const a=section.indexOf(from), b=section.indexOf(to,a);
+    assert.ok(a>=0&&b>a,from);
+    return section.slice(a,b);
+  };
+  const logic=[
+    block('const PREFIX=', 'const INSECTS='),
+    block('const today=', 'function renderBonusSchedule('),
+    block('function claim(){if(working)', 'function pick()')
+  ].join('\n');
+  const saved=new Map();const events=[];
+  let day=0;
+  class Clock extends Date {
+    constructor(...args){super(...(args.length?args:[+new Date(2026,11,4+day,12)]))}
+  }
+  const environment={
+    window:{user:{id:'annual-test'}}, Date:Clock, Event,
+    localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},
+    document:{dispatchEvent:event=>events.push(event.type)}, el:()=>null
+  };
+  const open=()=>runInNewContext(logic+`
+    let working=false,state=read();
+    function render(){}
+    ({claim, status:()=>state})
+  `,{...environment});
+  let page=open();
+  for(day=0;day<365;day++){
+    if(day%60===0)page=open();
+    const was=page.status().coins;
+    page.claim();
+    const n=day+1;
+    assert.equal(page.status().coins-was,n===365?30:n%30===0?20:12);
+    assert.equal(page.status().bonusDay,n);
+  }
+  assert.equal(page.status().coins,4494);
+  assert.equal(events.length,365);
+  day=364;
+  page=open();
+  page.claim();
+  assert.equal(page.status().coins,4494);
+  assert.equal(page.status().bonusDay,365);
+  assert.equal(events.length,365);
+  day=366; // A missed calendar day resets the streak, not the earned-cycle position.
+  page.claim();
+  page.claim();
+  assert.equal(page.status().coins,4506);
+  assert.equal(page.status().bonusDay,1);
+  assert.equal(page.status().streak,1);
+  assert.equal(events.length,366);
+});

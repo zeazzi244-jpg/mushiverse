@@ -39,7 +39,7 @@
     const format=(template,values)=>template.replace(/\{(\w+)\}/gu,(_,key)=>numbers.format(values[key]));
     const done=Number.isInteger(completed)?Math.max(0,Math.min(total,completed)):0;
     const nextDay=done%total+1;
-    const when=done===total?labels[4]:labels[claimed?3:2];
+    const when=(done===total?labels[4]+' · ':'')+labels[claimed?3:2];
     progress.lang=locale;
     progress.textContent=format(labels[1],{done,total})+' · '+when+' · '+format(labels[5],{day:nextDay})+
       ' · '+format(labels[6],{coins:reward(nextDay)});
