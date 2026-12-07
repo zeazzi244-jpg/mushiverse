@@ -171,9 +171,13 @@
     const locale = Object.hasOwn(copy, lang) ? lang : 'en';
     renderSeasonPreview(mount, locale, phase, now);
     const earned = deck.size === markerIds.length;
+    const previouslyFocused = !document.hidden && mount.contains(document.activeElement) ? document.activeElement : null;
+    const oldFocus = previouslyFocused?.dataset?.marker;
+    const oldResult = previouslyFocused?.dataset?.winterResult;
     mount.hidden = phase === 2 && !earned;
     if (mount.hidden) {
       mount.replaceChildren();
+      if ((oldFocus || oldResult) && preview?.parentElement === mount.parentElement) preview.children[0]?.focus();
       return;
     }
     const [title, intro, cedar, frost, bells, complete, saveError] = copy[locale];
@@ -189,8 +193,9 @@
     caption.append(calendar);
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
+    status.dataset.winterResult = 'true';
     status.textContent = earned ? complete + ' · ' + cardName : deck.size + ' / ' + markerIds.length;
-    const oldFocus = mount.contains(document.activeElement) ? document.activeElement.dataset.marker : '';
+
     mount.replaceChildren(heading, caption);
     if (active && !earned) {
       const controls = document.createElement('div');
@@ -224,9 +229,9 @@
       mount.append(image);
     }
     mount.append(status);
-    if (oldFocus) {
+    if (oldFocus || oldResult) {
       const available = [...mount.querySelectorAll('button:not(:disabled)')];
-      const next = available.find(button => button.dataset.marker === oldFocus) ?? available[0] ?? status;
+      const next = oldResult && earned ? status : available.find(button => button.dataset.marker === oldFocus) ?? available[0] ?? status;
       if (next === status) status.tabIndex = -1;
       next.focus();
     }

@@ -119,6 +119,8 @@ function winterScreen({earned = false, failWrites = false} = {}) {
   }
 
   const mount = element('section');
+  const siblings = [];
+  mount.parentElement = {insertBefore(node) { node.parentElement = this; siblings.push(node); }};
   const window = {
     addEventListener() {},
     setTimeout(callback, delay) {
@@ -150,7 +152,7 @@ function winterScreen({earned = false, failWrites = false} = {}) {
   }
 
   return {
-    start, end, mount, fireBoundary, focused: () => document.activeElement,
+    start, end, mount, siblings, fireBoundary, focused: () => document.activeElement,
     setLocale(value) { locale = value; listeners.get('mushiverse:language-changed')(); },
     redraw: name => listeners.get(name)(),
     hasClues: () => mount.children.some(node => node.className === 'mvWinterActions'),
@@ -225,4 +227,29 @@ test('winter clues retain focus on language change and move to status on complet
   screen.focused().click();
   assert.equal(screen.focused(), screen.mount.children.at(-1));
   assert.equal(screen.hasReward(), true);
+});
+
+test('earned winter reward status retains focus after language changes and event close', () => {
+  const screen = winterScreen({earned: true});
+  screen.redraw('DOMContentLoaded');
+  screen.fireBoundary(screen.start);
+  screen.mount.children.at(-1).focus();
+  screen.setLocale('fr');
+  assert.equal(screen.focused(),screen.mount.children.at(-1));
+  assert.match(screen.focused().textContent,/Carte limitée enregistrée/);
+  screen.fireBoundary(screen.end);
+  assert.equal(screen.focused(),screen.mount.children.at(-1));
+  assert.equal(screen.focused().tabIndex,-1);
+});
+
+test('when the event closes while a clue has focus, the calendar becomes the focus target', () => {
+  const screen = winterScreen();
+  screen.redraw('DOMContentLoaded');
+  screen.fireBoundary(screen.start);
+  screen.mount.querySelectorAll('button:not(:disabled)')[0].focus();
+  screen.fireBoundary(screen.end);
+  assert.equal(screen.mount.hidden,true);
+  assert.equal(screen.focused(),screen.siblings[0].children[0]);
+  assert.equal(screen.focused().tag,'summary');
+  assert.equal(screen.hasReward(),false);
 });
