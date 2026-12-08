@@ -1,22 +1,38 @@
 (() => {
   'use strict';
-  const normalize = value => String(value).normalize('NFKC').toLowerCase()
+  const fold = value => value.toLowerCase()
     .replace(/[ァ-ヶ]/gu, kana => String.fromCodePoint(kana.codePointAt(0)-0x60)).replace(/[\p{P}\s]+/gu, '');
+  // The catalogue is rebuilt when filters or ownership change. Key by the
+  // public species name, not a transient row object or account data.
+  const foldedNames = new Map();
+  const maxFoldedNames = 512; // All 400 base species plus room for specials.
+  function searchableName(value) {
+    const name = String(value);
+    if (name.length > 128) return fold(name.normalize('NFKC'));
+    const cached = foldedNames.get(name);
+    if (cached !== undefined) return cached;
+    const folded = fold(name.normalize('NFKC'));
+    if (foldedNames.size >= maxFoldedNames) foldedNames.delete(foldedNames.keys().next().value);
+    foldedNames.set(name, folded);
+    return folded;
+  }
   const rarityOrder = new Map(['LR', 'SSR', 'SR', 'R', 'N'].map((rarity, index) => [rarity, index]));
 
   function select(cards, {query, filter, sort}) {
     const input = String(query ?? '').normalize('NFKC').trim();
-    const term = normalize(input);
+    const term = fold(input);
     // Ignore separators in names, but do not join separate digits into a different card number.
     const catalogueNumber = /^(?:no\s*\.?\s*|#\s*|図鑑番号\s*)?([0-9]+)(?:\s*番)?$/iu.exec(input);
     const rarity = term.toUpperCase();
+    const exactRarity = rarityOrder.has(rarity);
+    const number = catalogueNumber ? Number(catalogueNumber[1]) : null;
     const result = cards.filter(card => {
       const matchesFilter = filter === 'all' || (filter === 'owned' && card.count > 0) ||
         (filter === 'missing' && card.count === 0) || (filter === 'favorite' && card.favorite);
       if (!matchesFilter) return false;
-      if (catalogueNumber) return card.number === Number(catalogueNumber[1]);
-      if (rarityOrder.has(rarity)) return card.rarity === rarity;
-      return !term || term === 'no' || normalize(card.name).includes(term);
+      if (number !== null) return card.number === number;
+      if (exactRarity) return card.rarity === rarity;
+      return !term || term === 'no' || searchableName(card.name).includes(term);
     });
     if (sort === 'rarity') result.sort((a, b) => (rarityOrder.get(a.rarity) ?? 9) - (rarityOrder.get(b.rarity) ?? 9) || a.number - b.number);
     if (sort === 'copies') result.sort((a, b) => b.count - a.count || a.number - b.number);
