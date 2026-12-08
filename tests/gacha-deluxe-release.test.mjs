@@ -128,12 +128,12 @@ test('cached page restores the observer for subsequent full-screen reveals', () 
   assert.equal(scans,2);
 });
 
-test('gold wings are an SSR-only reveal decoration and do not linger on results', () => {
+test('the cabinet glass uses fixed palettes and phase-local animation without insect layers', () => {
   const text = readFileSync(new URL('../js/gacha-deluxe-reveal.js', import.meta.url), 'utf8');
-  const wings = text.slice(text.indexOf('/* Finite gold wings'),text.indexOf('.mv103Rare .mvDeluxeBackdrop'));
-  assert.match(wings,/body:not\(\.forceReduce\):not\(\.mvGachaEco\).*\.mv88-SSR\[data-phase="3"\]:not\(\[data-deluxe-complete\]\):not\(\.mvSpectacleSuspended\):not\(\.mvSpectacleHidden\)/);
-  assert.match(wings,/pointer-events:none/);
-  assert.match(wings,/animation:mvDeluxeGoldWing \.8s ease-out both/);
-  assert.doesNotMatch(wings,/infinite|\.mv88-LR/);
-  assert.match(wings,/@media\(prefers-reduced-motion:reduce\)[\s\S]*display:none/);
+  const palette=[...text.matchAll(/data-machine-tone="(N|R|SR|SSR)"[^\n]*--tint:(#[0-9a-f]{6})/g)];
+  assert.deepEqual(palette.map(row=>row[1]),['N','R','SR','SSR']);
+  assert.equal(new Set(palette.map(row=>row[2])).size,4);
+  assert.match(text,/data-phase="3"[^\n]+mv88MachinePaint i/);
+  assert.match(text,/prefers-reduced-motion:reduce[^\n]+mv88MachinePaint i\{animation:none/);
+  assert.doesNotMatch(text,/mvDeluxeGoldWing/);
 });

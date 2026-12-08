@@ -4175,9 +4175,11 @@ function showGachaReveal(got){
  const overlay=document.createElement('div');overlay.dataset.count=String(got.length);overlay.id='mv88Reveal';overlay.className='mv88Reveal';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',gachaResultText('dialog','ガチャ結果'));
  const inner=document.createElement('div');inner.className='mv88Inner';
  const title=document.createElement('div');title.className='mv88Title';
- const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo"></div><div class="mv88Capsule">🪲</div><div class="mv88Wait"></div>';stage.querySelector('.mv88Wait').textContent=gachaResultText('wait','光が集まっている…');// Rarity sounds and visual hints begin only after the reveal; no premature spoiler.
+ const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo" aria-hidden="true"></div><div class="mv88MachinePaint" aria-hidden="true"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt=""><i></i></div><div class="mv88Wait"></div>';stage.querySelector('.mv88Wait').textContent=gachaResultText('wait','光が集まっている…');// Rarity sounds and visual hints begin only after the reveal; no premature spoiler.
  const variants=[['forest','森の共鳴'],['stardust','星屑の召喚'],['ruins','古代遺跡の覚醒'],['moon','月光の羽化']];
  const variantIndex=Math.floor(Math.random()*variants.length);overlay.dataset.variant=String(variantIndex);
+ // Reuse the visual scene choice and only signal rewards already awarded; no second draw.
+ const ssrConfirmation=top==='SSR'&&variantIndex===0;
  title.textContent=gachaResultText(...variants[variantIndex])+' · '+(got.length===10?gachaResultText('tenDraws','10連'):gachaResultText('oneDraw','1回'));
  const phase=document.createElement('div');phase.className='mv88Phase';phase.setAttribute('aria-live','polite');phase.setAttribute('aria-atomic','true');
  const result=document.createElement('div');result.className='mv88Results';result.hidden=true;
@@ -4211,22 +4213,24 @@ function showGachaReveal(got){
  const prelude=document.createElement('div');prelude.className='mvWoodPrelude';prelude.hidden=true;
  prelude.setAttribute('aria-hidden','true');stage.before(prelude);
  const awakening=top==='SSR' && !reduced;
- const silhouette=awakening?window.mushiverseCardArt(got.find(card=>card.rarity===top)?.name,top,true):null;
- if(silhouette){
-  silhouette.classList.add('mvGachaSilhouette');
-  silhouette.hidden=true;
-  silhouette.setAttribute('aria-hidden','true');
-  stage.append(silhouette);
- }
- const awakeningLabel=document.createElement('div');awakeningLabel.className='mvAwakeningLabel';awakeningLabel.setAttribute('aria-live','off');stage.append(awakeningLabel);
- const phases=top==='SSR'
- ?[['life','小さな命が目覚める','🪲'],['change','光が集まり、姿が変わる','✦'],['legendaryHatch','伝説の羽化！','🦋']]
- :top==='SR'
- ?[['capsule','カプセル起動','🪲'],['resonance','共鳴が強まる','✦'],['rareHatch','希少な羽化！','🦋']]
- :[['capsule','カプセル起動','🪲'],['glimmer','光の判定','✦'],['discovery','新たな発見！','🦋']];
+ const phases=[
+  ['capsule','ガチャ筐体、起動'],
+  ['change','筐体に光が集まる'],
+  ['machineColor','筐体がレア度の色に輝く'],
+ ];
  const duration=reduced?0:top==='SSR'?10500:top==='SR'?8500:got.length===10?3200:2400;
  let phaseIndex=0;
- const updatePhase=()=>{const p=phases[phaseIndex];phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+gachaResultText(p[0],p[1]);const capsule=stage.querySelector('.mv88Capsule');capsule.textContent=p[2];if(silhouette){silhouette.hidden=phaseIndex!==2;capsule.hidden=!silhouette.hidden}overlay.dataset.phase=String(phaseIndex+1);if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));awakeningLabel.textContent=awakening&&phaseIndex===2?gachaResultText('rainbow','逆転覚醒 · 虹色の羽化！'):'';if(awakening&&phaseIndex===2){overlay.classList.add('mvAwakeningBurst');window.mushiverseGachaHaptic?.('light')}};
+ const updatePhase=()=>{
+ const p=phases[phaseIndex], final=phaseIndex===2;
+ const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced;
+ const label=confirmed&&!final?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText(p[0],p[1]);
+ phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+label+(final?' · '+top:'');
+ overlay.dataset.phase=String(phaseIndex+1);
+ stage.dataset.machineTone=final?top:(confirmed?'SSR':phaseIndex===1?'charge':'warm');
+ stage.dataset.machineSignal=confirmed?'confirmed':'normal';
+ if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));
+ if(awakening&&final)window.mushiverseGachaHaptic?.('light');
+ };
  const startPhases=()=>{
  prelude.hidden=true;stage.hidden=false;
  updatePhase();
@@ -4687,7 +4691,13 @@ function updateProfileRate(onDraw=false){
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
-function detail(name,rarity,count,number){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
+function detail(name,rarity,count,number,opener){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;
+d.onclose=()=>{
+  if(d.open||$('mv90Gacha')?.hidden)return;
+  const tile=opener?.isConnected?opener:[...($('mv90CardList')?.querySelectorAll('.mv90Tile')??[])].find(item=>item.dataset.cardName===name);
+  (tile??$('mv90Search'))?.focus();
+};
+const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;p.id='mv90DialogSummary';d.setAttribute('aria-describedby',p.id);const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
 function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
@@ -4696,7 +4706,7 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
-d.append(close,h,p,art,lore??note,star);if(!d.open)d.showModal();close.focus()}
+d.append(close,h,p,art,lore??note,star);if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -4774,7 +4784,7 @@ function render(){
   const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
-  tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count,number));frag.append(tile);
+  tile.append(num,art,title,tier);tile.dataset.cardName=name;tile.addEventListener('click',()=>detail(name,rarity,count,number,tile));frag.append(tile);
  }
  mount.append(frag);
 }
@@ -4950,19 +4960,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 
 <style id="mvGachaSpoilerGuard">
-/* The rarity color is revealed only with the final card, never during the wait. */
-.mv88Reveal:not([data-phase="3"]) .mvAwakeningLabel{visibility:hidden}
+/* The machine signals rarity only in its last phase, never in the opening wait. */
 .mv88Reveal .mv88Close{position:relative;z-index:4}
 .mv88Reveal .mv88Wait{max-width:90%;line-height:1.6}
 </style>
-<style id="mvGachaAwakening">
-.mvAwakeningLabel{position:relative;z-index:2;min-height:32px;font-weight:900;font-size:clamp(17px,5vw,25px);letter-spacing:.08em;color:#fff4bd;text-shadow:0 0 20px #ffd54e}
-.mv88Reveal.mvAwakeningBurst .mv88Halo{width:280px;height:280px;background:conic-gradient(#ffca4a,#fff,#f78bff,#80e9ff,#ffca4a);filter:blur(8px);animation:mvAwakenPulse .65s ease-in-out infinite alternate}
-.mv88Reveal.mvAwakeningBurst .mv88Capsule{animation:mvAwakenRise 1.1s ease-in-out infinite alternate}
-@keyframes mvAwakenPulse{from{transform:scale(.75) rotate(0deg);opacity:.6}to{transform:scale(1.2) rotate(35deg);opacity:1}}
-@keyframes mvAwakenRise{from{transform:translateY(14px) scale(.85)}to{transform:translateY(-18px) scale(1.25)}}
-@media(prefers-reduced-motion:reduce){.mv88Reveal.mvAwakeningBurst .mv88Halo,.mv88Reveal.mvAwakeningBurst .mv88Capsule{animation:none!important}}
-</style>
+
 <style id="mvGachaReviewSafety">
 .mv88Fairness{font-size:12px;line-height:1.65;color:#e5f0df;max-width:420px;margin:12px auto 0}
 .mv88Close{min-height:48px;touch-action:manipulation}

@@ -1,4 +1,4 @@
-/* Screen-specific, offline Web Audio ambience. No media requests or game-state access. */
+/* App-wide, offline Web Audio ambience. No media requests or game-state access. */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -8,70 +8,46 @@
     ja:'背景音', en:'Background audio', ko:'배경음', 'zh-Hans':'背景音', 'zh-Hant':'背景音',
     es:'Sonido ambiental', fr:'Ambiance sonore', de:'Hintergrundklang'
   };
-  const scenes = new Map([['gacha','gacha'],['post','record'],['map','map']]);
   const buttons = [];
-  const buffers = new Map();
-  let enabled = saved(), context, current, fading, draw = false, pageHidden = false, unlock;
+  let enabled = saved(), context, current, buffer, draw = false, pageHidden = false, unlock;
   const duration = 12, sampleRate = 16000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
-  const scores = {
-    gacha: [[0.7,45],[2.1,57],[3.4,64],[4.6,69],[6.6,48],[8.1,60],[9.3,67],[10.2,72]],
-    record: [[0.6,60],[1.7,64],[3.2,67],[4.5,71],[6.5,55],[7.8,62],[9.1,69],[10.5,67]],
-    map: [[1.4,79],[1.62,82],[5.1,77],[5.3,79],[8.2,81],[8.43,84],[10.4,76]]
-  };
+  const score = [[0.6,60],[1.7,64],[3.2,67],[4.5,71],[6.5,55],[7.8,62],[9.1,69],[10.5,67]];
 
   function saved() {
-    try { return localStorage.getItem(key) === 'true'; } catch { return false; }
+    try { return localStorage.getItem(key) !== 'false'; } catch { return true; }
   }
 
-  function soundFor(scene) {
-    if (buffers.has(scene)) return buffers.get(scene);
-    // Bake the atmosphere and room reflections once. While playing, the audio
-    // graph is still only one looping buffer and one gain per active scene.
-    const buffer = context.createBuffer(2, duration * sampleRate, sampleRate);
-    const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+  function soundtrack() {
+    if (buffer) return buffer;
+    // Reuse one locally generated loop: soft keys and a low forest breeze.
+    const track = context.createBuffer(2, duration * sampleRate, sampleRate);
+    const left = track.getChannelData(0), right = track.getChannelData(1);
     const end = left.length;
     let seed = 246813579, wind = 0, rustle = 0;
-    if (scene !== 'record') {
-      for (let i = 0; i < end; i++) {
-        const t = i / sampleRate;
-        if (scene === 'gacha') {
-          const pulse = .72 + .28 * Math.sin(tau * t / 6);
-          const root = .097 * Math.sin(tau * 55 * t);
-          left[i] = pulse * (root + .032 * Math.sin(tau * 82.5 * t));
-          right[i] = pulse * (root + .032 * Math.sin(tau * 110 * t));
-        } else {
-          seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
-          const noise = seed / 2147483648 - 1;
-          wind = .95 * wind + .05 * noise;
-          rustle = .79 * rustle + .21 * noise;
-          const breeze = .42 + .20 * Math.sin(tau * t / 6);
-          const foliage = .052 * (rustle - wind) * (.5 + .5 * Math.sin(tau * t / 4));
-          left[i] = wind * breeze + foliage;
-          right[i] = wind * breeze - foliage;
-        }
-      }
+    for (let i = 0; i < end; i++) {
+      const t = i / sampleRate;
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      const noise = seed / 2147483648 - 1;
+      wind = .95 * wind + .05 * noise;
+      rustle = .79 * rustle + .21 * noise;
+      const breeze = wind * (.12 + .06 * Math.sin(tau * t / 6));
+      const foliage = .024 * (rustle - wind) * (.5 + .5 * Math.sin(tau * t / 4));
+      left[i] = breeze + foliage;
+      right[i] = breeze - foliage;
     }
-    for (const [index, [start,note]] of scores[scene].entries()) {
+    for (const [index, [start,note]] of score.entries()) {
       const pitch = hz(note);
-      const pan = scene === 'map' ? [-.62,.43,.52,.25,-.34,-.5,.28][index] : [-.24,.13,.31,-.12][index % 4];
+      const pan = [-.24,.13,.31,-.12][index % 4];
       const l = Math.sqrt((1-pan)/2), r = Math.sqrt((1+pan)/2);
       const startFrame = Math.round(start * sampleRate);
-      const echo = Math.round((scene === 'map' ? .11 : .16) * sampleRate);
-      const length = scene === 'map' ? .23 : 1.45;
+      const echo = Math.round(.16 * sampleRate);
+      const length = 1.45;
       for (let j = 0; j < length * sampleRate; j++) {
         const t = j / sampleRate;
-        let voice;
-        if (scene === 'map') {
-          const envelope = Math.sin(Math.PI * t / length) ** 2;
-          voice = .13 * envelope * Math.sin(tau * (pitch * t + 440 * t * t + .09 * Math.sin(tau * 18 * t)));
-        } else {
-          const decay = Math.exp(-t * (scene === 'record' ? 3.7 : 2.5));
-          const envelope = Math.min(1, t / .041, (length-t)/.12) * decay;
-          const partial = scene === 'gacha' ? 2.76 : 2;
-          voice = .24 * envelope * (Math.sin(tau*pitch*t) + .23 * Math.sin(tau * pitch * partial * t));
-        }
+        const envelope = Math.min(1, t / .041, (length-t)/.12) * Math.exp(-t * 3.7);
+        const voice = .24 * envelope * (Math.sin(tau*pitch*t) + .23 * Math.sin(tau*pitch*2*t));
         const frame = startFrame+j;
         if (frame >= end) break;
         left[frame] += voice*l;
@@ -89,72 +65,86 @@
       left[i] *= edge; right[i] *= edge;
       left[end-1-i] *= edge; right[end-1-i] *= edge;
     }
-    buffers.set(scene, buffer);
+    buffer = track;
     return buffer;
   }
 
   function release(channel) {
     try { channel.source.disconnect(); } catch {}
     try { channel.gain.disconnect(); } catch {}
-    if (fading === channel) fading = undefined;
     if (current === channel) current = undefined;
   }
 
   function silence() {
-    for (const channel of [fading,current]) {
-      if (!channel) continue;
-      try { channel.source.stop(); } catch {}
-      release(channel);
-    }
+    if (!current) return;
+    const channel = current;
+    try { channel.source.stop(); } catch {}
+    release(channel);
   }
 
   function wanted() {
-    const screen = document.body.dataset.screen;
-    if (!enabled || draw || pageHidden || document.hidden ||
-        (screen !== 'gacha' && document.body.classList.contains('mv128Kids'))) return undefined;
-    return scenes.get(screen);
+    return enabled && !pageHidden && !document.hidden &&
+      (!document.body.classList.contains('mv128Kids') || document.body.dataset.screen === 'gacha');
   }
 
   function sync() {
     if (!wanted()) { silence(); return; }
-    if (context?.state !== 'running' || current?.scene === wanted()) return;
-    const scene = wanted(), time = context.currentTime;
+    if (context?.state !== 'running' || (draw && !current)) return;
+    const time = context.currentTime;
+    const level = draw ? 0 : .28;
     try {
-      if (fading) {
-        try { fading.source.stop(); } catch {}
-        release(fading);
-      }
       if (current) {
-        const previous = current;
-        current = undefined;
-        fading = previous;
-        previous.gain.gain.cancelScheduledValues(time);
-        previous.gain.gain.setTargetAtTime(0,time,.045);
-        previous.source.stop(time + .22);
+        if (current.level !== level) {
+          current.gain.gain.cancelScheduledValues(time);
+          if (draw) current.gain.gain.setValueAtTime(0,time);
+          else current.gain.gain.setTargetAtTime(level,time,.07);
+          current.level = level;
+        }
+        return;
       }
       const source = context.createBufferSource();
       const gain = context.createGain();
-      current = {scene, source, gain};
-      const channel = current;
+      const channel = current = {source, gain, level};
       source.onended = () => release(channel);
-      source.buffer = soundFor(scene);
+      source.buffer = soundtrack();
       source.loop = true;
       gain.gain.setValueAtTime(0,time);
-      gain.gain.linearRampToValueAtTime(scene === 'gacha' ? .26 : .30,time + .26);
+      gain.gain.linearRampToValueAtTime(level,time + .26);
       source.connect(gain);
       gain.connect(context.destination);
       source.start();
     } catch { silence(); /* Optional audio must not affect navigation. */ }
   }
 
-  function startFromGesture(event) {
-    if (!event.isTrusted || !wanted()) return;
+  function prepareContext() {
+    if (context?.state === 'closed') { context = undefined; buffer = undefined; }
+    if (!context) {
+      context = new Context();
+      context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
+    }
+  }
+
+  function startAtLaunch() {
+    if (!wanted()) return;
     try {
-      if (context?.state === 'closed') { context = undefined; buffers.clear(); }
-      if (!context) {
-        context = new Context();
-        context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
-      }
+      // Native WebViews may permit audio at launch; standard browsers may not.
+      if (!window.Capacitor?.isNativePlatform?.() &&
+          window.navigator?.getAutoplayPolicy?.('audiocontext') !== 'allowed') return;
+      prepareContext();
+      sync();
+      // Don't request a gesture-free resume: it can remain pending on iOS.
+    } catch { /* Optional audio must not block launch. */ }
+  }
+
+  function startFromGesture(event) {
+    if (!event.isTrusted || !wanted() || draw ||
+        event.target?.closest?.('.mvScreenAmbience')) return;
+    unlockFromGesture();
+  }
+
+  function unlockFromGesture() {
+    try {
+      prepareContext();
       if (context.state === 'running') { sync(); return; }
       if (!unlock) unlock = Promise.resolve(context.resume()).then(sync).catch(() => {}).finally(() => { unlock = undefined; });
     } catch { /* Some iOS gestures cannot unlock audio. The next tap can retry. */ }
@@ -189,7 +179,8 @@
         enabled = !enabled;
         try { localStorage.setItem(key,String(enabled)); } catch {}
         paint();
-        if (enabled) startFromGesture(event); else silence();
+        if (enabled && event.isTrusted && wanted() && !draw) unlockFromGesture();
+        else if (!enabled) silence();
       });
       const intro = section.querySelector(':scope > .mvSectionIntro');
       if (intro) intro.after(button); else section.prepend(button);
@@ -200,9 +191,9 @@
       if (document.body.dataset.screen !== 'gacha') draw = false;
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
-    document.addEventListener('click',startFromGesture);
+    document.addEventListener('click',startFromGesture,{capture:true});
     document.addEventListener('mushiverse:language-changed',paint);
-    document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; silence(); });
+    document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
     document.addEventListener('visibilitychange',() => { if (document.hidden) silence(); else sync(); });
     window.addEventListener('pagehide',() => { pageHidden = true; silence(); });
@@ -213,6 +204,7 @@
       paint();
       sync();
     });
+    startAtLaunch();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true}); else mount();
 })();

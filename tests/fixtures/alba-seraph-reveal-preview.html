@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ムシバース｜アルバセラフ演出テスト</title>
+<link rel="stylesheet" href="../../css/alba-seraph-reveal.css">
+<style>
+body { max-width:34rem;margin:2rem auto;padding:0 1rem;background:#102018;color:#f8f5e4;font:1rem/1.6 system-ui,sans-serif }
+button,select { max-width:100%;min-height:44px;margin:.35rem .4rem .35rem 0;padding:0 .7rem;background:#263f2e;color:#fff;border:1px solid #fff0b6;border-radius:.6rem;font:inherit }
+button:focus-visible,select:focus-visible { outline:3px solid #ffe29b;outline-offset:3px }
+label { display:block }
+</style>
+<main>
+<h1>アルバセラフ演出テスト</h1>
+<p>架空のテスト結果で演出だけを確認します。実際の抽選、カード発行、残高変更はありません。</p>
+<label for="lr-fixture-serial">テスト用シリアル</label>
+<select id="lr-fixture-serial">
+  <option value="1">001/003</option><option value="2">002/003</option><option value="3">003/003</option>
+</select>
+<label><input type="checkbox" id="lr-fixture-reduce"> 動きを減らした表示を試す</label>
+<button type="button" data-lr-count="1">1連の演出</button>
+<button type="button" data-lr-count="10">10連の演出</button>
+<p id="lr-fixture-status" role="status"></p>
+</main>
+<script src="../../js/alba-seraph-reveal.js"></script>
+<script src="./alba-seraph-reveal-preview.js"></script>
+</html>

@@ -49,8 +49,16 @@ test('a confirmed ten-draw shows all valid global serials after skipping once', 
   const [dialog]=app.document.body.children;
   const button=child(dialog,'mvAlbaRevealButton');
   assert.equal(button.textContent,'Skip animation');
+  const confirmation=child(dialog,'mvAlbaRevealRank');
+  assert.equal(confirmation.textContent,'LR confirmed!');
+  assert.equal(dialog.attrs['aria-describedby'],confirmation.id);
+  const cabinet=child(dialog,'mvAlbaRevealMachine');
+  assert.equal(cabinet.hidden,false);
+  assert.equal(cabinet.attrs['aria-hidden'],'true');
+  assert.match(cabinet.children[0].src,/assets\/gacha\/forest-machine\.webp$/u);
   assert.equal(child(dialog,'mvAlbaRevealCard').hidden,true);
   button.click();
+  assert.equal(cabinet.hidden,true);
   assert.equal(child(dialog,'mvAlbaRevealSerial').textContent,'Only 3 worldwide · Serial 001/003 / 003/003');
   assert.match(child(dialog,'mvAlbaRevealCard').children[0].src,/assets\/cards\/albaseraph\.webp$/u);
   assert.equal(app.timers.size,1); // Only the brief LR haptic tail remains.
@@ -73,6 +81,9 @@ test('battery saver and reduced motion reveal immediately and silently', () => {
     const [dialog]=app.document.body.children;
     assert.equal(dialog.dataset.mode,'still');
     assert.equal(child(dialog,'mvAlbaRevealScene').hidden,true);
+    assert.equal(child(dialog,'mvAlbaRevealMachine').hidden,true);
+    assert.equal(child(dialog,'mvAlbaRevealMachine').children.length,0);
+    assert.equal(child(dialog,'mvAlbaRevealRank').textContent,'LR確定！');
     assert.match(child(dialog,'mvAlbaRevealSerial').textContent,/002\/003/u);
     assert.equal(app.timers.size,0);
     assert.deepEqual(app.calls,[]);

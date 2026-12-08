@@ -3,6 +3,11 @@
   'use strict';
   const name = 'ALBA SERAPH';
   const artwork = new URL('../assets/cards/albaseraph.webp', document.currentScript.src).href;
+  const cabinetArt = new URL('../assets/gacha/forest-machine.webp', document.currentScript.src).href;
+  const confirmation = {
+    ja:'LR確定！', en:'LR confirmed!', ko:'LR 확정!', 'zh-Hans':'LR已确定！', 'zh-Hant':'LR已確定！',
+    es:'¡LR confirmado!', fr:'LR confirmé !', de:'LR bestätigt!'
+  };
   const copy = {
     ja: ['アルバセラフ','神話級への昇格','演出をスキップ','閉じる','世界限定3枚','シリアル'],
     en: ['ALBA SERAPH','Ascension to Legendary Rare','Skip animation','Close','Only 3 worldwide','Serial'],
@@ -62,17 +67,28 @@
 
     const scene = element('div', 'mvAlbaRevealScene');
     scene.setAttribute('aria-hidden', 'true');
-    for (const className of ['mvAlbaRevealRing','mvAlbaRevealWings','mvAlbaRevealSparks','mvAlbaRevealBolt']) {
+    for (const className of ['mvAlbaRevealRing','mvAlbaRevealSparks']) {
       scene.append(element('span', className));
     }
     const heading = element('h2', 'mvAlbaRevealTitle', name);
     heading.id = 'mvAlbaRevealTitle';
     heading.lang = 'en';
     const subtitle = element('p', 'mvAlbaRevealSubtitle', localName === name ? ascension : localName + ' · ' + ascension);
-    const rank = element('p', 'mvAlbaRevealRank', 'SSR → LR');
-    rank.setAttribute('aria-hidden','true');
-    rank.hidden = !useMotion;
+    const rank = element('p', 'mvAlbaRevealRank', confirmation[locale]);
+    rank.id = 'mvAlbaRevealConfirmation';
+    dialog.setAttribute('aria-describedby', rank.id);
+    const cabinet = element('div', 'mvAlbaRevealMachine');
+    cabinet.setAttribute('aria-hidden', 'true');
+    cabinet.hidden = !useMotion;
     scene.hidden = !useMotion;
+    if (useMotion) {
+      const art = element('img');
+      art.src = cabinetArt;
+      art.alt = '';
+      art.width = 720;
+      art.height = 720;
+      cabinet.append(art, element('i'));
+    }
 
     const card = element('figure', 'mvAlbaRevealCard');
     const img = element('img');
@@ -89,7 +105,7 @@
     const button = element('button', 'mvAlbaRevealButton', useMotion ? skip : closeText);
     button.type = 'button';
     card.hidden = true;
-    dialog.append(scene, heading, subtitle, rank, card, details, button);
+    dialog.append(scene, heading, subtitle, rank, cabinet, card, details, button);
     let timer, hapticTimer, revealed = false, finished = false;
     function dismiss() {
       if (finished) return;
@@ -108,7 +124,7 @@
       clearTimeout(timer);
       dialog.classList.add('is-revealed');
       scene.hidden = true;
-      rank.hidden = true;
+      cabinet.hidden = true;
       card.hidden = false;
       details.textContent = limited + ' · ' + serialText + ' ' + serials.join(' / ');
       button.textContent = closeText;

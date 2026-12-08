@@ -178,12 +178,13 @@ body.mv128Kids #mvCardMarket { display: none; }
   padding: clamp(1rem, 4vw, 1.5rem);
   overflow: auto;
   overscroll-behavior: contain;
+  scroll-padding-block: 3.5rem 1rem;
   border: 1px solid #8fb39f;
   background: #132d25;
   color: #f4fff6;
 }
 #mv90Dialog :is(h2,p) { color: inherit; overflow-wrap: anywhere; }
-#mv90Dialog h2 { padding-right: 0; padding-inline-end: calc(max(44px, 2.75rem) + .5rem); }
+#mv90Dialog h2 { padding: 0; margin-block-start: .4rem; line-height: 1.24; }
 #mv90Dialog > button { min-inline-size: max(44px, 2.75rem); min-block-size: max(44px, 2.75rem); }
 #mv90Dialog > button:not(.mv90ArtZoom) {
   max-inline-size: 100%;
@@ -311,3 +312,22 @@ body.mv128Kids #mvCardMarket { display: none; }
 .mv90OriginalLore dt { margin-top:.55rem; font-weight:700; color:#c8dfb7; }
 .mv90OriginalLore dd { margin-inline-start:0; line-height:1.5; }
 .mv90OriginalLore small { display:block; color:#cce0d4; }
+
+/* The close target stays reachable while reading long localized field notes. */
+#mv90Dialog > .mv90Close {
+  position: sticky;
+  z-index: 2;
+  inset: auto;
+  inset-block-start: 0;
+  display: block;
+  margin-inline-start: auto;
+}
+.mv90Dialog .mv90OriginalLore {
+  padding: clamp(.65rem, 4vw, 1rem);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.mv90OriginalLore dd { font-size: 1rem; line-height: 1.65; }
+@media (max-width: 360px) {
+  #mv90Dialog { width: min(28rem, calc(100% - 1rem)); padding: .75rem; }
+}
