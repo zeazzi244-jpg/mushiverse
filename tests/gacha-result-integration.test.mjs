@@ -71,6 +71,8 @@ test('localized result controls retain their labels and costs in all eight langu
     assert.ok(t('phase', 2).includes('2'));
     assert.notEqual(t('forest'), t('moon'));
     assert.notEqual(t('legendaryHatch'), t('rareHatch'));
+    assert.match(t('ssrConfirmed'),/SSR/);
+    assert.notEqual(t('ssrConfirmed'),'ssrConfirmed');
     if(locale!=='ja')assert.notEqual(t('prelude'), 'ハンドルを回して、カプセルを取り出す…');
   }
   // Assert the actual dialog uses localized copy, while its handlers still call the existing draw entry point.
@@ -87,7 +89,9 @@ test('the actual cabinet starts neutral, shows the strongest awarded tier in its
  const source=html.slice(start,end);
  assert.doesNotMatch(source,/mvGachaSilhouette|🪲|🦋/u);
  assert.match(source,/mv88MachinePaint.*forest-machine\.webp/);
- for(const top of ['N','R','SR','SSR']){
+ for(const [top,variant] of ['N','R','SR','SSR'].flatMap(tier=>[0,1,2,3].map(scene=>[tier,scene]))){
+  const shouldConfirm=top==='SSR'&&variant===0;
+  let visualChoices=0;
   const elements=new Map(),timeouts=[],intervals=[],art=[];
   const node=()=>({
    style:{setProperty(){}},dataset:{},children:[],classList:{add(){},contains(){return false}},
@@ -101,6 +105,7 @@ test('the actual cabinet starts neutral, shows the strongest awarded tier in its
    addEventListener(){},dispatchEvent(){}};
   const window={mushiverseCardArt:(name,rarity)=>{art.push([name,rarity]);return node();}};
   runInNewContext(source+';showGachaReveal(draw);',{window,document,draw,Event,CustomEvent,
+   Math:{floor:Math.floor,min:Math.min,random:()=>{visualChoices++;return (variant+.01)/4;}},
    state:{coins:500,tickets:0},COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
    setInterval:fn=>intervals.push(fn),clearInterval(){}});
   const overlay=elements.get('mv88Reveal');
@@ -108,7 +113,13 @@ test('the actual cabinet starts neutral, shows the strongest awarded tier in its
   assert.equal(stage.hidden,true);
   timeouts.shift()();
   assert.equal(stage.dataset.machineTone,'warm');
-  intervals[0]();assert.equal(stage.dataset.machineTone,'charge');
+  assert.equal(stage.dataset.machineSignal,'normal');
+  assert.equal(visualChoices,1);
+  const label=overlay.children[0].children.find(x=>x.className==='mv88Phase');
+  assert.doesNotMatch(label.textContent,/SSR確定/);
+  intervals[0]();assert.equal(stage.dataset.machineTone,shouldConfirm?'SSR':'charge');
+  assert.equal(stage.dataset.machineSignal,shouldConfirm?'confirmed':'normal');
+  assert.equal(label.textContent.includes('SSR確定！'),shouldConfirm);
   intervals[0]();assert.equal(stage.dataset.machineTone,top);
   assert.equal(art.length,0);
   timeouts.shift()();

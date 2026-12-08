@@ -4178,6 +4178,8 @@ function showGachaReveal(got){
  const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo" aria-hidden="true"></div><div class="mv88MachinePaint" aria-hidden="true"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt=""><i></i></div><div class="mv88Wait"></div>';stage.querySelector('.mv88Wait').textContent=gachaResultText('wait','光が集まっている…');// Rarity sounds and visual hints begin only after the reveal; no premature spoiler.
  const variants=[['forest','森の共鳴'],['stardust','星屑の召喚'],['ruins','古代遺跡の覚醒'],['moon','月光の羽化']];
  const variantIndex=Math.floor(Math.random()*variants.length);overlay.dataset.variant=String(variantIndex);
+ // Reuse the visual scene choice and only signal rewards already awarded; no second draw.
+ const ssrConfirmation=top==='SSR'&&variantIndex===0;
  title.textContent=gachaResultText(...variants[variantIndex])+' · '+(got.length===10?gachaResultText('tenDraws','10連'):gachaResultText('oneDraw','1回'));
  const phase=document.createElement('div');phase.className='mv88Phase';phase.setAttribute('aria-live','polite');phase.setAttribute('aria-atomic','true');
  const result=document.createElement('div');result.className='mv88Results';result.hidden=true;
@@ -4220,9 +4222,12 @@ function showGachaReveal(got){
  let phaseIndex=0;
  const updatePhase=()=>{
  const p=phases[phaseIndex], final=phaseIndex===2;
- phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+gachaResultText(p[0],p[1])+(final?' · '+top:'');
+ const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced;
+ const label=confirmed&&!final?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText(p[0],p[1]);
+ phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+label+(final?' · '+top:'');
  overlay.dataset.phase=String(phaseIndex+1);
- stage.dataset.machineTone=final?top:(phaseIndex===1?'charge':'warm');
+ stage.dataset.machineTone=final?top:(confirmed?'SSR':phaseIndex===1?'charge':'warm');
+ stage.dataset.machineSignal=confirmed?'confirmed':'normal';
  if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));
  if(awakening&&final)window.mushiverseGachaHaptic?.('light');
  };

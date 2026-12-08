@@ -2,6 +2,7 @@
 (()=>{'use strict';
 const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
 const captions={
+ result_ssrConfirmed: ["SSR確定！","SSR confirmed!","SSR 확정!","SSR已确定！","SSR已確定！","¡SSR confirmado!","SSR confirmé !","SSR bestätigt!"],
  result_machineColor: ["筐体がレア度の色に輝く","The machine glows in the rarity color","기계가 희귀도에 맞는 색으로 빛난다","机身亮起对应稀有度的颜色","機身亮起對應稀有度的顏色","La máquina brilla con el color de la rareza","La machine prend la couleur de la rareté","Der Automat leuchtet in der Farbe der Seltenheit"],
  result_forest: ["森の共鳴","Forest Resonance","숲의 공명","森林共鸣","森林共鳴","Resonancia del bosque","Résonance de la forêt","Waldresonanz"],
  result_stardust: ["星屑の召喚","Stardust Summoning","별가루 소환","星尘召唤","星塵召喚","Invocación estelar","Invocation stellaire","Sternenstaub-Beschwörung"],
@@ -93,9 +94,13 @@ const CSS=`
 #mv88Reveal .mv88Stage[data-machine-tone="SSR"] { --tint:#ffe077 }
 #mv88Reveal .mv88Stage[data-machine-tone] .mv88MachinePaint { --machine-color:var(--tint,#f3cf82) }
 #mv88Reveal .mv88Stage[data-machine-tone="charge"] .mv88MachinePaint { --machine-glow:.47 }
-#mv88Reveal[data-phase="3"] .mv88MachinePaint {
+#mv88Reveal[data-phase="3"] .mv88MachinePaint,
+#mv88Reveal .mv88Stage[data-machine-signal="confirmed"] .mv88MachinePaint {
  --machine-glow:.83; box-shadow:0 0 .85rem var(--machine-color);
  border-color:var(--machine-color);
+}
+#mv88Reveal .mv88Stage[data-machine-signal="confirmed"] .mv88MachinePaint {
+ box-shadow:0 0 0 .16rem #ffe9a18c,0 0 1.15rem #ffda6cbb;
 }
 body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88MachinePaint i {
  animation:mvMachineColorSweep .57s ease-out both;
