@@ -20,16 +20,20 @@
 
   function select(cards, {query, filter, sort}) {
     const input = String(query ?? '').normalize('NFKC').trim();
-    const term = fold(input);
+    // A rarity followed by a space narrows the existing name/number search.
+    const qualified = /^(LR|SSR|SR|R|N)\s+(.+)$/iu.exec(input);
+    const search = qualified ? qualified[2] : input;
+    const requiredRarity = qualified ? qualified[1].toUpperCase() : null;
+    const term = fold(search);
     // Ignore separators in names, but do not join separate digits into a different card number.
-    const catalogueNumber = /^(?:no\s*\.?\s*|#\s*|図鑑番号\s*)?([0-9]+)(?:\s*番)?$/iu.exec(input);
+    const catalogueNumber = /^(?:no\s*\.?\s*|#\s*|図鑑番号\s*)?([0-9]+)(?:\s*番)?$/iu.exec(search);
     const rarity = term.toUpperCase();
-    const exactRarity = rarityOrder.has(rarity);
+    const exactRarity = requiredRarity === null && rarityOrder.has(rarity);
     const number = catalogueNumber ? Number(catalogueNumber[1]) : null;
     const result = cards.filter(card => {
       const matchesFilter = filter === 'all' || (filter === 'owned' && card.count > 0) ||
         (filter === 'missing' && card.count === 0) || (filter === 'favorite' && card.favorite);
-      if (!matchesFilter) return false;
+      if (!matchesFilter || (requiredRarity !== null && card.rarity !== requiredRarity)) return false;
       if (number !== null) return card.number === number;
       if (exactRarity) return card.rarity === rarity;
       return !term || term === 'no' || searchableName(card.name).includes(term);

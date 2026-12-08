@@ -40,3 +40,31 @@ test('name cache is bounded and never caches ownership or result rows',()=>{
   assert.equal(select([rows[0]],{...options('の'),filter:'owned'}).length,0);
   assert.equal(calls.names,514);
 });
+
+const sample = [
+  {name:'月影チョウ',number:12,rarity:'SSR',count:0},
+  {name:'星影チョウ',number:18,rarity:'SSR',count:1,favorite:true},
+  {name:'虹影チョウ',number:22,rarity:'SR',count:0},
+  {name:'アルバセラフ',number:401,rarity:'LR',count:0},
+  {name:'R Slate',number:402,rarity:'R',count:1}
+];
+
+test('rarity plus name supports full-width input, kana folding and ownership filters', () => {
+  const {select} = search();
+  assert.equal(select(sample,{...options('ｓｓｒ　ちょう'),filter:'missing'})[0],sample[0]);
+  assert.equal(select(sample,{...options('ssr ﾁｮｳ'),filter:'favorite'})[0],sample[1]);
+  assert.equal(select(sample,{...options('SSR チョウ'),sort:'copies'})[0],sample[1]);
+  assert.equal(select(sample,options('SR チョウ')).length,1);
+  assert.equal(select(sample,options('SSR アルバセラフ')).length,0);
+  assert.equal(select(sample,options('R Slate'))[0],sample[4]);
+});
+
+test('rarity plus number uses the exact number and leaves standalone searches unchanged', () => {
+  const {select} = search();
+  assert.equal(select(sample,options('SSR No. ０１２'))[0],sample[0]);
+  assert.equal(select(sample,options('SR #12')).length,0);
+  assert.equal(select(sample,options('SSR 1 2')).length,0);
+  assert.equal(select(sample,options('SSR')).length,2);
+  assert.equal(select(sample,options('チョウ')).length,3);
+  assert.equal(select(sample,options('#12'))[0],sample[0]);
+});

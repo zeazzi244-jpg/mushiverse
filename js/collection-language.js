@@ -7,7 +7,7 @@
     wild: ['📸 実際に記録した虫', '📸 Observed insects', '📸 관찰한 곤충', '📸 观察到的昆虫', '📸 觀察到的昆蟲', '📸 Insectos observados', '📸 Insectes observés', '📸 Beobachtete Insekten'],
     cards: ['🎴 ガチャカード一覧', '🎴 Gacha cards', '🎴 뽑기 카드', '🎴 抽卡图鉴', '🎴 抽卡圖鑑', '🎴 Cartas de gacha', '🎴 Cartes du gacha', '🎴 Gacha-Karten'],
     search: ['カード検索', 'Search cards', '카드 검색', '搜索卡片', '搜尋卡片', 'Buscar cartas', 'Rechercher des cartes', 'Karten suchen'],
-    searchHint: ['名前・レア度・No.', 'Name, rarity, or No.', '이름, 희귀도, 번호', '名称、稀有度或编号', '名稱、稀有度或編號', 'Nombre, rareza o número', 'Nom, rareté ou numéro', 'Name, Seltenheit oder Nr.'],
+    searchHint: ['名前・No.・例：SSR チョウ', 'Name, No., or SSR + name', '이름, 번호, SSR + 이름', '名称、编号或 SSR + 名称', '名稱、編號或 SSR + 名稱', 'Nombre, n.º o SSR + nombre', 'Nom, nº ou SSR + nom', 'Name, Nr. oder SSR + Name'],
     sort: ['並び順', 'Sort by', '정렬 기준', '排序方式', '排序方式', 'Ordenar por', 'Trier par', 'Sortieren nach'],
     number: ['図鑑番号', 'Card number', '도감 번호', '图鉴编号', '圖鑑編號', 'Número de carta', 'Numéro de carte', 'Kartennummer'],
     rarity: ['レア度', 'Rarity', '희귀도', '稀有度', '稀有度', 'Rareza', 'Rareté', 'Seltenheit'],
