@@ -13,17 +13,17 @@
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
-  // Capsule Carousel: an original, lightly swung toy-machine tune.
+  // Lucky Turn: warm, mid-tempo arcade funk, composed for MUSHIVERSE.
   // Each phrase is [offset in beats, MIDI note, length in seconds].
   const score = [
-    [48, [60,64,67], [[0,72,.24],[.6,76,.23],[1.22,79,.23],[2,76,.28],[2.62,72,.24],[3.23,69,.22]]],
-    [43, [59,62,67], [[0,71,.28],[.62,74,.21],[1.25,77,.24],[2,79,.45],[3.38,74,.26]]],
-    [45, [60,64,69], [[0,72,.23],[.6,76,.23],[1.22,81,.25],[2,79,.32],[2.68,76,.26],[3.38,72,.25]]],
-    [40, [62,64,68], [[0,71,.28],[.57,68,.22],[1.25,64,.23],[2,68,.29],[2.65,71,.24],[3.35,76,.24]]],
-    [41, [60,65,69], [[0,77,.23],[.56,81,.22],[1.18,84,.24],[2,81,.29],[2.65,77,.24],[3.26,76,.22]]],
-    [42, [60,63,69], [[0,75,.23],[.61,72,.21],[1.21,69,.23],[2,72,.33],[2.65,75,.24],[3.33,78,.27]]],
-    [43, [59,62,67], [[0,79,.24],[.6,74,.22],[1.25,71,.22],[2,74,.25],[2.65,77,.27],[3.33,74,.26]]],
-    [48, [60,64,67], [[0,72,.44],[1.25,67,.25],[2,64,.24],[2.67,67,.24],[3.33,71,.24]]]
+    [40, [55,59,62,66], [[.5,64,.39],[1.5,67,.24],[2.0,69,.43],[3.25,71,.23]]],
+    [45, [55,59,61,64], [[.25,69,.36],[1.25,67,.23],[1.75,66,.38],[3,64,.38]]],
+    [38, [57,61,64,66], [[.5,66,.38],[1.5,69,.24],[2,73,.48],[3.25,71,.24]]],
+    [47, [57,59,62,66], [[.25,69,.38],[1.25,66,.28],[2.25,62,.47]]],
+    [43, [54,57,59,62], [[.5,67,.32],[1.25,69,.23],[2,71,.44],[3.25,74,.24]]],
+    [42, [54,57,61,64], [[.25,73,.36],[1.25,71,.25],[2,69,.37],[3.25,66,.25]]],
+    [40, [55,59,62,66], [[.5,64,.32],[1.25,66,.25],[2,67,.4],[3.25,69,.25]]],
+    [45, [55,59,61,64], [[.25,71,.31],[1.25,69,.25],[2,67,.25],[2.75,66,.27],[3.5,64,.24]]]
   ];
 
   function saved() {
@@ -36,12 +36,12 @@
     const track = context.createBuffer(2, Math.round(bars * 4 * beat * sampleRate), sampleRate);
     const left = track.getChannelData(0), right = track.getChannelData(1);
     const frames = left.length;
-    const lead = [[1,1],[2,.22],[3,.055]], bass = [[1,1],[2,.23]];
-    const keys = [[1,1],[2,.11]], bell = [[1,1],[2.5,.10]];
-    const taps = [[1,1],[1.5,.15]], drum = [[1,1],[2,.15]];
+    const lead = [[1,1],[2,.10],[3,.035]], bass = [[1,1],[2,.35],[3,.075]];
+    const keys = [[1,1],[2,.075]], rim = [[1,1],[1.61,.24]];
+    const taps = [[1,1],[1.5,.10]], drum = [[1,1],[2,.10]];
     const fadeIn = Math.round(.015 * sampleRate);
     const fadeOut = Math.round(.032 * sampleRate);
-    function mix(at, freq, length, volume, pan, partials, decay) {
+    function mix(at, freq, length, volume, pan, partials, decay, pitchDrop = 0) {
       const start = Math.round(at * beat * sampleRate);
       const count = Math.round(length * sampleRate);
       const angle = tau * freq / sampleRate;
@@ -49,7 +49,7 @@
       const falloff = Math.exp(-decay / sampleRate);
       for (let i = 0, amp = volume; i < count; i++, amp *= falloff) {
         const edge = Math.min(1, i / fadeIn, (count - 1 - i) / fadeOut);
-        const phase = angle * i;
+        const phase = angle * i + (pitchDrop ? pitchDrop * (1 - Math.exp(-i / 175)) : 0);
         let voice = 0;
         for (const [multiple, gain] of partials) voice += gain * Math.sin(phase * multiple);
         const value = voice * amp * edge;
@@ -60,26 +60,21 @@
     }
     for (const [bar, [root, chord, melody]] of score.entries()) {
       const start = bar * 4;
-      for (const [index, [offset, note, hold]] of melody.entries()) {
-        mix(start + offset, hz(note), hold, index === 0 ? .25 : .20, -.10, lead, 8.2);
-        mix(start + offset + .27, hz(note), .145, .031, .38, lead, 15);
+      for (const [offset, note, hold] of melody) {
+        mix(start + offset, hz(note), hold, .195, -.12, lead, 4.8);
+        mix(start + offset, hz(note) * 1.003, hold * .84, .062, .31, lead, 6);
       }
-      for (const [offset, note, hold] of [[0,root,.29],[1.35,root+12,.18],[2,root+7,.26],[3.35,root+12,.17]]) {
-        mix(start + offset, hz(note), hold, .18, 0, bass, 9);
+      for (const [offset, note, hold, level] of [[0,root,.36,.23],[.75,root+12,.16,.16],[1.5,root+7,.20,.17],[2.5,root,.30,.21],[3.5,root+12,.17,.16]]) {
+        mix(start + offset, hz(note), hold, level, 0, bass, 6.7);
       }
-      for (const offset of [.64,1.88,2.64,3.77]) {
+      for (const [offset, length] of [[.5,.28],[1.75,.23],[2.75,.31],[3.5,.20]]) {
         for (const [index, note] of chord.entries()) {
-          mix(start + offset + index / 38, hz(note), .17, .062, index % 2 ? -.33 : .35, keys, 14);
+          mix(start + offset + index / 110, hz(note), length, .056, index % 2 ? -.40 : .42, keys, 8.8);
         }
       }
-      // A small high-to-low glass motif evokes a rolling capsule without noise.
-      if (bar % 2 === 1) {
-        for (const [offset, note] of [[2.75,chord[2]+24],[2.92,chord[1]+24],[3.08,chord[0]+24]]) {
-          mix(start + offset, hz(note), .15, .054, .34, bell, 15);
-        }
-      }
-      for (const offset of [0,2]) mix(start + offset, 68, .13, .13, 0, drum, 20);
-      for (const offset of [1,1.64,3,3.64]) mix(start + offset, 510, .067, .053, .20, taps, 33);
+      for (const offset of [0,2,2.8]) mix(start + offset, 56, .17, offset===2.8?.11:.175, 0, drum, 16, 3.8);
+      for (const offset of [1,3]) mix(start + offset, 208, .105, .089, -.14, rim, 25, 3.3);
+      for (const offset of [.55,1.55,2.55,3.55]) mix(start + offset, 920, .058, .033, .32, taps, 38);
     }
     buffer = track;
     return buffer;
