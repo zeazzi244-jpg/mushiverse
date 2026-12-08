@@ -7,7 +7,7 @@ const scripts=['alba-seraph-reveal','alba-seraph-stock','paid-gacha-wallet'];
 const receiptId='12345678-1234-4123-a456-426614174000';
 const idle=()=>new Promise(resolve=>setImmediate(resolve));
 
-function startApp({replay=false, loseFirst=false}={}) {
+function startApp({replay=false, loseFirst=false, drawCount=1, editions=[1]}={}) {
   class Events {
     listeners=new Map();
     addEventListener(type,callback,{once=false}={}) {
@@ -60,11 +60,14 @@ function startApp({replay=false, loseFirst=false}={}) {
 
   const window=new Events();
   const rows={alice:[],bob:[]};
-  const balances={alice:50,bob:0};
+  const balances={alice:drawCount===10?450:50,bob:0};
   const requests=[];
   let pendingStock, statusUnavailable=false;
   const requestIds=[];
-  const allocation=()=>({enabled:true,cap:3,issued:rows.alice.length,remaining:3-rows.alice.length});
+  const allocation=()=>{
+    const issued=rows.alice.flatMap(row=>row.results).filter(card=>card.rarity==='LR').length;
+    return {enabled:true,cap:3,issued,remaining:3-issued};
+  };
   Object.assign(window,{user:{id:'alice'},crypto:{randomUUID:()=>receiptId},
     setInterval:()=>1,clearInterval(){},mushiverseCardArt:()=>new Node('img'),
     db:{
@@ -84,12 +87,14 @@ function startApp({replay=false, loseFirst=false}={}) {
         assert.equal(body.action,'draw');
         assert.equal(owner,'alice');
         assert.equal(body.draw_id,receiptId);
+        assert.equal(body.count,drawCount);
         requestIds.push(body.draw_id);
         if(loseFirst && rows[owner].length){
           statusUnavailable=false;
           return {data:{ok:true,replayed:true,draw_id:receiptId,balance:0,results:rows[owner][0].results}};
         }
-        const results=[{card_id:101,rarity:'LR',edition:1}];
+        const results=[...editions.map(edition=>({card_id:101,rarity:'LR',edition})),
+          ...Array.from({length:drawCount-editions.length},()=>({card_id:1,rarity:'N'}))];
         rows[owner]=[{draw_id:receiptId,created_at:'2026-12-18T00:00:00Z',results}];
         balances[owner]=0;
         if(loseFirst){
@@ -117,7 +122,7 @@ function startApp({replay=false, loseFirst=false}={}) {
     window,profile,catalogue,requests,requestIds,state,count,
     holdStock(factory){pendingStock=factory;},
     switchTo(id){window.user={id};document.dispatchEvent(new Event('mushiverse:profile-account'));},
-    draw:()=>document.getElementById('mvPaidCoinSingle').click(),
+    draw:()=>document.getElementById(drawCount===10?'mvPaidCoinTen':'mvPaidCoinSingle').click(),
     retry:()=>document.getElementById('mvPaidCoinRetry').click(),
     pending:()=>store.get('mushiverse-paid-draw-pending:alice'),
     reveal:()=>document.querySelector('.mvAlbaRevealDialog'),
@@ -185,4 +190,26 @@ test('a lost response after settlement keeps the draw ID and recovers without re
   assert.equal(app.reveal(),null);
   assert.equal(app.certificate().children.filter(item=>item.tag==='button').length,1);
   assert.match(app.certificate().children[1].textContent,/001\/003/);
+});
+
+test('synthetic ten-draw with the last three LR cards keeps every serial, updates sold-out stock and never spends on recheck',async()=>{
+  const app=startApp({drawCount:10,editions:[3,1,2]});
+  await idle();
+  app.draw();
+  await idle();
+  const reveal=app.reveal();
+  assert.ok(reveal);
+  const displayed=reveal.all(node=>node.classList.contains('mvAlbaRevealSerial'))[0].textContent;
+  assert.deepEqual([...displayed.matchAll(/00[123]\/003/g)].map(match=>match[0]).sort(),['001/003','002/003','003/003']);
+  const proofs=app.certificate().children.filter(node=>node.tag==='button');
+  assert.deepEqual(proofs.map(node=>node.textContent.match(/00[123]\/003/)?.[0]),['001/003','002/003','003/003']);
+  await app.window.mushiverseRefreshAlbaStock();
+  assert.match(app.state.textContent,/排出終了/);
+  assert.match(app.count.textContent,/発行済み 3枚 · 残り 0枚/);
+  reveal.close();
+  app.retry();
+  await idle();
+  assert.deepEqual(app.requestIds,[receiptId]);
+  assert.equal(app.reveal(),null);
+  assert.equal(app.certificate().children.filter(node=>node.tag==='button').length,3);
 });
