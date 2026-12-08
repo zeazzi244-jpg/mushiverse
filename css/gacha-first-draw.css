@@ -1,0 +1,12 @@
+#mvFirstDrawGuide {
+  max-width:38rem; margin:.65rem auto 1rem; padding:.8rem 1rem;
+  border:1px solid #afc8a7; border-radius:1rem; background:#f1f8ec;
+  color:#173f28; overflow-wrap:anywhere;
+}
+#mvFirstDrawGuide[hidden],#mvFirstDrawGuide button[hidden] { display:none!important; }
+#mvFirstDrawGuide h2 { font-size:1.125rem; margin:0 0 .35rem; color:inherit; }
+#mvFirstDrawGuide ol { margin:.25rem 0; padding-inline-start:1.4rem; }
+#mvFirstDrawGuide [aria-current="step"] { font-weight:800; }
+#mvFirstDrawGuide p { margin:.45rem 0 .4rem; }
+#mvFirstDrawGuide button { min-height:44px; max-width:100%; white-space:normal; color:#fff; background:#225d3f; }
+#mvFirstDrawGuide button:focus-visible { outline:3px solid #34551c; outline-offset:3px; }
