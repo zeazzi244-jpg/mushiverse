@@ -18,3 +18,16 @@
 3. 実機確認と対象地域の承認後、必要な商品のみ App Store Connect で個別に販売対象へ追加する。広げる前に監視と停止手順を確認する。
 
 Apple一次資料：[価格の表示](https://developer.apple.com/documentation/storekit/product/displayprice)、[商品ごとの販売地域](https://developer.apple.com/help/app-store-connect/manage-in-app-purchases/set-availability-for-in-app-purchases)、[App Review 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase)。
+
+## 100コインを実際のお金なしで試す
+
+**段階A：Xcodeのローカルテスト（価格と画面）**
+`tests/fixtures/storekit/` の日本・米国・商品なし（英国）の3ファイルを使う。日本と米国の金額は **テスト用** で、米国で開始する販売価格を示さない。Xcodeで各ファイルをターゲットに追加せずにプロジェクトから参照し、テスト用Runスキームの「Options → StoreKit Configuration」で1つずつ選ぶ。Archive・TestFlightには使わない。シミュレータのショップで、Apple側から受け取る価格と通貨・販売対象外の案内を比較する。米国のまま端末の表示言語を変え、商品の通貨が変わらないことも確認する。次の構成へ切り替える前に、ローカルテストの取引をクリアしてアプリを終了する。
+
+ローカルのテスト取引はAppleのSandbox署名ではない。アプリの本番・Sandbox購入許可を緩めず、テスト取引の作成・返金はXcodeのTransaction Managerで再現する。通常残高への付与が起きないことを確認する。
+
+**段階B：iPhoneのApple Sandbox（署名・重複・返金）**
+ローカルStoreKit構成を外し、承認済みのSandbox向けビルド・テストアカウントを使う。対象のApple Sandboxストアで商品が取得できる場合のみ実行。まずテスト残高+100、同一取引の再確認では+0、端末の通信中断後に復旧、返金後の状態、および通常残高への影響がないことを確認する。地域別の商品が表示されなければその場で停止し、本番の販売地域をテスト目的で変更しない。生の取引トークンやアカウント情報は証跡に保存しない。
+
+- [XcodeのStoreKitテスト設定](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode)
+- [ローカルテストとSandboxの違い](https://developer.apple.com/documentation/storekit/testing-at-all-stages-of-development-with-xcode-and-the-sandbox)

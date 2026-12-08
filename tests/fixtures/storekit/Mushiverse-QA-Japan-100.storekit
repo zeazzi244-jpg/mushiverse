@@ -1,0 +1,37 @@
+{
+  "identifier": "MUSHIVERSE-QA-JPN",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "160",
+      "familyShareable": false,
+      "internalID": "10000001",
+      "localizations": [
+        {
+          "description": "100 test coins. No actual payment.",
+          "displayName": "100 Coins (QA only)",
+          "locale": "en_US"
+        },
+        {
+          "description": "テスト用の100コイン。実際の請求はありません。",
+          "displayName": "100コイン（テスト専用）",
+          "locale": "ja_JP"
+        }
+      ],
+      "productID": "mushiverse.coins.100",
+      "referenceName": "QA 100 Coins",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "ja_JP",
+    "_storefront": "JPN",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
