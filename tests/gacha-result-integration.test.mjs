@@ -80,3 +80,39 @@ test('localized result controls retain their labels and costs in all eight langu
   assert.match(html, /gachaResultText\('again'.*?close\(false\);draw\(1\)/);
   assert.match(html, /gachaResultText\('ten'.*?close\(false\);draw\(10\)/);
 });
+
+test('the actual cabinet starts neutral, shows the strongest awarded tier in its last phase, then shows unchanged cards',()=>{
+ const html=readFileSync('www/index.html','utf8');
+ const start=html.indexOf('function gachaResultText('), end=html.indexOf('function installGachaCrank()',start);
+ const source=html.slice(start,end);
+ assert.doesNotMatch(source,/mvGachaSilhouette|🪲|🦋/u);
+ assert.match(source,/mv88MachinePaint.*forest-machine\.webp/);
+ for(const top of ['N','R','SR','SSR']){
+  const elements=new Map(),timeouts=[],intervals=[],art=[];
+  const node=()=>({
+   style:{setProperty(){}},dataset:{},children:[],classList:{add(){},contains(){return false}},
+   setAttribute(){},focus(){},before(){},addEventListener(){},
+   append(...v){this.children.push(...v);v.forEach(el=>el.id&&elements.set(el.id,el));},
+   querySelector(){return node();},replaceChildren(...v){this.children=v;}
+  });
+  const draw=Object.freeze(top==='N'?[Object.freeze({name:'A',rarity:top})]:
+   Array.from({length:10},(_,i)=>Object.freeze({name:'Card '+i,rarity:i===3?top:'N'})));
+  const document={body:node(),activeElement:node(),getElementById:id=>elements.get(id),createElement:node,
+   addEventListener(){},dispatchEvent(){}};
+  const window={mushiverseCardArt:(name,rarity)=>{art.push([name,rarity]);return node();}};
+  runInNewContext(source+';showGachaReveal(draw);',{window,document,draw,Event,CustomEvent,
+   state:{coins:500,tickets:0},COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
+   setInterval:fn=>intervals.push(fn),clearInterval(){}});
+  const overlay=elements.get('mv88Reveal');
+  const stage=overlay.children[0].children.find(x=>x.className==='mv88Stage');
+  assert.equal(stage.hidden,true);
+  timeouts.shift()();
+  assert.equal(stage.dataset.machineTone,'warm');
+  intervals[0]();assert.equal(stage.dataset.machineTone,'charge');
+  intervals[0]();assert.equal(stage.dataset.machineTone,top);
+  assert.equal(art.length,0);
+  timeouts.shift()();
+  assert.equal(stage.hidden,true);
+  assert.deepEqual(art,draw.map(c=>[c.name,c.rarity]));
+ }
+});

@@ -2,17 +2,18 @@
 (()=>{'use strict';
 const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
 const captions={
+ result_machineColor: ["筐体がレア度の色に輝く","The machine glows in the rarity color","기계가 희귀도에 맞는 색으로 빛난다","机身亮起对应稀有度的颜色","機身亮起對應稀有度的顏色","La máquina brilla con el color de la rareza","La machine prend la couleur de la rareté","Der Automat leuchtet in der Farbe der Seltenheit"],
  result_forest: ["森の共鳴","Forest Resonance","숲의 공명","森林共鸣","森林共鳴","Resonancia del bosque","Résonance de la forêt","Waldresonanz"],
  result_stardust: ["星屑の召喚","Stardust Summoning","별가루 소환","星尘召唤","星塵召喚","Invocación estelar","Invocation stellaire","Sternenstaub-Beschwörung"],
  result_ruins: ["古代遺跡の覚醒","Awakening of the Ruins","고대 유적의 각성","古代遗迹觉醒","古代遺跡覺醒","El despertar de las ruinas","L’éveil des ruines","Erwachen der Ruinen"],
- result_moon: ["月光の羽化","Moonlit Emergence","달빛 속 우화","月光羽化","月光羽化","Eclosión a la luz lunar","Éclosion au clair de lune","Schlüpfen im Mondlicht"],
+ result_moon: ["月光の点灯","Moonlit glow","달빛 점등","月光点亮","月光點亮","Resplandor lunar","Lueur au clair de lune","Mondscheinleuchten"],
  result_oneDraw: ["1回","1 draw","1회","单抽","單抽","1 tirada","1 tirage","1 Ziehung"],
  result_tenDraws: ["10連","10 draws","10회","十连","十連","10 tiradas","10 tirages","10 Ziehungen"],
  result_phase: ["第{n}段階","Stage {n}","{n}단계","第{n}阶段","第{n}階段","Fase {n}","Étape {n}","Phase {n}"],
  result_life: ["小さな命が目覚める","A tiny life awakens","작은 생명이 깨어난다","小小的生命苏醒","小小的生命甦醒","Despierta una pequeña vida","Une petite vie s’éveille","Ein kleines Leben erwacht"],
- result_change: ["光が集まり、姿が変わる","Light gathers and its form changes","빛이 모이며 모습이 변한다","光芒汇聚，形态变化","光芒匯聚，形態變化","La luz se reúne y su forma cambia","La lumière se rassemble et sa forme change","Licht sammelt sich, die Gestalt wandelt sich"],
+ result_change: ["筐体に光が集まる","Light gathers inside the machine","기계 안에 빛이 모인다","光芒汇聚在机身内","光芒匯聚在機身內","La luz se concentra en la máquina","La lumière se concentre dans la machine","Im Automaten sammelt sich Licht"],
  result_legendaryHatch: ["伝説の羽化！","A legend emerges!","전설의 우화!","传说羽化！","傳說羽化！","¡Emerge una leyenda!","Une légende prend son envol !","Eine Legende schlüpft!"],
- result_capsule: ["カプセル起動","Capsule activated","캡슐 작동","胶囊启动","膠囊啟動","Cápsula activada","Capsule activée","Kapsel aktiviert"],
+ result_capsule: ["ガチャ筐体、起動","Gacha machine powered up","뽑기 기계 작동","扭蛋机启动","扭蛋機啟動","Máquina de gacha encendida","La machine s’allume","Der Gacha-Automat startet"],
  result_resonance: ["共鳴が強まる","Resonance intensifies","공명이 강해진다","共鸣增强","共鳴增強","La resonancia aumenta","La résonance s’intensifie","Die Resonanz wird stärker"],
  result_rareHatch: ["希少な羽化！","A rare emergence!","희귀한 우화!","稀有羽化！","稀有羽化！","¡Una eclosión excepcional!","Une éclosion rare !","Ein seltener Schlupf!"],
  result_glimmer: ["光の判定","A glimmer takes shape","빛의 형태가 드러난다","光芒逐渐成形","光芒逐漸成形","Un destello toma forma","Une lueur prend forme","Ein Schimmer nimmt Form an"],
@@ -37,7 +38,7 @@ const captions={
  companion: ["✦ 新たな仲間を発見 ✦", "✦ A new companion discovered ✦", "✦ 새로운 동료를 발견했다 ✦", "✦ 发现新伙伴 ✦", "✦ 發現新夥伴 ✦", "✦ Un nuevo compañero ✦", "✦ Un nouveau compagnon ✦", "✦ Ein neuer Gefährte ✦"],
  gate: ["Ⅰ · 森の扉、起動", "Ⅰ · The forest gate opens", "Ⅰ · 숲의 문이 열린다", "Ⅰ · 森林之门开启", "Ⅰ · 森林之門開啟", "Ⅰ · Se abre la puerta del bosque", "Ⅰ · La porte de la forêt s’ouvre", "Ⅰ · Das Waldtor öffnet sich"],
  stars: ["Ⅱ · 星のエネルギー集中", "Ⅱ · Starlight gathers", "Ⅱ · 별빛이 모인다", "Ⅱ · 星光汇聚", "Ⅱ · 星光匯聚", "Ⅱ · Se reúne la luz de las estrellas", "Ⅱ · La lumière des étoiles se rassemble", "Ⅱ · Sternenlicht sammelt sich"],
- emerge: ["Ⅲ · 幻想昆虫の羽化", "Ⅲ · A mythical insect emerges", "Ⅲ · 환상의 곤충이 우화한다", "Ⅲ · 幻想昆虫羽化", "Ⅲ · 幻想昆蟲羽化", "Ⅲ · Emerge un insecto fantástico", "Ⅲ · Un insecte fantastique émerge", "Ⅲ · Ein fantastisches Insekt schlüpft"],
+ emerge: ["Ⅲ · 筐体の色が変わる","Ⅲ · The machine changes color","Ⅲ · 기계의 색이 바뀐다","Ⅲ · 扭蛋机变色","Ⅲ · 扭蛋機變色","Ⅲ · La máquina cambia de color","Ⅲ · La machine change de couleur","Ⅲ · Der Automat wechselt die Farbe"],
  one: ["カード1枚を獲得", "1 card obtained", "카드 1장 획득", "获得1张卡片", "獲得1張卡片", "1 carta obtenida", "1 carte obtenue", "1 Karte erhalten"],
  many: ["{n}枚のカードを獲得", "{n} cards obtained", "카드 {n}장 획득", "获得{n}张卡片", "獲得{n}張卡片", "{n} cartas obtenidas", "{n} cartes obtenues", "{n} Karten erhalten"]
 };
@@ -71,25 +72,37 @@ const CSS=`
 #mv88Reveal .mvDeluxeGlyph{position:absolute;left:var(--lx);top:var(--ly);font-size:var(--fs);color:var(--deluxe);filter:drop-shadow(0 0 8px var(--deluxe));opacity:.8;animation:mvDeluxeRune var(--dur) ease-in-out var(--delay) infinite alternate}
 #mv88Reveal .mvDeluxeCapsuleGlow{position:absolute;width:clamp(155px,50vw,250px);aspect-ratio:1;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-55%);pointer-events:none;z-index:1;background:radial-gradient(circle,#ffffff77 0%,color-mix(in srgb,var(--deluxe) 80%,transparent) 12%,transparent 67%);filter:blur(25px);animation:mvDeluxePulse 1.2s ease-in-out infinite alternate}
 #mv88Reveal[data-phase="3"] .mvDeluxePortal{animation-duration:3s;filter:brightness(1.7)}
-/* Finite gold wings for the existing SSR reveal phase, not a rarity decision. */
-body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal.mv88-SSR[data-phase="3"]:not([data-deluxe-complete]):not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88Stage::before,
-body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal.mv88-SSR[data-phase="3"]:not([data-deluxe-complete]):not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88Stage::after {
- content:"";position:absolute;inset:14% var(--mv-wing-end,50%) 14% var(--mv-wing-start,8%);z-index:0;pointer-events:none;
- background:repeating-radial-gradient(ellipse at 100% 74%, transparent 0 12px, #fff0a279 13px 14px, transparent 16px 24px);
- -webkit-mask-image:radial-gradient(ellipse 95% 65% at 90% 77%, #000 15%, transparent 75%);
- mask-image:radial-gradient(ellipse 95% 65% at 90% 77%, #000 15%, transparent 75%);
- border-radius:76% 30% 65% 40%;scale:var(--mv-wing-side,1) 1;
- transform-origin:50% 70%;animation:mvDeluxeGoldWing .8s ease-out both;
+/* Light the glass, wood and metal using the existing machine artwork; no insect preview. */
+#mv88Reveal .mv88MachinePaint {
+ position:relative; z-index:2; isolation:isolate; overflow:hidden;
+ inline-size:min(72vw,16rem,36vh); aspect-ratio:1; flex:none;
+ border-radius:.9rem; border:1px solid #f6d9a66b; background:#13291f;
+ --machine-color:#f3cf82; --machine-glow:.32;
 }
-#mv88Reveal.mv88-SSR .mv88Stage::after { --mv-wing-start:50%;--mv-wing-end:8%;--mv-wing-side:-1 }
-@keyframes mvDeluxeGoldWing {
- from { transform:scale(.7,.4); opacity:0 }
- 55% { opacity:.74 }
- to { transform:scale(1.07,1); opacity:.38 }
+#mv88Reveal .mv88MachinePaint img { display:block;inline-size:100%;block-size:100%;object-fit:cover }
+#mv88Reveal .mv88MachinePaint i {
+ position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse 24% 21% at 52% 40%,var(--machine-color) 0%,transparent 96%),
+ radial-gradient(ellipse 17% 18% at 55% 68%,var(--machine-color) 0%,transparent 100%);
+ opacity:var(--machine-glow);mix-blend-mode:screen;
 }
-@media(prefers-reduced-motion:reduce) {
- #mv88Reveal.mv88-SSR .mv88Stage::before,#mv88Reveal.mv88-SSR .mv88Stage::after { display:none!important }
+#mv88Reveal .mv88Stage[data-machine-tone="charge"] { --tint:#effff6 }
+#mv88Reveal .mv88Stage[data-machine-tone="N"] { --tint:#84e8a5 }
+#mv88Reveal .mv88Stage[data-machine-tone="R"] { --tint:#58b4ff }
+#mv88Reveal .mv88Stage[data-machine-tone="SR"] { --tint:#be73ff }
+#mv88Reveal .mv88Stage[data-machine-tone="SSR"] { --tint:#ffe077 }
+#mv88Reveal .mv88Stage[data-machine-tone] .mv88MachinePaint { --machine-color:var(--tint,#f3cf82) }
+#mv88Reveal .mv88Stage[data-machine-tone="charge"] .mv88MachinePaint { --machine-glow:.47 }
+#mv88Reveal[data-phase="3"] .mv88MachinePaint {
+ --machine-glow:.83; box-shadow:0 0 .85rem var(--machine-color);
+ border-color:var(--machine-color);
 }
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88MachinePaint i {
+ animation:mvMachineColorSweep .57s ease-out both;
+}
+@keyframes mvMachineColorSweep {from{opacity:.25}to{opacity:var(--machine-glow)}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88MachinePaint i{animation:none!important}}
+@media(max-height:680px) { #mv88Reveal .mv88Stage {height:auto;min-height:13rem} }
 #mv88Reveal.mv103Rare .mvDeluxeBackdrop{filter:saturate(1.6)}
 #mv88Reveal .mvDeluxeFinal{font-weight:1000;letter-spacing:.1em;font-size:clamp(16px,5vw,27px);margin:10px auto;color:#fff1c0;text-shadow:0 0 22px var(--deluxe);text-align:center;animation:mvDeluxeFinal .55s ease-out both}
 #mv88Reveal.mv88-SSR .mvDeluxeFinal{background:linear-gradient(115deg,#fff7c4,#f7c04c,#fff,#e3ae47);background-clip:text;-webkit-background-clip:text;color:transparent}

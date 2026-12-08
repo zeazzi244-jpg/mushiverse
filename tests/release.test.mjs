@@ -188,10 +188,10 @@ test('gacha avoids early rarity audio spoilers and cleans up replaced overlays',
 
 test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
   const html = readFileSync('index.html', 'utf8');
-  assert.match(html, /id="mvGachaAwakening"/, 'Awakening CSS missing');
+  assert.match(html, /class="mv88MachinePaint"/, 'Machine reveal missing');
   assert.match(html, /const awakening=top==='SSR' && !reduced/, 'Awakening must require SSR and motion permission');
   assert.match(html, /phaseIndex===2/, 'Awakening should be the final phase');
-  assert.match(html, /mvAwakeningBurst/, 'Final transformation class missing');
+  assert.match(html, /stage\.dataset\.machineTone=final\?top/, 'Final transformation should color the machine');
   assert.match(html, /prefers-reduced-motion:reduce/, 'Reduced-motion support missing');
 });
 
@@ -202,7 +202,7 @@ test('gacha does not expose rarity via initial overlay CSS', () => {
   assert.ok(start >= 0 && end > start);
   const reveal = html.slice(start, end);
   assert.match(reveal, /overlay\.className='mv88Reveal';/, 'Initial reveal must be rarity-neutral');
-  assert.match(reveal, /revealed=true;overlay\.classList\.add\('mv88-'\+top\)/, 'Rarity colors should appear only at result reveal');
+  assert.match(reveal, /revealed=true;overlay\.classList\.add\('mv88-'\+top\)/, 'Initial overlay must not carry any result class');
   assert.match(html, /id="mvGachaSpoilerGuard"/, 'Spoiler protection CSS missing');
 });
 
