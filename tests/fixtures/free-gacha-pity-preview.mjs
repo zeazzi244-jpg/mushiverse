@@ -2,9 +2,9 @@
  * Isolated free-gacha pity preview. No RNG, auth, network, balance or grants.
  * Inputs are synthetic base tiers. Returned tiers are demo-only, never card IDs.
  */
-export const PREVIEW_LIMIT = 30;
+export const PREVIEW_LIMIT = 100;
 export const PREVIEW_SOURCE = 'free-fixture';
-const high = tier => tier === 'SR' || tier === 'SSR';
+const isSsr = tier => tier === 'SSR';
 const tiers = new Set(['N','R','SR','SSR']);
 
 export function createPityPreview() {
@@ -28,9 +28,9 @@ export function createPityPreview() {
     }
     let nextMisses = misses;
     const cards = base.map(baseTier => {
-      const guaranteed = !high(baseTier) && nextMisses + 1 === PREVIEW_LIMIT;
-      const tier = guaranteed ? 'SR' : baseTier;
-      nextMisses = high(tier) ? 0 : nextMisses + 1;
+      const guaranteed = !isSsr(baseTier) && nextMisses + 1 === PREVIEW_LIMIT;
+      const tier = guaranteed ? 'SSR' : baseTier;
+      nextMisses = isSsr(tier) ? 0 : nextMisses + 1;
       return Object.freeze({baseTier,tier,guaranteed});
     });
     const result = Object.freeze({drawId, cards:Object.freeze(cards), replayed:false,

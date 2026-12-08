@@ -13,39 +13,48 @@ function fixture(){
   return {preview,draw,misses};
 }
 
-test('exactly the thirtieth low-tier draw is upgraded to SR and then resets',()=>{
+test('exactly the hundredth non-SSR draw becomes SSR and resets',()=>{
   const {preview,draw,misses}=fixture();
   misses(PREVIEW_LIMIT-2);
   const before=draw(['R']);
   assert.deepEqual(before.cards,[{baseTier:'R',tier:'R',guaranteed:false}]);
   assert.equal(preview.progress().untilGuarantee,1);
-  assert.deepEqual(draw(['N']).cards,[{baseTier:'N',tier:'SR',guaranteed:true}]);
-  assert.deepEqual(preview.progress(),{misses:0,untilGuarantee:30});
+  assert.deepEqual(draw(['N']).cards,[{baseTier:'N',tier:'SSR',guaranteed:true}]);
+  assert.deepEqual(preview.progress(),{misses:0,untilGuarantee:100});
 });
 
-test('natural SR or SSR resets the counter and SSR cannot be replaced by the guarantee',()=>{
-  for(const tier of ['SR','SSR']){
-    const {preview,draw,misses}=fixture();
-    misses(29);
-    assert.deepEqual(draw([tier]).cards,[{baseTier:tier,tier,guaranteed:false}]);
-    assert.equal(preview.progress().misses,0);
-  }
+test('SR does not reset the streak; natural SSR resets without adding a second SSR',()=>{
+  const {preview,draw,misses}=fixture();
+  misses(98);
+  assert.deepEqual(draw(['SR']).cards,[{baseTier:'SR',tier:'SR',guaranteed:false}]);
+  assert.equal(preview.progress().misses,99);
+  assert.deepEqual(draw(['SSR']).cards,[{baseTier:'SSR',tier:'SSR',guaranteed:false}]);
+  assert.equal(preview.progress().misses,0);
+});
+
+test('ten ten-draw batches with no natural SSR yield just one SSR at card 100',()=>{
+  const {preview,draw}=fixture();
+  for(let i=0;i<9;i++) assert.equal(draw(n(10)).cards.some(x=>x.tier==='SSR'),false);
+  const last=draw(n(10));
+  assert.deepEqual(last.cards.map(x=>x.tier),[...n(9),'SSR']);
+  assert.equal(last.cards[9].guaranteed,true);
+  assert.equal(preview.progress().misses,0);
 });
 
 test('ten-draw checkpoints occur in order without replacing a later natural SSR',()=>{
   const {preview,draw,misses}=fixture();
-  misses(27);
+  misses(97);
   const result=draw([...n(6),'SSR',...n(3)]);
   assert.equal(result.cards.filter(c=>c.guaranteed).length,1);
-  assert.equal(result.cards[2].tier,'SR');
+  assert.equal(result.cards[2].tier,'SSR');
   assert.equal(result.cards[6].tier,'SSR');
   assert.equal(result.misses,3);
-  assert.equal(preview.progress().untilGuarantee,27);
+  assert.equal(preview.progress().untilGuarantee,97);
 });
 
 test('replays cannot advance the counter or claim a guarantee again',()=>{
   const {preview,draw,misses}=fixture();
-  misses(29);
+  misses(99);
   const first=draw(['N'],{drawId:'retry'});
   draw(n(10));
   const replay=draw(['N'],{drawId:'retry'});
@@ -83,9 +92,9 @@ test('the isolated controls show the ceiling, a natural SSR reset, and a manual 
   const elements={streak:{},remaining:{},result:{},reset};
   const document={getElementById:id=>elements[id],querySelectorAll:()=>[single,ten],querySelector:()=>natural};
   runInNewContext(script,{document,createPityPreview,PREVIEW_SOURCE,PREVIEW_LIMIT});
-  assert.match(elements.remaining.textContent,/30 回/);
-  ten.click();ten.click();ten.click();
-  assert.match(elements.result.textContent,/10枚目 SR（天井）/);
+  assert.match(elements.remaining.textContent,/100 回/);
+  for(let i=0;i<10;i++)ten.click();
+  assert.match(elements.result.textContent,/10枚目 SSR（天井）/);
   assert.equal(elements.streak.value,0);
   single.click();assert.equal(elements.streak.value,1);
   natural.click();assert.match(elements.result.textContent,/SSR/);assert.equal(elements.streak.value,0);

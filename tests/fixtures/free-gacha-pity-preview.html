@@ -14,9 +14,9 @@ button:focus-visible {outline:3px solid #ffe29b;outline-offset:3px}
 <main>
 <h1>無料ガチャ天井の試作</h1>
 <p>これはテスト画面です。実際の抽選、カード付与、コイン消費はありません。</p>
-<p>SR・SSRが29枚続けて出なければ、次の1枚はSR以上。途中でSR・SSRが出ると数え直します。10連は1枚ずつ数えます。</p>
-<label for="streak">SR以上が出ていない回数</label>
-<progress id="streak" max="30" value="0"></progress>
+<p>SSRが99枚続けて出なければ、100枚目はSSR確定。途中でSSRが出ると数え直します。SRでは数え直さず、10連は1枚ずつ数えます。</p>
+<label for="streak">SSRが出ていない回数</label>
+<progress id="streak" max="100" value="0"></progress>
 <p id="remaining"></p>
 <button type="button" data-count="1">Nを1回試す</button>
 <button type="button" data-count="10">Nを10回試す</button>
@@ -34,7 +34,7 @@ streak.max=PREVIEW_LIMIT;
 function paint(text){
   const current=preview.progress();
   streak.value=current.misses;
-  remaining.textContent='次のSR以上確定まで最大 '+current.untilGuarantee+' 回';
+  remaining.textContent='次のSSR確定まで最大 '+current.untilGuarantee+' 回';
   result.textContent=text;
 }
 function testDraw(baseTiers){
