@@ -17,7 +17,6 @@ struct MushiverseCoinShopView: View {
         "Gacha Coins": ["뽑기 코인", "抽卡金币", "抽卡金幣", "Monedas de gacha", "Pièces de tirage", "Gacha-Münzen"],
         "Reload Apple products": ["Apple 상품 새로고침", "重新加载 Apple 商品", "重新載入 Apple 商品", "Recargar productos de Apple", "Recharger les produits Apple", "Apple-Produkte neu laden"],
         "Check unfinished purchases": ["미완료 구매 확인", "检查未完成的购买", "檢查未完成的購買", "Revisar compras pendientes", "Vérifier les achats en attente", "Offene Käufe prüfen"],
-        "Apple price unavailable": ["Apple 가격을 확인할 수 없음", "无法获取 Apple 价格", "無法取得 Apple 價格", "Precio de Apple no disponible", "Prix Apple indisponible", "Apple-Preis nicht verfügbar"],
         "Test purchase": ["테스트 구매", "测试购买", "測試購買", "Compra de prueba", "Achat de test", "Testkauf"],
         "Buy": ["구매", "购买", "購買", "Comprar", "Acheter", "Kaufen"],
         "Coming soon": ["판매 준비 중", "即将开放", "即將開放", "Próximamente", "Bientôt disponible", "Demnächst"],
@@ -25,7 +24,8 @@ struct MushiverseCoinShopView: View {
         "coins": ["코인", "金币", "金幣", "monedas", "pièces", "Münzen"],
         "Checking unfinished purchases…": ["미완료 구매 확인 중…", "正在检查未完成的购买…", "正在檢查未完成的購買…", "Revisando compras pendientes…", "Vérification des achats en attente…", "Offene Käufe werden geprüft…"],
         "No purchases to retry on this device. If coins are missing, check your Apple purchase history instead of buying again.": ["이 기기에서 다시 처리할 구매가 없습니다. 코인이 반영되지 않았다면 다시 구매하지 말고 Apple 구매 내역을 확인하세요.", "此设备没有可重试的购买。如果金币未到账，请检查 Apple 购买记录，不要重复购买。", "這部裝置沒有可重試的購買。如果金幣未入帳，請查看 Apple 購買記錄，不要重複購買。", "No hay compras que volver a procesar en este dispositivo. Si faltan monedas, consulta el historial de compras de Apple en vez de volver a comprar.", "Aucun achat à retraiter sur cet appareil. S’il manque des pièces, consulte ton historique d’achats Apple au lieu de racheter.", "Keine Käufe auf diesem Gerät zur erneuten Verarbeitung. Wenn Münzen fehlen, prüfe deinen Apple-Kaufverlauf, statt erneut zu kaufen."],
-        "Apple did not return the 100-coin product.": ["Apple에서 100코인 상품을 반환하지 않았습니다.", "Apple 未返回100金币商品。", "Apple 未傳回100金幣商品。", "Apple no devolvió el producto de 100 monedas.", "Apple n’a pas fourni le produit de 100 pièces.", "Apple hat das Produkt mit 100 Münzen nicht geliefert."],
+        "Loading Apple products…": ["Apple 상품을 불러오는 중…", "正在加载 Apple 商品…", "正在載入 Apple 商品…", "Cargando los productos de Apple…", "Chargement des produits Apple…", "Apple-Produkte werden geladen…"],
+        "No coin packs are available in your Apple Account’s App Store region. You can still use the free gacha.": ["Apple 계정의 App Store 지역에서는 구매할 수 있는 코인 상품이 없습니다. 무료 뽑기는 계속 이용할 수 있습니다.", "你的 Apple 账户所在的 App Store 地区暂无可购买的金币包。你仍可使用免费抽卡。", "你的 Apple 帳號所在的 App Store 地區暫無可購買的金幣包。你仍可使用免費抽卡。", "No hay paquetes de monedas disponibles en la región de App Store de tu cuenta de Apple. Puedes seguir usando el gacha gratis.", "Aucun lot de pièces n’est disponible dans la région App Store de votre compte Apple. Le tirage gratuit reste accessible.", "In der App-Store-Region deines Apple Accounts sind keine Münzpakete verfügbar. Das kostenlose Gacha bleibt verfügbar."],
         "Apple prices are available. Purchases remain disabled until production safety checks are complete.": ["Apple 가격을 확인했습니다. 본 서비스 안전 확인이 끝날 때까지 구매할 수 없습니다.", "已获取 Apple 价格。正式环境安全检查完成前无法购买。", "已取得 Apple 價格。正式環境安全檢查完成前無法購買。", "Precios disponibles. Las compras siguen desactivadas hasta completar las comprobaciones de seguridad.", "Prix disponibles. Les achats restent désactivés jusqu’à la fin des vérifications de sécurité.", "Preise verfügbar. Käufe bleiben bis zum Abschluss der Sicherheitsprüfung deaktiviert."],
         "In-app purchases are disabled on this device.": ["이 기기에서 앱 내 구매가 제한되었습니다.", "此设备禁止应用内购买。", "此裝置已停用 App 內購買。", "Las compras integradas están desactivadas en este dispositivo.", "Les achats intégrés sont désactivés sur cet appareil.", "In-App-Käufe sind auf diesem Gerät deaktiviert."],
         "Could not load product information.": ["상품 정보를 불러오지 못했습니다.", "无法加载商品信息。", "無法載入商品資訊。", "No se pudo cargar la información del producto.", "Impossible de charger les informations produit.", "Produktinformationen konnten nicht geladen werden."],
@@ -60,10 +60,8 @@ struct MushiverseCoinShopView: View {
         let translations = [
             "未完了の購入を再確認しています…": "Checking unfinished purchases…",
             "この端末で再処理できる購入は見つかりませんでした。コインが反映されていない場合は、買い直さずAppleの購入履歴を確認してください。": "No purchases to retry on this device. If coins are missing, check your Apple purchase history instead of buying again.",
-            "Appleから100コインの商品情報が返りませんでした。": "Apple did not return the 100-coin product.",
             "Appleの商品価格は取得済みです。本番課金の安全確認が完了するまで、このバージョンでは購入できません。": "Apple prices are available. Purchases remain disabled until production safety checks are complete.",
             "この端末の設定ではアプリ内購入が許可されていません。": "In-app purchases are disabled on this device.",
-            "商品情報を読み込めませんでした": "Could not load product information.",
             "現在は販売準備中です。購入はできません。": "Purchases are not available yet.",
             "購入をキャンセルしました。再購入には購入状況の確認が必要です。": "Purchase canceled. Check the purchase status before trying again.",
             "購入の承認を待っています": "Waiting for purchase approval.",
@@ -84,24 +82,34 @@ struct MushiverseCoinShopView: View {
             if store.sandboxPurchasesEnabled {
                 Text(Self.localized("Sandbox購入テスト · 通常のコイン残高には反映されません。", "Sandbox test purchases do not affect your regular coin balance."))
                     .foregroundStyle(gold)
-            } else if !purchasesEnabled && !store.ownerPilotAvailable && store.generalProductionProducts.isEmpty {
+            } else if store.catalogState == .ready && !purchasesEnabled && !store.ownerPilotAvailable && store.generalProductionProducts.isEmpty {
                 Text(Self.localized("現在は販売準備中です。", "Purchases are not available yet."))
                     .foregroundStyle(gold)
             }
-            Text(Self.localized("価格はAppleの商品情報から表示します。", "Prices are provided by Apple."))
-                .font(.footnote)
-
-            HStack(spacing: 8) {
-                coinIcon
-                Text(Self.localized("ガチャコイン", "Gacha Coins")).font(.headline)
-            }
-            productRow(id: MushiverseCoinStore.sandboxProductID, coins: 100)
-            ForEach(MushiverseCoinStore.productIDs
-                .filter { $0 != MushiverseCoinStore.sandboxProductID }
-                .sorted { MushiverseCoinStore.productionCoinAmounts[$0, default: 0] <
-                    MushiverseCoinStore.productionCoinAmounts[$1, default: 0] }, id: \.self) { id in
-                if let coins = MushiverseCoinStore.productionCoinAmounts[id] {
-                    productRow(id: id, coins: coins)
+            switch store.catalogState {
+            case .loading:
+                ProgressView(Self.localized("Appleの商品を読み込み中…", "Loading Apple products…"))
+                    .tint(gold)
+            case .empty:
+                Text(Self.localized("AppleアカウントのApp Storeの地域に購入できるコイン商品がありません。無料ガチャは引き続き遊べます。", "No coin packs are available in your Apple Account’s App Store region. You can still use the free gacha."))
+                    .foregroundStyle(gold)
+            case .failed:
+                Text(Self.localized("商品情報を読み込めませんでした。", "Could not load product information."))
+                    .foregroundStyle(gold)
+            case .ready:
+                Text(Self.localized("価格はAppleの商品情報から表示します。", "Prices are provided by Apple."))
+                    .font(.footnote)
+                HStack(spacing: 8) {
+                    coinIcon
+                    Text(Self.localized("ガチャコイン", "Gacha Coins")).font(.headline)
+                }
+                ForEach(store.products.sorted {
+                    MushiverseCoinStore.productionCoinAmounts[$0.id, default: 0] <
+                        MushiverseCoinStore.productionCoinAmounts[$1.id, default: 0]
+                }, id: \.id) { product in
+                    if let coins = MushiverseCoinStore.productionCoinAmounts[product.id] {
+                        productRow(product: product, coins: coins)
+                    }
                 }
             }
 
@@ -160,21 +168,15 @@ struct MushiverseCoinShopView: View {
             .accessibilityHidden(true)
     }
 
-    private func productRow(id: String, coins: Int) -> some View {
-        let product = store.products.first { $0.id == id }
-        let available = store.canOffer(id) && product != nil
+    private func productRow(product: Product, coins: Int) -> some View {
+        let available = store.canOffer(product.id)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 coinIcon
                 Text("\(coins.formatted()) \(Self.localized("コイン", "coins"))").font(.headline)
             }
-            if let product {
-                Text(product.displayPrice).font(.subheadline.weight(.semibold))
-            } else {
-                Text(Self.localized("Apple価格未取得", "Apple price unavailable")).font(.footnote)
-            }
+            Text(product.displayPrice).font(.subheadline.weight(.semibold))
             Button(available ? (store.sandboxPurchasesEnabled ? Self.localized("テスト購入", "Test purchase") : Self.localized("購入", "Buy")) : Self.localized("販売準備中", "Coming soon")) {
-                guard let product else { return }
                 Task { await store.purchase(product) }
             }
             .multilineTextAlignment(.center)

@@ -47,6 +47,11 @@ final class MushiverseCoinStore: ObservableObject {
         #endif
     }
 
+    enum ProductCatalogState {
+        case loading, ready, empty, failed
+    }
+
+    @Published private(set) var catalogState: ProductCatalogState = .loading
     @Published private(set) var products: [Product] = []
     @Published private(set) var isPurchasing = false
     @Published private(set) var partialRefundCredit: Int?
@@ -146,6 +151,8 @@ final class MushiverseCoinStore: ObservableObject {
         #endif
         isStarted = false
         partialRefundCredit = nil
+        catalogState = .loading
+        products = []
         sandboxPurchasesEnabled = false
         ownerPilotAvailable = false
         generalProductionProducts = []
@@ -156,30 +163,40 @@ final class MushiverseCoinStore: ObservableObject {
     }
 
     func loadProducts() async {
-        guard !isPurchasing, !isRetrying, !Task.isCancelled else { return }
+        guard isStarted, !isPurchasing, !isRetrying, !Task.isCancelled else { return }
         generalProductionProducts = []
         ownerPilotAvailable = false
+        sandboxPurchasesEnabled = false
+        catalogState = .loading
+        products = []
         productLoadGeneration += 1
         let generation = productLoadGeneration
         do {
             let fetched = try await Product.products(for: Self.productIDs)
                 .filter { Self.expectedType($0.id) == $0.type }
-            guard !Task.isCancelled, productLoadGeneration == generation else { return }
-            products = fetched
-            guard fetched.contains(where: { $0.id == Self.sandboxProductID }) else {
-                lastError = "Appleから100コインの商品情報が返りませんでした。"
+            guard isStarted, !Task.isCancelled, productLoadGeneration == generation else { return }
+            // StoreKit returns products for the Apple Account's storefront, not the app language.
+            guard !fetched.isEmpty else {
+                catalogState = .empty
                 return
             }
+            let storefrontProductIDs = Set(fetched.map { $0.id })
+            let hasPilotPack = storefrontProductIDs.contains(Self.sandboxProductID)
+            products = fetched
+            catalogState = .ready
             if #available(iOS 16.0, *), !Self.purchasesEnabled,
                let appResult = try? await AppTransaction.shared,
                case .verified(let app) = appResult,
                app.bundleID == "com.rikuto.mushiverse" {
                 if app.environment == .sandbox {
                     guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
-                    sandboxPurchasesEnabled = true
+                    sandboxPurchasesEnabled = hasPilotPack
                 } else if app.environment == .production {
-                    let available = (try? await productionAvailable(Self.sandboxProductID, action: "owner_pilot_availability")) == true
-                    let generalProducts = (try? await productionCatalog()) ?? []
+                    var available = false
+                    if hasPilotPack {
+                        available = (try? await productionAvailable(Self.sandboxProductID, action: "owner_pilot_availability")) == true
+                    }
+                    let generalProducts = ((try? await productionCatalog()) ?? []).intersection(storefrontProductIDs)
                     guard isStarted, productLoadGeneration == generation, !Task.isCancelled else { return }
                     ownerPilotAvailable = available
                     generalProductionProducts = available ? [] : generalProducts
@@ -197,9 +214,9 @@ final class MushiverseCoinStore: ObservableObject {
                 lastError = nil
             }
         } catch {
-            guard !Task.isCancelled, productLoadGeneration == generation else { return }
+            guard isStarted, !Task.isCancelled, productLoadGeneration == generation else { return }
             products = []
-            lastError = "商品情報を読み込めませんでした"
+            catalogState = .failed
         }
     }
 

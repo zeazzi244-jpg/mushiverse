@@ -53,3 +53,35 @@ test('partial-refund messaging uses the confirmed net amount and resolves its pl
   assert.match(shop, /一部返金後、この購入分の\{coins\}コインが反映されました。/);
   assert.match(shop, /replacingOccurrences\(of: "\{coins\}", with: coins\.formatted\(\)\)/);
 });
+
+test('an empty storefront has no purchase rows and is distinct from an Apple load error', () => {
+  const start=store.indexOf('func loadProducts()');
+  const load=store.slice(start,store.indexOf('func purchase(',start));
+  assert.match(load,/Product\.products\(for: Self\.productIDs\)/);
+  assert.match(load,/\.filter \{ Self\.expectedType\(\$0\.id\) == \$0\.type \}/);
+  assert.match(load,/guard !fetched\.isEmpty else \{\s*catalogState = \.empty\s*return/);
+  assert.match(load,/catch \{[\s\S]*?products = \[\]\s*catalogState = \.failed/);
+  const catalog=shop.slice(shop.indexOf('switch store.catalogState'),shop.indexOf('#if MUSHIVERSE_SANDBOX_REFUND_TEST'));
+  const empty=catalog.slice(catalog.indexOf('case .empty:'),catalog.indexOf('case .failed:'));
+  const failed=catalog.slice(catalog.indexOf('case .failed:'),catalog.indexOf('case .ready:'));
+  assert.match(empty,/You can still use the free gacha/);
+  assert.match(failed,/Could not load product information/);
+  assert.doesNotMatch(empty+failed,/productRow|displayPrice|store\.purchase/);
+  assert.match(catalog,/case \.ready:[\s\S]*?ForEach\(store\.products\.sorted/);
+  assert.doesNotMatch(shop,/JPY|USD|¥160|\$0\.99/);
+  assert.match(shop,/Reload Apple products/);
+  assert.match(shop,/Check unfinished purchases/);
+});
+
+test('partial storefront catalogs preserve the separate Japanese owner pilot and server-approved SKU checks', () => {
+  const load=store.split('func loadProducts()')[1].split('func purchase(')[0];
+  assert.match(load,/catalogState = \.loading\s*products = \[\]/);
+  assert.match(load,/let hasPilotPack = storefrontProductIDs\.contains\(Self\.sandboxProductID\)/);
+  assert.doesNotMatch(load,/guard fetched\.contains/);
+  assert.match(load,/sandboxPurchasesEnabled = hasPilotPack/);
+  assert.match(load,/if hasPilotPack \{\s*available = .*owner_pilot_availability/);
+  assert.match(load,/let generalProducts = .*intersection\(storefrontProductIDs\)/);
+  assert.match(load,/generalProductionProducts = available \? \[\] : generalProducts/);
+  assert.match(store,/storefront\.countryCode == "JPN"/);
+  assert.match(store,/productionOffer\(product\.id, action: "production_checkout"\)/);
+});
