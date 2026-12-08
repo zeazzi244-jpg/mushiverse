@@ -4,6 +4,8 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 
 const originals = readFileSync('www/js/gacha-original-cards.js', 'utf8');
+const heritageFiles=['gacha-classic-cards','gacha-archived-cards']
+  .map(path=>readFileSync(`www/js/${path}.js`,'utf8'));
 const lore = readFileSync('www/js/original-card-lore.js', 'utf8');
 
 function fixture() {
@@ -14,6 +16,7 @@ function fixture() {
   };
   const context = {window, document, URL};
   runInNewContext(originals,context);
+  for(const script of heritageFiles) runInNewContext(script,context);
   runInNewContext(lore,context);
   return window;
 }
@@ -81,4 +84,36 @@ test('traditionally and simply written Chinese remain distinct, and partial lore
   assert.equal(rows[5].lang,'ja');
   assert.equal(rows[5].textContent,'まだ翻訳されていない。');
   assert.equal(panel.children[2].tag,'small');
+});
+
+test('classic and restored series extend the Museum to 400 distinct cards and eight locales',()=>{
+  const api=fixture();
+  const all=[...api.mushiverseClassicCards,...api.mushiverseArchivedCards];
+  assert.equal(all.length,200);
+  assert.equal(new Set([...all,...api.mushiverseOriginalCards].map(card=>card.id)).size,400);
+  const snapshot=JSON.stringify(all);
+  const habitats=new Set(), features=new Set();
+  for(const card of all){
+    assert.ok(api.mushiverseHeritageLore(card.id),card.id);
+    for(const locale of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']){
+      const panel=api.mushiverseOriginalLore.create(card.name,locale);
+      assert.equal(panel?.lang,locale,card.id);
+      assert.equal(panel.children.length,2,card.id);
+      const facts=panel.children[1].children;
+      assert.equal(facts.length,6,card.id);
+      for(const i of [1,3,5]){
+        assert.equal(facts[i].lang,locale,card.id);
+        assert.ok(facts[i].textContent.trim(),card.id);
+      }
+      if(locale==='ja'){habitats.add(facts[1].textContent);features.add(facts[3].textContent);}
+      if(card.legacyName) assert.ok(facts.every(item=>!item.textContent.includes(card.legacyName)),card.id);
+    }
+  }
+  assert.ok(habitats.size>=15);
+  assert.ok(features.size>=13);
+  assert.equal(JSON.stringify(all),snapshot);
+  assert.match(api.mushiverseOriginalLore.create('AI-085','en').children[1].children[5].textContent,/moon/);
+  const html=readFileSync('www/index.html','utf8');
+  assert.match(html, /<script src="js\/original-card-lore\.js"><\/script>/);
+  assert.match(html, /mushiverseOriginalLore\?\.create\(name,lang\)/);
 });

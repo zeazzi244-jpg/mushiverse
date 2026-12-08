@@ -1,3 +1,226 @@
+/* Fictional field notes for the classic and restored series. */
+(() => {
+  'use strict';
+  // Stable catalogue IDs only. Lore is display-only and never accesses game state.
+  const entries = new Map([
+    ["mv-classic-001",["木苺の茂み","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-002",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-003",["朱砂の岩棚","透明な翅を閉じて幹にとまる。",0]],
+    ["mv-classic-004",["翠玉の渓谷","透明な翅を閉じて幹にとまる。",0]],
+    ["mv-classic-005",["霧の森","透明な翅を閉じて幹にとまる。",0]],
+    ["mv-classic-006",["地衣の石垣","透明な翅を閉じて幹にとまる。",0]],
+    ["mv-classic-007",["苔の谷","透明な翅を閉じて幹にとまる。",0]],
+    ["mv-classic-008",["羊歯の小径","太い後脚で葉陰から跳び出す。",0]],
+    ["mv-classic-009",["羊歯の小径","太い後脚で葉陰から跳び出す。",0]],
+    ["mv-classic-010",["赤土の林道","太い後脚で葉陰から跳び出す。",0]],
+    ["mv-classic-011",["苔の谷","長い触角を揺らしながら夜に鳴く。",0]],
+    ["mv-classic-012",["苔の谷","長い触角を揺らしながら夜に鳴く。",0]],
+    ["mv-classic-013",["花蜜の丘","長い触角を揺らしながら夜に鳴く。",0]],
+    ["mv-classic-014",["苔の谷","長い触角を揺らしながら夜に鳴く。",0]],
+    ["mv-classic-015",["朝露の原","折りたたんだ前脚を静かに伸ばす。",0]],
+    ["mv-classic-016",["朝露の原","折りたたんだ前脚を静かに伸ばす。",0]],
+    ["mv-classic-017",["羊歯の小径","折りたたんだ前脚を静かに伸ばす。",0]],
+    ["mv-classic-018",["星見の林","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-019",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-020",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-021",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-022",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-023",["朱砂の岩棚","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-024",["霜の高原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-025",["潮風の湿原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-026",["潮風の湿原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-027",["木苺の茂み","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-028",["夕暮れの河原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-029",["夕暮れの河原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-030",["夕暮れの河原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-031",["霧の森","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-032",["花蜜の丘","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-033",["花蜜の丘","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-034",["赤土の林道","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-035",["花蜜の丘","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-036",["地衣の石垣","長い触角で樹皮のすき間を探る。",0]],
+    ["mv-classic-037",["潮風の湿原","細い脚で波紋のあいだを渡る。",0]],
+    ["mv-classic-038",["花蜜の丘","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-039",["赤土の林道","長い触角を揺らしながら夜に鳴く。",0]],
+    ["mv-classic-040",["羊歯の小径","太い後脚で葉陰から跳び出す。",0]],
+    ["mv-classic-041",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-042",["赤土の林道","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-043",["虹晶の洞窟","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-044",["夕暮れの河原","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-045",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-046",["紫晶の林","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-047",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-048",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-049",["夕暮れの河原","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-050",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-051",["木苺の茂み","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-052",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-053",["夕暮れの河原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-054",["月輪の樹海","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-055",["夕暮れの河原","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-056",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-057",["星見の林","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-058",["潮風の湿原","折りたたんだ前脚を静かに伸ばす。",0]],
+    ["mv-classic-059",["朝露の原","折りたたんだ前脚を静かに伸ばす。",0]],
+    ["mv-classic-060",["潮風の湿原","折りたたんだ前脚を静かに伸ばす。",0]],
+    ["mv-classic-061",["虹晶の洞窟","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-062",["花蜜の丘","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-063",["地衣の石垣","長い触角で樹皮のすき間を探る。",0]],
+    ["mv-classic-064",["星見の林","長い触角で樹皮のすき間を探る。",0]],
+    ["mv-classic-065",["赤土の林道","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-066",["赤土の林道","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-067",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-068",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-069",["赤土の林道","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-070",["花蜜の丘","細い甲殻の縁が動くたびに光る。",0]],
+    ["mv-classic-071",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-072",["地衣の石垣","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-073",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-074",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-075",["朱砂の岩棚","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-076",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-077",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-078",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-079",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-080",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-081",["霜の高原","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-082",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-083",["月輪の樹海","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",0]],
+    ["mv-classic-084",["月輪の樹海","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-085",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-086",["赤土の林道","日が差すと、砂の上を細かく向きを変えながら走る。",0]],
+    ["mv-classic-087",["星見の林","日が差すと、砂の上を細かく向きを変えながら走る。",0]],
+    ["mv-classic-088",["星見の林","長い触角で樹皮のすき間を探る。",0]],
+    ["mv-classic-089",["陽光の花壇","森の上を弧を描いて飛ぶ。",0]],
+    ["mv-classic-090",["翠玉の渓谷","四枚の細い翅で水面をかすめる。",0]],
+    ["mv-classic-091",["虹晶の洞窟","二股の大あごで枯れ枝をつかむ。",2]],
+    ["mv-classic-092",["赤土の林道","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-093",["赤土の林道","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-094",["赤土の林道","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-095",["赤土の林道","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-096",["潮風の湿原","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-097",["赤土の林道","一本の角が葉の間からのぞく。",0]],
+    ["mv-classic-098",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-099",["霧の森","二股の大あごで枯れ枝をつかむ。",0]],
+    ["mv-classic-100",["月輪の樹海","二股の大あごで枯れ枝をつかむ。",0]],
+    ["AI-001",["朝露の原","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-002",["朱砂の岩棚","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-003",["霧の森","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-004",["星見の林","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-005",["朝露の原","長い触角で樹皮のすき間を探る。",1]],
+    ["AI-006",["赤土の林道","一本の角が葉の間からのぞく。",1]],
+    ["AI-007",["朝露の原","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-008",["朝露の原","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-009",["霧の森","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-010",["月輪の樹海","枝先で翅を重ねて休む。",1]],
+    ["AI-011",["朝露の原","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-012",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-013",["潮風の湿原","四枚の細い翅で水面をかすめる。",1]],
+    ["AI-014",["苔の谷","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-015",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-016",["霜の高原","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-017",["陽光の花壇","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-018",["朝露の原","一本の角が葉の間からのぞく。",1]],
+    ["AI-019",["霧の森","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-020",["朝露の原","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-021",["月輪の樹海","枝先で翅を重ねて休む。",1]],
+    ["AI-022",["地衣の石垣","長い触角で樹皮のすき間を探る。",1]],
+    ["AI-023",["霜の高原","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-024",["羊歯の小径","太い後脚で葉陰から跳び出す。",1]],
+    ["AI-025",["星見の林","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-026",["陽光の花壇","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-027",["赤土の林道","一本の角が葉の間からのぞく。",1]],
+    ["AI-028",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-029",["潮風の湿原","四枚の細い翅で水面をかすめる。",1]],
+    ["AI-030",["苔の谷","長い触角を揺らしながら夜に鳴く。",1]],
+    ["AI-031",["羊歯の小径","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-032",["星見の林","長い触角で樹皮のすき間を探る。",1]],
+    ["AI-033",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-034",["霧の森","透明な翅を閉じて幹にとまる。",1]],
+    ["AI-035",["陽光の花壇","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-036",["朝露の原","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-037",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-038",["月輪の樹海","枝先で翅を重ねて休む。",1]],
+    ["AI-039",["朝露の原","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-040",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-041",["霧の森","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-042",["夕暮れの河原","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-043",["星見の林","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-044",["紫晶の林","一本の角が葉の間からのぞく。",1]],
+    ["AI-045",["朱砂の岩棚","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-046",["地衣の石垣","長い触角で樹皮のすき間を探る。",1]],
+    ["AI-047",["赤土の林道","一本の角が葉の間からのぞく。",1]],
+    ["AI-048",["夕暮れの河原","四枚の細い翅で水面をかすめる。",1]],
+    ["AI-049",["朝露の原","枝先で翅を重ねて休む。",1]],
+    ["AI-050",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-051",["霧の森","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-052",["朝露の原","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-053",["霧の森","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-054",["陽光の花壇","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-055",["星見の林","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-056",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-057",["木苺の茂み","一本の角が葉の間からのぞく。",1]],
+    ["AI-058",["霧の森","長い触角で樹皮のすき間を探る。",1]],
+    ["AI-059",["月輪の樹海","枝先で翅を重ねて休む。",1]],
+    ["AI-060",["朝露の原","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-061",["紫晶の林","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-062",["星見の林","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-063",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-064",["星見の林","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-065",["陽光の花壇","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-066",["地衣の石垣","一本の角が葉の間からのぞく。",1]],
+    ["AI-067",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-068",["月輪の樹海","四枚の細い翅で水面をかすめる。",1]],
+    ["AI-069",["花蜜の丘","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-070",["朱砂の岩棚","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-071",["霧の森","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-072",["木苺の茂み","一本の角が葉の間からのぞく。",1]],
+    ["AI-073",["月輪の樹海","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-074",["紫晶の林","一本の角が葉の間からのぞく。",1]],
+    ["AI-075",["翠玉の渓谷","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-076",["霜の高原","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-077",["霧の森","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-078",["月輪の樹海","四枚の細い翅で水面をかすめる。",1]],
+    ["AI-079",["地衣の石垣","一本の角が葉の間からのぞく。",1]],
+    ["AI-080",["星見の林","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-081",["霜の高原","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-082",["霧の森","長い触角で樹皮のすき間を探る。",1]],
+    ["AI-083",["木苺の茂み","葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",1]],
+    ["AI-084",["星見の林","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-085",["月輪の樹海","腹の先にやわらかな灯りをともす。",3]],
+    ["AI-086",["紫晶の林","一本の角が葉の間からのぞく。",1]],
+    ["AI-087",["霧の森","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-088",["星見の林","四枚の細い翅で水面をかすめる。",1]],
+    ["AI-089",["虹晶の洞窟","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-090",["朱砂の岩棚","細い甲殻の縁が動くたびに光る。",1]],
+    ["AI-091",["赤土の林道","一本の角が葉の間からのぞく。",1]],
+    ["AI-092",["虹晶の洞窟","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-093",["霧の森","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-094",["星見の林","一本の角が葉の間からのぞく。",1]],
+    ["AI-095",["星見の林","腹の先にやわらかな灯りをともす。",1]],
+    ["AI-096",["赤土の林道","一本の角が葉の間からのぞく。",1]],
+    ["AI-097",["地衣の石垣","二股の大あごで枯れ枝をつかむ。",1]],
+    ["AI-098",["陽光の花壇","森の上を弧を描いて飛ぶ。",1]],
+    ["AI-099",["霧の森","折りたたんだ前脚を静かに伸ばす。",1]],
+    ["AI-100",["赤土の林道","一本の角が葉の間からのぞく。",1]]
+  ]);
+  // Same language order as the Museum renderer.
+  const journal = [
+    ["古い観察手帳では、光の向きによる模様の変化が目印だった。","Early field journals identify this family by markings that change with the angle of the light.","초기 관찰 수첩에서는 빛의 각도에 따라 달라지는 무늬가 식별의 단서였다.","早期的观察手册用随光线角度变化的花纹来辨认这一类群。","早期的觀察手冊用隨光線角度變化的花紋來辨認這一類群。","Los primeros cuadernos identificaban a esta familia por sus dibujos cambiantes según la luz.","Les premiers carnets distinguaient cette famille à ses motifs changeant avec la lumière.","Frühe Feldnotizen erkannten diese Familie an ihren Mustern, die sich mit dem Lichteinfall verändern."],
+    ["復刻手帳によると、日暮れの前に観察すると群れの通り道がわかる。","The restored journal suggests watching before dusk to find the routes the colony follows.","복원 수첩에 따르면 해지기 전에 관찰하면 무리가 다니는 길을 알 수 있다.","复刻手册记载，在日落前观察就能发现群落的行进路线。","復刻手冊記載，在日落前觀察就能發現群落的行進路線。","El cuaderno restaurado recomienda observar antes del anochecer para descubrir las rutas de la colonia.","Le carnet restauré conseille d’observer avant le crépuscule pour découvrir les chemins de la colonie.","Das restaurierte Feldbuch empfiehlt, vor Einbruch der Dämmerung auf die Wege der Kolonie zu achten."],
+    ["大あごが岩を挟むと、洞窟の壁に七色の筋が走る。","When its jaws grip a rock, seven bands of color race across the cave walls.","큰턱으로 바위를 집으면 동굴 벽에 일곱 빛깔의 줄무늬가 번진다.","它用大颚夹住岩石时，洞壁会掠过七道彩光。","牠用大顎夾住岩石時，洞壁會掠過七道彩光。","Cuando sus mandíbulas sujetan una roca, siete franjas de color recorren la cueva.","Quand ses mandibules saisissent une pierre, sept bandes de couleur parcourent les parois de la grotte.","Wenn seine Kiefer einen Stein packen, huschen sieben Farbbänder über die Höhlenwände."],
+    ["雲が月を隠すたびに、腹の灯りが一瞬だけ白くなる。","Its light flashes white whenever a cloud covers the moon.","달이 구름에 가릴 때마다 배 끝의 불빛이 잠깐 하얘진다.","每当云遮住月亮，腹部的灯光就会短暂变白。","每當雲遮住月亮，腹部的燈光就會短暫變白。","Su luz destella en blanco cada vez que una nube tapa la luna.","Sa lumière blanchit un instant chaque fois qu’un nuage cache la lune.","Sein Leuchten blitzt weiß auf, sobald eine Wolke den Mond verdeckt."]
+  ];
+
+  window.mushiverseHeritageLore = key => {
+    const card = window.mushiverseClassicCard?.(key) ?? window.mushiverseArchivedCard?.(key);
+    const entry = entries.get(card?.id);
+    if (!entry) return null;
+    const [habitat, feature, note] = entry;
+    return {habitat,feature,note:journal[note].slice()};
+  };
+})();
+
 /* Original-card lore reads existing fictional catalogue copy, never ownership or draw state. */
 (() => {
   'use strict';
@@ -37,6 +260,8 @@
   // Canonical sentences; new text falls back to its source rather than being mistranslated.
   // Values follow the non-Japanese order of the languages array above.
   const descriptions = new Map([
+    ["日が差すと、砂の上を細かく向きを変えながら走る。",["When the sun comes out, it darts across the sand, zigzagging as it goes.","해가 비치면 모래 위를 이리저리 방향을 바꾸며 달린다.","阳光洒下时，它在沙面上飞奔，不断改变方向。","陽光灑下時，牠在沙面上飛奔，不斷改變方向。","Cuando sale el sol, corre en zigzag sobre la arena.","Quand le soleil paraît, il file en zigzag sur le sable.","Sobald die Sonne scheint, flitzt es im Zickzack über den Sand."]],
+    ["葉の隙間に入り込むと、翅の色が周りの影と見分けにくくなる。",["When it slips between leaves, its wing color is hard to tell from the surrounding shade.","잎 사이로 들어가면 날개 빛깔이 주변 그늘과 구분하기 어려워진다.","它钻进叶隙后，翅膀的颜色便与周围的阴影难以分辨。","牠鑽進葉隙後，翅膀的顏色便與周圍的陰影難以分辨。","Entre las hojas, el color de sus alas se confunde con la sombra.","Entre les feuilles, la couleur de ses ailes se confond avec l’ombre.","Zwischen den Blättern ist seine Flügelfarbe kaum vom Schatten zu unterscheiden."]],
     ["苔の光を翅や甲殻に宿す。",["Mosslight glows in its wings and shell.","날개와 껍질에 이끼빛을 품는다.","翅膀和甲壳中蕴着苔光。","翅膀和甲殼中蘊著苔光。","Sus alas y caparazón guardan la luz del musgo.","Ses ailes et sa carapace abritent la lumière de la mousse.","In Flügeln und Panzer trägt es das Leuchten des Mooses."]],
     ["森の上を弧を描いて飛ぶ。",["It arcs over the forest canopy.","숲 위를 호를 그리며 난다.","它划着弧线飞过森林上空。","牠劃著弧線飛過森林上空。","Vuela trazando arcos sobre el bosque.","Il survole la forêt en décrivant des arcs.","Es fliegt in Bögen über die Baumkronen."]],
     ["枝先で翅を重ねて休む。",["It rests at the tip of a branch with its wings overlapped.","가지 끝에서 날개를 포개고 쉰다.","它在枝梢叠起翅膀休息。","牠在枝梢疊起翅膀休息。","Descansa en la punta de una rama con las alas superpuestas.","Il se repose au bout d’une branche, les ailes superposées.","An Zweigspitzen ruht es mit übereinandergelegten Flügeln."]],
@@ -74,9 +299,11 @@
 
   function create(name, locale) {
     const card = window.mushiverseOriginalCard?.(name);
-    if (!card || typeof card.id !== 'string' || !card.id.startsWith('mv-original-') ||
-        typeof card.habitat !== 'string' || !card.habitat.trim() ||
-        typeof card.description !== 'string' || !card.description.trim()) return null;
+    const isOriginal = card && typeof card.id === 'string' && card.id.startsWith('mv-original-') &&
+      typeof card.habitat === 'string' && card.habitat.trim() &&
+      typeof card.description === 'string' && card.description.trim();
+    const heritage = isOriginal ? null : window.mushiverseHeritageLore?.(name);
+    if (!isOriginal && !heritage) return null;
     const i = languages.includes(locale) ? languages.indexOf(locale) : 1;
     const [title, habitat, features, fieldNote, originalNotice] = copy[i];
     const panel = document.createElement('section');
@@ -95,17 +322,19 @@
       facts.append(term, description);
     }
 
-    const localizedHabitat = i > 0 ? habitats.get(card.habitat)?.[i-1] : null;
-    fact(habitat, localizedHabitat ?? card.habitat, localizedHabitat ? languages[i] : 'ja');
-    const portions = card.description.match(/^([^。]+。)([^。]+。)$/u);
+    const place = heritage?.habitat ?? card.habitat;
+    const localizedHabitat = i > 0 ? habitats.get(place)?.[i-1] : null;
+    fact(habitat, localizedHabitat ?? place, localizedHabitat ? languages[i] : 'ja');
+    const portions = isOriginal ? card.description.match(/^([^。]+。)([^。]+。)$/u) : null;
     let usesOriginal = !localizedHabitat;
     function describe(label, original) {
       const translation = i > 0 ? descriptions.get(original)?.[i-1] : null;
       if (!translation) usesOriginal = true;
       fact(label, translation ?? original, translation ? languages[i] : 'ja');
     }
-    describe(features, portions?.[1] ?? card.description);
-    if (portions) describe(fieldNote, portions[2]);
+    describe(features, heritage?.feature ?? portions?.[1] ?? card.description);
+    if (heritage) fact(fieldNote, heritage.note[i], languages[i]);
+    else if (portions) describe(fieldNote, portions[2]);
     panel.append(heading, facts);
     if (i > 0 && usesOriginal) {
       const notice = document.createElement('small');
