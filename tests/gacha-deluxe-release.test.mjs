@@ -155,3 +155,17 @@ test('regular and legendary capsules are the large centered focus, even on short
     assert.doesNotMatch(orb,/position:\s*absolute|\b(?:right|bottom):/);
   }
 });
+
+test('one offline capsule illustration is layered over both the standard tint and the LR pearl finish',()=>{
+  const deluxe=readFileSync('www/js/gacha-deluxe-reveal.js','utf8');
+  const alba=readFileSync('www/css/alba-seraph-reveal.css','utf8');
+  const art=readFileSync('www/assets/gacha/capsule-illustration.svg','utf8');
+  assert.match(deluxe,/\.mv88CapsuleOrb::before\s*\{[^}]*z-index:1[^}]*url\("assets\/gacha\/capsule-illustration\.svg"\)/);
+  assert.match(alba,/\.mvAlbaCapsuleArt\s*\{[^}]*z-index: 1/);
+  assert.match(alba,/\.mvAlbaRevealCapsule::after\s*\{[^}]*z-index: 0/);
+  assert.match(alba,/prefers-reduced-motion: reduce[\s\S]*?\.mvAlbaRevealCapsule::after \{ opacity: 1; \}/);
+  assert.match(alba,/body\.mvGachaEco \.mvAlbaRevealCapsule::after \{ opacity: 1; \}/);
+  assert.match(art,/<svg[^>]*viewBox="0 0 200 200"/);
+  assert.doesNotMatch(art,/<(?:script|image|animate|filter)\b|\bhref\s*=/i);
+  assert.ok(Buffer.byteLength(art)<8000);
+});

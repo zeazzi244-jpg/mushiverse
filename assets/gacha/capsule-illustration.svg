@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff" stop-opacity=".94"/>
+      <stop offset=".48" stop-color="#fff" stop-opacity=".26"/>
+      <stop offset=".72" stop-color="#091521" stop-opacity=".50"/>
+      <stop offset="1" stop-color="#d9eff9" stop-opacity=".71"/>
+    </linearGradient>
+    <linearGradient id="seam" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff" stop-opacity=".63"/>
+      <stop offset=".39" stop-color="#c7e0ec" stop-opacity=".18"/>
+      <stop offset=".5" stop-color="#060c16" stop-opacity=".75"/>
+      <stop offset=".78" stop-color="#0a1727" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".56"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".67" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff" stop-opacity=".87"/>
+      <stop offset=".58" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="floor">
+      <stop stop-color="#071322" stop-opacity=".24"/>
+      <stop offset=".73" stop-color="#071322" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#060c17" stop-opacity=".49"/>
+    </radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="98" fill="url(#floor)" stroke="url(#rim)" stroke-width="4"/>
+  <circle cx="100" cy="100" r="92.5" fill="none" stroke="#f4fbff" opacity=".28"/>
+  <!-- Two molded halves meet along an elliptical raised seam. -->
+  <path d="M3 94c29 13 59 17 97 17s68-4 97-17v11c-26 14-59 19-97 19S29 119 3 105Z" fill="url(#seam)"/>
+  <path d="M8 95c27 11 57 16 92 16s65-5 92-16" fill="none" stroke="#fff" stroke-opacity=".61" stroke-width="1.5"/>
+  <path d="M15 112c25 9 52 13 85 13s60-4 85-13" fill="none" stroke="#090f19" stroke-opacity=".55" stroke-width="1.4"/>
+  <path d="M79 113h42l-4 11-7 2H90l-7-2Z" fill="#0e1929" fill-opacity=".72" stroke="#fff" stroke-opacity=".68" stroke-width="1.25" stroke-linejoin="round"/>
+  <path d="M89 118h22" stroke="#f3f9ff" stroke-opacity=".61" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Curved highlights and small secondary reflections. -->
+  <path d="M23 74c7-31 32-50 62-54 4-.5 7 4 1 7-27 8-45 24-55 48-2 5-9 5-8-1Z" fill="url(#glass)"/>
+  <path d="M51 42c8-6 17-10 27-13M39 54l5-6M23 82l-2 5" fill="none" stroke="#fff" stroke-opacity=".83" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M148 157c14-13 24-27 29-40M138 164l4-3" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+  <path d="M47 158c10 10 23 17 40 20m17 1c9-.5 19-3 27-7" fill="none" stroke="#f2f7ff" stroke-opacity=".31" stroke-linecap="round" stroke-width="2.2"/>
+  <!-- Engraved butterfly medallion; no artwork indicates a rarity ahead of time. -->
+  <circle cx="100" cy="66" r="24" fill="#152842" fill-opacity=".21" stroke="#f2fbff" stroke-opacity=".56" stroke-width="1.4"/>
+  <circle cx="100" cy="66" r="20" fill="none" stroke="#f2fbff" stroke-opacity=".35" stroke-dasharray="1.4 2.5"/>
+  <path d="M98.4 67c-6-12-13-15-14-10-1 5 3 10 9 12-5 0-7 3-5 6 2 4 8 1 11-4m2.2-4c6-12 13-15 14-10 1 5-3 10-9 12 5 0 7 3 5 6-2 4-8 1-11-4" fill="#f5fbff" fill-opacity=".86"/>
+  <path d="M100 62v10m0-10-3-4m3 4 3-4" fill="none" stroke="#f5fbff" stroke-opacity=".94" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="m141 44 1.8 5.2 5.2 1.8-5.2 1.8L141 58l-1.8-5.2-5.2-1.8 5.2-1.8ZM64 79l1.2 3.8 3.8 1.2-3.8 1.2L64 89l-1.2-3.8-3.8-1.2 3.8-1.2Z" fill="#fff" opacity=".69"/>
+  <circle cx="153" cy="66" r="1.5" fill="#fff" opacity=".67"/>
+  <circle cx="52" cy="73" r="1.4" fill="#fff" opacity=".61"/>
+</svg>

@@ -27,19 +27,23 @@
   width: min(100%, 16rem, 36vh); aspect-ratio: 1; margin: .5rem auto;
   border: 1px solid #f6d9a66b; border-radius: .9rem;
 }
-.mvAlbaRevealMachine img { display: block; grid-area: 1 / 1; width: 100%; height: auto; opacity: .40; }
+.mvAlbaRevealMachine > img { display: block; grid-area: 1 / 1; width: 100%; height: auto; opacity: .40; }
 .mvAlbaRevealCapsule {
   grid-area: 1 / 1; position: relative; z-index: 1; box-sizing: border-box;
   inline-size: min(48vw, 26vh, 11rem); pointer-events: none;
-  aspect-ratio: 1; border: 2px solid #f6fffb; border-radius: 50%; overflow: hidden;
+  aspect-ratio: 1; border: 2px solid transparent; border-radius: 50%; overflow: hidden;
   background: radial-gradient(ellipse at 27% 19%, #ffffffdb 1%, transparent 38%),
-    linear-gradient(#dce5e6 0 46%, #18262c 48% 52%, #829091 55% 100%);
+    linear-gradient(165deg, #dce5e6 0 48%, #829091 64% 100%);
   box-shadow: inset -.65rem -.75rem 1.25rem #07151d65, 0 .45rem .9rem #08120caa;
 }
+.mvAlbaCapsuleArt {
+  position: absolute; inset: 0; z-index: 1; display: block;
+  width: 100%; height: 100%; object-fit: contain;
+}
 .mvAlbaRevealCapsule::after {
-  content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
+  content: ''; position: absolute; inset: 0; z-index: 0; border-radius: inherit; opacity: 0;
   background: radial-gradient(ellipse at 27% 19%, #fff 1%, transparent 46%),
-    linear-gradient(180deg, #fff4cc 0%, #d9d6ff 44%, #6a6365 47% 52%, #e8c2ff 55%, #a0e9ed 79%, #bd985b);
+    linear-gradient(180deg, #fff4cc 0%, #d9d6ff 48%, #e8c2ff 60%, #a0e9ed 79%, #bd985b);
   animation: mvAlbaCapsulePearl .48s .48s ease-out forwards;
 }
 @keyframes mvAlbaCapsulePearl { to { opacity: 1; } }
@@ -60,6 +64,9 @@
 @keyframes mvAlbaArrival { from { opacity: .55; transform: perspective(600px) rotateY(-17deg) scale(.88); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .mvAlbaRevealDialog *, .mvAlbaRevealDialog *::after, .mvAlbaRevealDialog::backdrop { animation: none !important; }
+  .mvAlbaRevealCapsule::after { opacity: 1; }
 }
 body.forceReduce .mvAlbaRevealDialog *, body.mvGachaEco .mvAlbaRevealDialog *,
 body.forceReduce .mvAlbaRevealDialog *::after, body.mvGachaEco .mvAlbaRevealDialog *::after { animation: none !important; }
+
+body.forceReduce .mvAlbaRevealCapsule::after, body.mvGachaEco .mvAlbaRevealCapsule::after { opacity: 1; }

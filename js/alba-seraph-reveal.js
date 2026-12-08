@@ -89,6 +89,12 @@
       art.height = 720;
       const capsule = element('span', 'mvAlbaRevealCapsule');
       capsule.setAttribute('aria-hidden', 'true');
+      const shell = element('img', 'mvAlbaCapsuleArt');
+      shell.src = new URL('capsule-illustration.svg', cabinetArt).href;
+      shell.alt = '';
+      shell.width = 200;
+      shell.height = 200;
+      capsule.append(shell);
       cabinet.append(art, capsule);
     }
 
