@@ -4,7 +4,7 @@
   const languages = ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
   const copy = [
     ['架空昆虫の生態','生息地','特徴','観察メモ','生態の説明は日本語の原文です。'],
-    ['Fictional insect lore','Habitat','Features','Field note','The lore text is shown in its original Japanese.'],
+    ['Fictional insect lore','Habitat','Features','Field note','Text without an English translation appears in the original Japanese.'],
     ['가상 곤충 생태','서식지','특징','관찰 메모','설명은 일본어 원문으로 표시됩니다.'],
     ['虚构昆虫设定','栖息地','特征','观察笔记','生态描述保留日语原文。'],
     ['虛構昆蟲設定','棲息地','特徵','觀察筆記','生態描述保留日語原文。'],
@@ -34,6 +34,43 @@
     ['虹晶の洞窟',['Rainbow Crystal Cave','무지개 수정 동굴','虹晶洞窟','虹晶洞窟','Cueva de Cristales Arcoíris','Grotte aux cristaux arc-en-ciel','Regenbogenkristallhöhle']]
   ]);
 
+  // Canonical sentences; new text falls back to its source rather than being mistranslated.
+  const english = new Map([
+    ["苔の光を翅や甲殻に宿す。","Mosslight glows in its wings and shell."],
+    ["森の上を弧を描いて飛ぶ。","It arcs over the forest canopy."],
+    ["枝先で翅を重ねて休む。","It rests at the tip of a branch with its wings overlapped."],
+    ["二股の大あごで枯れ枝をつかむ。","It grips dead twigs with forked jaws."],
+    ["一本の角が葉の間からのぞく。","A single horn peeks out between the leaves."],
+    ["細い甲殻の縁が動くたびに光る。","The slender rim of its shell gleams with each movement."],
+    ["丸い背が木の実に紛れる。","Its round back blends in among the berries."],
+    ["長い触角で樹皮のすき間を探る。","It probes cracks in the bark with its long antennae."],
+    ["四枚の細い翅で水面をかすめる。","It skims the water on four slender wings."],
+    ["折りたたんだ前脚を静かに伸ばす。","It quietly extends its folded forelegs."],
+    ["花から花へ飛びながら花蜜を集める。","It gathers nectar as it flies from flower to flower."],
+    ["透明な翅を閉じて幹にとまる。","It perches on a trunk with its transparent wings folded."],
+    ["太い後脚で葉陰から跳び出す。","It springs out from under the leaves on sturdy hind legs."],
+    ["長い触角を揺らしながら夜に鳴く。","It calls at night, waving its long antennae."],
+    ["腹の先にやわらかな灯りをともす。","A soft light glows at the tip of its abdomen."],
+    ["細い脚で波紋のあいだを渡る。","It steps between ripples on slender legs."],
+    ["朝露の粒が透ける模様を持つ。","Its pattern looks like translucent beads of morning dew."],
+    ["小さな火種のような橙色の光を放つ。","It gives off an orange glow like a tiny ember."],
+    ["薄い氷のような翅脈がきらめく。","Its wing veins shimmer like a thin sheet of ice."],
+    ["熟した木苺のような赤紫の模様を持つ。","Its reddish-purple markings resemble ripe raspberries."],
+    ["海辺の青い小石のような色をまとう。","It wears the blue of little pebbles by the shore."],
+    ["羊歯の葉脈に似たすじが走る。","Streaks like the veins of a fern run along its body."],
+    ["雲を透かした蜜色の光を帯びる。","It carries a honey-colored glow like light through clouds."],
+    ["薄霧に溶け込む淡い翅を持つ。","Its pale wings fade into the mist."],
+    ["紫水晶の断面のような模様が浮かぶ。","Its pattern recalls a cross-section of amethyst."],
+    ["朱色の鉱石を思わせる斑紋がある。","It bears markings like patches of vermilion ore."],
+    ["日暮れの空に似た藍色に染まる。","It takes on the indigo of a sky at dusk."],
+    ["石垣に広がる地衣のような模様を持つ。","Its markings look like lichens spreading across a stone wall."],
+    ["三日月の刃を思わせる銀の大あごを持つ。","Its silver jaws resemble crescent blades."],
+    ["翅を開くと夜空の星座が浮かび上がる。","Constellations emerge when it spreads its wings."],
+    ["陽光を集めた黄金の輪が翅を包む。","A golden ring of gathered sunlight surrounds its wings."],
+    ["翡翠の結晶に似た前脚を構える。","It holds forelegs that look like jade crystals at the ready."],
+    ["虹色の甲殻に星形の光が反射する。","Star-shaped glints reflect from its iridescent shell."]
+  ]);
+
   function create(name, locale) {
     const card = window.mushiverseOriginalCard?.(name);
     if (!card || typeof card.id !== 'string' || !card.id.startsWith('mv-original-') ||
@@ -60,14 +97,16 @@
     const localizedHabitat = i > 0 ? habitats.get(card.habitat)?.[i-1] : null;
     fact(habitat, localizedHabitat ?? card.habitat, localizedHabitat ? languages[i] : 'ja');
     const portions = card.description.match(/^([^。]+。)([^。]+。)$/u);
-    if (portions) {
-      fact(features, portions[1], 'ja');
-      fact(fieldNote, portions[2], 'ja');
-    } else {
-      fact(features, card.description, 'ja');
+    let usesOriginal = !localizedHabitat;
+    function describe(label, original) {
+      const translation = i === 1 ? english.get(original) : null;
+      if (!translation) usesOriginal = true;
+      fact(label, translation ?? original, translation ? 'en' : 'ja');
     }
+    describe(features, portions?.[1] ?? card.description);
+    if (portions) describe(fieldNote, portions[2]);
     panel.append(heading, facts);
-    if (i > 0) {
+    if (i > 0 && usesOriginal) {
       const notice = document.createElement('small');
       notice.textContent = originalNotice;
       panel.append(notice);

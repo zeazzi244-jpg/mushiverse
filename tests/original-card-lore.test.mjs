@@ -18,7 +18,7 @@ function fixture() {
   return window;
 }
 
-test('all 200 bundled originals show their own canonical lore and eight localized habitat labels',()=>{
+test('all 200 bundled originals have complete English lore and eight localized habitat labels',()=>{
   const api=fixture();
   assert.equal(api.mushiverseOriginalCards.length,200);
   const seen=new Set();
@@ -37,6 +37,15 @@ test('all 200 bundled originals show their own canonical lore and eight localize
       assert.equal(translated.lang,locale);
       assert.equal(pairs[1].lang,locale,card.habitat);
       assert.ok(pairs[1].textContent);
+      if(locale==='en'){
+        assert.equal(translated.children.length,2);
+        assert.equal(pairs.length,rows.length);
+        for(const index of [3,...(pairs.length===6?[5]:[])]){
+          assert.equal(pairs[index].lang,'en');
+          assert.match(pairs[index].textContent, /^[A-Z][^\p{Script=Han}]+\.$/u);
+        }
+        continue;
+      }
       assert.equal(pairs[3].lang,'ja');
       if(pairs[5])assert.equal(pairs[5].lang,'ja');
       assert.equal(pairs[3].textContent+(pairs[5]?.textContent??''),card.description);
