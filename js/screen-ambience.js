@@ -1,4 +1,4 @@
-/* App-wide, offline Web Audio ambience. No media requests or game-state access. */
+/* App-wide, offline original music. No media requests or game-state access. */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -10,10 +10,20 @@
   };
   const buttons = [];
   let enabled = saved(), context, current, buffer, draw = false, pageHidden = false, unlock;
-  const duration = 12, sampleRate = 16000;
+  const beat = 60 / 160, bars = 8, sampleRate = 16000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
-  const score = [[0.6,60],[1.7,64],[3.2,67],[4.5,71],[6.5,55],[7.8,62],[9.1,69],[10.5,67]];
+  // Beetle Hop: an original, eight-bar loop. Times are in quarter-note beats.
+  const score = [
+    [48, [60,64,67], [[0,76],[.5,79],[1.25,84],[2,81],[3,79],[3.5,76]]],
+    [55, [62,67,71], [[.25,74],[.75,79],[1.5,83],[2.5,86],[3.25,83]]],
+    [57, [60,64,69], [[0,81],[.75,84],[1.5,88],[2.25,84],[3,81],[3.5,79]]],
+    [53, [60,65,69], [[0,77],[.5,81],[1.25,84],[2,81],[3,77]]],
+    [52, [60,64,67], [[0,79],[.5,76],[1.25,79],[2,84],[2.75,86],[3.5,84]]],
+    [50, [60,65,69], [[0,81],[.75,77],[1.5,74],[2.25,77],[3,81]]],
+    [53, [60,65,69], [[0,84],[.5,81],[1.25,77],[2,79],[3,81],[3.5,84]]],
+    [55, [62,67,71], [[0,83],[.5,86],[1.25,83],[2,79],[2.75,74],[3.5,76]]]
+  ];
 
   function saved() {
     try { return localStorage.getItem(key) !== 'false'; } catch { return true; }
@@ -21,49 +31,46 @@
 
   function soundtrack() {
     if (buffer) return buffer;
-    // Reuse one locally generated loop: soft keys and a low forest breeze.
-    const track = context.createBuffer(2, duration * sampleRate, sampleRate);
+    // Mix pitched voices only. No wind, rustle, noise generator, or external audio.
+    const track = context.createBuffer(2, bars * 4 * beat * sampleRate, sampleRate);
     const left = track.getChannelData(0), right = track.getChannelData(1);
-    const end = left.length;
-    let seed = 246813579, wind = 0, rustle = 0;
-    for (let i = 0; i < end; i++) {
-      const t = i / sampleRate;
-      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
-      const noise = seed / 2147483648 - 1;
-      wind = .95 * wind + .05 * noise;
-      rustle = .79 * rustle + .21 * noise;
-      const breeze = wind * (.12 + .06 * Math.sin(tau * t / 6));
-      const foliage = .024 * (rustle - wind) * (.5 + .5 * Math.sin(tau * t / 4));
-      left[i] = breeze + foliage;
-      right[i] = breeze - foliage;
-    }
-    for (const [index, [start,note]] of score.entries()) {
-      const pitch = hz(note);
-      const pan = [-.24,.13,.31,-.12][index % 4];
+    const frames = left.length;
+    const mallet = [[1,1],[2,.12],[3,.035]], bass = [[1,1],[2,.23]];
+    const keys = [[1,1],[2,.18]], tick = [[1,1],[1.5,.25]], drum = [[1,1],[2,.16]];
+    function mix(at, freq, length, volume, pan, partials, decay) {
+      const start = Math.round(at * beat * sampleRate);
+      const count = Math.round(length * sampleRate);
+      const angle = tau * freq / sampleRate;
       const l = Math.sqrt((1-pan)/2), r = Math.sqrt((1+pan)/2);
-      const startFrame = Math.round(start * sampleRate);
-      const echo = Math.round(.16 * sampleRate);
-      const length = 1.45;
-      for (let j = 0; j < length * sampleRate; j++) {
-        const t = j / sampleRate;
-        const envelope = Math.min(1, t / .041, (length-t)/.12) * Math.exp(-t * 3.7);
-        const voice = .24 * envelope * (Math.sin(tau*pitch*t) + .23 * Math.sin(tau*pitch*2*t));
-        const frame = startFrame+j;
-        if (frame >= end) break;
-        left[frame] += voice*l;
-        right[frame] += voice*r;
-        if (frame+echo < end) {
-          left[frame+echo] += voice*r*.17;
-          right[frame+echo] += voice*l*.17;
-        }
+      const attack = Math.round(.008 * sampleRate);
+      const tail = Math.round(.018 * sampleRate);
+      for (let i = 0; i < count; i++) {
+        const edge = Math.min(1, i / attack, (count - 1 - i) / tail);
+        const phase = angle * i;
+        let voice = 0;
+        for (const [multiple, gain] of partials) voice += gain * Math.sin(phase * multiple);
+        const value = voice * volume * edge * Math.exp(-decay * i / sampleRate);
+        const frame = (start + i) % frames;
+        left[frame] += value * l;
+        right[frame] += value * r;
       }
     }
-    // Taper the two loop edges without walking a third pass over all samples.
-    const taper = Math.floor(.20*sampleRate);
-    for (let i=0; i<taper; i++) {
-      const edge = i/taper;
-      left[i] *= edge; right[i] *= edge;
-      left[end-1-i] *= edge; right[end-1-i] *= edge;
+    for (const [bar, [root, chord, melody]] of score.entries()) {
+      const start = bar * 4;
+      for (const [offset, note] of melody) {
+        mix(start + offset, hz(note), .24, .23, -.16, mallet, 12);
+        mix(start + offset + .375, hz(note), .17, .038, .37, mallet, 18);
+      }
+      for (const [offset, note] of [[0,root],[1.5,root+12],[2,root],[3.25,root+7]]) {
+        mix(start + offset, hz(note), .23, .15, 0, bass, 10);
+      }
+      for (const offset of [.5,1.75,2.5,3.75]) {
+        for (const [index, note] of chord.entries()) {
+          mix(start + offset + index / 28, hz(note), .16, .045, .23, keys, 19);
+        }
+      }
+      for (const offset of [0,2]) mix(start + offset, 72, .105, .102, 0, drum, 24);
+      for (const offset of [1,3]) mix(start + offset, 790, .045, .041, .22, tick, 45);
     }
     buffer = track;
     return buffer;
@@ -96,7 +103,7 @@
       if (current) {
         if (current.level !== level) {
           current.gain.gain.cancelScheduledValues(time);
-          if (draw) current.gain.gain.setValueAtTime(0,time);
+          if (draw) current.gain.gain.setTargetAtTime(0,time,.012);
           else current.gain.gain.setTargetAtTime(level,time,.07);
           current.level = level;
         }
