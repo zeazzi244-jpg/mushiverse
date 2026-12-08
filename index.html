@@ -4687,7 +4687,13 @@ function updateProfileRate(onDraw=false){
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
-function detail(name,rarity,count,number){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=emojiFor(name)+' '+name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
+function detail(name,rarity,count,number,opener){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;
+d.onclose=()=>{
+  if(d.open||$('mv90Gacha')?.hidden)return;
+  const tile=opener?.isConnected?opener:[...($('mv90CardList')?.querySelectorAll('.mv90Tile')??[])].find(item=>item.dataset.cardName===name);
+  (tile??$('mv90Search'))?.focus();
+};
+const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;p.id='mv90DialogSummary';d.setAttribute('aria-describedby',p.id);const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
 function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
@@ -4696,7 +4702,7 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
-d.append(close,h,p,art,lore??note,star);if(!d.open)d.showModal();close.focus()}
+d.append(close,h,p,art,lore??note,star);if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -4774,7 +4780,7 @@ function render(){
   const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
-  tile.append(num,art,title,tier);tile.addEventListener('click',()=>detail(name,rarity,count,number));frag.append(tile);
+  tile.append(num,art,title,tier);tile.dataset.cardName=name;tile.addEventListener('click',()=>detail(name,rarity,count,number,tile));frag.append(tile);
  }
  mount.append(frag);
 }
