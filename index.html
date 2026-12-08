@@ -5587,36 +5587,59 @@ body.mv128Kids #mv134CoinStore{display:none!important}
 const kidMode=()=>document.body.classList.contains('mv128Kids')||localStorage.getItem('mushiverse-display-mode-v1')==='kids';
 const nativeShop=()=>window.Capacitor?.isNativePlatform?.()===true?window.Capacitor.Plugins?.MushiverseCoins:null;
 
+// Presentation only: Apple's native sheet remains the sole source of prices and availability.
+const copy={
+  ja:['ムシバース コインショップ','Appleの商品情報を見る','価格と販売状況はAppleの画面で確認できます。商品情報を開くだけでは購入されません。','ログインするとAppleの商品情報を確認できます。','Appleの商品情報を開けませんでした。もう一度お試しください。'],
+  en:['MUSHIVERSE Coin Shop','View Apple products','Check prices and availability in the Apple shop. Opening it won’t make a purchase.','Sign in to view Apple products.','Could not open Apple products. Please try again.'],
+  ko:['무시버스 코인 상점','Apple 상품 보기','가격과 판매 여부는 Apple 상점에서 확인할 수 있어요. 상점을 열어도 구매되지 않아요.','Apple 상품을 보려면 로그인하세요.','Apple 상품을 열 수 없어요. 다시 시도해 주세요.'],
+  'zh-Hans':['MUSHIVERSE 金币商店','查看 Apple 商品','请在 Apple 商店查看价格和销售状态。打开商店不会购买商品。','登录后即可查看 Apple 商品。','无法打开 Apple 商品。请重试。'],
+  'zh-Hant':['MUSHIVERSE 金幣商店','查看 Apple 商品','請在 Apple 商店查看價格與銷售狀態。開啟商店不會購買商品。','登入後即可查看 Apple 商品。','無法開啟 Apple 商品。請再試一次。'],
+  es:['Tienda de monedas de MUSHIVERSE','Ver productos de Apple','Consulta los precios y la disponibilidad en la tienda de Apple. Abrirla no realiza ninguna compra.','Inicia sesión para ver los productos de Apple.','No se pudieron abrir los productos de Apple. Vuelve a intentarlo.'],
+  fr:['Boutique de pièces MUSHIVERSE','Voir les produits Apple','Consultez les prix et la disponibilité dans la boutique Apple. L’ouvrir ne déclenche aucun achat.','Connectez-vous pour voir les produits Apple.','Impossible d’ouvrir les produits Apple. Réessayez.'],
+  de:['MUSHIVERSE-Münzshop','Apple-Produkte ansehen','Preise und Verfügbarkeit findest du im Apple-Shop. Beim Öffnen wird nichts gekauft.','Melde dich an, um die Apple-Produkte zu sehen.','Die Apple-Produkte konnten nicht geöffnet werden. Versuche es erneut.']
+};
 function mount(){const gacha=document.getElementById('gacha');if(!gacha||!nativeShop()||document.getElementById('mv134CoinStore'))return;
-const section=document.createElement('section');section.id='mv134CoinStore';section.setAttribute('aria-label','ガチャコインショップ');
-const h=document.createElement('h2');h.textContent='ムシバース ショップ';
+const section=document.createElement('section');section.id='mv134CoinStore';section.setAttribute('aria-labelledby','mv134CoinStoreTitle');
+const h=document.createElement('h2');h.id='mv134CoinStoreTitle';
+const name=document.createElement('span');h.append(name);
 const coin=document.createElement('img');coin.src='assets/rainbow-insect-coin.svg';coin.alt='';coin.width=64;coin.height=64;
 const emblem=document.createElement('span');emblem.className='mvRainbowCoin';emblem.dataset.glow='';emblem.setAttribute('aria-hidden','true');emblem.append(coin);h.prepend(emblem);
 section.append(h);
-  const open=document.createElement('button');open.type='button';open.textContent='Appleの商品情報を見る';
-  const status=document.createElement('p');status.setAttribute('role','status');section.append(open,status);
+  const open=document.createElement('button');open.type='button';open.setAttribute('aria-describedby','mv134CoinStoreHint');
+  const hint=document.createElement('p');hint.id='mv134CoinStoreHint';
+  const status=document.createElement('p');status.setAttribute('role','status');section.append(hint,open,status);
+  let feedback=0;
+  const paint=()=>{
+    const preference=globalPreferredLanguage();
+    const lang=Object.hasOwn(copy,preference)?preference:'en';
+    const [title,action,description]=copy[lang];
+    section.lang=lang;name.textContent=title;open.textContent=action;hint.textContent=description;
+    status.textContent=feedback?copy[lang][feedback]:'';
+  };
+  document.addEventListener('mushiverse:language-changed',paint);
+  paint();
   let generation=0;
-  const close=()=>{generation++;void nativeShop()?.closeShop().catch(()=>{})};
+  const close=()=>{generation++;if(feedback){feedback=0;paint()}void nativeShop()?.closeShop().catch(()=>{})};
   document.addEventListener('mushiverse:profile-account',close);
   window.db?.auth?.onAuthStateChange?.(event=>{if(event==='SIGNED_OUT'||event==='TOKEN_REFRESHED')close()});
   new MutationObserver(()=>{if(document.body.classList.contains('mv128Kids'))close()})
     .observe(document.body,{attributes:true,attributeFilter:['class']});
   open.addEventListener('click',async()=>{
     const current=++generation;
-    open.disabled=true;status.textContent='';
+    open.disabled=true;feedback=0;paint();
     try{
       if(kidMode())return;
       const {data,error}=await window.db.auth.getSession();
       const session=data?.session;
+      if(current!==generation||kidMode())return;
       if(error||!session?.access_token||!session?.user?.id||window.user?.id!==session.user.id){
-        status.textContent='ログインするとAppleの商品情報を確認できます。';
+        feedback=3;paint();
         return;
       }
-      if(current!==generation||kidMode())return;
       await nativeShop().openShop({accessToken:session.access_token,userID:session.user.id,kidMode:false});
       if(current!==generation)close();
     }catch{
-      if(current===generation)status.textContent='Appleの商品情報を開けませんでした。';
+      if(current===generation){feedback=4;paint()}
     }finally{open.disabled=false}
   });
 gacha.append(section)}
