@@ -1,1 +1,72 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>はじめてのムシバース</title><style>body{font:16px/1.8 -apple-system,BlinkMacSystemFont,sans-serif;margin:0;background:#f2f8f2;color:#183d2a}header{background:#176443;color:white;text-align:center;padding:30px}main{max-width:700px;margin:auto;padding:16px}section{background:white;border-radius:16px;margin:14px 0;padding:20px}h1{margin:0}a{color:#176443}.btn{display:inline-block;background:#176443;color:white;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:700}li{margin:9px 0}</style></head><body><header><h1>🌱 はじめてのムシバース</h1><p>見つけた虫が、みんなの発見になる。</p></header><main><section><h2>🪲 まずは3ステップ</h2><ol><li>図鑑で虫を探してみよう</li><li>虫の全身を、無理に触らず撮影しよう</li><li>個人情報や位置情報を確認してから発見を共有しよう</li></ol><a class="btn" href="./index.html">アプリを開く</a></section><section><h2>📸 撮影のコツ</h2><p>上・横・正面など違う角度で撮ると見分けやすくなるよ。AI判定は間違うこともあるので、図鑑でも確認してね。</p></section><section><h2>🌿 安全に観察</h2><p>危険な虫には触れず、私有地に入らず、生息地を傷つけない。希少な虫の正確な発見場所は公開しないようにしよう。</p><a class="btn" href="./rarity.html">⭐ レア度と保全状況を見る</a></section><section><h2>🍎 iPhoneのホーム画面に追加</h2><p>Safariでムシバースを開く → 共有メニュー →「ホーム画面に追加」。これはWeb版の追加方法で、App Store配信とは別だよ。</p></section><section><h2>💚 友達に紹介</h2><button id="share" class="btn" type="button" style="border:0;font:inherit;cursor:pointer">📤 ムシバースを共有</button><p id="msg" aria-live="polite"></p></section></main><script>document.getElementById('share').onclick=async()=>{const url=new URL('./index.html',location.href).href;try{if(navigator.share)await navigator.share({title:'ムシバース',url});else{await navigator.clipboard.writeText(url);document.getElementById('msg').textContent='リンクをコピーしました'}}catch(e){if(e.name!=='AbortError')document.getElementById('msg').textContent='共有できませんでした：'+url}}</script></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>はじめてのムシバース</title>
+<style>
+body{font:16px/1.65 -apple-system,BlinkMacSystemFont,sans-serif;margin:0;background:#f2f8f2;color:#183d2a}
+header{background:#176443;color:#fff;text-align:center;padding:20px max(16px,env(safe-area-inset-right))}
+header .intro{max-width:32em;margin:12px auto 18px}
+main{max-width:700px;margin:auto;padding:0 16px 16px}
+section{background:#fff;border-radius:16px;margin:14px 0;padding:18px}
+h1,h2{margin:0;line-height:1.25}
+h1{font-size:clamp(1.6rem,6vw,2.4rem)}
+h2{font-size:1.25rem}
+a{color:#176443}
+.btn{display:inline-block;box-sizing:border-box;min-height:44px;background:#176443;color:#fff;padding:10px 16px;border:0;border-radius:12px;text-decoration:none;font:inherit;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+header .btn{background:#f3f9ec;color:#17482f}
+.locale{max-width:700px;margin:0 auto 18px;text-align:end}
+.locale select{min-height:44px;max-width:100%;background:#fff;color:#183d2a;border-radius:10px;border:1px solid #29674b;padding:5px 10px;font:inherit}
+:focus-visible{outline:3px solid #986200;outline-offset:3px}
+header :focus-visible{outline-color:#fff}
+li{margin:6px 0}
+#msg a{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+<div id="locale" class="locale" hidden>
+  <label for="language" data-copy="language">言語</label>
+  <select id="language">
+    <option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option>
+    <option value="ko" lang="ko">한국어</option><option value="zh-Hans" lang="zh-Hans">简体中文</option>
+    <option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="es" lang="es">Español</option>
+    <option value="fr" lang="fr">Français</option><option value="de" lang="de">Deutsch</option>
+  </select>
+</div>
+<h1 data-copy="title">はじめてのムシバース</h1>
+<p class="intro" data-copy="intro">架空の昆虫カードを集めよう。外で見つけた本物の昆虫も記録できます。</p>
+<a id="play" class="btn" href="./index.html" data-copy="play">ブラウザーで遊ぶ</a>
+</header>
+<main>
+<section>
+<h2 data-copy="first">最初にできること</h2>
+<ul>
+<li data-copy="cards">「ガチャ」で架空の昆虫カードを集め、「図鑑」でコレクションを見よう。</li>
+<li data-copy="field">外で出会った昆虫は、触らずに撮影して記録しよう。</li>
+<li data-copy="privacy">記録を共有する前に、写真と位置情報を確認しよう。</li>
+</ul>
+</section>
+<section>
+<h2 data-copy="photo">撮影のコツ</h2>
+<p data-copy="angles">上・横・正面など違う角度から撮ると見分けやすくなります。AI判定は間違うこともあるので、図鑑でも確認しましょう。</p>
+</section>
+<section>
+<h2 data-copy="safety">安全に観察</h2>
+<p data-copy="care">危険な虫には触れず、私有地に入らず、生息地を傷つけないように。希少な虫の正確な発見場所は公開しないでください。</p>
+<a class="btn" href="./rarity.html" data-copy="rarity">レア度と保全状況を見る</a>
+</section>
+<section>
+<h2 data-copy="iphone">iPhoneのホーム画面に追加</h2>
+<p data-copy="install">Safariの共有メニューから「ホーム画面に追加」を選べます。追加されるのはWeb版で、App Store版ではありません。</p>
+</section>
+<section id="share-section" hidden>
+<h2 data-copy="invite">友だちに紹介</h2>
+<button id="share" class="btn" type="button" data-copy="share">リンクを共有</button>
+<p id="msg" role="status"></p>
+</section>
+</main>
+<script src="./js/start-page.js"></script>
+</body>
+</html>
