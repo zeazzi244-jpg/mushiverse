@@ -15,7 +15,7 @@ test('four focused tabs skip generic branding; home stats and profile language a
   for(const tab of ['home','post','gacha','collection','map','profile'])assert.match(html,new RegExp(`data-tab="${tab}"`));
   const map=html.slice(html.indexOf('<section id="map"'),html.indexOf('<nav class="nav"'));
   assert.equal((map.match(/正確な採集地点[^<]*表示しません。/g)||[]).length,1);
-  assert.match(map,/現在地は表示しません。市区町村の代表地点付近/);
+  assert.match(map,/投稿の正確な採集地点は表示しません。ピンの数字は市区町村ごとの記録数です。/);
 });
 test('compact language selector remains labelled and keeps the existing eight choices',()=>{
   assert.match(html,/<label for="globalLanguage">表示言語<\/label><select id="globalLanguage">/);
@@ -80,4 +80,51 @@ test('restoring a draft automatically opens optional fields only when they have 
     assert.equal(elements.draftNote.style.display,'block');
     for(const [id,value] of Object.entries(draft))assert.equal(elements[id].value,value);
   }
+});
+
+test('map surface precedes secondary stats and keeps filters and opt-in location',()=>{
+  const map=html.slice(html.indexOf('<section id="map"'),html.indexOf('<nav class="nav"'));
+  const sequence=['mvMapTitle','mapCategory','mapMineOnly','mapFit','mapReset','insectMap','mvMapPrivacy','mapPostList','mv86Locate','mv86LocationStatus','mvMapDetails','mapSummary','areaRanking'];
+  let previous=-1;
+  for(const id of sequence){
+    const next=map.indexOf(`id="${id}"`);
+    assert.ok(next>previous,`${id} should appear after its predecessor`);
+    previous=next;
+  }
+  assert.match(map,/<div id="insectMap"[^>]*aria-describedby="mvMapPrivacy"/);
+  assert.match(map,/<details class="mvSecondaryDetails" id="mvMapDetails"><summary id="mvMapDetailsSummary"/);
+  assert.match(map,/id="mv86LocationStatus" role="status">端末で許可した場合のみ現在地を表示/);
+  assert.match(html,/function initLocation\(\)[\s\S]*?b.onclick=\(\)=>\{[\s\S]*?navigator\.geolocation\.getCurrentPosition/);
+});
+
+test('wild observations start with filters and keep optional panels and card tab',()=>{
+  const collection=html.slice(html.indexOf('<section id="collection"'),html.indexOf('<section id="profile"'));
+  const wild=collection.slice(collection.indexOf('<div id="mv90Wild"'),collection.indexOf('<div id="mv90Gacha"'));
+  assert.match(wild,/^<div id="mv90Wild"[^>]*><div class="collectionTools">/);
+  assert.match(wild,/<details class="mvSecondaryDetails" id="mvWildDetails"><summary id="mvWildDetailsSummary">[^<]+<\/summary>([\s\S]+?)<\/details><div id="collectionList"/);
+  const extras=wild.match(/<summary id="mvWildDetailsSummary">[^<]+<\/summary>([\s\S]+?)<\/details>/)[1];
+  for(const id of ['discoverySummary','speciesSpotlight','collectionInsights','collectionProgress','targetSpecies','recentlyViewed']){
+    assert.ok(extras.includes(`id="${id}"`));
+  }
+  assert.match(collection,/id="mv90WildTab" role="tab" aria-selected="true" aria-controls="mv90Wild"/);
+  assert.match(collection,/id="mv90GachaTab" role="tab" aria-selected="false" aria-controls="mv90Gacha"/);
+  assert.match(collection,/id="mv90Gacha" role="tabpanel" aria-labelledby="mv90GachaTab" hidden/);
+});
+
+test('map and collection headings, privacy note and disclosures follow all eight languages',()=>{
+  const ids=['mvCollectionTitle','mvMapTitle','mvWildDetailsSummary','mvMapDetailsSummary','mvMapPrivacy'];
+  const start=html.indexOf('function translateGlobalNavigation(');
+  const src=html.slice(start,html.indexOf('function authText(',start));
+  const elements=Object.fromEntries(ids.map(id=>[id,{}]));
+  const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
+  const seen=Object.fromEntries(ids.map(id=>[id,new Set()]));
+  for(const lang of languages){
+    runInNewContext(src+';translateGlobalNavigation(lang);',{lang,globalLanguageOptions:()=>languages.map(code=>[code]),document:{getElementById:id=>elements[id],querySelector:()=>null}});
+    for(const id of ids){
+      assert.equal(elements[id].lang,lang);
+      assert.ok(elements[id].textContent.length>1);
+      seen[id].add(elements[id].textContent);
+    }
+  }
+  for(const id of ids)assert.ok(seen[id].size>=6);
 });

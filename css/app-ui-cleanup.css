@@ -23,3 +23,12 @@ body[data-screen="profile"] .wrap > header .globalBar { margin-block-start:0; }
 #recordForm #mvRecordDetails { border:1px solid #bfd1c0; border-radius:.75rem; padding:.15rem .7rem .25rem; margin:.7rem 0; }
 #recordForm #mvRecordDetails > summary { min-height:44px; padding:.62rem 0; box-sizing:border-box; cursor:pointer; font-weight:750; }
 #recordForm #mvRecordDetails > summary:focus-visible { outline:3px solid #316b46; outline-offset:3px; }
+
+/* Put the map and the collection list ahead of the explanatory panels. */
+.mvFocusedTitle { margin:.25rem .25rem .7rem; font-size:clamp(1.3rem,5vw,1.65rem); line-height:1.25; color:#204b38; }
+#collection .mv90Tabs { margin-block-start:0; }
+.mvSecondaryDetails { border:1px solid #bfd1c0; border-radius:.75rem; padding:.15rem .7rem .25rem; margin:.65rem 0; background:#fff; }
+.mvSecondaryDetails > summary { min-height:44px; padding:.62rem 0; box-sizing:border-box; cursor:pointer; font-weight:750; }
+.mvSecondaryDetails > summary:focus-visible { outline:3px solid #316b46; outline-offset:3px; }
+.mvSecondaryDetails[open] > summary { margin-block-end:.5rem; }
+#map > .mvMapPrivacy { margin:.4rem .3rem .7rem; color:#385646; font-size:.84rem; line-height:1.45; }
