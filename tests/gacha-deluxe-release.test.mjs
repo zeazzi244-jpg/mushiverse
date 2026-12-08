@@ -169,3 +169,13 @@ test('one offline capsule illustration is layered over both the standard tint an
   assert.doesNotMatch(art,/<(?:script|image|animate|filter)\b|\bhref\s*=/i);
   assert.ok(Buffer.byteLength(art)<8000);
 });
+
+test('decorative rim glints are one-shot, motion-gated and clipped to the rim',()=>{
+  const deluxe=readFileSync('www/js/gacha-deluxe-reveal.js','utf8');
+  const alba=readFileSync('www/css/alba-seraph-reveal.css','utf8');
+  assert.match(deluxe,/body:not\(\.forceReduce\):not\(\.mvGachaEco\)[^\n]+\[data-phase="3"\][^\n]+\.mv88CapsuleOrb::after\s*\{\s*animation:mvCapsuleRimGlint [^;]* 1 both/);
+  assert.match(deluxe,/prefers-reduced-motion:reduce[^\n]+\.mv88CapsuleOrb::after\{animation:none/);
+  assert.match(alba,/body:not\(\.forceReduce\):not\(\.mvGachaEco\)[^\n]+\[data-mode="cinema"\][^\n]+\.mvAlbaRevealCapsule::before\s*\{\s*animation:mvAlbaRimGlint [^;]* 1 both/);
+  assert.match(alba,/prefers-reduced-motion: reduce[\s\S]*?\.mvAlbaRevealCapsule::before \{ animation: none/);
+  for(const css of [deluxe,alba]) assert.match(css,/-webkit-mask-image:radial-gradient\(circle closest-side,transparent 8[34]%/);
+});

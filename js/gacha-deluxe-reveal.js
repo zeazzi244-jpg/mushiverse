@@ -97,6 +97,13 @@ const CSS=`
  content:''; position:absolute; inset:0; z-index:1; border-radius:inherit;
  background:url("assets/gacha/capsule-illustration.svg") center / 100% 100% no-repeat;
 }
+/* One soft reflection follows the rim, not the cabinet or full screen. */
+#mv88Reveal .mv88CapsuleOrb::after {
+ content:'';position:absolute;inset:0;z-index:2;border-radius:inherit;opacity:0;
+ background:conic-gradient(from 12deg,transparent 0deg 23deg,#e1faff 50deg,#fffffff2 58deg,#fff0ba 65deg,transparent 94deg);
+ -webkit-mask-image:radial-gradient(circle closest-side,transparent 84%,#000 94%,transparent 100%);
+ mask-image:radial-gradient(circle closest-side,transparent 84%,#000 94%,transparent 100%);
+}
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="charge"] { --shell:#f0fcfc; --shellShade:#afc2c1; --shellGlow:#eefdf9b0 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="N"] { --shell:#84e8a5; --shellShade:#248453; --shellGlow:#74efa8a6 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="R"] { --shell:#79c9ff; --shellShade:#235bc0; --shellGlow:#5fb8ffbd }
@@ -106,8 +113,16 @@ const CSS=`
 body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88CapsuleOrb {
  animation:mvCapsuleColorPulse .57s ease-out both;
 }
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88CapsuleOrb::after {
+ animation:mvCapsuleRimGlint .66s ease-out 1 both;
+}
+@keyframes mvCapsuleRimGlint {
+ 0%{opacity:0;transform:rotate(-70deg)}
+ 32%{opacity:.86}
+ 100%{opacity:0;transform:rotate(120deg)}
+}
 @keyframes mvCapsuleColorPulse {0%,100%{transform:none}55%{transform:scale(1.1)}}
-@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88CapsuleOrb{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88CapsuleOrb{animation:none!important}#mv88Reveal .mv88CapsuleOrb::after{animation:none!important}}
 @media(max-height:680px) { #mv88Reveal .mv88Stage {height:auto;min-height:13rem} }
 #mv88Reveal.mv103Rare .mvDeluxeBackdrop{filter:saturate(1.6)}
 #mv88Reveal .mvDeluxeFinal{font-weight:1000;letter-spacing:.1em;font-size:clamp(16px,5vw,27px);margin:10px auto;color:#fff1c0;text-shadow:0 0 22px var(--deluxe);text-align:center;animation:mvDeluxeFinal .55s ease-out both}
