@@ -4204,6 +4204,23 @@ function markNewCards(results, owned){
  });
 }
 function gachaResultText(key,fallback,count){return window.mushiverseGachaResultText?.(key,count)??fallback}
+function openMissingCatalogue(){
+ const tab=document.querySelector('nav [data-tab="collection"]');
+ const cards=document.getElementById('mv90GachaTab');
+ const filter=document.getElementById('mv90Filter');
+ const search=document.getElementById('mv90Search');
+ const page=document.getElementById('mv90Page');
+ if(!tab||tab.disabled||!cards||cards.disabled||!filter||!search||!page)return null;
+ tab.click();
+ if(document.body.dataset.screen!=='collection')return null;
+ // Set the existing controls before activating the cards tab, so it renders
+ // the first page of all missing cards once, unaffected by a previous search.
+ search.value='';
+ filter.value='missing';
+ page.value='0';
+ cards.click();
+ return filter;
+}
 function showGachaReveal(got){
  const revealOwner=window.user?.id??null;
  const catalogue=window.mushiverseGachaCatalogue;
@@ -4267,6 +4284,15 @@ function showGachaReveal(got){
    if(status){status.tabIndex=-1;status.focus();}
   }
  });
+ if(progress&&progress.goal!==null){
+  action(gachaResultText('missingCards','未所持カードを見る'),()=>{
+   if(revealOwner!==(window.user?.id??null))return;
+   const target=openMissingCatalogue();
+   if(!target)return;
+   close(false);
+   target.focus();
+  }).classList.add('mvGachaMissingCards');
+ }
  inner.append(title,phase,stage,summary,result,goal,note,next,btn);overlay.append(inner);document.body.append(overlay);
  let revealed=false;let timer;let phaseTimer;let preludeTimer;const previous=document.activeElement;
  const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();showCollectionGoal();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;card.append(emblem,tier,name);if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.disabled=state.coins<COST&&state.tickets<1;ten.disabled=state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};

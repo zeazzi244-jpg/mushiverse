@@ -23,9 +23,23 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
    classList:{add(){},contains:k=>k===motionMode},setAttribute(){},focus(){focused=this;},
    append(...v){this.children.push(...v);for(const el of v)if(el.id)elements.set(el.id,el)},
    before(){},replaceChildren(...nodes){this.children=nodes},remove(){elements.delete(this.id)},
-   querySelector(){return create('span')},querySelectorAll(){return this.fields??[]},addEventListener(){},
+   querySelector(){return create('span')},querySelectorAll(){return this.fields??[]},addEventListener(name,fn){this[name]=fn},
   });
   const document={body:create('body'),activeElement:create('button'),createElement:create,getElementById:id=>elements.get(id),addEventListener(name,listener){events.set(name,listener)},removeEventListener(name){events.delete(name)},dispatchEvent(){}};
+  const filter=Object.assign(create('select'),{value:'owned'});
+  const page=Object.assign(create('select'),{value:'4'});
+  const search=Object.assign(create('input'),{value:'old search'});
+  const cards={click(){
+   assert.equal(document.body.dataset.screen,'collection');
+   assert.deepEqual([filter.value,page.value,search.value],['missing','0','']);
+  }};
+  elements.set('mv90Filter',filter);
+  elements.set('mv90Page',page);
+  elements.set('mv90Search',search);
+  elements.set('mv90GachaTab',cards);
+  document.querySelector=selector=>selector==='nav [data-tab="collection"]'?{
+   click(){document.body.dataset.screen='collection'}
+  }:null;
   const window={mushiverseCardArt:()=>create('div')};
   addCatalogue(window,['A','B',...Array.from({length:10},(_,i)=>'Extra '+i)]);
   const state={coins:500,tickets:0,cards:[],history:[]};
@@ -48,7 +62,12 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   assert.equal(focused,fields[2]);
   events.get('keydown')({key:'Tab',shiftKey:false,preventDefault(){}});
   assert.equal(focused,fields[0]);
-  window.mvCloseGachaReveal();
+  const buttons=elements.get('mv88Reveal').children[0].children.find(n=>n.className==='mvGachaNext');
+  buttons.children.find(n=>n.textContent==='未所持カードを見る').click();
+  assert.equal(focused,filter);
+  assert.equal(elements.has('mv88Reveal'),false);
+  assert.equal(state.coins,450);
+  assert.equal(state.cards.length,1);
   motionMode='mvGachaEco';
   runInNewContext('draw(10);draw(10);',ctx);
   assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);
@@ -83,6 +102,8 @@ test('localized result controls retain their labels and costs in all eight langu
     assert.ok(t('again').includes('50'));
     assert.ok(t('ten').includes('450'));
     assert.ok(t('need', 17).includes('17'));
+    assert.ok(t('missingCards'));
+    assert.notEqual(t('missingCards'),t('owned'));
     assert.notEqual(t('dialog'), t('back'));
     assert.ok(t('capsuleColor'));
     assert.equal(t('notAKey'), undefined);
@@ -175,4 +196,15 @@ test('one shared goal ignores unlisted card names and handles completed and miss
     assert.equal(copy.goalLabel(tools.catalogueProgress([['A']],new Set(['A']))),copy.text('complete'));
     assert.equal(copy.goalLabel(tools.catalogueProgress([],new Set(['A']))),'');
   }
+});
+
+test('missing navigation leaves the old filters alone when there is no available collection tab',()=>{
+  const html=readFileSync('www/index.html','utf8');
+  const start=html.indexOf('function openMissingCatalogue(){');
+  const source=html.slice(start,html.indexOf('function showGachaReveal(',start));
+  const fields={mv90Filter:{value:'owned'},mv90Search:{value:'favorite'},mv90Page:{value:'3'},
+    mv90GachaTab:{click(){assert.fail('must not activate cards while navigation is blocked');}}};
+  const document={querySelector:()=>({click(){}}),getElementById:id=>fields[id],body:{dataset:{screen:'gacha'}}};
+  assert.equal(runInNewContext(source+'\nopenMissingCatalogue()', {document}),null);
+  assert.deepEqual([fields.mv90Filter.value,fields.mv90Page.value,fields.mv90Search.value],['owned','3','favorite']);
 });
