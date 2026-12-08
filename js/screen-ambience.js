@@ -16,7 +16,7 @@
   const score = [[0.6,60],[1.7,64],[3.2,67],[4.5,71],[6.5,55],[7.8,62],[9.1,69],[10.5,67]];
 
   function saved() {
-    try { return localStorage.getItem(key) === 'true'; } catch { return false; }
+    try { return localStorage.getItem(key) !== 'false'; } catch { return true; }
   }
 
   function soundtrack() {
@@ -116,14 +116,35 @@
     } catch { silence(); /* Optional audio must not affect navigation. */ }
   }
 
-  function startFromGesture(event) {
-    if (!event.isTrusted || !wanted() || draw) return;
+  function prepareContext() {
+    if (context?.state === 'closed') { context = undefined; buffer = undefined; }
+    if (!context) {
+      context = new Context();
+      context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
+    }
+  }
+
+  function startAtLaunch() {
+    if (!wanted()) return;
     try {
-      if (context?.state === 'closed') { context = undefined; buffer = undefined; }
-      if (!context) {
-        context = new Context();
-        context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
-      }
+      // Native WebViews may permit audio at launch; standard browsers may not.
+      if (!window.Capacitor?.isNativePlatform?.() &&
+          window.navigator?.getAutoplayPolicy?.('audiocontext') !== 'allowed') return;
+      prepareContext();
+      sync();
+      // Don't request a gesture-free resume: it can remain pending on iOS.
+    } catch { /* Optional audio must not block launch. */ }
+  }
+
+  function startFromGesture(event) {
+    if (!event.isTrusted || !wanted() || draw ||
+        event.target?.closest?.('.mvScreenAmbience')) return;
+    unlockFromGesture();
+  }
+
+  function unlockFromGesture() {
+    try {
+      prepareContext();
       if (context.state === 'running') { sync(); return; }
       if (!unlock) unlock = Promise.resolve(context.resume()).then(sync).catch(() => {}).finally(() => { unlock = undefined; });
     } catch { /* Some iOS gestures cannot unlock audio. The next tap can retry. */ }
@@ -158,7 +179,8 @@
         enabled = !enabled;
         try { localStorage.setItem(key,String(enabled)); } catch {}
         paint();
-        if (enabled) startFromGesture(event); else silence();
+        if (enabled && event.isTrusted && wanted() && !draw) unlockFromGesture();
+        else if (!enabled) silence();
       });
       const intro = section.querySelector(':scope > .mvSectionIntro');
       if (intro) intro.after(button); else section.prepend(button);
@@ -169,7 +191,7 @@
       if (document.body.dataset.screen !== 'gacha') draw = false;
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
-    document.addEventListener('click',startFromGesture);
+    document.addEventListener('click',startFromGesture,{capture:true});
     document.addEventListener('mushiverse:language-changed',paint);
     document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
@@ -182,6 +204,7 @@
       paint();
       sync();
     });
+    startAtLaunch();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true}); else mount();
 })();

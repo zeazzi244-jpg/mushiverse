@@ -6,9 +6,9 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync('www/js/screen-ambience.js','utf8');
 const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
-function harness({on=false,defer=false}={}) {
+function harness({on,defer=false,native=false,autoplay}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[];
-  const store=new Map(on?[[key,'true']]:[]);
+  const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
   const levels=[];
   const document={
@@ -29,7 +29,7 @@ function harness({on=false,defer=false}={}) {
     createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(v){levels.push(v)},cancelScheduledValues(){},setTargetAtTime(v){levels.push(v)}}};}
   }
-  runInNewContext(source,{window:{AudioContext:Context,addEventListener:(name,fn)=>lifecycle.set(name,fn)},
+  runInNewContext(source,{window:{AudioContext:Context,Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
     document,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){watchers.push(fn)} observe(){}}});
   return {document,buffers,sources,store,sections,lifecycle,levels,
@@ -38,9 +38,9 @@ function harness({on=false,defer=false}={}) {
     send:(event,attrs)=>listeners.get(event)(attrs),go(screen){document.body.dataset.screen=screen;watchers.forEach(fn=>fn());}};
 }
 
-test('app uses one opt-in soundtrack across all screens without restarting it',()=>{
+test('app uses one soundtrack across all screens without restarting it',()=>{
   assert.equal(html.split('<script src="js/screen-ambience.js"></script>').length,2);
-  const app=harness();
+  const app=harness({on:false});
   app.send('click',{isTrusted:true});
   assert.equal(app.created(),0);
   assert.equal(app.sections.gacha.button['aria-pressed'],'false');
@@ -99,7 +99,7 @@ test('untrusted or delayed gesture resumes never play while hidden or duplicate 
   assert.equal(app.resumed(),1);
   app.go('map');
   app.document.hidden=true; app.send('visibilitychange');
-  app.unlock(); await Promise.resolve();
+  app.unlock(); await new Promise(setImmediate);
   assert.equal(app.sources.length,0);
   app.document.hidden=false; app.send('visibilitychange');
   assert.equal(app.sources.length,1);
@@ -122,4 +122,29 @@ test('one lightweight stereo atmosphere has silent loop joins and bounded sample
     assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<.55));
     assert.ok(Math.sqrt(samples.reduce((total,v)=>total+v*v,0)/samples.length)>.009);
   }
+});
+
+test('new installations play at launch when platform policy permits, retaining explicit mute',()=>{
+  for(const policy of [{native:true},{autoplay:'allowed'}]){
+    const app=harness(policy);
+    assert.equal(app.sections.gacha.button['aria-pressed'],'true');
+    assert.equal(app.sources.length,1);
+    const muted=harness({...policy,on:false});
+    muted.send('click',{isTrusted:true});
+    assert.equal(muted.created(),0);
+    assert.equal(muted.sections.map.button['aria-pressed'],'false');
+  }
+});
+
+test('autoplay-restricted first launch waits for a trusted tap without a pending resume',async()=>{
+  const web=harness({autoplay:'disallowed'});
+  assert.equal(web.created(),0);
+  web.send('click',{isTrusted:true});
+  assert.equal(web.sources.length,1);
+  const ios=harness({native:true,defer:true});
+  assert.equal(ios.sources.length,0);
+  assert.equal(ios.resumed(),0);
+  ios.send('click',{isTrusted:true});
+  ios.unlock(); await new Promise(setImmediate);
+  assert.equal(ios.sources.length,1);
 });
