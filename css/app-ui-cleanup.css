@@ -18,3 +18,8 @@ body[data-screen="profile"] .wrap > header .globalBar { margin-block-start:0; }
 #profile .mvPlanDetails { border:1px solid #c9ddc5; border-radius:.75rem; padding:.15rem .8rem .3rem; }
 #profile .mvPlanDetails > summary { min-height:44px; box-sizing:border-box; padding:.6rem 0; cursor:pointer; font-weight:800; }
 #profile .mvPlanDetails > summary:focus-visible { outline:3px solid #316b46; outline-offset:3px; }
+
+/* Keep the primary record fields visible; weather and notes open on demand. */
+#recordForm #mvRecordDetails { border:1px solid #bfd1c0; border-radius:.75rem; padding:.15rem .7rem .25rem; margin:.7rem 0; }
+#recordForm #mvRecordDetails > summary { min-height:44px; padding:.62rem 0; box-sizing:border-box; cursor:pointer; font-weight:750; }
+#recordForm #mvRecordDetails > summary:focus-visible { outline:3px solid #316b46; outline-offset:3px; }

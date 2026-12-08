@@ -56,3 +56,28 @@ test('profile membership is a native closed disclosure without hiding sound, fol
   assert.match(audio,/else section.prepend\(button\)/);
   for(const id of ['export','import','appSettings','accountControl'])assert.ok(profile.includes(`id="${id}"`));
 });
+
+test('recording keeps photo actions and location safeguards above optional weather and notes',()=>{
+  const page=html.slice(html.indexOf('<section id="post"'),html.indexOf('<section id="collection"'));
+  assert.match(page,/<input id="species"[^>]*required/);
+  assert.match(page,/<select id="category" required/);
+  assert.match(page,/<input id="date" type="date" required/);
+  assert.match(page,/id="mvKidTakePhoto"[^>]*>[\s\S]*?id="mvKidChoosePhoto"/);
+  assert.match(page,/id="municipality"[\s\S]*?番地や施設名は入れず、市区町村までにしてください。/);
+  assert.match(page,/<details id="mvRecordDetails"><summary id="mvRecordDetailsSummary">[^<]+<\/summary>[\s\S]*?id="weather"[\s\S]*?id="notes"[\s\S]*?<\/details>\s*<div id="draftNote"/);
+  assert.doesNotMatch(page,/写真と昆虫の情報を登録しよう。発見場所は市区町村まで/);
+  assert.match(html,/\$\('recordForm'\)\.reset\(\);if\(\$\('mvRecordDetails'\)\)\$\('mvRecordDetails'\)\.open=false/);
+});
+test('restoring a draft automatically opens optional fields only when they have saved values',()=>{
+  const start=html.indexOf("const DRAFT_KEY='mushiverse-post-draft-v1'");
+  const src=html.slice(start,html.indexOf('for(const id of draftFields){const el=',start));
+  assert.ok(src.length>100);
+  for(const [draft,open] of [[{species:'架空の虫'},false],[{weather:'晴れ'},true],[{notes:'メモ'},true]]){
+    const elements=Object.fromEntries(['species','category','date','pref','municipality','weather','notes','draftNote','mvRecordDetails'].map(id=>[id,{value:'',style:{},open:false}]));
+    const storage=new Map([['mushiverse-post-draft-v1',JSON.stringify(draft)]]);
+    runInNewContext(src+';restoreDraft();saveDraft();',{localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},$:id=>elements[id]});
+    assert.equal(elements.mvRecordDetails.open,open);
+    assert.equal(elements.draftNote.style.display,'block');
+    for(const [id,value] of Object.entries(draft))assert.equal(elements[id].value,value);
+  }
+});
