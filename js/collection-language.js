@@ -60,7 +60,12 @@
       const xpLabel = nextXp===null ? format(xp) : format(xp)+' / '+format(nextXp);
       return [text('collectorLevel').replace('{level}',format(level)),text(rank),xpLabel+' XP'].join(' · ');
     }
-    return {lang,text,format,collectorSummary};
+    function goalLabel(progress) {
+      if(!progress) return '';
+      const {owned,goal}=progress;
+      return goal===null?text('complete'):text('nextGoal').replace('{goal}',format(goal)).replace('{left}',format(goal-owned));
+    }
+    return {lang,text,format,collectorSummary,goalLabel};
   }
 
   window.mushiverseCollectionLanguage = Object.freeze({forLocale});

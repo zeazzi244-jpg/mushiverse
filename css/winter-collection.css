@@ -54,7 +54,8 @@ body.forceReduce .mvLegendaryCertificate { animation: none; }
 #mvCardMarket li { margin-block: .5rem; overflow-wrap: anywhere; }
 #mvCardMarket li button { margin-inline-start: .5rem; }
 body.mv128Kids #mvCardMarket { display: none; }
-.mv88DrawSummary:not([hidden]) {
+.mv88DrawSummary:not([hidden]),
+.mv88CollectionGoal:not([hidden]) {
   margin: .45rem auto;
   padding: .35rem .65rem;
   width: fit-content;

@@ -3,6 +3,14 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 
+function addCatalogue(window,names){
+  window.mushiverseGachaCatalogue=names.map(name=>[name]);
+  const context={window};
+  for(const module of ['collection-tools','collection-language']){
+    runInNewContext(readFileSync('www/js/'+module+'.js','utf8'),context);
+  }
+}
+
 test('a single draw and a ten-draw keep their first-discovery badges and ignore duplicate activations', () => {
   const html=readFileSync('www/index.html','utf8');
   const code=html.slice(html.indexOf('function draw(n){'),html.indexOf('function installGachaCrank(){'));
@@ -19,6 +27,7 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   });
   const document={body:create('body'),activeElement:create('button'),createElement:create,getElementById:id=>elements.get(id),addEventListener(name,listener){events.set(name,listener)},removeEventListener(name){events.delete(name)},dispatchEvent(){}};
   const window={mushiverseCardArt:()=>create('div')};
+  addCatalogue(window,['A','B',...Array.from({length:10},(_,i)=>'Extra '+i)]);
   const state={coins:500,tickets:0,cards:[],history:[]};
   let i=0;
   const ctx={window,document,state,working:false,render(){},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},clearTimeout,clearInterval};
@@ -30,6 +39,9 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
    return inner.children.find(n=>n.className==='mv88Results').children.map(c=>c.children.some(n=>n.className==='mv88New'));
   }
   assert.deepEqual(Array.from(badges()),[true]);
+  const goal=()=>elements.get('mv88Reveal').children[0].children.find(x=>x.className==='mv88CollectionGoal');
+  assert.equal(goal().hidden,false);
+  assert.equal(goal().textContent,'次の目標は10種。あと9種！');
   const fields=Array.from({length:3},()=>({...create('button'),closest:()=>null}));
   elements.get('mv88Reveal').fields=fields;
   events.get('keydown')({key:'Tab',shiftKey:true,preventDefault(){}});
@@ -40,10 +52,15 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   motionMode='mvGachaEco';
   runInNewContext('draw(10);draw(10);',ctx);
   assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);
+  assert.equal(goal().textContent,'次の目標は10種。あと8種！');
   assert.equal(state.coins,0);
   assert.equal(state.cards.length,11);
   assert.equal(state.history.length,2);
   assert.ok(state.cards.every(c=>!('isNew' in c)));
+  window.user={id:'another-account'};
+  events.get('mushiverse:profile-account')();
+  assert.equal(elements.has('mv88Reveal'),false);
+  assert.equal(events.has('mushiverse:profile-account'),false);
 });
 
 
@@ -106,11 +123,16 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   const document={body:node(),activeElement:node(),getElementById:id=>elements.get(id),createElement:node,
    addEventListener(){},dispatchEvent(){}};
   const window={mushiverseCardArt:(name,rarity)=>{art.push([name,rarity]);return node();}};
+  addCatalogue(window,['A','Owned elsewhere']);
+  window.user={id:'initial'};
   runInNewContext(source+';showGachaReveal(draw);',{window,document,draw,Event,CustomEvent,
    Math:{floor:Math.floor,min:Math.min,random:()=>{visualChoices++;return (variant+.01)/4;}},
-   state:{coins:500,tickets:0},COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
+   state:{coins:500,tickets:0,cards:[{name:'A'}]},displayCards:cards=>cards,COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
    setInterval:fn=>intervals.push(fn),clearInterval(){}});
   const overlay=elements.get('mv88Reveal');
+  const goal=overlay.children[0].children.find(x=>x.className==='mv88CollectionGoal');
+  assert.equal(goal.hidden,true);
+  assert.equal(goal.textContent,undefined);
   const stage=overlay.children[0].children.find(x=>x.className==='mv88Stage');
   const cabinet=stage.children.find(x=>x.className==='mv88CapsuleScene');
   const capsule=cabinet.children.find(x=>x.className==='mv88CapsuleOrb');
@@ -129,8 +151,28 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   assert.equal(cabinet.dataset.capsuleTone,undefined);
   assert.equal(stage.dataset.capsuleTone,undefined);
   assert.equal(art.length,0);
+  if(variant===3)window.user={id:'changed'};
   timeouts.shift()();
+  assert.equal(goal.hidden,variant===3);
+  if(variant!==3)assert.match(goal.textContent,/あと1種/);
   assert.equal(stage.hidden,true);
   assert.deepEqual(art,draw.map(c=>[c.name,c.rarity]));
  }
+});
+
+test('one shared goal ignores unlisted card names and handles completed and missing catalogues',()=>{
+  const window={};
+  addCatalogue(window,['A','B','B']);
+  const tools=window.mushiverseCollectionTools;
+  const prog=tools.catalogueProgress(window.mushiverseGachaCatalogue,new Set(['A','Unlisted LR']));
+  assert.equal(prog.owned,1);
+  assert.equal(prog.total,2);
+  assert.equal(prog.goal,2);
+  for(const locale of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']){
+    const copy=window.mushiverseCollectionLanguage.forLocale(locale);
+    assert.equal(copy.lang,locale);
+    assert.match(copy.goalLabel(prog),/1/);
+    assert.equal(copy.goalLabel(tools.catalogueProgress([['A']],new Set(['A']))),copy.text('complete'));
+    assert.equal(copy.goalLabel(tools.catalogueProgress([],new Set(['A']))),'');
+  }
 });

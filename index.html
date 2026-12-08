@@ -4205,6 +4205,11 @@ function markNewCards(results, owned){
 }
 function gachaResultText(key,fallback,count){return window.mushiverseGachaResultText?.(key,count)??fallback}
 function showGachaReveal(got){
+ const revealOwner=window.user?.id??null;
+ const catalogue=window.mushiverseGachaCatalogue;
+ // The draw has been saved. This snapshot is for the results display only.
+ const progress=catalogue?.length&&window.mushiverseCollectionTools?.catalogueProgress?.(
+  catalogue,new Set(displayCards(state.cards).map(card=>card?.name)));
  const rank={N:0,R:1,SR:2,SSR:3};const top=got.reduce((a,c)=>rank[c.rarity]>rank[a]?c.rarity:a,'N');
  if(typeof window.mvCloseGachaReveal==='function')window.mvCloseGachaReveal();else document.getElementById('mv88Reveal')?.remove();
  const overlay=document.createElement('div');overlay.dataset.count=String(got.length);overlay.id='mv88Reveal';overlay.className='mv88Reveal';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',gachaResultText('dialog','ガチャ結果'));
@@ -4226,6 +4231,18 @@ function showGachaReveal(got){
  const result=document.createElement('div');result.className='mv88Results';result.hidden=true;
  const summary=document.createElement('p');summary.className='mv88DrawSummary';summary.hidden=true;
  summary.setAttribute('role','status');
+ const goal=document.createElement('p');goal.className='mv88CollectionGoal';goal.hidden=true;
+ goal.setAttribute('role','status');
+ function showCollectionGoal(){
+  if(!progress||revealOwner!==(window.user?.id??null))return;
+  const lang=typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja';
+  const copy=window.mushiverseCollectionLanguage?.forLocale(lang);
+  const text=copy?.goalLabel(progress);
+  if(!text)return;
+  goal.lang=copy.lang;
+  goal.textContent=text;
+  goal.hidden=false;
+ }
  function summarizeDraw(){
   if(got.length!==10)return;
   const counts={SSR:0,SR:0,R:0,N:0};
@@ -4242,13 +4259,22 @@ function showGachaReveal(got){
  again.classList.add('mvRainbowCoinPrice');
  const ten=action(gachaResultText('ten','10回引く · 450コイン'),()=>{close(false);draw(10)});
  ten.classList.add('mvRainbowCoinPrice');
- action(gachaResultText('owned','所持カードを見る'),()=>{close(false);document.querySelector('.mvWoodCollection')?.click()});
- inner.append(title,phase,stage,summary,result,note,next,btn);overlay.append(inner);document.body.append(overlay);
+ action(gachaResultText('owned','所持カードを見る'),()=>{
+  close(false);
+  document.querySelector('.mvWoodCollection')?.click();
+  if(document.body.dataset.screen==='collection'){
+   const status=document.getElementById('mv90Stats');
+   if(status){status.tabIndex=-1;status.focus();}
+  }
+ });
+ inner.append(title,phase,stage,summary,result,goal,note,next,btn);overlay.append(inner);document.body.append(overlay);
  let revealed=false;let timer;let phaseTimer;let preludeTimer;const previous=document.activeElement;
- const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;card.append(emblem,tier,name);if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.disabled=state.coins<COST&&state.tickets<1;ten.disabled=state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
- const close=(restoreFocus=true)=>{clearTimeout(timer);clearTimeout(preludeTimer);clearInterval(phaseTimer);document.dispatchEvent(new Event('mushiverse:gacha-audio-close'));overlay.remove();if(window.mvCloseGachaReveal===close)delete window.mvCloseGachaReveal;document.removeEventListener('keydown',keyHandler);if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true})};
+ const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();showCollectionGoal();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;card.append(emblem,tier,name);if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.disabled=state.coins<COST&&state.tickets<1;ten.disabled=state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
+ const close=(restoreFocus=true)=>{clearTimeout(timer);clearTimeout(preludeTimer);clearInterval(phaseTimer);document.dispatchEvent(new Event('mushiverse:gacha-audio-close'));overlay.remove();if(window.mvCloseGachaReveal===close)delete window.mvCloseGachaReveal;document.removeEventListener('keydown',keyHandler);document.removeEventListener('mushiverse:profile-account',closeIfAccountChanged);if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true})};
  const keyHandler=e=>{if(e.key==='Escape'){e.preventDefault();if(!revealed)reveal();else close()}if(e.key==='Tab'){const fields=[...overlay.querySelectorAll('button:not(:disabled)')].filter(button=>!button.closest('[hidden]'));if(!fields.length)return;const current=fields.indexOf(document.activeElement);const nextIndex=current<0?(e.shiftKey?fields.length-1:0):(current+(e.shiftKey?-1:1)+fields.length)%fields.length;e.preventDefault();fields[nextIndex].focus()}};
- window.mvCloseGachaReveal=close;document.addEventListener('keydown',keyHandler);btn.addEventListener('click',()=>revealed?close():reveal());
+ const closeIfAccountChanged=()=>{if(revealOwner!==(window.user?.id??null))close(false)};
+ window.mvCloseGachaReveal=close;document.addEventListener('keydown',keyHandler);
+ document.addEventListener('mushiverse:profile-account',closeIfAccountChanged);btn.addEventListener('click',()=>revealed?close():reveal());
  // Taps outside the button never dismiss the result by accident.
  const reduced=document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const prelude=document.createElement('div');prelude.className='mvWoodPrelude';prelude.hidden=true;
@@ -4779,7 +4805,8 @@ function render(){
  }
  const favorites=tools.readFavorites(localStorage,favoritesKey());
  const sort=$('mv90Sort').value;
- const owned=species.filter(([name])=>counts.has(name)).length;
+ const progress=tools.catalogueProgress(species,counts);
+ const owned=progress?.owned??0;
  const stats=$('mv90Stats');
  stats.lang=lang;
  stats.textContent=`${text('totalOwned')}: ${format(cards.length)} · ${text('collected')}: ${format(owned)} / ${format(species.length)} (${format(Math.floor(owned*100/(species.length||1)))}%)`;
@@ -4804,10 +4831,9 @@ function render(){
    stats.append(badge);
    levelCelebration=null;
   }
-  const goal=tools.nextMilestone(owned,species.length);
   const milestone=document.createElement('span');
   milestone.className='mv90Milestone';
-  milestone.textContent=goal===null?text('complete'):text('nextGoal').replace('{goal}',format(goal)).replace('{left}',format(goal-owned));
+  milestone.textContent=message.goalLabel(progress);
   stats.append(milestone);
  }
  const numberCard=([name,rarity],i)=>({name,rarity,number:i+1,count:counts.get(name)?.count||0,favorite:favorites.has(name)});

@@ -29,6 +29,16 @@
     return milestones.find(goal => goal > owned && goal < total) ?? total;
   }
 
+  // Only the species shown in the catalogue count; duplicates and extras do not.
+  function catalogueProgress(species, ownedNames) {
+    if(!Array.isArray(species) || !species.length) return null;
+    const names=new Set(species.map(([name])=>name));
+    const total=names.size;
+    let owned=0;
+    for(const name of names) if(ownedNames.has(name)) owned++;
+    return {owned,total,goal:nextMilestone(owned,total)};
+  }
+
   // Display only: one unique catalogue species is worth 10 XP. No storage or rewards.
   function collectorProgress(owned,total) {
     if(!Number.isSafeInteger(total) || total < 1 || total > Math.floor(Number.MAX_SAFE_INTEGER/10)) return null;
@@ -57,5 +67,5 @@
     return favorites.has(name);
   }
 
-  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite, nextMilestone, collectorProgress});
+  window.mushiverseCollectionTools = Object.freeze({select, readFavorites, toggleFavorite, nextMilestone, catalogueProgress, collectorProgress});
 })();
