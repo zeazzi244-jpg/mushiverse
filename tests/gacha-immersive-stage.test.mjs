@@ -36,7 +36,7 @@ for (const hero of [false,true]) test('the fullscreen gacha restores scroll and 
     }
   };
   elements.set('mv101Machine', unit);
-  const heroNodes=['mvGachaEntryTitle','mvGachaEntryKicker','mvGachaEntryText'];
+  const heroNodes=['mvGachaEntryTitle','mvGachaEntryText'];
   if (hero){
     elements.set('mvGachaEntryAction',{prepend(node){this.button=node;elements.set(node.id,node);}});
     for(const id of heroNodes)elements.set(id,element());
@@ -68,7 +68,7 @@ for (const hero of [false,true]) test('the fullscreen gacha restores scroll and 
   assert.equal(settings.get('mushiverse-gacha-battery-saver'),'false');
   if(hero){
     assert.equal(elements.get('mvGachaEntryAction').button,open);
-    assert.match(elements.get('mvGachaEntryTitle').textContent,/まだ見ぬ/);
+    assert.match(elements.get('mvGachaEntryTitle').textContent,/森のガチャ/);
   }
   open.click();
   assert.equal(document.body.style.overflow, 'hidden');
@@ -88,7 +88,7 @@ for (const hero of [false,true]) test('the fullscreen gacha restores scroll and 
   for (const [language, label] of [['de','Vollbild'],['ko','전체 화면'],['zh-Hans','全屏'],['zh-Hant','全螢幕'],['es','pantalla'],['fr','plein écran']]) {
     selected = language;
     events.get('mushiverse:language-changed')();
-    if(hero)assert.ok(open.textContent.length>4);
+    if(hero)assert.equal(open.textContent,({de:'Gacha starten',ko:'뽑기 시작','zh-Hans':'开始扭蛋','zh-Hant':'開始扭蛋',es:'Empezar gacha',fr:'Lancer le gacha'})[language]);
     else assert.ok(open.textContent.includes(label));
     assert.equal(unit.lang, language);
     if(hero)assert.ok(heroNodes.every(id=>elements.get(id).lang===language&&elements.get(id).textContent.length>2));

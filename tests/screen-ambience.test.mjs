@@ -171,3 +171,15 @@ test('the start screen audio control shares the current preference and a trusted
   enabled.sections.mvGachaEntryAction.button.tap({isTrusted:true});
   assert.equal(enabled.sources[0].stops.length,1);
 });
+
+test('forest gacha lowers the shared soundtrack without restarting it',()=>{
+  const app=harness({entry:true,on:true});
+  app.send('click',{isTrusted:true});
+  assert.equal(app.levels.at(-1),.21);
+  app.go('map');
+  assert.equal(app.levels.at(-1),.28);
+  app.go('gacha');
+  assert.equal(app.levels.at(-1),.21);
+  assert.equal(app.sources.length,1);
+  assert.equal(app.sources[0].starts,1);
+});

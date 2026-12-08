@@ -102,7 +102,8 @@
     if (!wanted()) { silence(); return; }
     if (context?.state !== 'running' || (draw && !current)) return;
     const time = context.currentTime;
-    const level = draw ? 0 : .28;
+    // The forest gacha is quieter without replacing or restarting the shared loop.
+    const level = draw ? 0 : document.body.dataset.screen === 'gacha' ? .21 : .28;
     try {
       if (current) {
         if (current.level !== level) {
