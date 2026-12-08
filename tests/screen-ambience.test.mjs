@@ -107,20 +107,25 @@ test('untrusted or delayed gesture resumes never play while hidden or duplicate 
   assert.equal(app.sources.length,1);
 });
 
-test('one lightweight stereo atmosphere has silent loop joins and bounded samples',()=>{
+test('one lightweight stereo music loop has clean joins and bounded samples',()=>{
   const app=harness({on:true});
   app.send('click',{isTrusted:true});
   assert.equal(app.buffers.length,1);
   const [buffer]=app.buffers;
   assert.equal(buffer.channels,2);
+  assert.ok(buffer.length/buffer.rate>17 && buffer.length/buffer.rate<18);
   const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
   assert.ok(left.byteLength+right.byteLength<2*1024*1024);
   assert.ok(left.some((sample,i)=>Math.abs(sample-right[i])>.005));
   for(const samples of [left,right]){
-    assert.equal(Math.abs(samples[0]),0);
-    assert.equal(Math.abs(samples.at(-1)),0);
+    assert.ok(Math.abs(samples[0]-samples.at(-1))<.014, 'no pop at the loop seam');
+    assert.ok(samples.every((v,i)=>!i || Math.abs(v-samples[i-1])<.15), 'no abrupt discontinuities');
     assert.ok(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<.55));
-    assert.ok(Math.sqrt(samples.reduce((total,v)=>total+v*v,0)/samples.length)>.009);
+    assert.ok(Math.sqrt(samples.reduce((total,v)=>total+v*v,0)/samples.length)>.027);
+    // The busiest section should still be a mix of tones, not broadband hiss.
+    const curvatureRms=Math.sqrt(samples.reduce((total,v,i)=>i<2?total:
+      total+(v-2*samples[i-1]+samples[i-2])**2,0)/samples.length);
+    assert.ok(curvatureRms<.01);
   }
 });
 

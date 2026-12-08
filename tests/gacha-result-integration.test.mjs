@@ -67,6 +67,7 @@ test('localized result controls retain their labels and costs in all eight langu
     assert.ok(t('ten').includes('450'));
     assert.ok(t('need', 17).includes('17'));
     assert.notEqual(t('dialog'), t('back'));
+    assert.ok(t('capsuleColor'));
     assert.equal(t('notAKey'), undefined);
     assert.ok(t('phase', 2).includes('2'));
     assert.notEqual(t('forest'), t('moon'));
@@ -83,12 +84,13 @@ test('localized result controls retain their labels and costs in all eight langu
   assert.match(html, /gachaResultText\('ten'.*?close\(false\);draw\(10\)/);
 });
 
-test('the actual cabinet starts neutral, shows the strongest awarded tier in its last phase, then shows unchanged cards',()=>{
+test('the capsule is neutral before showing a genuinely awarded tier; the cabinet and cards stay unchanged',()=>{
  const html=readFileSync('www/index.html','utf8');
  const start=html.indexOf('function gachaResultText('), end=html.indexOf('function installGachaCrank()',start);
  const source=html.slice(start,end);
  assert.doesNotMatch(source,/mvGachaSilhouette|🪲|🦋/u);
  assert.match(source,/mv88MachinePaint.*forest-machine\.webp/);
+ assert.doesNotMatch(source,/machineTone|machineSignal/);
  for(const [top,variant] of ['N','R','SR','SSR'].flatMap(tier=>[0,1,2,3].map(scene=>[tier,scene]))){
   const shouldConfirm=top==='SSR'&&variant===0;
   let visualChoices=0;
@@ -110,17 +112,22 @@ test('the actual cabinet starts neutral, shows the strongest awarded tier in its
    setInterval:fn=>intervals.push(fn),clearInterval(){}});
   const overlay=elements.get('mv88Reveal');
   const stage=overlay.children[0].children.find(x=>x.className==='mv88Stage');
+  const cabinet=stage.children.find(x=>x.className==='mv88CapsuleScene');
+  const capsule=cabinet.children.find(x=>x.className==='mv88CapsuleOrb');
   assert.equal(stage.hidden,true);
+  assert.equal(capsule.dataset.capsuleTone,undefined);
   timeouts.shift()();
-  assert.equal(stage.dataset.machineTone,'warm');
-  assert.equal(stage.dataset.machineSignal,'normal');
+  assert.equal(capsule.dataset.capsuleTone,'neutral');
+  assert.equal(capsule.dataset.capsuleSignal,'normal');
   assert.equal(visualChoices,1);
   const label=overlay.children[0].children.find(x=>x.className==='mv88Phase');
   assert.doesNotMatch(label.textContent,/SSR確定/);
-  intervals[0]();assert.equal(stage.dataset.machineTone,shouldConfirm?'SSR':'charge');
-  assert.equal(stage.dataset.machineSignal,shouldConfirm?'confirmed':'normal');
+  intervals[0]();assert.equal(capsule.dataset.capsuleTone,shouldConfirm?'SSR':'charge');
+  assert.equal(capsule.dataset.capsuleSignal,shouldConfirm?'confirmed':'normal');
   assert.equal(label.textContent.includes('SSR確定！'),shouldConfirm);
-  intervals[0]();assert.equal(stage.dataset.machineTone,top);
+  intervals[0]();assert.equal(capsule.dataset.capsuleTone,top);
+  assert.equal(cabinet.dataset.capsuleTone,undefined);
+  assert.equal(stage.dataset.capsuleTone,undefined);
   assert.equal(art.length,0);
   timeouts.shift()();
   assert.equal(stage.hidden,true);

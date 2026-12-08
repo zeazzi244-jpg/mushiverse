@@ -3,7 +3,7 @@
 const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
 const captions={
  result_ssrConfirmed: ["SSR確定！","SSR confirmed!","SSR 확정!","SSR已确定！","SSR已確定！","¡SSR confirmado!","SSR confirmé !","SSR bestätigt!"],
- result_machineColor: ["筐体がレア度の色に輝く","The machine glows in the rarity color","기계가 희귀도에 맞는 색으로 빛난다","机身亮起对应稀有度的颜色","機身亮起對應稀有度的顏色","La máquina brilla con el color de la rareza","La machine prend la couleur de la rareté","Der Automat leuchtet in der Farbe der Seltenheit"],
+ result_capsuleColor: ["カプセルがレア度の色に変わる","The capsule changes to the rarity color","캡슐이 희귀도 색으로 변한다","胶囊变为对应稀有度的颜色","膠囊變為對應稀有度的顏色","La cápsula cambia al color de la rareza","La capsule prend la couleur de la rareté","Die Kapsel nimmt die Farbe der Seltenheit an"],
  result_forest: ["森の共鳴","Forest Resonance","숲의 공명","森林共鸣","森林共鳴","Resonancia del bosque","Résonance de la forêt","Waldresonanz"],
  result_stardust: ["星屑の召喚","Stardust Summoning","별가루 소환","星尘召唤","星塵召喚","Invocación estelar","Invocation stellaire","Sternenstaub-Beschwörung"],
  result_ruins: ["古代遺跡の覚醒","Awakening of the Ruins","고대 유적의 각성","古代遗迹觉醒","古代遺跡覺醒","El despertar de las ruinas","L’éveil des ruines","Erwachen der Ruinen"],
@@ -12,9 +12,9 @@ const captions={
  result_tenDraws: ["10連","10 draws","10회","十连","十連","10 tiradas","10 tirages","10 Ziehungen"],
  result_phase: ["第{n}段階","Stage {n}","{n}단계","第{n}阶段","第{n}階段","Fase {n}","Étape {n}","Phase {n}"],
  result_life: ["小さな命が目覚める","A tiny life awakens","작은 생명이 깨어난다","小小的生命苏醒","小小的生命甦醒","Despierta una pequeña vida","Une petite vie s’éveille","Ein kleines Leben erwacht"],
- result_change: ["筐体に光が集まる","Light gathers inside the machine","기계 안에 빛이 모인다","光芒汇聚在机身内","光芒匯聚在機身內","La luz se concentra en la máquina","La lumière se concentre dans la machine","Im Automaten sammelt sich Licht"],
+ result_change: ["カプセルに光が集まる","Light gathers inside the capsule","캡슐 안에 빛이 모인다","光芒汇聚在胶囊内","光芒匯聚在膠囊內","La luz se concentra en la cápsula","La lumière se concentre dans la capsule","In der Kapsel sammelt sich Licht"],
  result_legendaryHatch: ["伝説の羽化！","A legend emerges!","전설의 우화!","传说羽化！","傳說羽化！","¡Emerge una leyenda!","Une légende prend son envol !","Eine Legende schlüpft!"],
- result_capsule: ["ガチャ筐体、起動","Gacha machine powered up","뽑기 기계 작동","扭蛋机启动","扭蛋機啟動","Máquina de gacha encendida","La machine s’allume","Der Gacha-Automat startet"],
+ result_capsule: ["丸いカプセルが出てきた","A round capsule rolls out","둥근 캡슐이 나왔다","圆形胶囊滚了出来","圓形膠囊滾了出來","Sale una cápsula redonda","Une capsule ronde sort de la machine","Eine runde Kapsel rollt heraus"],
  result_resonance: ["共鳴が強まる","Resonance intensifies","공명이 강해진다","共鸣增强","共鳴增強","La resonancia aumenta","La résonance s’intensifie","Die Resonanz wird stärker"],
  result_rareHatch: ["希少な羽化！","A rare emergence!","희귀한 우화!","稀有羽化！","稀有羽化！","¡Una eclosión excepcional!","Une éclosion rare !","Ein seltener Schlupf!"],
  result_glimmer: ["光の判定","A glimmer takes shape","빛의 형태가 드러난다","光芒逐渐成形","光芒逐漸成形","Un destello toma forma","Une lueur prend forme","Ein Schimmer nimmt Form an"],
@@ -73,40 +73,32 @@ const CSS=`
 #mv88Reveal .mvDeluxeGlyph{position:absolute;left:var(--lx);top:var(--ly);font-size:var(--fs);color:var(--deluxe);filter:drop-shadow(0 0 8px var(--deluxe));opacity:.8;animation:mvDeluxeRune var(--dur) ease-in-out var(--delay) infinite alternate}
 #mv88Reveal .mvDeluxeCapsuleGlow{position:absolute;width:clamp(155px,50vw,250px);aspect-ratio:1;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-55%);pointer-events:none;z-index:1;background:radial-gradient(circle,#ffffff77 0%,color-mix(in srgb,var(--deluxe) 80%,transparent) 12%,transparent 67%);filter:blur(25px);animation:mvDeluxePulse 1.2s ease-in-out infinite alternate}
 #mv88Reveal[data-phase="3"] .mvDeluxePortal{animation-duration:3s;filter:brightness(1.7)}
-/* Light the glass, wood and metal using the existing machine artwork; no insect preview. */
+/* Leave wood and metal unchanged; only the round shell carries a rarity color. */
+#mv88Reveal .mv88CapsuleScene { position:relative; z-index:2; flex:none }
 #mv88Reveal .mv88MachinePaint {
- position:relative; z-index:2; isolation:isolate; overflow:hidden;
- inline-size:min(72vw,16rem,36vh); aspect-ratio:1; flex:none;
+ overflow:hidden; inline-size:min(72vw,16rem,36vh); aspect-ratio:1;
  border-radius:.9rem; border:1px solid #f6d9a66b; background:#13291f;
- --machine-color:#f3cf82; --machine-glow:.32;
 }
 #mv88Reveal .mv88MachinePaint img { display:block;inline-size:100%;block-size:100%;object-fit:cover }
-#mv88Reveal .mv88MachinePaint i {
- position:absolute;inset:0;pointer-events:none;
- background:radial-gradient(ellipse 24% 21% at 52% 40%,var(--machine-color) 0%,transparent 96%),
- radial-gradient(ellipse 17% 18% at 55% 68%,var(--machine-color) 0%,transparent 100%);
- opacity:var(--machine-glow);mix-blend-mode:screen;
+#mv88Reveal .mv88CapsuleOrb {
+ --shell:#dce5e6; --shellShade:#829091; --shellGlow:#d4e0df66;
+ position:absolute; right:-.2rem; bottom:-.15rem; inline-size:clamp(2.8rem,16vw,4.55rem); aspect-ratio:1;
+ border:2px solid #f6fffb; border-radius:50%; overflow:hidden;
+ background:radial-gradient(ellipse at 27% 19%,#ffffffdb 1%,transparent 38%),
+   linear-gradient(180deg,var(--shell) 0 45%,#18262c 48% 52%,var(--shellShade) 55% 100%);
+ box-shadow:inset -.35rem -.45rem .7rem #07151d65,0 .25rem .55rem #08120c99,0 0 .65rem var(--shellGlow);
 }
-#mv88Reveal .mv88Stage[data-machine-tone="charge"] { --tint:#effff6 }
-#mv88Reveal .mv88Stage[data-machine-tone="N"] { --tint:#84e8a5 }
-#mv88Reveal .mv88Stage[data-machine-tone="R"] { --tint:#58b4ff }
-#mv88Reveal .mv88Stage[data-machine-tone="SR"] { --tint:#be73ff }
-#mv88Reveal .mv88Stage[data-machine-tone="SSR"] { --tint:#ffe077 }
-#mv88Reveal .mv88Stage[data-machine-tone] .mv88MachinePaint { --machine-color:var(--tint,#f3cf82) }
-#mv88Reveal .mv88Stage[data-machine-tone="charge"] .mv88MachinePaint { --machine-glow:.47 }
-#mv88Reveal[data-phase="3"] .mv88MachinePaint,
-#mv88Reveal .mv88Stage[data-machine-signal="confirmed"] .mv88MachinePaint {
- --machine-glow:.83; box-shadow:0 0 .85rem var(--machine-color);
- border-color:var(--machine-color);
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="charge"] { --shell:#f0fcfc; --shellShade:#afc2c1; --shellGlow:#eefdf9b0 }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="N"] { --shell:#84e8a5; --shellShade:#248453; --shellGlow:#74efa8a6 }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="R"] { --shell:#79c9ff; --shellShade:#235bc0; --shellGlow:#5fb8ffbd }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#d9aaff; --shellShade:#7642ae; --shellGlow:#be73ffbf }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#ffe594; --shellShade:#ca871f; --shellGlow:#ffda6cbd }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-signal="confirmed"] { border-color:#fff1b9 }
+body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88CapsuleOrb {
+ animation:mvCapsuleColorPulse .57s ease-out both;
 }
-#mv88Reveal .mv88Stage[data-machine-signal="confirmed"] .mv88MachinePaint {
- box-shadow:0 0 0 .16rem #ffe9a18c,0 0 1.15rem #ffda6cbb;
-}
-body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88MachinePaint i {
- animation:mvMachineColorSweep .57s ease-out both;
-}
-@keyframes mvMachineColorSweep {from{opacity:.25}to{opacity:var(--machine-glow)}}
-@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88MachinePaint i{animation:none!important}}
+@keyframes mvCapsuleColorPulse {0%,100%{transform:none}55%{transform:scale(1.1)}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88CapsuleOrb{animation:none!important}}
 @media(max-height:680px) { #mv88Reveal .mv88Stage {height:auto;min-height:13rem} }
 #mv88Reveal.mv103Rare .mvDeluxeBackdrop{filter:saturate(1.6)}
 #mv88Reveal .mvDeluxeFinal{font-weight:1000;letter-spacing:.1em;font-size:clamp(16px,5vw,27px);margin:10px auto;color:#fff1c0;text-shadow:0 0 22px var(--deluxe);text-align:center;animation:mvDeluxeFinal .55s ease-out both}

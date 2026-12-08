@@ -87,7 +87,9 @@
       art.alt = '';
       art.width = 720;
       art.height = 720;
-      cabinet.append(art, element('i'));
+      const capsule = element('span', 'mvAlbaRevealCapsule');
+      capsule.setAttribute('aria-hidden', 'true');
+      cabinet.append(art, capsule);
     }
 
     const card = element('figure', 'mvAlbaRevealCard');
