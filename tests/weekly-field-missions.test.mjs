@@ -261,3 +261,27 @@ test('daily action does not navigate offline, after rollover, or for a completed
   assert.equal(day().children[2].textContent,'Today’s mission complete!');
   assert.notEqual(day().children[2].dataset.missionDayAction,'true');
 });
+
+test('monthly boundaries and separately earned weekly and monthly completions are visible', async () => {
+  const app=screen('ja',new Date(2027,1,28,15));
+  const pending=app.open();
+  const makeRows=(from,count)=>Array.from({length:count},(_,i)=>({
+    observed_at:'2027-02-'+String(from+i).padStart(2,'0'),
+    insect_name:['A','B','C'][i%3],image_url:'photo'
+  }));
+  const month=()=>app.panel.children.find(n=>n.dataset.period==='month');
+  const weeklyComplete=()=>app.panel.children.find(n=>n.dataset.periodComplete==='week');
+  const monthlyComplete=()=>month().children.find(n=>n.dataset.periodComplete==='month');
+  app.queries[0].resolve({data:makeRows(25,3),count:3});
+  await pending;
+  assert.match(weeklyComplete().textContent,/今週/);
+  assert.equal(monthlyComplete(),undefined);
+  assert.equal(month().children[2].textContent,new Intl.DateTimeFormat('ja',{month:'short',day:'numeric'})
+    .formatRange(new Date(2027,1,1),new Date(2027,1,28)));
+  const next=app.open();
+  app.queries[1].resolve({data:makeRows(1,10),count:10});
+  await next;
+  assert.equal(weeklyComplete(),undefined);
+  assert.match(monthlyComplete().textContent,/今月/);
+  assert.equal(app.queries.length,2);
+});

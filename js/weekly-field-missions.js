@@ -89,7 +89,18 @@
     fr: ['Consigner une observation aujourd’hui', 'Mission du jour accomplie !'],
     de: ['Heutige Beobachtung erfassen', 'Heutige Aufgabe abgeschlossen!']
   };
+  const completionCopy = {
+    ja:['今週のミッションをすべて達成！','今月のミッションをすべて達成！'],
+    en:['All weekly missions complete!','All monthly missions complete!'],
+    ko:['이번 주 미션을 모두 완료했어요!','이번 달 미션을 모두 완료했어요!'],
+    'zh-Hans':['本周任务已全部完成！','本月任务已全部完成！'],
+    'zh-Hant':['本週任務已全部完成！','本月任務已全部完成！'],
+    es:['¡Todas las misiones semanales completadas!','¡Todas las misiones mensuales completadas!'],
+    fr:['Toutes les missions de la semaine sont accomplies !','Toutes les missions du mois sont accomplies !'],
+    de:['Alle Wochenaufgaben abgeschlossen!','Alle Monatsaufgaben abgeschlossen!']
+  };
   const thresholds = [3, 2, 1, 2];
+  const monthlyLimits = [10, 3];
 
   function dayKey(date) {
     return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -101,8 +112,14 @@
     start.setDate(start.getDate() - (start.getDay() + 6) % 7);
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
     return {start, end, first: dayKey(start), today: dayKey(today),
-      monthFirst:dayKey(new Date(today.getFullYear(),today.getMonth(),1))};
+      monthStart, monthEnd, monthFirst: dayKey(monthStart)};
+  }
+
+  function completion(values, limits) {
+    return limits.every((limit, index) => values[index] >= limit);
   }
 
   function progress(posts, week, limits=thresholds) {
@@ -173,10 +190,16 @@
           list.append(item);
         }
         panel.append(list);
+        if (completion(current.values, thresholds)) {
+          const done = document.createElement('p');
+          done.dataset.periodComplete = 'week';
+          done.textContent = '✓ '+completionCopy[lang][0];
+          panel.append(done);
+        }
         const titles=missionCopy[lang];
         for(const [group,title,keys,values,limits] of [
           ['day',titles[0],[titles[1]],current.daily,[1]],
-          ['month',titles[2],titles.slice(3),current.monthly,[10,3]]
+          ['month',titles[2],titles.slice(3),current.monthly,monthlyLimits]
         ]){
           const section=document.createElement('section');
           section.dataset.period=group;
@@ -189,6 +212,18 @@
             goals.append(item);
           }
           section.append(header,goals);
+          if (group === 'month') {
+            const range = document.createElement('p');
+            range.className = 'muted';
+            range.textContent = dateFormat.formatRange(week.monthStart, week.monthEnd);
+            section.append(range);
+            if (completion(values, limits)) {
+              const done = document.createElement('p');
+              done.dataset.periodComplete = 'month';
+              done.textContent = '✓ '+completionCopy[lang][1];
+              section.append(done);
+            }
+          }
           if (group === 'day' && current.daily[0] >= limits[0]) {
             const done = document.createElement('p');
             done.textContent = dailyActionCopy[lang][1];
@@ -268,7 +303,7 @@
       state = Array.isArray(rows) && !result.error
         ? {...active, values: progress(rows, week),
           daily:progress(rows,{first:week.today,today:week.today},[1]),
-          monthly:progress(rows,{first:week.monthFirst,today:week.today},[10,3]),
+          monthly:progress(rows,{first:week.monthFirst,today:week.today},monthlyLimits),
           partial: result.count > rows.length}
         : {...active, error: true};
       paint();
