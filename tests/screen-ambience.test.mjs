@@ -113,6 +113,7 @@ test('one lightweight stereo music loop has clean joins and bounded samples',()=
   assert.equal(app.buffers.length,1);
   const [buffer]=app.buffers;
   assert.equal(buffer.channels,2);
+  assert.ok(buffer.length/buffer.rate>17 && buffer.length/buffer.rate<18);
   const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
   assert.ok(left.byteLength+right.byteLength<2*1024*1024);
   assert.ok(left.some((sample,i)=>Math.abs(sample-right[i])>.005));
