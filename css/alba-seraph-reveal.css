@@ -22,18 +22,21 @@
 .mvAlbaRevealScene { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .mvAlbaRevealScene > span { position: absolute; display: block; inset: 7%; }
 .mvAlbaRevealRing { border: 2px solid #fff1c1; border-radius: 50%; box-shadow: 0 0 2rem #ffdb74aa, inset 0 0 2rem #ffdb7455; animation: mvAlbaGather 2.1s ease-out both; }
-.mvAlbaRevealWings {
-  background:
-    radial-gradient(ellipse at 25% 22%, #fff6d6 0%, transparent 25%),
-    radial-gradient(ellipse at 75% 22%, #fff6d6 0%, transparent 25%),
-    radial-gradient(ellipse at 20% 48%, #f9d58e 0%, transparent 24%),
-    radial-gradient(ellipse at 80% 48%, #f9d58e 0%, transparent 24%),
-    radial-gradient(ellipse at 29% 76%, #e9d6ff 0%, transparent 23%),
-    radial-gradient(ellipse at 71% 76%, #e9d6ff 0%, transparent 23%);
-  animation: mvAlbaWings 2.1s ease-out both;
+.mvAlbaRevealMachine {
+  position: relative; isolation: isolate; overflow: hidden;
+  width: min(100%, 14rem, 34vh); aspect-ratio: 1; margin: .5rem auto;
+  border: 2px solid #fff6df; border-radius: .9rem;
+  box-shadow: 0 0 1.1rem #f2ecffbd;
 }
+.mvAlbaRevealMachine img { display: block; width: 100%; height: auto; }
+.mvAlbaRevealMachine i {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 23% 19% at 52% 40%, #fffaf4, #e8e5ffd9 42%, transparent 96%),
+    radial-gradient(ellipse 21% 18% at 55% 68%, #ffe3a1, transparent 96%);
+  animation: mvAlbaMachineLight .72s ease-out both;
+}
+@keyframes mvAlbaMachineLight { from { opacity: .23; } to { opacity: .94; } }
 .mvAlbaRevealSparks { background: repeating-conic-gradient(from 8deg, #fff3c955 0deg 1deg, transparent 2deg 27deg); border-radius: 100%; animation: mvAlbaGather 2s ease-out both; }
-.mvAlbaRevealBolt { background: #ffe1a2; clip-path: polygon(43% 0%, 56% 27%, 49% 28%, 64% 63%, 54% 61%, 59% 100%, 42% 55%, 50% 55%, 35% 22%, 43% 23%); animation: mvAlbaLightning 1.1s .35s ease-out both; }
 .mvAlbaRevealCard { position: relative; margin: .5rem auto; width: min(100%, 14rem); border: 2px solid #fff0cd; border-radius: .9rem; overflow: hidden; box-shadow: 0 0 1.4rem #efc66280; }
 .mvAlbaRevealCard::after {
   content: ''; position: absolute; pointer-events: none; inset: 0;
@@ -47,8 +50,6 @@
 .mvAlbaRevealDialog[data-mode="cinema"].is-revealed .mvAlbaRevealCard { animation: mvAlbaArrival .6s ease-out both; }
 .mvAlbaRevealButton { min-height: 44px; max-width: 100%; padding: .55rem .95rem; border: 1px solid #ffe6a7; border-radius: .6rem; background: #f9e5b0; color: #14121a; font-weight: 700; }
 @keyframes mvAlbaGather { from { opacity: .12; transform: scale(.45) rotate(-20deg); } to { opacity: .9; transform: scale(1) rotate(12deg); } }
-@keyframes mvAlbaWings { from { opacity: 0; transform: scale(.55); } to { opacity: .8; transform: scale(1.15); } }
-@keyframes mvAlbaLightning { 0%, 100% { opacity: 0; } 45% { opacity: .7; } }
 @keyframes mvAlbaArrival { from { opacity: .55; transform: perspective(600px) rotateY(-17deg) scale(.88); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .mvAlbaRevealDialog *, .mvAlbaRevealDialog *::after, .mvAlbaRevealDialog::backdrop { animation: none !important; }
