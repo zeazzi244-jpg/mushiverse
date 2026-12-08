@@ -5,12 +5,12 @@
   const copy = [
     ['架空昆虫の生態','生息地','特徴','観察メモ','生態の説明は日本語の原文です。'],
     ['Fictional insect lore','Habitat','Features','Field note','Text without an English translation appears in the original Japanese.'],
-    ['가상 곤충 생태','서식지','특징','관찰 메모','설명은 일본어 원문으로 표시됩니다.'],
-    ['虚构昆虫设定','栖息地','特征','观察笔记','生态描述保留日语原文。'],
-    ['虛構昆蟲設定','棲息地','特徵','觀察筆記','生態描述保留日語原文。'],
-    ['Ecología de un insecto ficticio','Hábitat','Rasgos','Nota de campo','La descripción se muestra en japonés, su idioma original.'],
-    ['Écologie d’un insecte fictif','Habitat','Caractéristiques','Note de terrain','La description est affichée dans le japonais d’origine.'],
-    ['Lebensweise des Fantasieinsekts','Lebensraum','Merkmale','Feldnotiz','Die Beschreibung wird im japanischen Original angezeigt.']
+    ['가상 곤충 생태','서식지','특징','관찰 메모','번역되지 않은 내용은 일본어 원문으로 표시됩니다.'],
+    ['虚构昆虫设定','栖息地','特征','观察笔记','尚未翻译的内容显示日语原文。'],
+    ['虛構昆蟲設定','棲息地','特徵','觀察筆記','尚未翻譯的內容顯示日語原文。'],
+    ['Ecología de un insecto ficticio','Hábitat','Rasgos','Nota de campo','El texto sin traducir se muestra en el japonés original.'],
+    ['Écologie d’un insecte fictif','Habitat','Caractéristiques','Note de terrain','Le texte non traduit est affiché en japonais.'],
+    ['Lebensweise des Fantasieinsekts','Lebensraum','Merkmale','Feldnotiz','Nicht übersetzte Texte erscheinen im japanischen Original.']
   ];
   // Translate canonical fictional habitat labels without inventing natural-history records.
   const habitats = new Map([
@@ -35,40 +35,41 @@
   ]);
 
   // Canonical sentences; new text falls back to its source rather than being mistranslated.
-  const english = new Map([
-    ["苔の光を翅や甲殻に宿す。","Mosslight glows in its wings and shell."],
-    ["森の上を弧を描いて飛ぶ。","It arcs over the forest canopy."],
-    ["枝先で翅を重ねて休む。","It rests at the tip of a branch with its wings overlapped."],
-    ["二股の大あごで枯れ枝をつかむ。","It grips dead twigs with forked jaws."],
-    ["一本の角が葉の間からのぞく。","A single horn peeks out between the leaves."],
-    ["細い甲殻の縁が動くたびに光る。","The slender rim of its shell gleams with each movement."],
-    ["丸い背が木の実に紛れる。","Its round back blends in among the berries."],
-    ["長い触角で樹皮のすき間を探る。","It probes cracks in the bark with its long antennae."],
-    ["四枚の細い翅で水面をかすめる。","It skims the water on four slender wings."],
-    ["折りたたんだ前脚を静かに伸ばす。","It quietly extends its folded forelegs."],
-    ["花から花へ飛びながら花蜜を集める。","It gathers nectar as it flies from flower to flower."],
-    ["透明な翅を閉じて幹にとまる。","It perches on a trunk with its transparent wings folded."],
-    ["太い後脚で葉陰から跳び出す。","It springs out from under the leaves on sturdy hind legs."],
-    ["長い触角を揺らしながら夜に鳴く。","It calls at night, waving its long antennae."],
-    ["腹の先にやわらかな灯りをともす。","A soft light glows at the tip of its abdomen."],
-    ["細い脚で波紋のあいだを渡る。","It steps between ripples on slender legs."],
-    ["朝露の粒が透ける模様を持つ。","Its pattern looks like translucent beads of morning dew."],
-    ["小さな火種のような橙色の光を放つ。","It gives off an orange glow like a tiny ember."],
-    ["薄い氷のような翅脈がきらめく。","Its wing veins shimmer like a thin sheet of ice."],
-    ["熟した木苺のような赤紫の模様を持つ。","Its reddish-purple markings resemble ripe raspberries."],
-    ["海辺の青い小石のような色をまとう。","It wears the blue of little pebbles by the shore."],
-    ["羊歯の葉脈に似たすじが走る。","Streaks like the veins of a fern run along its body."],
-    ["雲を透かした蜜色の光を帯びる。","It carries a honey-colored glow like light through clouds."],
-    ["薄霧に溶け込む淡い翅を持つ。","Its pale wings fade into the mist."],
-    ["紫水晶の断面のような模様が浮かぶ。","Its pattern recalls a cross-section of amethyst."],
-    ["朱色の鉱石を思わせる斑紋がある。","It bears markings like patches of vermilion ore."],
-    ["日暮れの空に似た藍色に染まる。","It takes on the indigo of a sky at dusk."],
-    ["石垣に広がる地衣のような模様を持つ。","Its markings look like lichens spreading across a stone wall."],
-    ["三日月の刃を思わせる銀の大あごを持つ。","Its silver jaws resemble crescent blades."],
-    ["翅を開くと夜空の星座が浮かび上がる。","Constellations emerge when it spreads its wings."],
-    ["陽光を集めた黄金の輪が翅を包む。","A golden ring of gathered sunlight surrounds its wings."],
-    ["翡翠の結晶に似た前脚を構える。","It holds forelegs that look like jade crystals at the ready."],
-    ["虹色の甲殻に星形の光が反射する。","Star-shaped glints reflect from its iridescent shell."]
+  // Values follow the non-Japanese order of the languages array above.
+  const descriptions = new Map([
+    ["苔の光を翅や甲殻に宿す。",["Mosslight glows in its wings and shell.","날개와 껍질에 이끼빛을 품는다.","翅膀和甲壳中蕴着苔光。","翅膀和甲殼中蘊著苔光。","Sus alas y caparazón guardan la luz del musgo.","Ses ailes et sa carapace abritent la lumière de la mousse.","In Flügeln und Panzer trägt es das Leuchten des Mooses."]],
+    ["森の上を弧を描いて飛ぶ。",["It arcs over the forest canopy.","숲 위를 호를 그리며 난다.","它划着弧线飞过森林上空。","牠劃著弧線飛過森林上空。","Vuela trazando arcos sobre el bosque.","Il survole la forêt en décrivant des arcs.","Es fliegt in Bögen über die Baumkronen."]],
+    ["枝先で翅を重ねて休む。",["It rests at the tip of a branch with its wings overlapped.","가지 끝에서 날개를 포개고 쉰다.","它在枝梢叠起翅膀休息。","牠在枝梢疊起翅膀休息。","Descansa en la punta de una rama con las alas superpuestas.","Il se repose au bout d’une branche, les ailes superposées.","An Zweigspitzen ruht es mit übereinandergelegten Flügeln."]],
+    ["二股の大あごで枯れ枝をつかむ。",["It grips dead twigs with forked jaws.","갈라진 큰턱으로 마른 가지를 붙든다.","它用分叉的大颚夹住枯枝。","牠用分叉的大顎夾住枯枝。","Sujeta ramitas secas con sus mandíbulas bifurcadas.","Il saisit des brindilles mortes avec ses mandibules fourchues.","Mit gegabelten Kiefern packt es dürre Zweige."]],
+    ["一本の角が葉の間からのぞく。",["A single horn peeks out between the leaves.","잎 사이로 뿔 하나가 살짝 보인다.","一只独角从叶间探出来。","一隻獨角從葉間探出來。","Un solo cuerno asoma entre las hojas.","Une seule corne dépasse du feuillage.","Ein einzelnes Horn ragt zwischen den Blättern hervor."]],
+    ["細い甲殻の縁が動くたびに光る。",["The slender rim of its shell gleams with each movement.","움직일 때마다 껍질의 가느다란 가장자리가 빛난다.","每当它活动，甲壳细窄的边缘就会发亮。","每當牠活動，甲殼細窄的邊緣就會發亮。","El fino borde de su caparazón brilla con cada movimiento.","Le bord fin de sa carapace luit à chacun de ses mouvements.","Der schmale Panzerrand glänzt bei jeder Bewegung."]],
+    ["丸い背が木の実に紛れる。",["Its round back blends in among the berries.","둥근 등이 나무 열매 사이에 섞여 눈에 띄지 않는다.","圆圆的背部混在树果中难以分辨。","圓圓的背部混在樹果中難以分辨。","Su lomo redondo se confunde con los frutos del árbol.","Son dos rond se confond avec les fruits de l’arbre.","Sein runder Rücken fällt zwischen den Baumfrüchten kaum auf."]],
+    ["長い触角で樹皮のすき間を探る。",["It probes cracks in the bark with its long antennae.","긴 더듬이로 나무껍질의 틈을 더듬는다.","它用长触角探查树皮的缝隙。","牠用長觸角探查樹皮的縫隙。","Explora las grietas de la corteza con sus largas antenas.","Il sonde les fissures de l’écorce avec ses longues antennes.","Mit langen Fühlern erkundet es Spalten in der Baumrinde."]],
+    ["四枚の細い翅で水面をかすめる。",["It skims the water on four slender wings.","가느다란 날개 네 장으로 수면을 스치듯 난다.","它用四片细长的翅膀掠过水面。","牠用四片細長的翅膀掠過水面。","Roza la superficie del agua con sus cuatro alas estrechas.","Il rase la surface de l’eau sur ses quatre ailes fines.","Mit vier schmalen Flügeln streicht es über die Wasseroberfläche."]],
+    ["折りたたんだ前脚を静かに伸ばす。",["It quietly extends its folded forelegs.","접어 둔 앞다리를 조용히 뻗는다.","它悄悄伸出折起的前足。","牠悄悄伸出摺起的前足。","Estira en silencio las patas delanteras plegadas.","Il déplie doucement ses pattes avant.","Lautlos streckt es seine angewinkelten Vorderbeine aus."]],
+    ["花から花へ飛びながら花蜜を集める。",["It gathers nectar as it flies from flower to flower.","꽃 사이를 날아다니며 꿀을 모은다.","它在花间飞舞，采集花蜜。","牠在花間飛舞，採集花蜜。","Recoge néctar al volar de flor en flor.","Il récolte le nectar en volant de fleur en fleur.","Es fliegt von Blüte zu Blüte und sammelt Nektar."]],
+    ["透明な翅を閉じて幹にとまる。",["It perches on a trunk with its transparent wings folded.","투명한 날개를 접고 나무줄기에 앉는다.","它收拢透明的翅膀，停在树干上。","牠收攏透明的翅膀，停在樹幹上。","Se posa en un tronco con las alas transparentes plegadas.","Il se pose sur un tronc, les ailes transparentes repliées.","Mit angelegten durchsichtigen Flügeln sitzt es am Baumstamm."]],
+    ["太い後脚で葉陰から跳び出す。",["It springs out from under the leaves on sturdy hind legs.","굵은 뒷다리로 잎 그늘에서 뛰쳐나온다.","它用粗壮的后足从叶荫中跳出来。","牠用粗壯的後足從葉蔭中跳出來。","Salta de entre las hojas con sus fuertes patas traseras.","Il jaillit de sous les feuilles grâce à ses robustes pattes arrière.","Mit kräftigen Hinterbeinen springt es aus dem Blätterschatten."]],
+    ["長い触角を揺らしながら夜に鳴く。",["It calls at night, waving its long antennae.","긴 더듬이를 흔들며 밤에 운다.","它在夜里摇动长触角，发出鸣声。","牠在夜裡搖動長觸角，發出鳴聲。","Canta de noche mientras agita sus largas antenas.","Il chante la nuit en balançant ses longues antennes.","Nachts zirpt es und wiegt dabei seine langen Fühler."]],
+    ["腹の先にやわらかな灯りをともす。",["A soft light glows at the tip of its abdomen.","배 끝에서 은은한 빛을 밝힌다.","它的腹部末端亮起柔和的光。","牠的腹部末端亮起柔和的光。","Enciende una luz suave en la punta del abdomen.","Une douce lumière brille au bout de son abdomen.","Am Hinterleibsende leuchtet ein sanftes Licht."]],
+    ["細い脚で波紋のあいだを渡る。",["It steps between ripples on slender legs.","가느다란 다리로 잔물결 사이를 건넌다.","它用细足穿行于涟漪之间。","牠用細足穿行於漣漪之間。","Camina entre las ondas con sus patas finas.","Il chemine entre les rides de l’eau sur ses pattes fines.","Auf dünnen Beinen schreitet es zwischen den Wellenringen hindurch."]],
+    ["朝露の粒が透ける模様を持つ。",["Its pattern looks like translucent beads of morning dew.","아침 이슬방울이 비치는 듯한 무늬가 있다.","身上的花纹像透亮的晨露珠。","身上的花紋像透亮的晨露珠。","Su dibujo parece hecho de gotas translúcidas de rocío.","Ses motifs évoquent des perles translucides de rosée.","Sein Muster erinnert an durchscheinende Morgentautropfen."]],
+    ["小さな火種のような橙色の光を放つ。",["It gives off an orange glow like a tiny ember.","작은 불씨 같은 주황빛을 낸다.","它散发出小火星般的橙光。","牠散發出小火星般的橙光。","Emite un resplandor naranja como una pequeña brasa.","Il émet une lueur orange, pareille à une petite braise.","Es leuchtet orange wie ein winziges Stück Glut."]],
+    ["薄い氷のような翅脈がきらめく。",["Its wing veins shimmer like a thin sheet of ice.","얇은 얼음 같은 날개맥이 반짝인다.","它的翅脉像薄冰一样闪烁。","牠的翅脈像薄冰一樣閃爍。","Las venas de sus alas centellean como una fina capa de hielo.","Les nervures de ses ailes scintillent comme une fine pellicule de glace.","Die Flügeladern schimmern wie eine dünne Eisschicht."]],
+    ["熟した木苺のような赤紫の模様を持つ。",["Its reddish-purple markings resemble ripe raspberries.","잘 익은 산딸기 같은 자주빛 무늬를 지녔다.","它有着熟山莓般的红紫色花纹。","牠有著熟山莓般的紅紫色花紋。","Sus marcas púrpura rojizas recuerdan a frambuesas maduras.","Ses marques pourpres rappellent des framboises mûres.","Seine rotvioletten Zeichnungen erinnern an reife Himbeeren."]],
+    ["海辺の青い小石のような色をまとう。",["It wears the blue of little pebbles by the shore.","바닷가의 푸른 조약돌 같은 빛깔을 띤다.","它披着海边蓝色小石般的色彩。","牠披著海邊藍色小石般的色彩。","Luce el azul de los guijarros de la orilla.","Il revêt le bleu des petits galets du rivage.","Es trägt das Blau kleiner Kiesel am Meeresufer."]],
+    ["羊歯の葉脈に似たすじが走る。",["Streaks like the veins of a fern run along its body.","고사리 잎맥을 닮은 줄이 나 있다.","它身上有蕨叶叶脉般的纹路。","牠身上有蕨葉葉脈般的紋路。","Lo recorren líneas que recuerdan las nervaduras de un helecho.","Des stries semblables aux nervures d’une fougère le parcourent.","Linien wie Farnblattadern ziehen sich über seinen Körper."]],
+    ["雲を透かした蜜色の光を帯びる。",["It carries a honey-colored glow like light through clouds.","구름 사이로 비치는 꿀빛 같은 광채를 띤다.","它泛着穿透云层的蜜色光芒。","牠泛著穿透雲層的蜜色光芒。","Lo envuelve una luz color miel, como la que se filtra por las nubes.","Il dégage une lueur couleur de miel qui rappelle la lumière filtrée par les nuages.","Es schimmert honigfarben wie Licht, das durch Wolken fällt."]],
+    ["薄霧に溶け込む淡い翅を持つ。",["Its pale wings fade into the mist.","옅은 안개에 녹아드는 연한 빛깔의 날개를 지녔다.","浅色的翅膀融入薄雾。","淺色的翅膀融入薄霧。","Sus alas pálidas se pierden en la neblina.","Ses ailes pâles se fondent dans la brume.","Seine blassen Flügel verschwimmen im leichten Nebel."]],
+    ["紫水晶の断面のような模様が浮かぶ。",["Its pattern recalls a cross-section of amethyst.","자수정 단면 같은 무늬가 드러난다.","身上浮现出紫水晶切面般的花纹。","身上浮現出紫水晶切面般的花紋。","Su dibujo recuerda el corte de una amatista.","Ses motifs évoquent une coupe d’améthyste.","Sein Muster erinnert an die Schnittfläche eines Amethysts."]],
+    ["朱色の鉱石を思わせる斑紋がある。",["It bears markings like patches of vermilion ore.","주홍빛 광석을 떠올리게 하는 얼룩무늬가 있다.","身上有让人想起朱红矿石的斑纹。","身上有讓人想起朱紅礦石的斑紋。","Tiene manchas que evocan un mineral de color bermellón.","Ses taches évoquent un minerai rouge vermillon.","Seine Flecken erinnern an zinnoberrotes Gestein."]],
+    ["日暮れの空に似た藍色に染まる。",["It takes on the indigo of a sky at dusk.","해 질 무렵 하늘 같은 쪽빛으로 물든다.","它染上暮色天空般的靛蓝。","牠染上暮色天空般的靛藍。","Se tiñe del índigo del cielo al anochecer.","Il se teinte de l’indigo du ciel au crépuscule.","Es nimmt das Indigoblau des Abendhimmels an."]],
+    ["石垣に広がる地衣のような模様を持つ。",["Its markings look like lichens spreading across a stone wall.","돌담에 퍼지는 지의류 같은 무늬가 있다.","身上的花纹像蔓延在石墙上的地衣。","身上的花紋像蔓延在石牆上的地衣。","Sus marcas parecen líquenes extendidos por un muro de piedra.","Ses motifs ressemblent à des lichens qui s’étendent sur un mur de pierre.","Seine Zeichnung gleicht Flechten, die sich über eine Steinmauer ausbreiten."]],
+    ["三日月の刃を思わせる銀の大あごを持つ。",["Its silver jaws resemble crescent blades.","초승달 모양 칼날 같은 은빛 큰턱을 지녔다.","银色的大颚宛如新月形的刀刃。","銀色的大顎宛如新月形的刀刃。","Sus mandíbulas plateadas parecen hojas en forma de media luna.","Ses mandibules argentées rappellent des lames en croissant de lune.","Seine silbernen Kiefer erinnern an mondsichelförmige Klingen."]],
+    ["翅を開くと夜空の星座が浮かび上がる。",["Constellations emerge when it spreads its wings.","날개를 펼치면 밤하늘의 별자리가 떠오른다.","展开翅膀时，夜空的星座便显现出来。","展開翅膀時，夜空的星座便顯現出來。","Al desplegar las alas, aparecen constelaciones del cielo nocturno.","Quand il déploie ses ailes, les constellations du ciel nocturne apparaissent.","Wenn es die Flügel ausbreitet, treten Sternbilder hervor."]],
+    ["陽光を集めた黄金の輪が翅を包む。",["A golden ring of gathered sunlight surrounds its wings.","햇빛을 모은 황금 고리가 날개를 감싼다.","凝聚阳光的金色光环环绕着它的翅膀。","凝聚陽光的金色光環環繞著牠的翅膀。","Un halo dorado de luz solar envuelve sus alas.","Un anneau doré de lumière solaire entoure ses ailes.","Ein goldener Ring aus gesammeltem Sonnenlicht umgibt seine Flügel."]],
+    ["翡翠の結晶に似た前脚を構える。",["It holds forelegs that look like jade crystals at the ready.","비취 결정 같은 앞다리를 치켜든다.","它摆出架势，前足犹如翡翠晶体。","牠擺出架勢，前足宛如翡翠晶體。","Mantiene en guardia sus patas delanteras, semejantes a cristales de jade.","Il tient prêtes ses pattes avant, semblables à des cristaux de jade.","Es hält seine Vorderbeine, die Jadekristallen gleichen, in Bereitschaft."]],
+    ["虹色の甲殻に星形の光が反射する。",["Star-shaped glints reflect from its iridescent shell.","무지갯빛 껍질에 별 모양 빛이 반사된다.","虹彩甲壳映出星形亮光。","虹彩甲殼映出星形亮光。","Destellos en forma de estrella se reflejan en su caparazón iridiscente.","Des reflets en forme d’étoile brillent sur sa carapace irisée.","Sternförmige Lichtreflexe tanzen auf seinem schillernden Panzer."]]
   ]);
 
   function create(name, locale) {
@@ -99,9 +100,9 @@
     const portions = card.description.match(/^([^。]+。)([^。]+。)$/u);
     let usesOriginal = !localizedHabitat;
     function describe(label, original) {
-      const translation = i === 1 ? english.get(original) : null;
+      const translation = i > 0 ? descriptions.get(original)?.[i-1] : null;
       if (!translation) usesOriginal = true;
-      fact(label, translation ?? original, translation ? 'en' : 'ja');
+      fact(label, translation ?? original, translation ? languages[i] : 'ja');
     }
     describe(features, portions?.[1] ?? card.description);
     if (portions) describe(fieldNote, portions[2]);
