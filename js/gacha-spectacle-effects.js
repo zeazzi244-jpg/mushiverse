@@ -24,6 +24,17 @@ const style=document.createElement('style');style.id='mvGachaSpectacleStyle';sty
 #mv88Reveal .mvSpectacleParticles{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
 #mv88Reveal .mvSpectacleParticle{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);border-radius:50%;background:var(--mvSpectacleColor);box-shadow:0 0 12px 3px var(--mvSpectacleColor);opacity:0;animation:mvSpectacleFly var(--d) ease-in-out var(--delay) infinite}
 #mv88Reveal .mvSpectacleBurst{position:absolute;inset:10%;border:4px solid var(--mvSpectacleColor);border-radius:50%;box-shadow:0 0 42px var(--mvSpectacleColor);animation:mvSpectacleBurst .75s ease-out both;pointer-events:none}
+/* One ring element: a double border and soft gradient give SSR its own reveal
+   without adding more particles, extra timers, or another flash. */
+#mv88Reveal .mvSpectacleBurst[data-tier="SSR"]{inset:8% 13%;border:6px double #ffe8a6;
+ background:radial-gradient(ellipse,transparent 56%,#ffe39530 69%,transparent 76%);
+ box-shadow:0 0 24px #f5bc5fa8,inset 0 0 16px #ffe0a180;
+ animation:mvSpectacleCrown .9s cubic-bezier(.16,1,.3,1) both}
+body:is(.mvGachaEco,.forceReduce) #mv88Reveal :is(.mvSpectacleParticles,.mvSpectacleBurst){display:none}
+body:is(.mvGachaEco,.forceReduce) #mv88Reveal :is(.mv88Capsule,.mv88Card,.mv88Results),
+body:is(.mvGachaEco,.forceReduce) #mv88Reveal .mv88Stage::before,
+body:is(.mvGachaEco,.forceReduce) #mv88Reveal .mv88Stage::after,
+body:is(.mvGachaEco,.forceReduce) #mv88Reveal .mv88Card::before{animation:none!important;transition:none!important}
 #mv88Reveal .mv88Results{grid-template-columns:repeat(auto-fit,minmax(min(125px,38vw),1fr));align-content:start;gap:12px}
 #mv88Reveal .mv88Card{position:relative;box-shadow:0 5px 25px #0008;animation:mvSpectacleCard .6s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--card-index,0) * 75ms)}
 #mv88Reveal .mv88Card::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,transparent 12%,#ffffff38 45%,transparent 60%);transform:translateX(-150%);animation:mvSpectacleShine 2.5s ease-in-out calc(var(--card-index,0) * 95ms) 1}
@@ -38,6 +49,7 @@ const style=document.createElement('style');style.id='mvGachaSpectacleStyle';sty
 @keyframes mvSpectacleAwaken{0%,100%{transform:scale(.9) rotate(-5deg)}50%{transform:scale(1.22) rotate(5deg)}}
 @keyframes mvSpectacleFly{0%{opacity:0;transform:translate3d(0,25px,0) scale(.3)}22%{opacity:.85}100%{opacity:0;transform:translate3d(var(--dx),-115px,0) scale(1.1)}}
 @keyframes mvSpectacleBurst{from{transform:scale(.15);opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes mvSpectacleCrown{from{transform:scale(.55) rotate(-15deg);opacity:.75}to{transform:scale(1.45) rotate(15deg);opacity:0}}
 @keyframes mvSpectacleCard{from{opacity:0;transform:translateY(55px) rotateY(85deg) scale(.8)}to{opacity:1;transform:translateY(0) rotateY(0) scale(1)}}
 @keyframes mvSpectacleShine{0%,30%{transform:translateX(-150%)}90%,100%{transform:translateX(150%)}}
 @keyframes mvSpectacleResult{from{opacity:.45;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
@@ -47,6 +59,8 @@ const style=document.createElement('style');style.id='mvGachaSpectacleStyle';sty
 const reduce=()=>document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||
  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const mounted=new WeakMap();
+const resultTier = cards => cards.some(card=>card.classList.contains('mv88Card-SSR')) ? 'SSR' : '';
+
 function decorate(overlay){
  const stage=overlay.querySelector('.mv88Stage'),results=overlay.querySelector('.mv88Results');
  const prior=mounted.get(overlay);
@@ -104,7 +118,11 @@ function decorate(overlay){
   }
   // Do not fire before any cards have actually been rendered.
   if(!burstDone&&cards.length&&!reduce()){
-   burstDone=true;const flash=document.createElement('div');flash.className='mvSpectacleBurst';flash.setAttribute('aria-hidden','true');overlay.append(flash);
+   burstDone=true;
+   const flash=document.createElement('div');flash.className='mvSpectacleBurst';
+   const tier=resultTier(cards);
+   if(tier)flash.dataset.tier=tier;
+   flash.setAttribute('aria-hidden','true');overlay.append(flash);
    flash.addEventListener('animationend',()=>flash.remove(),{once:true});
    // Backgrounded WebViews may suppress animationend; never leave a stale flash.
    window.setTimeout(()=>flash.remove(),1500);
