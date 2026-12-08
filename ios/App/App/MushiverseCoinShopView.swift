@@ -37,6 +37,7 @@ struct MushiverseCoinShopView: View {
         "Apple completed the test purchase, but server verification failed. Check unfinished purchases instead of buying again.": ["테스트 구매는 완료됐지만 서버 확인에 실패했습니다. 다시 구매하지 말고 미완료 구매를 확인하세요.", "测试购买已完成，但服务器验证失败。请检查未完成的购买，勿重复购买。", "測試購買已完成，但伺服器驗證失敗。請檢查未完成的購買，勿重複購買。", "La compra de prueba se completó, pero falló la verificación. Revisa las compras pendientes sin volver a comprar.", "L’achat de test a réussi, mais la vérification a échoué. Vérifiez les achats en attente sans racheter.", "Testkauf abgeschlossen, aber Serverprüfung fehlgeschlagen. Prüfe offene Käufe und kaufe nicht erneut."],
         "Sandbox signature verified. Test balance credit is not available yet.": ["샌드박스 서명 확인 완료. 테스트 잔액 지급은 아직 준비 중입니다.", "沙盒签名已验证，测试余额入账尚未开放。", "沙盒簽名已驗證，測試餘額入帳尚未開放。", "Firma de prueba verificada. El abono de prueba aún no está disponible.", "Signature de test vérifiée. Le crédit de test n’est pas encore disponible.", "Testsignatur geprüft. Testguthaben ist noch nicht verfügbar."],
         "Sandbox transaction verified. 100 coins credited to the test balance.": ["샌드박스 거래 확인 완료. 테스트 잔액에 100코인이 반영되었습니다.", "沙盒交易已验证，测试余额已增加100金币。", "沙盒交易已驗證，測試餘額已增加100金幣。", "Transacción de prueba verificada. 100 monedas abonadas al saldo de prueba.", "Transaction de test vérifiée. 100 pièces créditées au solde de test.", "Testtransaktion geprüft. 100 Münzen wurden dem Testguthaben gutgeschrieben."],
+        "After a partial refund, {coins} coins from this purchase were credited.": ["부분 환불 후 이 구매에서 코인 {coins}개가 반영되었습니다.", "部分退款后，本次购买有 {coins} 枚金币到账。", "部分退款後，本次購買有 {coins} 枚金幣入帳。", "Tras un reembolso parcial, se añadieron {coins} monedas de esta compra.", "Après un remboursement partiel, {coins} pièces de cet achat ont été créditées.", "Nach einer Teilerstattung wurden aus diesem Kauf {coins} Münzen gutgeschrieben."],
         "Could not confirm the credit. Check unfinished purchases.": ["코인 지급을 확인하지 못했습니다. 미완료 구매를 확인하세요.", "无法确认入账，请检查未完成的购买。", "無法確認入帳，請檢查未完成的購買。", "No se pudo confirmar el abono. Revisa las compras pendientes.", "Impossible de confirmer le crédit. Vérifiez les achats en attente.", "Gutschrift konnte nicht bestätigt werden. Prüfe offene Käufe."],
     ]
 
@@ -126,7 +127,11 @@ struct MushiverseCoinShopView: View {
             .foregroundStyle(gold)
             .frame(minHeight: 44)
             .disabled(store.isPurchasing || store.isRetrying)
-            if let message = store.lastError {
+            if let coins = store.partialRefundCredit {
+                Text(Self.localized("一部返金後、この購入分の{coins}コインが反映されました。", "After a partial refund, {coins} coins from this purchase were credited.")
+                    .replacingOccurrences(of: "{coins}", with: coins.formatted()))
+                    .font(.footnote).foregroundStyle(gold)
+            } else if let message = store.lastError {
                 Text(localizedStatus(message)).font(.footnote).foregroundStyle(gold)
             }
             Button(Self.localized("未完了の購入を再確認", "Check unfinished purchases")) {

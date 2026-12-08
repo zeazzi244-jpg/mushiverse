@@ -49,7 +49,10 @@ final class MushiverseCoinStore: ObservableObject {
 
     @Published private(set) var products: [Product] = []
     @Published private(set) var isPurchasing = false
-    @Published private(set) var lastError: String?
+    @Published private(set) var partialRefundCredit: Int?
+    @Published private(set) var lastError: String? {
+        didSet { if partialRefundCredit != nil { partialRefundCredit = nil } }
+    }
     #if MUSHIVERSE_SANDBOX_REFUND_TEST
     @Published private(set) var canRequestSandboxRefund = false
     @Published private(set) var sandboxRefundMessage: String?
@@ -142,6 +145,7 @@ final class MushiverseCoinStore: ObservableObject {
         canRequestSandboxRefund = false
         #endif
         isStarted = false
+        partialRefundCredit = nil
         sandboxPurchasesEnabled = false
         ownerPilotAvailable = false
         generalProductionProducts = []
@@ -418,7 +422,11 @@ final class MushiverseCoinStore: ObservableObject {
                 throw PurchaseError.serverRejected
             }
             await transaction.finish()
-            lastError = receipt.coins < packCoins ? "一部返金後の残り\(receipt.coins)コインを反映しました。" : nil
+            guard isStarted, lifecycleGeneration == generation, !Task.isCancelled else { return }
+            lastError = nil
+            if receipt.coins < packCoins {
+                partialRefundCredit = receipt.coins
+            }
         } catch {
             // Deliberately leave the StoreKit transaction unfinished for retry.
             lastError = "購入の反映を確認できませんでした。未完了の購入を再確認してください。"

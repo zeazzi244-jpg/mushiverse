@@ -42,3 +42,14 @@ test('empty StoreKit recovery is scoped to this device and advises checking hist
   assert.doesNotMatch(recovery, /\.purchase\(/);
   assert.match(shop, /No purchases to retry on this device\. If coins are missing, check your Apple purchase history instead of buying again\./);
 });
+
+test('partial-refund messaging uses the confirmed net amount and resolves its placeholder in all locales', () => {
+  assert.match(store, /await transaction\.finish\(\)\s+guard isStarted, lifecycleGeneration == generation, !Task\.isCancelled else \{ return \}\s+lastError = nil\s+if receipt\.coins < packCoins \{\s+partialRefundCredit = receipt\.coins/);
+  assert.match(store, /didSet \{ if partialRefundCredit != nil \{ partialRefundCredit = nil \} \}/);
+  const template = 'After a partial refund, {coins} coins from this purchase were credited.';
+  const translations = JSON.parse(shop.split('\n').find(line => line.includes(`"${template}":`)).trim().slice(template.length + 4, -1));
+  assert.equal(translations.length, 6);
+  for (const localized of translations) assert.equal(localized.split('{coins}').length, 2);
+  assert.match(shop, /一部返金後、この購入分の\{coins\}コインが反映されました。/);
+  assert.match(shop, /replacingOccurrences\(of: "\{coins\}", with: coins\.formatted\(\)\)/);
+});
