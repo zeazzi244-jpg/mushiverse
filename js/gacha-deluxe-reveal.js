@@ -74,19 +74,20 @@ const CSS=`
 #mv88Reveal .mvDeluxeCapsuleGlow{position:absolute;width:clamp(155px,50vw,250px);aspect-ratio:1;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-55%);pointer-events:none;z-index:1;background:radial-gradient(circle,#ffffff77 0%,color-mix(in srgb,var(--deluxe) 80%,transparent) 12%,transparent 67%);filter:blur(25px);animation:mvDeluxePulse 1.2s ease-in-out infinite alternate}
 #mv88Reveal[data-phase="3"] .mvDeluxePortal{animation-duration:3s;filter:brightness(1.7)}
 /* Leave wood and metal unchanged; only the round shell carries a rarity color. */
-#mv88Reveal .mv88CapsuleScene { position:relative; z-index:2; flex:none }
+#mv88Reveal .mv88CapsuleScene { position:relative; z-index:2; flex:none; display:grid; place-items:center }
 #mv88Reveal .mv88MachinePaint {
- overflow:hidden; inline-size:min(72vw,16rem,36vh); aspect-ratio:1;
+ grid-area:1 / 1; overflow:hidden; inline-size:min(72vw,16rem,36vh); aspect-ratio:1; opacity:.40;
  border-radius:.9rem; border:1px solid #f6d9a66b; background:#13291f;
 }
 #mv88Reveal .mv88MachinePaint img { display:block;inline-size:100%;block-size:100%;object-fit:cover }
 #mv88Reveal .mv88CapsuleOrb {
  --shell:#dce5e6; --shellShade:#829091; --shellGlow:#d4e0df66;
- position:absolute; right:-.2rem; bottom:-.15rem; inline-size:clamp(2.8rem,16vw,4.55rem); aspect-ratio:1;
+ grid-area:1 / 1; position:relative; z-index:1; box-sizing:border-box;
+ inline-size:min(48vw,26vh,11rem); aspect-ratio:1; pointer-events:none;
  border:2px solid #f6fffb; border-radius:50%; overflow:hidden;
  background:radial-gradient(ellipse at 27% 19%,#ffffffdb 1%,transparent 38%),
    linear-gradient(180deg,var(--shell) 0 45%,#18262c 48% 52%,var(--shellShade) 55% 100%);
- box-shadow:inset -.35rem -.45rem .7rem #07151d65,0 .25rem .55rem #08120c99,0 0 .65rem var(--shellGlow);
+ box-shadow:inset -.65rem -.75rem 1.25rem #07151d65,0 .45rem .9rem #08120caa,0 0 .9rem var(--shellGlow);
 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="charge"] { --shell:#f0fcfc; --shellShade:#afc2c1; --shellGlow:#eefdf9b0 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="N"] { --shell:#84e8a5; --shellShade:#248453; --shellGlow:#74efa8a6 }

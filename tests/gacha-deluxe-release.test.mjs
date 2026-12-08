@@ -137,3 +137,21 @@ test('capsule shells use distinct rarity palettes while the cabinet remains neut
   assert.match(text,/prefers-reduced-motion:reduce[^\n]+mv88CapsuleOrb\{animation:none/);
   assert.doesNotMatch(text,/mvDeluxeGoldWing|data-machine-tone|mv88MachinePaint i(?:\s|\{)/);
 });
+
+test('regular and legendary capsules are the large centered focus, even on short screens', () => {
+  const deluxe=readFileSync('www/js/gacha-deluxe-reveal.js','utf8');
+  const alba=readFileSync('www/css/alba-seraph-reveal.css','utf8');
+  for (const [source,scene,capsule] of [
+    [deluxe,'mv88CapsuleScene','mv88CapsuleOrb'],
+    [alba,'mvAlbaRevealMachine','mvAlbaRevealCapsule'],
+  ]) {
+    const declarations=name=>source.match(new RegExp('\\.'+name+'\\s*\\{([^}]+)\\}'))?.[1] || '';
+    assert.match(declarations(scene),/display:\s*grid;\s*place-items:\s*center/);
+    const orb=declarations(capsule);
+    assert.match(orb,/grid-area:\s*1\s*\/\s*1/);
+    assert.match(orb,/inline-size:\s*min\(48vw,\s*26vh,\s*11rem\)/);
+    assert.match(orb,/aspect-ratio:\s*1/);
+    assert.match(orb,/pointer-events:\s*none/);
+    assert.doesNotMatch(orb,/position:\s*absolute|\b(?:right|bottom):/);
+  }
+});
