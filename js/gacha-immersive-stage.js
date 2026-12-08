@@ -2,6 +2,10 @@
 (()=>{'use strict';
 const stageLanguages=['ko','zh-Hans','zh-Hant','es','fr','de'];
 const stageCopy={
+  "Forest Capsules": ["숲의 캡슐","森林胶囊","森林膠囊","Cápsulas del bosque","Capsules de la forêt","Waldkapseln"],
+  "Meet an insect you’ve never seen.": ["처음 보는 곤충을 만나러 가요.","去遇见从未见过的昆虫吧。","去遇見從未見過的昆蟲吧。","Descubre un insecto que nunca has visto.","Pars à la rencontre d’un insecte encore inconnu.","Entdecke ein Insekt, das du noch nie gesehen hast."],
+  "Turn the forest gacha to collect cards of imaginary insects.": ["숲의 뽑기를 돌려 상상 속 곤충 카드를 모아 보세요.","转动森林扭蛋机，收集幻想昆虫卡片。","轉動森林扭蛋機，收集幻想昆蟲卡片。","Gira la máquina del bosque y colecciona cartas de insectos imaginarios.","Tourne la machine de la forêt et collectionne des cartes d’insectes imaginaires.","Drehe am Waldautomaten und sammle Karten mit erfundenen Insekten."],
+  "✦ Start gacha": ["✦ 뽑기 시작","✦ 开始扭蛋","✦ 開始扭蛋","✦ Empezar gacha","✦ Lancer le gacha","✦ Gacha starten"],
   "Gacha audio and effects": ["뽑기 소리 및 연출", "扭蛋音效与动画", "扭蛋音效與動畫", "Sonido y efectos del gacha", "Son et effets du gacha", "Ton und Effekte der Ziehung"],
   "Gacha battery saver": ["뽑기 절전 모드", "扭蛋省电模式", "扭蛋省電模式", "Ahorro de batería del gacha", "Économie de batterie du gacha", "Energiesparmodus für Ziehungen"],
   "Sound effects": ["효과음", "音效", "音效", "Efectos de sonido", "Effets sonores", "Soundeffekte"],
@@ -196,7 +200,11 @@ function init(){
  unit.dataset.immersiveReady='true';
  const style=document.createElement('style');style.id='mvImmersiveStyle';style.textContent=css;document.head.append(style);
  const open=document.createElement('button');open.type='button';open.id='mvImmersiveOpen';
- machine.before(open);
+ const entry=document.getElementById('mvGachaEntryAction');
+ if(entry)entry.prepend(open);
+ else machine.before(open);
+ open.setAttribute('aria-controls',unit.id||'mv101Machine');
+ open.setAttribute('aria-expanded','false');
  const close=document.createElement('button');close.type='button';close.id='mvImmersiveClose';close.hidden=true;
  const instruction=document.createElement('p');instruction.id='mvImmersiveInstruction';instruction.hidden=true;
  machine.before(instruction);unit.prepend(close);
@@ -210,7 +218,18 @@ function init(){
  }
  function localize(){
   unit.lang=stageLanguage();
-  open.textContent=tr('✦ 大画面でガチャを回す','✦ Open full-screen gacha');open.setAttribute('aria-label',tr('ガチャ筐体を全画面で開く','Open the gacha machine full screen'));
+  if(entry){
+   for(const [id,ja,en] of [
+    ['mvGachaEntryKicker','森のカプセル','Forest Capsules'],
+    ['mvGachaEntryTitle','まだ見ぬ一匹に、会いにいこう。','Meet an insect you’ve never seen.'],
+    ['mvGachaEntryText','森のガチャを回して、幻想の昆虫カードを集めよう。','Turn the forest gacha to collect cards of imaginary insects.']
+   ]){
+    const node=document.getElementById(id);
+    if(node){node.lang=stageLanguage();node.textContent=tr(ja,en);}
+   }
+  }
+  open.lang=stageLanguage();
+  open.textContent=entry?tr('✦ ガチャをはじめる','✦ Start gacha'):tr('✦ 大画面でガチャを回す','✦ Open full-screen gacha');open.setAttribute('aria-label',tr('ガチャ筐体を全画面で開く','Open the gacha machine full screen'));
   close.textContent=tr('× 閉じる','× Close');instruction.textContent=tr('✦ ハンドルを回して運命のカプセルを召喚 ✦','✦ Turn the handle to summon a capsule ✦');
   const texts=[['h2','✦ 幻想昆虫ガチャ','✦ Mythical Insect Gacha'],['.mvGachaOdds summary','全レア度の排出率（1回あたり）','Drop rates per draw'],['.mvGachaOdds p','無料ガチャにはLRは含まれません。','LR is not available in the free gacha.'],['.mvWoodCollection','所持カード・図鑑を見る','View owned cards'],['.mvWoodAudio summary','ガチャの音量と演出','Gacha audio and effects'],['.mvGachaRarityHint strong','SSR · 幻の昆虫','SSR · Mythical insect'],['.mvGachaRarityHint small','出現率 0.1% · 何が出るかはお楽しみ','Drop rate 0.1% · Discover what awaits'],['.mvGachaPrice','1回50コイン · 10連450コイン','1 draw: 50 coins · 10 draws: 450 coins']];
   for(const [selector,ja,en] of texts){const node=unit.querySelector(selector);if(node&&knownLabel(node.textContent,ja,en))node.textContent=tr(ja,en)}
@@ -235,7 +254,7 @@ function init(){
   localize();
   if(value){lastFocus=document.activeElement;oldOverflow=document.body.style.overflow;document.body.style.overflow='hidden';}
   else{document.body.style.overflow=oldOverflow;}
-  unit.classList.toggle('mvImmersive',value);close.hidden=!value;instruction.hidden=!value;
+  unit.classList.toggle('mvImmersive',value);open.setAttribute('aria-expanded',String(value));close.hidden=!value;instruction.hidden=!value;
   if(value){unit.scrollTop=0;close.focus({preventScroll:true});}
   else if(lastFocus?.isConnected){lastFocus.focus({preventScroll:true});}
  }

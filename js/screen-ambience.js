@@ -193,8 +193,12 @@
         if (enabled && event.isTrusted && wanted() && !draw) unlockFromGesture();
         else if (!enabled) silence();
       });
-      const intro = section.querySelector(':scope > .mvSectionIntro');
-      if (intro) intro.after(button); else section.prepend(button);
+      const entry = id === 'gacha' ? document.getElementById('mvGachaEntryAction') : null;
+      if (entry) entry.append(button);
+      else {
+        const intro = section.querySelector(':scope > .mvSectionIntro');
+        if (intro) intro.after(button); else section.prepend(button);
+      }
       buttons.push(button);
     }
     paint();

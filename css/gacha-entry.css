@@ -1,0 +1,35 @@
+/* Reserve the first screen for the gacha, not the generic statistics hero. */
+body[data-screen="gacha"] .wrap > header { display:none; }
+body[data-screen="gacha"] #mv116Hud .mv116HudBottom { display:none; }
+body[data-screen="gacha"] #mv116Hud { padding-block:8px; margin-block-end:8px; }
+
+#gacha > .mvSectionIntro {
+  min-height:clamp(15rem,48vw,22rem);
+  display:grid; align-items:end; isolation:isolate; overflow:hidden;
+  box-sizing:border-box; padding:clamp(.9rem,4vw,1.6rem); margin-bottom:12px;
+  border:1px solid #a2ac69; border-radius:1.35rem; background:#11271d;
+}
+#gacha > .mvSectionIntro::after { content:none; }
+.mvGachaEntryArt { position:absolute; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
+.mvGachaEntryArt::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg,#081e17ee 0%,#0a2019da 39%,#0a21175c 68%,#0b251921 100%),
+    linear-gradient(0deg,#081c17f5 1%,transparent 65%);
+}
+.mvGachaEntryForest { display:block; width:100%; height:100%; object-fit:cover; object-position:64% 49%; opacity:.68; }
+.mvGachaEntryCapsule {
+  position:absolute; z-index:1; top:11%; right:4%; width:clamp(4.2rem,22vw,9.2rem); height:auto;
+  border-radius:50%; background:radial-gradient(circle at 31% 20%,#f3ffe8,#97dca8 40%,#2c6a49 69%,#183c38 94%);
+  box-shadow:0 0 .9rem #d9ffb7,0 0 2rem #befb8260;
+}
+.mvGachaEntryStory { position:relative; max-width:26rem; }
+#gacha .mvGachaEntryStory h1 { max-width:21ch; text-wrap:balance; margin-block:.24rem .45rem; }
+#gacha .mvGachaEntryStory p { max-width:32ch; line-height:1.45; }
+#mvGachaEntryAction { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; margin-top:.8rem; }
+#mvGachaEntryAction #mvImmersiveOpen {
+  margin:0; min-height:48px; padding:.65rem 1rem; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  color:#202114; background:linear-gradient(135deg,#fff2ad,#ebc56e); border-color:#f7e392;
+  box-shadow:0 0 1.1rem #f0c55b44;
+}
+#mvGachaEntryAction .mvScreenAmbience { margin:0; }
+#mvGachaEntryAction button:focus-visible { outline:3px solid #fff5ca; outline-offset:3px; }

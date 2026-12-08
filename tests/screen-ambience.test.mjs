@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync('www/js/screen-ambience.js','utf8');
 const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
-function harness({on,defer=false,native=false,autoplay}={}) {
+function harness({on,defer=false,native=false,autoplay,entry=false}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[];
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
@@ -22,6 +22,8 @@ function harness({on,defer=false,native=false,autoplay}={}) {
   const sections=Object.fromEntries(['gacha','post','map','mvMembershipStatus'].map(id=>[id,{
     querySelector(){return null},prepend(button){this.button=button}
   }]));
+  const hero={append(button){this.button=button;}};
+  if(entry)sections.mvGachaEntryAction=hero;
   class Context {
     constructor(){created++;this.state=defer?'suspended':'running';this.currentTime=4;}
     resume(){resumed++;return new Promise(r=>{resolve=()=>{this.state='running';r()}});}
@@ -152,4 +154,20 @@ test('autoplay-restricted first launch waits for a trusted tap without a pending
   ios.send('click',{isTrusted:true});
   ios.unlock(); await new Promise(setImmediate);
   assert.equal(ios.sources.length,1);
+});
+
+test('the start screen audio control shares the current preference and a trusted Start tap unlocks one BGM loop',()=>{
+  const silent=harness({entry:true,on:false});
+  const enabled=harness({entry:true,on:true});
+  assert.equal(silent.sections.gacha.button,undefined);
+  assert.equal(silent.sections.mvGachaEntryAction.button['aria-pressed'],'false');
+  assert.equal(enabled.sections.mvGachaEntryAction.button['aria-pressed'],'true');
+  const start={target:{closest:()=>null},isTrusted:true};
+  silent.send('click',start);
+  assert.equal(silent.sources.length,0);
+  enabled.send('click',start);
+  enabled.send('click',start);
+  assert.equal(enabled.sources.length,1);
+  enabled.sections.mvGachaEntryAction.button.tap({isTrusted:true});
+  assert.equal(enabled.sources[0].stops.length,1);
 });

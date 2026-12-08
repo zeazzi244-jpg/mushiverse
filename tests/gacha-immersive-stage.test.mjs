@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 
-test('the fullscreen gacha restores scroll and resumes localization after page cache', () => {
+for (const hero of [false,true]) test('the fullscreen gacha restores scroll and resumes localization after page cache (hero='+hero+')', () => {
   const elements = new Map();
   const events = new Map();
   const classes = new Set();
@@ -36,6 +36,11 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
     }
   };
   elements.set('mv101Machine', unit);
+  const heroNodes=['mvGachaEntryTitle','mvGachaEntryKicker','mvGachaEntryText'];
+  if (hero){
+    elements.set('mvGachaEntryAction',{prepend(node){this.button=node;elements.set(node.id,node);}});
+    for(const id of heroNodes)elements.set(id,element());
+  }
   let selected = 'ja';
   const activeElement = element();
   const document = {
@@ -54,13 +59,17 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
 
   const open = elements.get('mvImmersiveOpen');
   const close = elements.get('mvImmersiveClose');
-  assert.match(open.textContent, /大画面/);
+  assert.match(open.textContent, hero?/ガチャをはじめる/:/大画面/);
   assert.equal(eco.checked,true);
   assert.equal(bodyClasses.has('mvGachaEco'),true);
   eco.checked=false;
   eco.change();
   assert.equal(bodyClasses.has('mvGachaEco'),false);
   assert.equal(settings.get('mushiverse-gacha-battery-saver'),'false');
+  if(hero){
+    assert.equal(elements.get('mvGachaEntryAction').button,open);
+    assert.match(elements.get('mvGachaEntryTitle').textContent,/まだ見ぬ/);
+  }
   open.click();
   assert.equal(document.body.style.overflow, 'hidden');
   assert.equal(focused, close);
@@ -72,15 +81,17 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   assert.equal(observeLanguage, undefined);
   selected = 'en';
   events.get('pageshow')({persisted: true});
-  assert.match(open.textContent, /Open full-screen gacha/);
+  assert.match(open.textContent, hero?/Start gacha/:/Open full-screen gacha/);
   assert.equal(effects.textContent,'Sound effects');
   assert.equal(mute.textContent,'Mute');
   assert.equal(ecoLabel.textContent,'Gacha battery saver');
   for (const [language, label] of [['de','Vollbild'],['ko','전체 화면'],['zh-Hans','全屏'],['zh-Hant','全螢幕'],['es','pantalla'],['fr','plein écran']]) {
     selected = language;
     events.get('mushiverse:language-changed')();
-    assert.ok(open.textContent.includes(label));
+    if(hero)assert.ok(open.textContent.length>4);
+    else assert.ok(open.textContent.includes(label));
     assert.equal(unit.lang, language);
+    if(hero)assert.ok(heroNodes.every(id=>elements.get(id).lang===language&&elements.get(id).textContent.length>2));
   }
   assert.equal(effects.textContent,'Effets sonores');
   assert.equal(mute.textContent,'Couper le son');
@@ -88,5 +99,13 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   observeLanguage();
   assert.equal(effects.textContent,'効果音');
   assert.equal(mute.textContent,'消音');
-  assert.match(open.textContent, /大画面/);
+  assert.match(open.textContent, hero?/ガチャをはじめる/:/大画面/);
+});
+
+test('the built gacha entry puts the forest artwork and start controls at the top without changing other tabs',()=>{
+  const html=readFileSync('www/index.html','utf8');
+  const css=readFileSync('www/css/gacha-entry.css','utf8');
+  assert.match(html,/<section id="gacha" class="hide"><div class="mvSectionIntro"><div class="mvGachaEntryArt"[\s\S]*?forest-machine\.webp[\s\S]*?id="mvGachaEntryAction"[\s\S]*?id="mv86GachaMount"/);
+  assert.match(css,/body\[data-screen="gacha"\] \.wrap > header \{ display:none; \}/);
+  assert.doesNotMatch(css,/^header\s*\{/m);
 });
