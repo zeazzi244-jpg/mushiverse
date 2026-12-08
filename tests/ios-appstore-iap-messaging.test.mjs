@@ -33,3 +33,12 @@ test('international shop translates every current purchase status without changi
   assert.match(shop,/Sandbox test purchases do not affect your regular coin balance/);
   assert.match(shop,/\.disabled\(!available \|\| !store\.canPurchase\)/);
 });
+
+test('empty StoreKit recovery is scoped to this device and advises checking history before repurchasing', () => {
+  const start = store.indexOf('func retryUnfinishedPurchases()');
+  const recovery = store.slice(start,store.indexOf('func stop()',start));
+  assert.match(recovery, /for await result in Transaction\.unfinished/);
+  assert.match(recovery, /if !foundUnfinished \{\s*lastError = "この端末で再処理できる購入は見つかりませんでした。.*買い直さずAppleの購入履歴を確認してください。"/);
+  assert.doesNotMatch(recovery, /\.purchase\(/);
+  assert.match(shop, /No purchases to retry on this device\. If coins are missing, check your Apple purchase history instead of buying again\./);
+});

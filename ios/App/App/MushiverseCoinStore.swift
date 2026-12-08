@@ -131,7 +131,7 @@ final class MushiverseCoinStore: ObservableObject {
         }
         guard !Task.isCancelled, isStarted, lifecycleGeneration == generation else { return }
         if !foundUnfinished {
-            lastError = "再確認が完了しました。未完了の購入はありません。"
+            lastError = "この端末で再処理できる購入は見つかりませんでした。コインが反映されていない場合は、買い直さずAppleの購入履歴を確認してください。"
         }
     }
 

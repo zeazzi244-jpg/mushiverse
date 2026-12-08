@@ -24,7 +24,7 @@ struct MushiverseCoinShopView: View {
         "Close": ["닫기", "关闭", "關閉", "Cerrar", "Fermer", "Schließen"],
         "coins": ["코인", "金币", "金幣", "monedas", "pièces", "Münzen"],
         "Checking unfinished purchases…": ["미완료 구매 확인 중…", "正在检查未完成的购买…", "正在檢查未完成的購買…", "Revisando compras pendientes…", "Vérification des achats en attente…", "Offene Käufe werden geprüft…"],
-        "Check complete. No unfinished purchases.": ["확인 완료. 미완료 구매가 없습니다.", "检查完成，没有未完成的购买。", "檢查完成，沒有未完成的購買。", "Revisión completa. No hay compras pendientes.", "Vérification terminée. Aucun achat en attente.", "Prüfung abgeschlossen. Keine offenen Käufe."],
+        "No purchases to retry on this device. If coins are missing, check your Apple purchase history instead of buying again.": ["이 기기에서 다시 처리할 구매가 없습니다. 코인이 반영되지 않았다면 다시 구매하지 말고 Apple 구매 내역을 확인하세요.", "此设备没有可重试的购买。如果金币未到账，请检查 Apple 购买记录，不要重复购买。", "這部裝置沒有可重試的購買。如果金幣未入帳，請查看 Apple 購買記錄，不要重複購買。", "No hay compras que volver a procesar en este dispositivo. Si faltan monedas, consulta el historial de compras de Apple en vez de volver a comprar.", "Aucun achat à retraiter sur cet appareil. S’il manque des pièces, consulte ton historique d’achats Apple au lieu de racheter.", "Keine Käufe auf diesem Gerät zur erneuten Verarbeitung. Wenn Münzen fehlen, prüfe deinen Apple-Kaufverlauf, statt erneut zu kaufen."],
         "Apple did not return the 100-coin product.": ["Apple에서 100코인 상품을 반환하지 않았습니다.", "Apple 未返回100金币商品。", "Apple 未傳回100金幣商品。", "Apple no devolvió el producto de 100 monedas.", "Apple n’a pas fourni le produit de 100 pièces.", "Apple hat das Produkt mit 100 Münzen nicht geliefert."],
         "Apple prices are available. Purchases remain disabled until production safety checks are complete.": ["Apple 가격을 확인했습니다. 본 서비스 안전 확인이 끝날 때까지 구매할 수 없습니다.", "已获取 Apple 价格。正式环境安全检查完成前无法购买。", "已取得 Apple 價格。正式環境安全檢查完成前無法購買。", "Precios disponibles. Las compras siguen desactivadas hasta completar las comprobaciones de seguridad.", "Prix disponibles. Les achats restent désactivés jusqu’à la fin des vérifications de sécurité.", "Preise verfügbar. Käufe bleiben bis zum Abschluss der Sicherheitsprüfung deaktiviert."],
         "In-app purchases are disabled on this device.": ["이 기기에서 앱 내 구매가 제한되었습니다.", "此设备禁止应用内购买。", "此裝置已停用 App 內購買。", "Las compras integradas están desactivadas en este dispositivo.", "Les achats intégrés sont désactivés sur cet appareil.", "In-App-Käufe sind auf diesem Gerät deaktiviert."],
@@ -58,7 +58,7 @@ struct MushiverseCoinShopView: View {
     private func localizedStatus(_ message: String) -> String {
         let translations = [
             "未完了の購入を再確認しています…": "Checking unfinished purchases…",
-            "再確認が完了しました。未完了の購入はありません。": "Check complete. No unfinished purchases.",
+            "この端末で再処理できる購入は見つかりませんでした。コインが反映されていない場合は、買い直さずAppleの購入履歴を確認してください。": "No purchases to retry on this device. If coins are missing, check your Apple purchase history instead of buying again.",
             "Appleから100コインの商品情報が返りませんでした。": "Apple did not return the 100-coin product.",
             "Appleの商品価格は取得済みです。本番課金の安全確認が完了するまで、このバージョンでは購入できません。": "Apple prices are available. Purchases remain disabled until production safety checks are complete.",
             "この端末の設定ではアプリ内購入が許可されていません。": "In-app purchases are disabled on this device.",
