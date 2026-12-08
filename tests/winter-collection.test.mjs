@@ -119,6 +119,11 @@ function winterScreen({earned = false, failWrites = false} = {}) {
   }
 
   const mount = element('section');
+  const gachaHeading = element('h1');
+  const gacha = element('div');
+  let shortcut;
+  const body = {dataset:{screen:'gacha'}};
+  gacha.before = node => { assert.equal(shortcut,undefined); shortcut=node; };
   const siblings = [];
   mount.parentElement = {insertBefore(node) { node.parentElement = this; siblings.push(node); }};
   const window = {
@@ -131,7 +136,12 @@ function winterScreen({earned = false, failWrites = false} = {}) {
   };
   const document = {
     currentScript: {src: 'capacitor://localhost/js/winter-field-event.js'},
-    getElementById: () => mount,
+    getElementById: id => ({mvWinterFieldEvent:mount,mv86GachaMount:gacha}[id]),
+    body,
+    querySelector(selector) {
+      if (selector==='#gacha .mvSectionIntro h1') return gachaHeading;
+      if (selector==='nav [data-tab="profile"]') return {click(){body.dataset.screen='profile';}};
+    },
     createElement: element,
     addEventListener(name, callback) { listeners.set(name, callback); }
   };
@@ -153,6 +163,7 @@ function winterScreen({earned = false, failWrites = false} = {}) {
 
   return {
     start, end, mount, siblings, fireBoundary, focused: () => document.activeElement,
+    shortcut: () => shortcut, body, gachaHeading, localStorage,
     setLocale(value) { locale = value; listeners.get('mushiverse:language-changed')(); },
     redraw: name => listeners.get(name)(),
     hasClues: () => mount.children.some(node => node.className === 'mvWinterActions'),
@@ -252,4 +263,34 @@ test('when the event closes while a clue has focus, the calendar becomes the foc
   assert.equal(screen.focused(),screen.siblings[0].children[0]);
   assert.equal(screen.focused().tag,'summary');
   assert.equal(screen.hasReward(),false);
+});
+
+test('gacha links to the existing winter event without recording anything, updates with language and closes at the time limit',()=>{
+  const screen=winterScreen();
+  screen.redraw('DOMContentLoaded');
+  const shortcut=screen.shortcut();
+  assert.equal(shortcut.hidden,false);
+  assert.match(shortcut.textContent,/開始まであと1日/);
+  shortcut.click();
+  assert.equal(screen.body.dataset.screen,'profile');
+  assert.equal(screen.focused(),screen.mount.children[0]);
+  assert.match(screen.mount.children[0].textContent,/聖夜の森/);
+  assert.equal(screen.hasClues(),false);
+  assert.equal(screen.localStorage.getItem('mushiverse-winter-field-2026:guest'),null);
+
+  screen.fireBoundary(screen.start);
+  assert.match(shortcut.textContent,/開催中/);
+  assert.equal(screen.hasClues(),true);
+  screen.setLocale('fr');
+  assert.equal(screen.shortcut(),shortcut);
+  assert.equal(shortcut.lang,'fr');
+  assert.match(shortcut.textContent,/En cours/);
+  screen.body.dataset.screen='gacha';
+  shortcut.focus();
+  screen.fireBoundary(screen.end);
+  assert.equal(shortcut.hidden,true);
+  assert.equal(screen.focused(),screen.gachaHeading);
+  shortcut.click();
+  assert.equal(screen.body.dataset.screen,'gacha');
+  assert.equal(screen.localStorage.getItem('mushiverse-winter-field-2026:guest'),null);
 });

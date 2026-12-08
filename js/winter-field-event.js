@@ -70,6 +70,37 @@
     return copy[locale][0] + ' · ' + label;
   }
 
+  let shortcut;
+  function renderGachaShortcut(mount, locale, now) {
+    const gachaMount = document.getElementById('mv86GachaMount');
+    if (!gachaMount || gachaMount === mount) return;
+    const label = seasonStatus(locale, now);
+    if (!shortcut && !label) return;
+    if (!shortcut) {
+      shortcut = document.createElement('button');
+      shortcut.type = 'button';
+      shortcut.className = 'mvWinterGachaShortcut';
+      shortcut.setAttribute('aria-controls', 'mvWinterFieldEvent');
+      shortcut.addEventListener('click', () => {
+        render();
+        if (shortcut.hidden || mount.hidden) return;
+        document.querySelector('nav [data-tab="profile"]')?.click();
+        if (document.body.dataset.screen !== 'profile') return;
+        const heading = mount.children[0];
+        if (heading) { heading.tabIndex = -1; heading.focus(); }
+      });
+      gachaMount.before(shortcut);
+    }
+    shortcut.lang = locale;
+    if (shortcut.textContent !== label) shortcut.textContent = label;
+    const wasFocused = document.activeElement === shortcut;
+    shortcut.hidden = !label;
+    if (!label && wasFocused) {
+      const heading = document.querySelector('#gacha .mvSectionIntro h1');
+      if (heading) { heading.tabIndex = -1; heading.focus(); }
+    }
+  }
+
   let preview;
   function renderSeasonPreview(mount, locale, phase, now) {
     const parent = mount.parentElement;
@@ -170,6 +201,7 @@
     const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const locale = Object.hasOwn(copy, lang) ? lang : 'en';
     renderSeasonPreview(mount, locale, phase, now);
+    renderGachaShortcut(mount, locale, now);
     const earned = deck.size === markerIds.length;
     const previouslyFocused = !document.hidden && mount.contains(document.activeElement) ? document.activeElement : null;
     const oldFocus = previouslyFocused?.dataset?.marker;

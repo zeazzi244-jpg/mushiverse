@@ -332,3 +332,20 @@ body.mv128Kids #mvCardMarket { display: none; }
 @media (max-width: 360px) {
   #mv90Dialog { width: min(28rem, calc(100% - 1rem)); padding: .75rem; }
 }
+
+/* Keep the event entrance outside the draw controls and give it a full tap target. */
+#gacha .mvWinterGachaShortcut:not([hidden]) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: .5rem 0 .9rem;
+  padding: .55rem .85rem;
+  border: 1px solid #81ad93;
+  border-radius: .75rem;
+  background: #173d2f;
+  color: #f4fff7;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+#gacha .mvWinterGachaShortcut[hidden] { display: none !important; }
+#gacha .mvWinterGachaShortcut:focus-visible { outline: 2px solid #d9f6b0; outline-offset: 2px; }
