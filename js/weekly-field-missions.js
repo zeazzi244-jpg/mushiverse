@@ -79,6 +79,16 @@
     "Erfasse drei verschiedene Insektennamen"
   ]
 };
+  const dailyActionCopy = {
+    ja: ['今日の観察を記録する', '今日のミッション達成！'],
+    en: ['Log today’s observation', 'Today’s mission complete!'],
+    ko: ['오늘의 관찰 기록하기', '오늘의 미션 완료!'],
+    'zh-Hans': ['记录今天的观察', '今日任务已完成！'],
+    'zh-Hant': ['記錄今天的觀察', '今日任務已完成！'],
+    es: ['Registra una observación de hoy', '¡Misión de hoy completada!'],
+    fr: ['Consigner une observation aujourd’hui', 'Mission du jour accomplie !'],
+    de: ['Heutige Beobachtung erfassen', 'Heutige Aufgabe abgeschlossen!']
+  };
   const thresholds = [3, 2, 1, 2];
 
   function dayKey(date) {
@@ -133,6 +143,8 @@
 
     function paint() {
       const id = account();
+      const focused = document.activeElement;
+      const restoreDailyFocus = focused?.dataset?.missionDayAction === 'true' && panel.contains(focused);
       const week = weekOf(new Date());
       panel.hidden = !id;
       if (!id) {
@@ -151,6 +163,7 @@
       panel.lang = lang;
       panel.replaceChildren(heading, date);
       const current = state?.id === id && state?.today === week.today ? state : null;
+      let dailyFocusTarget = heading;
       if (current?.values) {
         const list = document.createElement('ul');
         const number = new Intl.NumberFormat(lang);
@@ -176,6 +189,31 @@
             goals.append(item);
           }
           section.append(header,goals);
+          if (group === 'day' && current.daily[0] >= limits[0]) {
+            const done = document.createElement('p');
+            done.textContent = dailyActionCopy[lang][1];
+            section.append(done);
+            dailyFocusTarget = done;
+          } else if (group === 'day' && !networkDown && !current.partial) {
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'btn';
+            action.dataset.missionDayAction = 'true';
+            action.textContent = dailyActionCopy[lang][0];
+            action.addEventListener('click', () => {
+              if (account() !== id || networkDown || weekOf(new Date()).today !== week.today ||
+                  document.body.dataset.screen !== 'home' || !panel.contains(action)) return;
+              document.querySelector('nav [data-tab="post"]')?.click();
+              if (document.body.dataset.screen !== 'post') return;
+              const postHeading = document.querySelector('#post .mvSectionIntro h1');
+              if (postHeading) {
+                postHeading.tabIndex = -1;
+                postHeading.focus({preventScroll: true});
+              }
+            });
+            section.append(action);
+            dailyFocusTarget = action;
+          }
           panel.append(section);
         }
       }
@@ -185,6 +223,10 @@
         message.setAttribute('role', 'status');
         message.textContent = status;
         panel.append(message);
+      }
+      if (restoreDailyFocus) {
+        if (dailyFocusTarget.dataset.missionDayAction !== 'true') dailyFocusTarget.tabIndex = -1;
+        dailyFocusTarget.focus({preventScroll: true});
       }
     }
 
