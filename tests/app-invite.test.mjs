@@ -24,10 +24,21 @@ test('invite shares only public links on explicit tap and never includes user or
   render();
   assert.equal(mount.children[0],original);
   assert.equal(sent.length,0);
-  await mount.children[4].children[0].click();
+  const destination=mount.children[3];
+  assert.equal(destination.value,'web');
+  const staleButton=mount.children[6].children[0];
+  await staleButton.click();
+  destination.value='ios';destination.change();
+  await mount.children[6].children[0].click();
   render('en',false);
-  await mount.children[4].children[0].click();
+  assert.equal(mount.children[3].value,'ios');
+  await staleButton.click();
+  mount.children[3].value='https://invalid.test/?private=secret';
+  mount.children[3].change();
+  assert.equal(mount.children[3].value,'web');
+  await mount.children[6].children[0].click();
   assert.deepEqual(JSON.parse(JSON.stringify(sent)),[
+    {title:'MUSHIVERSE',url:'https://zeazzi244-jpg.github.io/mushiverse/start.html'},
     {title:'MUSHIVERSE',url:'https://apps.apple.com/jp/app/%E3%83%A0%E3%82%B7%E3%83%90%E3%83%BC%E3%82%B9/id6826061606'},
     {title:'MUSHIVERSE',url:'https://zeazzi244-jpg.github.io/mushiverse/start.html'},
   ]);
@@ -40,7 +51,7 @@ test('invite shares only public links on explicit tap and never includes user or
 test('native share cancellation is quiet and manual copy works without clipboard permission',async()=>{
   const {render,mount}=invite({share:async()=>{throw {name:'AbortError'}}});
   render('en',true);
-  const [,,label,field,actions,status]=mount.children;
+  const [,,,,label,field,actions,status]=mount.children;
   assert.equal(label.htmlFor,field.id);
   assert.equal(field.readOnly,true);
   assert.equal(status.role,'status');
@@ -61,9 +72,10 @@ test('kids mode cannot share or copy; other users copy the same fixed invite URL
       render(lang,false);
       assert.equal(mount.lang,lang);
       assert.ok(mount.children[0].textContent);
-      assert.equal(mount.children[4].children.length,1);
+      assert.match(mount.children[3].children[1].textContent,/App Store/);
+      assert.equal(mount.children[6].children.length,1);
     }
-    await mount.children[4].children[0].click();
+    await mount.children[6].children[0].click();
     assert.equal(writes,kids?0:1);
   }
 });

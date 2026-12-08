@@ -18,14 +18,25 @@
     de: ['Lade Freunde zu MUSHIVERSE ein', 'Der Link enthält keine persönlichen Daten. Für Einladungen gibt es keine Belohnung.', 'Einladungslink', 'Link teilen', 'Link kopieren', 'Link kopiert.', 'Kopieren fehlgeschlagen. Wähle den angezeigten Link aus und kopiere ihn.', 'Teilen fehlgeschlagen. Du kannst den Link kopieren und versenden.']
   };
 
+  const destinationCopy = {
+    ja: ['相手が使う版','Web版（ブラウザー）','iPhone版（日本のApp Store）'],
+    en: ['Which version will your friend use?','Web version (browser)','iPhone version (Japan App Store)'],
+    ko: ['친구가 사용할 버전','웹 버전 (브라우저)','iPhone 버전 (일본 App Store)'],
+    'zh-Hans': ['对方使用的版本','网页版（浏览器）','iPhone 版（日本 App Store）'],
+    'zh-Hant': ['對方使用的版本','網頁版（瀏覽器）','iPhone 版（日本 App Store）'],
+    es: ['¿Qué versión usará tu amigo?','Versión web (navegador)','Versión para iPhone (App Store de Japón)'],
+    fr: ['Quelle version utilisera votre ami ?','Version web (navigateur)','Version iPhone (App Store japonais)'],
+    de: ['Welche Version wird dein Freund nutzen?','Webversion (Browser)','iPhone-Version (japanischer App Store)']
+  };
   const current = new WeakMap();
-  function render(mount, preference, native) {
+  function render(mount, preference) {
     if (!mount) return;
     const lang = Object.hasOwn(strings, preference) ? preference : 'en';
-    const url = native ? targets.ios : targets.web;
-    const signature = lang + url;
-    if (current.get(mount) === signature) return;
-    current.set(mount, signature);
+    const previous=current.get(mount);
+    if(previous?.lang===lang)return;
+    // The sender's platform doesn't tell us the recipient's device or storefront.
+    const state={lang,target:previous?.target??'web'};
+    current.set(mount,state);
     const [title, note, field, share, copy, copied, copyFailed, shareFailed] = strings[lang];
 
     const heading = document.createElement('h2');
@@ -39,44 +50,65 @@
     link.id = 'mvAppInviteLink';
     link.type = 'url';
     link.readOnly = true;
-    link.value = url;
+    link.value = targets[state.target];
+
+    const [question,web,ios]=destinationCopy[lang];
+    const destinationLabel=document.createElement('label');
+    destinationLabel.htmlFor='mvAppInviteDestination';
+    destinationLabel.textContent=question;
+    const destination=document.createElement('select');
+    destination.id=destinationLabel.htmlFor;
+    for(const [key,text] of [['web',web],['ios',ios]]){
+      const choice=document.createElement('option');
+      choice.value=key;choice.textContent=text;destination.append(choice);
+    }
+    destination.value=state.target;
 
     const actions = document.createElement('div');
     actions.className = 'mvAppInviteActions';
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     let sending = false;
+    const active=()=>current.get(mount)===state&&!document.body.classList.contains('mv128Kids');
+    destination.addEventListener('change',()=>{
+      if(!active())return;
+      state.target=Object.hasOwn(targets,destination.value)?destination.value:'web';
+      destination.value=state.target;
+      link.value=targets[state.target];
+      status.textContent='';
+    });
     function button(text, handler) {
       const control = document.createElement('button');
       control.type = 'button';
       control.className = 'btn outline';
       control.textContent = text;
       control.addEventListener('click', async () => {
-        if (sending || document.body.classList.contains('mv128Kids')) return;
+        if (sending || !active()) return;
         sending = true;
         status.textContent = '';
-        try { await handler(); } finally { sending = false; }
+        try { await handler(targets[state.target]); } finally { sending = false; }
       });
       actions.append(control);
     }
     if (typeof navigator.share === 'function') {
-      button(share, async () => {
+      button(share, async url => {
         try { await navigator.share({title: 'MUSHIVERSE', url}); }
-        catch (error) { if (error?.name !== 'AbortError') status.textContent = shareFailed; }
+        catch (error) { if (active() && link.value===url && error?.name !== 'AbortError') status.textContent = shareFailed; }
       });
     }
-    button(copy, async () => {
+    button(copy, async url => {
       try {
         await navigator.clipboard.writeText(url);
-        status.textContent = copied;
+        if (active() && link.value===url) status.textContent = copied;
       } catch {
+        if (!active() || link.value!==url) return;
         status.textContent = copyFailed;
         link.focus();
         try { link.select(); } catch {}
       }
     });
     mount.lang = lang;
-    mount.replaceChildren(heading, description, label, link, actions, status);
+    mount.replaceChildren(heading, description, destinationLabel, destination, label, link, actions, status);
   }
   window.mushiverseAppInvite = Object.freeze({render});
 })();
