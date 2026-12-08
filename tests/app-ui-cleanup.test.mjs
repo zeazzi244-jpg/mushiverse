@@ -34,3 +34,25 @@ test('compact language selector remains labelled and keeps the existing eight ch
     assert.ok(label.textContent.length>1);
   }
 });
+
+test('home reaches search and observations before secondary feeds without removing their controls',()=>{
+  const home=html.slice(html.indexOf('<section id="home"'),html.indexOf('<section id="post"'));
+  const first=['class="mvAdventureActions"','data-en="Latest discoveries"','id="search"','id="areaFilter"','id="bookmarkOnly"','id="feed"','id="loadMore"','id="mv110FollowFeed"','id="ranking"'];
+  let after=-1;
+  for(const token of first){
+    const now=home.indexOf(token);
+    assert.ok(now>after,`${token} is in the main-then-secondary sequence`);
+    after=now;
+  }
+  assert.doesNotMatch(home,/Every observation tells a story/);
+  for(const id of ['mv110Reload','mv110FollowList','mineOnly','sort'])assert.ok(home.includes(`id="${id}"`));
+});
+test('profile membership is a native closed disclosure without hiding sound, follow or backup controls',()=>{
+  const profile=html.slice(html.indexOf('<section id="profile"'),html.indexOf('<section id="gacha"'));
+  assert.match(profile,/<section id="mvMembershipStatus"[^>]*>\s*<details class="mvPlanDetails"><summary>[^<]*会員プラン<\/summary>[\s\S]*?id="mvMembershipLabel"[\s\S]*?id="mvMembershipRefresh"[\s\S]*?rarity\.html#premium[^>]*>[^<]+<\/a><\/details>\s*<\/section>/);
+  assert.match(html,/const parent=document.getElementById\('mvMembershipStatus'\);[^\n]*\n[^\n]*\n parent.append\(panel\)/);
+  const audio=readFileSync('www/js/screen-ambience.js','utf8');
+  assert.match(audio,/'mvMembershipStatus'/);
+  assert.match(audio,/else section.prepend\(button\)/);
+  for(const id of ['export','import','appSettings','accountControl'])assert.ok(profile.includes(`id="${id}"`));
+});
