@@ -1372,3 +1372,10 @@ body #mv134CoinStore .mv134Pack button {
   color:#173d2f;
 }
 #gacha #mv101Machine :is(.mvGachaOdds,.mvWoodAudio)[open] > summary::after { content:'−'; }
+
+
+#referralHub label { display: block; margin: .5rem 0 .25rem; }
+#referralHub #mvAppInviteLink { width: 100%; box-sizing: border-box; min-height: 44px; }
+#referralHub .mvAppInviteActions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .65rem; }
+#referralHub .mvAppInviteActions button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+body.mv128Kids #referralHub { display: none !important; }
