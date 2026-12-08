@@ -10,20 +10,20 @@
   };
   const buttons = [];
   let enabled = saved(), context, current, buffer, draw = false, pageHidden = false, unlock;
-  const beat = 60 / 112, bars = 8, sampleRate = 12000;
+  const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
-  // Forest Parade: an original, relaxed eight-bar game loop.
+  // Capsule Carousel: an original, lightly swung toy-machine tune.
   // Each phrase is [offset in beats, MIDI note, length in seconds].
   const score = [
-    [50, [57,61,64,66], [[0,69,.39],[1,66,.21],[1.5,69,.22],[2.25,73,.41],[3.25,76,.30]]],
-    [49, [57,61,64,71], [[0,76,.35],[.75,73,.22],[1.5,71,.29],[2.5,69,.53]]],
-    [47, [57,59,62,66], [[0,66,.36],[.75,69,.24],[1.5,71,.27],[2.25,74,.39],[3.5,73,.20]]],
-    [43, [55,59,62,66], [[0,71,.54],[1.5,69,.24],[2.25,67,.37],[3.25,66,.22]]],
-    [40, [55,59,62,66], [[.5,64,.26],[1,67,.29],[1.75,71,.37],[2.75,74,.38],[3.5,72,.24]]],
-    [43, [57,59,62,67], [[0,71,.37],[.75,74,.28],[1.5,79,.42],[2.75,78,.44]]],
-    [45, [55,59,61,64], [[0,76,.37],[.75,73,.29],[1.5,69,.29],[2.25,71,.33],[3.25,73,.30]]],
-    [50, [57,61,64,66], [[0,74,.58],[1.5,69,.29],[2.25,66,.31],[3.5,64,.23]]]
+    [48, [60,64,67], [[0,72,.24],[.6,76,.23],[1.22,79,.23],[2,76,.28],[2.62,72,.24],[3.23,69,.22]]],
+    [43, [59,62,67], [[0,71,.28],[.62,74,.21],[1.25,77,.24],[2,79,.45],[3.38,74,.26]]],
+    [45, [60,64,69], [[0,72,.23],[.6,76,.23],[1.22,81,.25],[2,79,.32],[2.68,76,.26],[3.38,72,.25]]],
+    [40, [62,64,68], [[0,71,.28],[.57,68,.22],[1.25,64,.23],[2,68,.29],[2.65,71,.24],[3.35,76,.24]]],
+    [41, [60,65,69], [[0,77,.23],[.56,81,.22],[1.18,84,.24],[2,81,.29],[2.65,77,.24],[3.26,76,.22]]],
+    [42, [60,63,69], [[0,75,.23],[.61,72,.21],[1.21,69,.23],[2,72,.33],[2.65,75,.24],[3.33,78,.27]]],
+    [43, [59,62,67], [[0,79,.24],[.6,74,.22],[1.25,71,.22],[2,74,.25],[2.65,77,.27],[3.33,74,.26]]],
+    [48, [60,64,67], [[0,72,.44],[1.25,67,.25],[2,64,.24],[2.67,67,.24],[3.33,71,.24]]]
   ];
 
   function saved() {
@@ -36,9 +36,9 @@
     const track = context.createBuffer(2, Math.round(bars * 4 * beat * sampleRate), sampleRate);
     const left = track.getChannelData(0), right = track.getChannelData(1);
     const frames = left.length;
-    const lead = [[1,1],[2,.17],[3,.035]], bass = [[1,1],[2,.19]];
-    const keys = [[1,1],[2,.085]], bell = [[1,1],[2.5,.09]];
-    const taps = [[1,1],[1.5,.22]], drum = [[1,1],[2,.15]];
+    const lead = [[1,1],[2,.22],[3,.055]], bass = [[1,1],[2,.23]];
+    const keys = [[1,1],[2,.11]], bell = [[1,1],[2.5,.10]];
+    const taps = [[1,1],[1.5,.15]], drum = [[1,1],[2,.15]];
     const fadeIn = Math.round(.015 * sampleRate);
     const fadeOut = Math.round(.032 * sampleRate);
     function mix(at, freq, length, volume, pan, partials, decay) {
@@ -60,21 +60,26 @@
     }
     for (const [bar, [root, chord, melody]] of score.entries()) {
       const start = bar * 4;
-      for (const [offset, note, hold] of melody) {
-        mix(start + offset, hz(note), hold, .23, -.09, lead, 5.7);
-        mix(start + offset + .5, hz(note), .27, .035, .39, lead, 10);
+      for (const [index, [offset, note, hold]] of melody.entries()) {
+        mix(start + offset, hz(note), hold, index === 0 ? .25 : .20, -.10, lead, 8.2);
+        mix(start + offset + .27, hz(note), .145, .031, .38, lead, 15);
       }
-      for (const [offset, note, hold] of [[0,root,.44],[1.5,root+12,.24],[2.5,root,.32],[3.5,root+12,.23]]) {
-        mix(start + offset, hz(note), hold, .15, 0, bass, 7);
+      for (const [offset, note, hold] of [[0,root,.29],[1.35,root+12,.18],[2,root+7,.26],[3.35,root+12,.17]]) {
+        mix(start + offset, hz(note), hold, .18, 0, bass, 9);
       }
-      for (const offset of [.5,2.25]) {
+      for (const offset of [.64,1.88,2.64,3.77]) {
         for (const [index, note] of chord.entries()) {
-          mix(start + offset + index / 21, hz(note), .46, .052, index % 2 ? -.33 : .35, keys, 5.4);
+          mix(start + offset + index / 38, hz(note), .17, .062, index % 2 ? -.33 : .35, keys, 14);
         }
       }
-      if (bar % 2 === 1) mix(start + 3.25, hz(chord[1] + 12), .46, .055, .31, bell, 8);
-      for (const offset of [0,2.5]) mix(start + offset, 66, .14, .12, 0, drum, 19);
-      for (const offset of [1,3]) mix(start + offset, 640, .065, .039, .22, taps, 28);
+      // A small high-to-low glass motif evokes a rolling capsule without noise.
+      if (bar % 2 === 1) {
+        for (const [offset, note] of [[2.75,chord[2]+24],[2.92,chord[1]+24],[3.08,chord[0]+24]]) {
+          mix(start + offset, hz(note), .15, .054, .34, bell, 15);
+        }
+      }
+      for (const offset of [0,2]) mix(start + offset, 68, .13, .13, 0, drum, 20);
+      for (const offset of [1,1.64,3,3.64]) mix(start + offset, 510, .067, .053, .20, taps, 33);
     }
     buffer = track;
     return buffer;

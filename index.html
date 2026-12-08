@@ -4175,7 +4175,13 @@ function showGachaReveal(got){
  const overlay=document.createElement('div');overlay.dataset.count=String(got.length);overlay.id='mv88Reveal';overlay.className='mv88Reveal';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',gachaResultText('dialog','ガチャ結果'));
  const inner=document.createElement('div');inner.className='mv88Inner';
  const title=document.createElement('div');title.className='mv88Title';
- const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo" aria-hidden="true"></div><div class="mv88MachinePaint" aria-hidden="true"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt=""><i></i></div><div class="mv88Wait"></div>';stage.querySelector('.mv88Wait').textContent=gachaResultText('wait','光が集まっている…');// Rarity sounds and visual hints begin only after the reveal; no premature spoiler.
+ const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo" aria-hidden="true"></div>';
+ const scene=document.createElement('div');scene.className='mv88CapsuleScene';scene.setAttribute('aria-hidden','true');
+ scene.innerHTML='<div class="mv88MachinePaint"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt=""></div>';
+ const capsule=document.createElement('span');capsule.className='mv88CapsuleOrb';scene.append(capsule);
+ const wait=document.createElement('div');wait.className='mv88Wait';wait.textContent=gachaResultText('wait','光が集まっている…');
+ stage.append(scene,wait);
+ // Rarity colors and sounds follow the award; no hint leaks during the opening wait.
  const variants=[['forest','森の共鳴'],['stardust','星屑の召喚'],['ruins','古代遺跡の覚醒'],['moon','月光の羽化']];
  const variantIndex=Math.floor(Math.random()*variants.length);overlay.dataset.variant=String(variantIndex);
  // Reuse the visual scene choice and only signal rewards already awarded; no second draw.
@@ -4214,9 +4220,9 @@ function showGachaReveal(got){
  prelude.setAttribute('aria-hidden','true');stage.before(prelude);
  const awakening=top==='SSR' && !reduced;
  const phases=[
-  ['capsule','ガチャ筐体、起動'],
-  ['change','筐体に光が集まる'],
-  ['machineColor','筐体がレア度の色に輝く'],
+  ['capsule','丸いカプセルが出てきた'],
+  ['change','カプセルに光が集まる'],
+  ['capsuleColor','カプセルがレア度の色に変わる'],
  ];
  const duration=reduced?0:top==='SSR'?10500:top==='SR'?8500:got.length===10?3200:2400;
  let phaseIndex=0;
@@ -4226,8 +4232,8 @@ function showGachaReveal(got){
  const label=confirmed&&!final?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText(p[0],p[1]);
  phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+label+(final?' · '+top:'');
  overlay.dataset.phase=String(phaseIndex+1);
- stage.dataset.machineTone=final?top:(confirmed?'SSR':phaseIndex===1?'charge':'warm');
- stage.dataset.machineSignal=confirmed?'confirmed':'normal';
+ capsule.dataset.capsuleTone=final?top:(confirmed?'SSR':phaseIndex===1?'charge':'neutral');
+ capsule.dataset.capsuleSignal=confirmed?'confirmed':'normal';
  if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));
  if(awakening&&final)window.mushiverseGachaHaptic?.('light');
  };
@@ -4953,14 +4959,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #mv88Reveal .mvWoodPrelude{position:relative;isolation:isolate;overflow:hidden;width:min(100%,13rem,33vh);aspect-ratio:1;margin:8px auto;border-radius:14px;background:#18291c url("assets/gacha/forest-machine.webp") center/cover}
 #mv88Reveal .mvWoodPrelude[hidden]{display:none!important}
 .mvWoodPrelude::before{content:"";position:absolute;inset:0;background:inherit;clip-path:circle(9% at 56% 62%);transform-origin:56% 62%;animation:mvWoodCrank .62s ease-in-out}
-.mvWoodPrelude::after{content:"";position:absolute;left:54%;top:76%;width:10%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 26%,#fff7da,#ffcf73 24%,#c77619 66%,#844717);box-shadow:0 0 12px #ffe59e;animation:mvWoodDrop .55s .45s both}
+.mvWoodPrelude::after{content:"";position:absolute;left:54%;top:76%;width:10%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 30% 26%,#fff,#e9efed 24%,#9fa9a9 66%,#626d70);box-shadow:0 0 7px #eef8f466;animation:mvWoodDrop .55s .45s both}
 @keyframes mvWoodCrank{50%{transform:rotate(103deg)}}
 @keyframes mvWoodDrop{0%{opacity:0;transform:translate(-50%,-70%)}40%{opacity:1}80%{transform:translate(-50%,40%)}100%{transform:translate(-50%,20%)}}
 @media(prefers-reduced-motion:reduce){.mvWoodPrelude::before,.mvWoodPrelude::after{animation:none!important}}
 </style>
 
 <style id="mvGachaSpoilerGuard">
-/* The machine signals rarity only in its last phase, never in the opening wait. */
+/* Only the capsule signals an awarded rarity, never during the opening wait. */
 .mv88Reveal .mv88Close{position:relative;z-index:4}
 .mv88Reveal .mv88Wait{max-width:90%;line-height:1.6}
 </style>

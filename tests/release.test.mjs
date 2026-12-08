@@ -191,7 +191,7 @@ test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
   assert.match(html, /class="mv88MachinePaint"/, 'Machine reveal missing');
   assert.match(html, /const awakening=top==='SSR' && !reduced/, 'Awakening must require SSR and motion permission');
   assert.match(html, /phaseIndex===2/, 'Awakening should be the final phase');
-  assert.match(html, /stage\.dataset\.machineTone=final\?top/, 'Final transformation should color the machine');
+  assert.match(html, /capsule\.dataset\.capsuleTone=final\?top/, 'Final transformation should color the capsule only');
   assert.match(html, /prefers-reduced-motion:reduce/, 'Reduced-motion support missing');
 });
 

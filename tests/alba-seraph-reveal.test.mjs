@@ -56,6 +56,9 @@ test('a confirmed ten-draw shows all valid global serials after skipping once', 
   assert.equal(cabinet.hidden,false);
   assert.equal(cabinet.attrs['aria-hidden'],'true');
   assert.match(cabinet.children[0].src,/assets\/gacha\/forest-machine\.webp$/u);
+  assert.equal(child(cabinet,'mvAlbaRevealCapsule').attrs['aria-hidden'],'true');
+  assert.doesNotMatch(readFileSync('www/css/alba-seraph-reveal.css','utf8'),/\.mvAlbaRevealMachine i(?:\s|\{)/);
+  assert.match(readFileSync('www/css/alba-seraph-reveal.css','utf8'),/\.mvAlbaRevealCapsule::after[\s\S]*?mvAlbaCapsulePearl/u);
   assert.equal(child(dialog,'mvAlbaRevealCard').hidden,true);
   button.click();
   assert.equal(cabinet.hidden,true);
