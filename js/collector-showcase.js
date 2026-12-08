@@ -1,4 +1,4 @@
-/* Private display only: derive progress from existing cards; no rewards or network writes. */
+/* Private display only: derive progress from existing cards; no currency, inventory, or network writes. */
 (() => {
   'use strict';
   const copy = {
@@ -10,6 +10,16 @@
     es:['Logros de colección','Título','Logros','Colecciona {n} especies','Completa el catálogo','Mostrar favoritas (solo este dispositivo)','Marca como favorita una carta que poseas para mostrarla aquí.','Aprendiz de colección','Observador del bosque','Especialista en alas','Guardián del bosque','Maestría del catálogo'],
     fr:['Succès de collection','Titre','Succès','Collectionnez {n} espèces','Complétez le catalogue','Exposer ses favoris (sur cet appareil seulement)','Ajoutez une carte possédée aux favoris pour l’exposer ici.','Apprenti collectionneur','Observateur de la forêt','Spécialiste des ailes','Gardien de la forêt','Maître du catalogue'],
     de:['Sammler-Erfolge','Titel','Erfolge','Sammle {n} Arten','Vervollständige den Katalog','Lieblingskarten zeigen (nur dieses Gerät)','Markiere eine eigene Karte als Favorit, um sie hier zu zeigen.','Sammlerlehrling','Waldbeobachter','Flügelforscher','Waldhüter','Katalogmeister']
+  };
+  const rarityCopy = {
+    ja:['レア度別コレクション','{tier} コンプリート'],
+    en:['Collections by rarity','{tier} collection complete'],
+    ko:['희귀도별 컬렉션','{tier} 컬렉션 완성'],
+    'zh-Hans':['按稀有度收集','{tier} 已集齐'],
+    'zh-Hant':['依稀有度收集','{tier} 已集齊'],
+    es:['Colecciones por rareza','Colección {tier} completada'],
+    fr:['Collections par rareté','Collection {tier} complète'],
+    de:['Sammlungen nach Seltenheit','Sammlung {tier} vollständig']
   };
   const order = ['N','R','SR','SSR']; // The certified LR display remains separate.
   const milestones = [1,10,25,50,100,200,300];
@@ -27,8 +37,12 @@
     const total=canonical.size, count=owned.size;
     let tier='N';
     const favoriteCards=[];
+    const sets=Object.fromEntries(order.map(rarity=>[rarity,{rarity,count:0,total:0}]));
     for(const [name,rarity] of canonical){
-      if(!owned.has(name)||!order.includes(rarity))continue;
+      if(!order.includes(rarity))continue;
+      sets[rarity].total++;
+      if(!owned.has(name))continue;
+      sets[rarity].count++;
       if(order.indexOf(rarity)>order.indexOf(tier))tier=rarity;
       if(favorites.has(name))favoriteCards.push({name,rarity});
     }
@@ -36,7 +50,7 @@
     const goals=total?[...milestones.filter(n=>n<total),total]:[];
     const achieved=goals.filter(n=>n<=count).length;
     const title=total&&count===total?4:count>=100?3:count>=25?2:count>=1?1:0;
-    return {count,total,tier,title,goals,achieved,favoriteCards:favoriteCards.slice(0,artLimit)};
+    return {count,total,tier,title,goals,achieved,raritySets:Object.values(sets).filter(set=>set.total),favoriteCards:favoriteCards.slice(0,artLimit)};
   }
 
   function strings(locale){
@@ -88,6 +102,24 @@
     }
     achievements.append(goals);
     panel.append(achievements);
+    if(data.raritySets.length){
+      const [title,badgeLabel]=rarityCopy[lang];
+      const sets=element('details');
+      sets.append(element('summary',title));
+      const rows=element('ul');
+      for(const {rarity,count,total} of data.raritySets){
+        const row=element('li');
+        row.append(element('span',rarity+' · '+format(count)+' / '+format(total)));
+        if(count===total){
+          const badge=element('strong','✓ '+badgeLabel.replace('{tier}',rarity));
+          badge.className='mvCollectorSetBadge';
+          row.append(badge);
+        }
+        rows.append(row);
+      }
+      sets.append(rows);
+      panel.append(sets);
+    }
     const toggle=element('button',labels[5]); toggle.type='button';
     toggle.setAttribute('aria-pressed',String(show));
     const featured=element('div');featured.className='mvCollectorFeatured';

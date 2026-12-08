@@ -289,6 +289,10 @@ body.mv128Kids #mvCardMarket { display: none; }
 #mv86ProfileCard .mvCollectorShowcase[data-tier="SR"] { --mvShowcaseRim:#d9baff; }
 #mv86ProfileCard .mvCollectorShowcase[data-tier="SSR"] { --mvShowcaseRim:#ffe098; }
 #mv86ProfileCard .mvCollectorShowcase :is(h3,p,li,summary) { color:inherit; }
+.mvCollectorSetBadge {
+  display:inline-block; margin-inline-start:.5rem; padding:.1rem .45rem;
+  border:1px solid currentColor; border-radius:.5rem; color:inherit; font-size:.85em;
+}
 .mvCollectorShowcase progress { display:block; width:100%; accent-color:var(--mvShowcaseRim); }
 .mvCollectorShowcase :is(button,summary) { min-height:44px; cursor:pointer; }
 .mvCollectorShowcase summary { align-content:center; }

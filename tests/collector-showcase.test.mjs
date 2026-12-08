@@ -76,3 +76,25 @@ test('eight languages show achievements; index refreshes presentation on confirm
   assert.match(head,/showcase\.catalogueLabel\(showcase\.summarize\(species,cards,favorites\),lang\)/);
   assert.match(head,/for\(const event of \['mushiverse:gacha-drawn','mushiverse:profile-account'\]\)/);
 });
+
+test('rarity sets use canonical rarity and unique ownership; only complete nonempty sets earn badges',()=>{
+  const {api,host,storage,storageData}=fixture();
+  const canonical=[['A','N'],['A','SSR'],['B','N'],['C','R'],['D','SSR'],['L','LR']];
+  const data=api.summarize(canonical,[{name:'A',rarity:'SSR'},{name:'A'},{name:'C'},{name:'L'},{name:'foreign'}],new Set());
+  assert.deepEqual(Array.from(data.raritySets,({rarity,count,total})=>[rarity,count,total]),[
+    ['N',1,2],['R',1,1],['SSR',0,1]
+  ]);
+  const localized=new Set();
+  for(const locale of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']){
+    api.renderProfile(host,data,locale,storage,'a');
+    const panel=host.children[0];
+    const details=panel.children.filter(child=>child.tag==='details').at(-1);
+    localized.add(details.children[0].textContent);
+    assert.deepEqual(details.children[1].children.map(row=>row.children.length),[1,2,1]);
+    const badge=details.children[1].children[1].children[1];
+    assert.equal(badge.className,'mvCollectorSetBadge');
+    assert.match(badge.textContent,/^✓ .*R/);
+  }
+  assert.equal(localized.size,8);
+  assert.equal(storageData.size,0);
+});
