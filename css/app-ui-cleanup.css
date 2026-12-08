@@ -1,0 +1,13 @@
+/* Get to the work surface first. Home keeps its full overview. */
+body:is([data-screen="post"],[data-screen="collection"],[data-screen="map"]) .wrap > header { display:none; }
+body:is([data-screen="post"],[data-screen="collection"],[data-screen="map"]) #mv116Hud .mv116HudBottom { display:none; }
+body:is([data-screen="post"],[data-screen="collection"],[data-screen="map"]) #mv116Hud { padding-block:8px; margin-block-end:8px; }
+
+/* Keep the language picker in My Page without repeating Home's overview. */
+body[data-screen="profile"] .wrap > header > :is(.eyebrow,.brand,.sub,.topstats) { display:none; }
+body[data-screen="profile"] .wrap > header { padding-block:8px; }
+body[data-screen="profile"] .wrap > header .globalBar { margin-block-start:0; }
+.wrap > header .globalBar { flex-flow:row wrap; align-items:center; gap:.45rem .7rem; }
+.wrap > header .globalBar label { color:#fff; font-weight:700; }
+.wrap > header .globalBar select { width:auto; min-height:44px; max-width:100%; }
+.wrap > header .globalBar select:focus-visible { outline:3px solid #fff4cb; outline-offset:2px; }
