@@ -768,6 +768,7 @@ function saveLocalReports(x){try{localStorage.setItem(LOCAL_REPORTS_KEY,JSON.str
 function runtimeMode(){return NATIVE_SHELL?'iOSネイティブ連携':IS_STANDALONE?'ホーム画面アプリ':'Web版'}
 window.runtimeMode=runtimeMode;
 window.globalLang=globalLang;
+window.globalPreferredLanguage=globalPreferredLanguage;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // v70: make HTML escaping available to later script blocks.
 window.esc=esc;
@@ -787,9 +788,7 @@ $('mvCollectorPanel').innerHTML=`<div id="authArea"></div><p class="fineprint">�
 $('post').insertAdjacentHTML('afterbegin','<div id="postAuth" class="notice"><span id="postAuthMessage"></span><button type="button" class="btn" id="mvPostSignIn" hidden>登録・ログイン</button></div>');
 $('recordForm').querySelector('button[type="submit"]').disabled=true;
 $('photo').nextElementSibling.textContent='写真は縮小して公開ストレージに保存します。個人情報が写っていないか確認してください。';
-$('post').querySelector('.hint').textContent='ログインすると写真と昆虫名・発見日・都道府県を公開できます。おすすめ候補から地域や最近の虫をすばやく入力できます。';
-$('collection').querySelector('.hint').textContent='みんなの投稿から発見した昆虫を種類ごとに表示し、分類傾向やレア度も見られます。';
-$('home').querySelector('.hint').textContent='みんなの採集記録を検索・並び替えしながら、季節のおすすめや人気地域も見られます。';
+// Each screen owns its optional help text. Missing copy must not stop startup.
 function authUI(){
  $('authArea').innerHTML=user?`<h2 data-en="👤 Signed in">👤 ログイン中</h2><p class="fineprint">${esc(user.email||'ユーザー')}</p><button class="btn outline" id="signOut" data-en="Sign out">ログアウト</button>`:`<h2 data-en="👤 Create an account or sign in">👤 会員登録・ログイン</h2><label class="field"><span data-en="Email address">メールアドレス</span><input type="email" id="authEmail" autocomplete="email" placeholder="メールアドレス" data-en-placeholder="Email address"></label><label class="field"><span data-en="Password (at least 6 characters)">パスワード（6文字以上）</span><input type="password" id="authPassword" autocomplete="current-password" placeholder="パスワード" data-en-placeholder="Password"></label><div class="authrow"><button class="btn" id="signUp" data-en="Create account">新規登録</button><button class="btn outline" id="signIn" data-en="Sign in">ログイン</button></div><p id="authFeedback" role="status" aria-live="polite"></p><p class="fineprint" data-en="After registering, open the confirmation link in your email before signing in.">新規登録後、届いた確認メールのリンクを開いてからログインしてください。</p>`;
  applyInlineTranslations();translateGlobalAuth();
@@ -3038,7 +3037,7 @@ function v47BackendSnapshot(){
 }
 function v47RenderPublic(){
   v47EnsurePublicBadge(); const el=document.getElementById('v47PublicBadge'); if(!el)return;
-  const en=v47En(), back=v47BackendSnapshot(), online=navigator.onLine, globalReady=!!globalDbCapabilityV30?.available;
+  const en=v47En(), back=v47BackendSnapshot(), online=navigator.onLine, globalReady=!!window.globalDbCapabilityV30?.available;
   const safety=back?.ok?'ONLINE':(online?'CHECKING':'OFFLINE');
   el.innerHTML=`<div class="v47PublicTop"><div><span class="v47PublicMark">🌿 ${en?'PUBLIC BETA':'公開ベータ'}</span><h3>${en?'MUSHIVERSE Web Beta':'ムシバース Web公開ベータ'}</h3></div><span class="v47PublicVersion">v${APP_VERSION}</span></div><p>${en?'Record, identify and discover insects while keeping exact location private.':'昆虫を記録・AI判定・発見できる公開ベータ版です。正確な現在地は公開しない設計です。'}</p><div class="v47PublicState"><div class="v47PublicCell"><small>${en?'Network':'通信'}</small><b>${online?'ONLINE':'OFFLINE'}</b></div><div class="v47PublicCell"><small>${en?'Global database':'世界DB'}</small><b>${globalReady?'READY':'SYNCING'}</b></div><div class="v47PublicCell"><small>${en?'Safety backend':'安全バックエンド'}</small><b>${safety}</b></div></div><div class="v47PublicNote">${en?'This is the stable Web public-beta channel. Payments remain disabled until the legal, billing and App Store release steps are complete.':'Web版は安定公開ベータ段階です。決済は、法的表示・課金・App Store公開工程が完了するまで引き続きOFFです。'}</div>`;
 }
