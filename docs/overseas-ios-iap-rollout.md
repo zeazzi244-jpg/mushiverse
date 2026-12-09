@@ -31,3 +31,11 @@ Apple一次資料：[価格の表示](https://developer.apple.com/documentation/
 
 - [XcodeのStoreKitテスト設定](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode)
 - [ローカルテストとSandboxの違い](https://developer.apple.com/documentation/storekit/testing-at-all-stages-of-development-with-xcode-and-the-sandbox)
+
+## 先行候補：米国の100コイン（2026年12月9日 JST 確認）
+
+- App Store Connectで、アプリ本体は日本を含む173地域が「Available」。米国も「Available」。アフガニスタン・モロッコはAppleのコンテスト制限により対象外。
+- 100コイン（`mushiverse.coins.100`）は承認済み。商品そのものの販売先は日本のみ。Appleの現行価格表では日本 ¥160、米国 $0.99。**米国価格は価格表上の値で、まだ販売していない。** 価格・販売地域とも変更していない。
+- 商品のApple側の表示名・説明は日本語のみ。米国向けの下書き：表示名 **100 Gacha Coins** ／ 説明 **100 coins for the MUSHIVERSE gacha.** Apple側には未登録・未提出。次期版の画面自体は英語対応済み。
+- 署名なしXcodeビルドと回帰テスト523件は[GitHubで合格](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/48191269711)。実際の米国ストアフロントとiPhoneでの付与・重複・返金は未確認。
+- 本人限定テストは公開・審査とは別。現行の署名ワークフローは `main` 専用なので、テストのためだけに公開に連動する `main` へ統合しない。独立した配布経路で、許可されたテスターだけを対象にする。安全に確認した後、必要に応じて英語商品情報を登録し、米国のこの1商品だけを段階的に開ける。他の6品と既存の日本設定は触らない。
