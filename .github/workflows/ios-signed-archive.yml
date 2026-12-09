@@ -3,70 +3,44 @@ on:
   workflow_dispatch:
     inputs:
       sandbox_refund_internal:
-        description: 'Internal-only TestFlight build for a Sandbox refund test'
+        description: 'Confirm owner-only, Sandbox-only 100-coin test'
         type: boolean
+        required: true
         default: false
-      net_receipt_internal:
-        description: 'Internal-only TestFlight build for the production net receipt client'
-        type: boolean
-        default: false
-      review_candidate_upload:
-        description: 'Upload an App Store-eligible candidate without submitting it for review'
-        type: boolean
-        default: false
-      review_candidate_version:
-        description: 'Required for App Store candidates (e.g. 1.0.6); must match the checked-in project'
-        type: string
-        default: ''
-  push:
-    branches: [main]
-    paths:
-      - 'release-triggers/ios-login-fix-20261122.txt'
 permissions:
   contents: read
   actions: read
 jobs:
   signed-archive:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'zeazzi244-jpg/mushiverse' &&
+      github.ref == 'refs/heads/qa/owner-only-overseas-iap' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'zeazzi244-jpg' && github.triggering_actor == 'zeazzi244-jpg' &&
+      inputs.sandbox_refund_internal == true
     runs-on: macos-26-intel
     timeout-minutes: 60
     concurrency:
       group: mushiverse-ios-signed-archive
       cancel-in-progress: false
     env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
       APPLE_TEAM_ID: 7Q5539YU7V
-      REVIEW_CANDIDATE: ${{ inputs.review_candidate_upload && 'true' || 'false' }}
-      REQUESTED_CANDIDATE_VERSION: ${{ inputs.review_candidate_version }}
-      NET_RECEIPT_INTERNAL: ${{ inputs.net_receipt_internal && 'true' || 'false' }}
-      TESTFLIGHT_INTERNAL: ${{ (inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
-      SANDBOX_REFUND_INTERNAL: ${{ inputs.sandbox_refund_internal && 'true' || 'false' }}
+      TESTFLIGHT_INTERNAL: 'true'
+      SANDBOX_REFUND_INTERNAL: 'true'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Allocate and validate signed build identity
         run: node scripts/set-signed-build-number.mjs
-      - name: Guard signing configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_API_KEY_P8_BASE64; do
-            if [[ -z "${!name:-}" ]]; then echo "::error::Missing $name in repository Actions secrets"; exit 1; fi
-          done
-          test "$(node -p "require('./capacitor.config.json').appId")" = "com.rikuto.mushiverse"
-          umask 077
-          printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 -D > "$RUNNER_TEMP/AuthKey.p8"
-          grep -q -- 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/AuthKey.p8"
-          echo 'Apple signing credentials supplied. Authorization and provisioning will be tested by xcodebuild.' >> "$GITHUB_STEP_SUMMARY"
       - name: Install and generate native project
         shell: bash
         run: |
           set -euo pipefail
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build:web
           node scripts/verify-web.mjs
           npx cap sync ios
@@ -89,11 +63,30 @@ jobs:
           set_usage NSCameraUsageDescription "昆虫の採集記録を撮影して投稿するためにカメラを使用します。"
           set_usage NSLocationWhenInUseUsageDescription "採集場所を地図に表示するため、使用中のみ位置情報を利用します。"
           set_usage NSPhotoLibraryUsageDescription "採集記録に添付する写真を選ぶために写真ライブラリを使用します。"
+      - name: Guard signing configuration
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_API_KEY_P8_BASE64; do
+            if [[ -z "${!name:-}" ]]; then echo "::error::Missing $name in repository Actions secrets"; exit 1; fi
+          done
+          test "$(node -p "require('./capacitor.config.json').appId")" = "com.rikuto.mushiverse"
+          umask 077
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 -D > "$RUNNER_TEMP/AuthKey.p8"
+          grep -q -- 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/AuthKey.p8"
+          echo 'Apple signing credentials supplied. Authorization and provisioning will be tested by xcodebuild.' >> "$GITHUB_STEP_SUMMARY"
       - name: Restore encrypted development signing identity
         uses: actions/github-script@v7
         with:
           script: |
-            if (context.ref !== 'refs/heads/main') throw new Error('Unexpected signing ref');
+            if (context.ref !== 'refs/heads/qa/owner-only-overseas-iap' || context.eventName !== 'workflow_dispatch' ||
+                context.actor !== 'zeazzi244-jpg' || process.env.GITHUB_TRIGGERING_ACTOR !== 'zeazzi244-jpg' ||
+                context.repo.owner !== 'zeazzi244-jpg' || context.repo.repo !== 'mushiverse' ||
+                String(context.payload.inputs?.sandbox_refund_internal) !== 'true') throw new Error('Unexpected signing ref or input');
             const run = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:42912429942})).data;
             const current = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId})).data;
             if (run.workflow_id !== current.workflow_id || run.head_branch !== 'codex/verified-changes-20261028' || run.conclusion !== 'success') throw new Error('Unexpected signing backup source');
@@ -103,26 +96,25 @@ jobs:
             const zip = await github.rest.actions.downloadArtifact({...context.repo,artifact_id:backup.id,archive_format:'zip'});
             require('fs').writeFileSync(require('path').join(process.env.RUNNER_TEMP,'signing-backup.zip'),Buffer.from(zip.data),{mode:0o600});
       - name: Import identity into temporary keychain
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: |
           umask 077
           unzip -p "$RUNNER_TEMP/signing-backup.zip" signing-identity.p12 > "$RUNNER_TEMP/signing-identity.p12"
           node scripts/restore-ios-signing.mjs
       - name: Archive signed iPhone app
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
-          build_flags=()
-          if [[ "$NET_RECEIPT_INTERNAL" == true && "$SANDBOX_REFUND_INTERNAL" == true ]]; then
-            echo 'Select only one internal test build mode.' >&2
-            exit 1
-          fi
-          if [[ "$REVIEW_CANDIDATE" == true && "$TESTFLIGHT_INTERNAL" == true ]]; then
-            echo 'Select either an App Store candidate or an internal test mode.' >&2
-            exit 1
-          fi
-          if [[ "$SANDBOX_REFUND_INTERNAL" == true ]]; then
-            build_flags+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MUSHIVERSE_SANDBOX_REFUND_TEST')
-          fi
+          test "$TESTFLIGHT_INTERNAL" = true
+          test "$SANDBOX_REFUND_INTERNAL" = true
+          test "$SIGNED_MARKETING_VERSION" = 1.0.9
           xcodebuild -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
@@ -131,7 +123,7 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
             CODE_SIGN_IDENTITY="Apple Development" \
-            ${build_flags[@]+"${build_flags[@]}"} \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MUSHIVERSE_SANDBOX_REFUND_TEST' \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
@@ -140,27 +132,25 @@ jobs:
           archive_plist="$RUNNER_TEMP/Mushiverse.xcarchive/Products/Applications/App.app/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$archive_plist")" = "$SIGNED_MARKETING_VERSION"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$archive_plist")" = "$SIGNED_BUILD_NUMBER"
-      - name: Export signed IPA for App Store distribution
+      - name: Upload TestFlight Internal Only
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
-          distribution_destination=export
-          if [[ "$TESTFLIGHT_INTERNAL" == true || "$REVIEW_CANDIDATE" == true ]]; then
-            distribution_destination=upload
-          fi
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>$distribution_destination</string>
+            <key>destination</key><string>upload</string>
+            <key>testFlightInternalTestingOnly</key><true/>
             <key>signingStyle</key><string>automatic</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
           </dict></plist>
           PLIST
-          if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
-            /usr/libexec/PlistBuddy -c 'Add :testFlightInternalTestingOnly bool true' "$RUNNER_TEMP/ExportOptions.plist"
-          fi
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Mushiverse.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
@@ -169,41 +159,13 @@ jobs:
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
-            echo "Build uploaded as TestFlight Internal Only." >> "$GITHUB_STEP_SUMMARY"
-          elif [[ "$REVIEW_CANDIDATE" == true ]]; then
-            echo "App Store candidate uploaded without a review submission." >> "$GITHUB_STEP_SUMMARY"
-          else
-            find "$RUNNER_TEMP/MushiverseIPA" -maxdepth 1 -name '*.ipa' -type f | grep -q .
-            echo "Signed IPA exported. No upload to TestFlight was performed." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Save signed IPA (restricted access recommended)
-        if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: mushiverse-signed-ipa
-          path: ${{ runner.temp }}/MushiverseIPA/*.ipa
-          if-no-files-found: error
-          retention-days: 1
-      - name: Upload IPA to App Store Connect for TestFlight
-        if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          chmod 700 "$HOME/.appstoreconnect/private_keys"
-          cp "$RUNNER_TEMP/AuthKey.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          IPA="$(find "$RUNNER_TEMP/MushiverseIPA" -maxdepth 1 -name '*.ipa' -type f -print -quit)"
-          test -n "$IPA"
-          xcrun altool --upload-app --type ios --file "$IPA" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo 'IPA submitted to App Store Connect; Apple processing and TestFlight acceptance are pending.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Build uploaded as TestFlight Internal Only." >> "$GITHUB_STEP_SUMMARY"
       - name: Verify TestFlight processing
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: node scripts/check-testflight-processing.mjs
-      - name: Remove upload API key
-        if: always()
-        shell: bash
-        run: rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
       - name: Remove API key
         if: always()
         shell: bash

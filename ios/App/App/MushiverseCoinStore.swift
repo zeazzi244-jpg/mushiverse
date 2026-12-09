@@ -130,7 +130,9 @@ final class MushiverseCoinStore: ObservableObject {
         let generation = lifecycleGeneration
         lastError = "未完了の購入を再確認しています…"
         defer { isRetrying = false }
+        #if !MUSHIVERSE_SANDBOX_REFUND_TEST
         await reconcileUnlaunchedCheckouts(generation: generation)
+        #endif
         var foundUnfinished = false
         for await result in Transaction.unfinished {
             if Task.isCancelled || !isStarted || lifecycleGeneration != generation { break }
@@ -327,6 +329,9 @@ final class MushiverseCoinStore: ObservableObject {
         guard #available(iOS 16.0, *) else { return }
         let isSandbox = transaction.environment == .sandbox
         guard isSandbox || transaction.environment == .production else { return }
+        #if MUSHIVERSE_SANDBOX_REFUND_TEST
+        guard isSandbox else { return }
+        #endif
         guard Self.expectedType(transaction.productID) == .consumable,
               transaction.productType == .consumable,
               (!isSandbox || transaction.revocationDate == nil) else { return }

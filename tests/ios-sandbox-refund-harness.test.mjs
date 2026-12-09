@@ -15,31 +15,36 @@ test('the refund harness can only use a server-acknowledged, account-matched San
   assert.match(shop, /#if MUSHIVERSE_SANDBOX_REFUND_TEST[\s\S]+?if store.sandboxPurchasesEnabled && store.canRequestSandboxRefund/);
 });
 
-test('the main-only signing workflow uploads the harness as TestFlight Internal Only', () => {
+test('isolated workflow can only start a manual run on the exact owner QA branch', () => {
   const workflow = read('../.github/workflows/ios-signed-archive.yml');
+  const signing = read('../scripts/restore-ios-signing.mjs');
   assert.match(workflow, /sandbox_refund_internal:[\s\S]+?default: false/);
-  assert.match(workflow, /context.ref !== 'refs\/heads\/main'/);
-  assert.match(workflow, /distribution_destination=upload/);
-  assert.match(workflow, /Add :testFlightInternalTestingOnly bool true/);
-  assert.match(workflow, /Upload IPA to App Store Connect for TestFlight\s+if: env.TESTFLIGHT_INTERNAL != 'true'/);
+  assert.match(workflow, /github.ref == 'refs\/heads\/qa\/owner-only-overseas-iap'/);
+  assert.match(workflow, /github.actor == 'zeazzi244-jpg' && github.triggering_actor == 'zeazzi244-jpg'/);
+  assert.match(workflow, /github.event_name == 'workflow_dispatch'/);
+  assert.match(workflow, /inputs.sandbox_refund_internal == true/);
+  assert.match(workflow, /context.ref !== 'refs\/heads\/qa\/owner-only-overseas-iap'/);
+  assert.match(signing, /GITHUB_REF!=='refs\/heads\/qa\/owner-only-overseas-iap'/);
+  assert.doesNotMatch(workflow, /\n  (push|pull_request):|github.ref == 'refs\/heads\/main'/);
 });
 
-test('net receipt build uses the internal destination without adding the refund harness', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/ios-signed-archive.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /net_receipt_internal:/);
-  assert.match(workflow, /TESTFLIGHT_INTERNAL: .*inputs\.net_receipt_internal \|\| inputs\.sandbox_refund_internal/);
-  assert.match(workflow, /if \[\[ "\$TESTFLIGHT_INTERNAL" == true \]\]; then\s+\/usr\/libexec\/PlistBuddy[^\n]+testFlightInternalTestingOnly/);
-  assert.match(workflow, /if \[\[ "\$SANDBOX_REFUND_INTERNAL" == true \]\]; then\s+build_flags\+=\([^\n]+MUSHIVERSE_SANDBOX_REFUND_TEST/);
+test('the QA archive has no public, external testing or App Store review lane', () => {
+  const workflow = read('../.github/workflows/ios-signed-archive.yml');
+  const verification = read('../scripts/check-testflight-processing.mjs');
+  assert.match(workflow, /TESTFLIGHT_INTERNAL: 'true'/);
+  assert.match(workflow, /SANDBOX_REFUND_INTERNAL: 'true'/);
+  assert.match(workflow, /SWIFT_ACTIVE_COMPILATION_CONDITIONS[^\n]+MUSHIVERSE_SANDBOX_REFUND_TEST/);
+  assert.match(workflow, /<key>destination<\/key><string>upload<\/string>/);
+  assert.match(workflow, /<key>testFlightInternalTestingOnly<\/key><true\/>/);
+  assert.doesNotMatch(workflow, /altool|upload-artifact|review_candidate|APP_STORE_ELIGIBLE/);
+  assert.match(verification, /TESTFLIGHT_INTERNAL==='true' && audience!=='INTERNAL_ONLY'/);
 });
 
-test('review candidate has an explicit upload-only lane and stays out of internal distribution settings', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/ios-signed-archive.yml', import.meta.url), 'utf8');
-  const verification = readFileSync(new URL('../scripts/check-testflight-processing.mjs', import.meta.url), 'utf8');
-  assert.match(workflow, /review_candidate_upload:/);
-  assert.match(workflow, /REVIEW_CANDIDATE: .*inputs\.review_candidate_upload/);
-  assert.match(workflow, /\|\| "\$REVIEW_CANDIDATE" == true \]\]; then\s+distribution_destination=upload/);
-  assert.match(workflow, /without a review submission/);
-  assert.match(verification, /REVIEW_CANDIDATE==='true' && audience!=='APP_STORE_ELIGIBLE'/);
+test('sandbox-only QA build also refuses reconciliation of older Production transactions', () => {
+  const store = read('../ios/App/App/MushiverseCoinStore.swift');
+  assert.match(store, /#if !MUSHIVERSE_SANDBOX_REFUND_TEST\s+await reconcileUnlaunchedCheckouts/);
+  const beforeRequest = store.split('private func process(')[1].split('let claimEndpoint')[0];
+  assert.match(beforeRequest, /#if MUSHIVERSE_SANDBOX_REFUND_TEST\s+guard isSandbox else \{ return \}/);
 });
 
 test('App Store candidates must explicitly match a consistent checked-in marketing version', async () => {
@@ -52,7 +57,7 @@ test('App Store candidates must explicitly match a consistent checked-in marketi
   assert.throws(() => validateMarketingVersion(project, '1.0.0', true), /candidate_marketing_version_mismatch/);
   assert.throws(() => validateMarketingVersion(project.replace('MARKETING_VERSION = '+version, 'MARKETING_VERSION = 2.1.0'), version, true), /invalid_project_marketing_version/);
   assert.throws(() => validateMarketingVersion(project, version, false), /candidate_version_without_candidate_mode/);
-  assert.match(workflow, /if: github.ref == 'refs\/heads\/main'/);
+  assert.equal(version, '1.0.9');
   assert.match(workflow, /Print :CFBundleShortVersionString.*SIGNED_MARKETING_VERSION/);
   assert.doesNotMatch(workflow, /MARKETING_VERSION=[0-9]/);
 });
