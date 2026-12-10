@@ -61,3 +61,12 @@ test('Production policy is not proof of a signature and must remain outside cred
   assert.throws(() => validateProduction(undefined, expected), /invalid_transaction/);
   assert.throws(() => validateProduction(signed, {...expected, appAccountToken:undefined}), /app_account_token_mismatch/);
 });
+
+test('verified foreign-store payloads map all seven product IDs to coin quantities',()=>{
+  for(const [storefront,currency] of [['USA','USD'],['GBR','GBP'],['DEU','EUR'],['KOR','KRW'],['TWN','TWD'],['HKG','HKD'],['SGP','SGD'],['JPN','JPY']]){
+    for(const coins of [100,300,500,1200,2500,5500,12000]){
+      const productId='mushiverse.coins.'+coins;
+      assert.equal(validateProduction({...signed,productId,storefront,currency},{...expected,productId}).coins,coins);
+    }
+  }
+});
