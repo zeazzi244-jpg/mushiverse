@@ -10,6 +10,10 @@ struct MushiverseCoinShopView: View {
 
     // English keys share the same translations for buttons and purchase statuses.
     private static let shopTranslations: [String: [String]] = [
+        "Open Sandbox refund test": ["샌드박스 환불 테스트 열기", "打开沙盒退款测试", "開啟沙盒退款測試", "Abrir prueba de reembolso en Sandbox", "Ouvrir le test de remboursement Sandbox", "Sandbox-Erstattungstest öffnen"],
+        "Sandbox refund request sent.": ["샌드박스 환불 요청을 보냈습니다.", "沙盒退款申请已提交。", "沙盒退款申請已送出。", "Solicitud de reembolso de Sandbox enviada.", "Demande de remboursement Sandbox envoyée.", "Sandbox-Erstattungsanfrage gesendet."],
+        "Could not start the Sandbox refund request.": ["샌드박스 환불 요청을 시작할 수 없습니다.", "无法发起沙盒退款申请。", "無法提出沙盒退款申請。", "No se pudo iniciar la solicitud de reembolso de Sandbox.", "Impossible de lancer la demande de remboursement Sandbox.", "Sandbox-Erstattungsanfrage konnte nicht gestartet werden."],
+        "Coins credited after partial refund: %@": ["부분 환불 후 지급된 코인: %@", "部分退款后到账的金币：%@", "部分退款後入帳的金幣：%@", "Monedas abonadas tras el reembolso parcial: %@", "Pièces créditées après remboursement partiel : %@", "Gutgeschriebene Münzen nach Teilerstattung: %@"],
         "MUSHIVERSE Shop": ["무시버스 상점", "MUSHIVERSE 商店", "MUSHIVERSE 商店", "Tienda MUSHIVERSE", "Boutique MUSHIVERSE", "MUSHIVERSE-Shop"],
         "Sandbox test purchases do not affect your regular coin balance.": ["샌드박스 테스트 구매는 일반 코인 잔액에 반영되지 않습니다.", "沙盒测试购买不会影响正常金币余额。", "沙盒測試購買不會影響一般金幣餘額。", "Las compras de prueba no afectan a tu saldo normal.", "Les achats de test ne modifient pas votre solde habituel.", "Testkäufe verändern dein reguläres Münzguthaben nicht."],
         "Purchases are not available yet.": ["아직 구매할 수 없습니다.", "暂未开放购买。", "尚未開放購買。", "Compras aún no disponibles.", "Achats bientôt disponibles.", "Käufe sind noch nicht verfügbar."],
@@ -57,6 +61,8 @@ struct MushiverseCoinShopView: View {
 
     private func localizedStatus(_ message: String) -> String {
         let translations = [
+            "Sandboxの返金申請を送信しました。": "Sandbox refund request sent.",
+            "Sandboxの返金申請を開始できませんでした。": "Could not start the Sandbox refund request.",
             "未完了の購入を再確認しています…": "Checking unfinished purchases…",
             "再確認が完了しました。未完了の購入はありません。": "Check complete. No unfinished purchases.",
             "Appleから100コインの商品情報が返りませんでした。": "Apple did not return the 100-coin product.",
@@ -106,10 +112,10 @@ struct MushiverseCoinShopView: View {
 
             #if MUSHIVERSE_SANDBOX_REFUND_TEST
             if let message = store.sandboxRefundMessage {
-                Text(message).font(.footnote).foregroundStyle(gold)
+                Text(localizedStatus(message)).font(.footnote).foregroundStyle(gold)
             }
             if store.sandboxPurchasesEnabled && store.canRequestSandboxRefund {
-                Button("Sandbox返金テストを開く") {
+                Button(Self.localized("Sandbox返金テストを開く", "Open Sandbox refund test")) {
                     guard let scene = UIApplication.shared.connectedScenes
                         .compactMap({ $0 as? UIWindowScene })
                         .first(where: { $0.activationState == .foregroundActive }) else { return }
