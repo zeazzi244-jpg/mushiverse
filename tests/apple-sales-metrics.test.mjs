@@ -6,12 +6,12 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 
 const header='SKU\tParent Identifier\tUnits\tDeveloper Proceeds\tCustomer Price\tCountry Code\tCurrency of Proceeds\tCustomer Currency\tBegin Date\tEnd Date';
-function run(rows){
+function run(rows,...options){
   const folder=mkdtempSync(join(tmpdir(),'mushiverse-report-'));
   const report=join(folder,'sales.tsv');
   try{
     writeFileSync(report,[header,...rows].join('\n'));
-    return spawnSync('python3',['scripts/summarize-apple-japan-sales.py',report,'--parent','MUSHIVERSE'],{encoding:'utf8'});
+    return spawnSync('python3',['scripts/summarize-apple-japan-sales.py',report,'--parent','MUSHIVERSE',...options],{encoding:'utf8'});
   }finally{rmSync(folder,{recursive:true,force:true});}
 }
 const paid='mushiverse.coins.100\tMUSHIVERSE\t2\t110.2\t160\tJP\tJPY\tJPY\t12/06/2026\t12/06/2026';
@@ -32,4 +32,16 @@ test('report importer rejects mixed periods and does not publish zero for a miss
   const result=run([paid.replaceAll('MUSHIVERSE','OTHER')]);
   assert.equal(result.status,0);
   assert.equal(JSON.parse(result.stdout).period,null);
+});
+
+test('worldwide reports keep storefront, product and both currencies separate',()=>{
+  const us=paid.replace('110.2','0.70').replace('160','0.99').replace('JP\tJPY\tJPY','US\tUSD\tUSD');
+  const eur=us.replace('US\tUSD\tUSD','DE\tUSD\tEUR');
+  const result=run([paid,refund,us,eur,eur.replace('DE\tUSD','DE\tEUR')],'--worldwide');
+  assert.equal(result.status,0,result.stderr);
+  const {groups}=JSON.parse(result.stdout);
+  assert.equal(groups.length,4);
+  assert.equal(groups.find(row=>row.country==='US').customer_amount_net,'1.98');
+  assert.equal(groups.find(row=>row.country==='JP').refunded_units,1);
+  assert.equal(groups.filter(row=>row.country==='DE').length,2);
 });
