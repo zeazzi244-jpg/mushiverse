@@ -69,3 +69,23 @@ test('worldwide customer and proceeds totals keep different settlement currencie
   assert.deepEqual(data.customer_net_by_currency, {EUR:'2.97', JPY:'320'});
   assert.deepEqual(data.proceeds_net_by_currency, {USD:'2.10', JPY:'220.4'});
 });
+
+test('Apple Analytics preserves separate buyer cohorts and missing values for the same storefront', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'analytics-'));
+  const report = join(folder, 'buyers.tsv');
+  try {
+    writeFileSync(report, [
+      'Date\tApp Apple Identifier\tContent Apple Identifier\tTerritory\tPaying Users',
+      ...['3','2',''].map(count => '2026-12-11\t6826061606\t6837059684\tCA\t' + count),
+      '2026-12-11\t1234\t6837059684\tCA\t10'
+    ].join('\n'));
+    const result = spawnSync('python3', ['scripts/summarize-apple-japan-sales.py',report,'--paying-users'], {encoding:'utf8'});
+    assert.equal(result.status, 0, result.stderr);
+    const data = JSON.parse(result.stdout);
+    assert.equal(data.counts_are_additive, false);
+    assert.deepEqual(data.cohorts.map(row => row.paying_users), [3,2,null]);
+    assert.ok(data.cohorts.every(row => row.sku === 'mushiverse.coins.100'));
+  } finally {
+    rmSync(folder, {recursive:true, force:true});
+  }
+});
