@@ -11,6 +11,17 @@
     fr: ['ALBA SERAPH','Édition mondiale · Épuisée','Émission LR suspendue','Émission LR activée','Disponibilité non confirmée','3 exemplaires au monde · {i} émis · {r} restants','Lorsqu’elle est disponible dans le gacha en pièces achetées, la probabilité de base LR est de 0,01 % par carte jusqu’à épuisement.'],
     de: ['ALBA SERAPH','Weltweite Edition · Ausverkauft','LR-Ausgabe pausiert','LR-Ausgabe aktiviert','Verfügbarkeit nicht bestätigt','Weltweit nur 3 · {i} ausgegeben · {r} übrig','Wenn im Gacha mit gekauften Münzen verfügbar, beträgt die LR-Grundchance pro Karte 0,01 %, solange Vorrat reicht.']
   };
+  // LR draws, when available, use part of the N allocation.
+  const paidRates = {
+    ja: '1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はNと開催中のLRの合計です。10連でも各回の条件は同じです。特定カードの獲得は保証されません。',
+    en: 'Per card: SSR 0.1%, SR 1.9%, R 18%. The remaining 80% covers N and any available LR. The same rates apply to each of ten draws. No specific card is guaranteed.',
+    ko: '카드 1장당 SSR 0.1%, SR 1.9%, R 18%입니다. 나머지 80%는 N과 발행 가능한 LR을 합한 확률입니다. 10회 뽑기도 매회 같은 조건이며 특정 카드는 보장되지 않습니다.',
+    'zh-Hans': '每张卡的概率：SSR 0.1%、SR 1.9%、R 18%。其余80%为N与当前可抽取的LR合计概率。十连抽每次条件相同，不保证获得特定卡牌。',
+    'zh-Hant': '每張卡的機率：SSR 0.1%、SR 1.9%、R 18%。其餘80%為N與當前可抽取的LR合計機率。十連抽每次條件相同。此為機會中獎商品，消費者購買或參與活動不代表即可獲得特定商品。',
+    es: 'Por carta: SSR 0,1 %, SR 1,9 %, R 18 %. El 80 % restante corresponde a N y a LR cuando está disponible. Cada una de las diez tiradas tiene las mismas probabilidades. Ninguna carta concreta está garantizada.',
+    fr: 'Par carte : SSR 0,1 %, SR 1,9 %, R 18 %. Les 80 % restants couvrent N et LR si disponible. Les dix tirages suivent chacun les mêmes probabilités. Aucune carte précise n’est garantie.',
+    de: 'Pro Karte: SSR 0,1 %, SR 1,9 %, R 18 %. Die übrigen 80 % entfallen auf N und auf LR, sofern verfügbar. Bei zehn Ziehungen gelten dieselben Chancen pro Ziehung. Eine bestimmte Karte ist nicht garantiert.'
+  };
   const zero = {
     ja:'現在のLR排出率 0%（N枠は80%）', en:'Current LR rate: 0% (N: 80%)',
     ko:'현재 LR 확률 0% (N 80%)', 'zh-Hans':'当前 LR 概率 0%（N 为80%）',
@@ -66,6 +77,8 @@
     }
     const paid = document.querySelector('.mvAlbaPaidOdds');
     if (paid) {
+      paid.lang = locale;
+      if (paid.textContent !== paidRates[locale]) paid.textContent = paidRates[locale];
       let note = paid.nextElementSibling;
       if (!note?.classList.contains('mvAlbaDynamicOdds')) {
         note = document.createElement('p');
