@@ -83,9 +83,20 @@ test('Apple Analytics preserves separate buyer cohorts and missing values for th
     assert.equal(result.status, 0, result.stderr);
     const data = JSON.parse(result.stdout);
     assert.equal(data.counts_are_additive, false);
+  assert.deepEqual(data.minimum_paying_users_by_territory, {CA:3});
     assert.deepEqual(data.cohorts.map(row => row.paying_users), [3,2,null]);
     assert.ok(data.cohorts.every(row => row.sku === 'mushiverse.coins.100'));
   } finally {
     rmSync(folder, {recursive:true, force:true});
   }
+});
+
+test('country totals span products while preserving customer and settlement currencies', () => {
+  const second = paid.replace('coins.100','coins.300').replace('160','320').replace('110.2','220.4');
+  const exportResult = run([paid, refund, second], '--worldwide');
+  assert.equal(exportResult.status, 0, exportResult.stderr);
+  assert.deepEqual(JSON.parse(exportResult.stdout).countries, [{
+    country:'JP', paid_units:4, refunded_units:1,
+    customer_net_by_currency:{JPY:'800'}, proceeds_net_by_currency:{JPY:'551.0'}
+  }]);
 });
