@@ -72,7 +72,19 @@ def summarize(source, parent, worldwide=False):
     # Missing matching rows mean this file contains no usable evidence for the
     # selected app and packs. Do not produce a fabricated zero-sales report.
     if worldwide:
-        return {"period": report_period, "has_matching_rows": bool(output),
+        countries = {}
+        for key, amounts in output.items():
+            countries.setdefault(key[0], {})[key] = amounts
+        summaries = []
+        for country, packs in sorted(countries.items()):
+            summaries.append({
+                "country": country,
+                "paid_units": sum(pack["paid_units"] for pack in packs.values()),
+                "refunded_units": sum(pack["refunded_units"] for pack in packs.values()),
+                "customer_net_by_currency": totals_by_currency(packs, "customer_amount_net", 2),
+                "proceeds_net_by_currency": totals_by_currency(packs, "developer_proceeds_net", 3),
+            })
+        return {"period": report_period, "has_matching_rows": bool(output), "countries": summaries,
                 "customer_net_by_currency": totals_by_currency(output, "customer_amount_net", 2),
                 "proceeds_net_by_currency": totals_by_currency(output, "developer_proceeds_net", 3),
                 "alerts": [{"country": country, "sku": sku, "reason": reason}
@@ -114,7 +126,16 @@ def paying_users(source):
             raise ValueError(f"Invalid Analytics row {rows.line_num}")
         output.append({"row": rows.line_num, "date": row["Date"], "territory": row["Territory"],
                        "sku": sku, "paying_users": int(count) if count else None})
-    return {"counts_are_additive": False, "cohorts": output}
+    # Apple may include a buyer in several rows. Only a lower bound is
+    # available for a territory unless a deduplicated report is supplied.
+    minimum = {}
+    for cohort in output:
+        territory = cohort["territory"]
+        minimum.setdefault(territory, None)
+        if cohort["paying_users"] is not None:
+            minimum[territory] = max(minimum[territory] or 0, cohort["paying_users"])
+    return {"counts_are_additive": False, "cohorts": output,
+            "minimum_paying_users_by_territory": minimum}
 
 
 def main():
