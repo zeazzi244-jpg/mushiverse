@@ -19,7 +19,7 @@ function mount() {
   runInNewContext(source,{window,document,navigator:nav,Date:{now:()=>clock},
     MutationObserver:class{observe(){}},globalPreferredLanguage:()=>lang});
   return {name,state,count,odds,paid,window,document,nav,events,webEvents,
-    stock:window.mushiverseAlbaStock,polls:()=>polls,tick:ms=>{clock+=ms;tick?.();},
+    stock:window.mushiverseAlbaStock,polls:()=>polls, polling:()=>!!tick,tick:ms=>{clock+=ms;tick?.();},
     language:l=>{lang=l;events.get('mushiverse:language-changed')();}};
 }
 const snapshot=(issued,enabled=true)=>({cap:3,issued,remaining:3-issued,enabled});
@@ -86,4 +86,22 @@ test('paid draw probabilities are readable in all eight languages before stock l
     messages.add(text);
   }
   assert.equal(messages.size, 8);
+});
+
+test('backgrounding stops the timer and rapid foreground events reuse the fresh result', () => {
+  const app = mount();
+  app.document.hidden = true;
+  app.events.get('visibilitychange')();
+  assert.equal(app.polling(), false);
+  app.tick(5000);
+  app.document.hidden = false;
+  app.events.get('visibilitychange')();
+  assert.equal(app.polling(), true);
+  assert.equal(app.polls(), 1);
+  app.tick(30000);
+  assert.equal(app.polls(), 2);
+  app.document.body.dataset.screen = 'map';
+  app.tick(30000);
+  assert.equal(app.polling(), false);
+  assert.equal(app.polls(), 2);
 });
