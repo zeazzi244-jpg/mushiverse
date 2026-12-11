@@ -70,3 +70,20 @@ test('offline, stale, unverified and cross-account stock never appears as live',
   app.stock.update(snapshot(3),'owner');
   assert.equal(app.state.textContent,'発行状況は未確認');
 });
+
+test('paid draw probabilities are readable in all eight languages before stock loads', () => {
+  const app = mount();
+  const messages = new Set();
+  for (const language of ['ja', 'en', 'ko', 'zh-Hans', 'zh-Hant', 'es', 'fr', 'de']) {
+    app.language(language);
+    assert.equal(app.paid.lang, language);
+    const text = app.paid.textContent;
+    assert.match(text, /SSR 0[.,]1\s*%/);
+    assert.match(text, /SR 1[.,]9\s*%/);
+    assert.match(text, /R 18\s*%/);
+    assert.match(text, /80\s*%/);
+    assert.equal(app.odds.hidden, true);
+    messages.add(text);
+  }
+  assert.equal(messages.size, 8);
+});
