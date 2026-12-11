@@ -59,3 +59,13 @@ test('worldwide monitoring distinguishes missing sales data and flags unusual ch
     ['JP', 'unexpected_japan_currency'], ['SG', 'zero_customer_price']
   ]);
 });
+
+test('worldwide customer and proceeds totals keep different settlement currencies separate', () => {
+  const sale = paid.replace('110.2','0.70').replace('160','0.99').replace('JP\tJPY\tJPY','DE\tUSD\tEUR');
+  const reversal = sale.replace('\t2\t','\t-1\t').replace('0.99','-0.99');
+  const report = run([sale, reversal, sale.replace('DE','FR'), paid], '--worldwide');
+  assert.equal(report.status, 0, report.stderr);
+  const data = JSON.parse(report.stdout);
+  assert.deepEqual(data.customer_net_by_currency, {EUR:'2.97', JPY:'320'});
+  assert.deepEqual(data.proceeds_net_by_currency, {USD:'2.10', JPY:'220.4'});
+});
