@@ -107,8 +107,12 @@
     render();
   }
 
+  function canPoll() {
+    return !document.hidden && online() && signedIn() && screens.has(document.body.dataset.screen);
+  }
+
   function request(immediate = false) {
-    if (!screens.has(document.body.dataset.screen) || document.hidden || !online() || !signedIn()) return;
+    if (!canPoll()) return;
     if (!immediate && Date.now() - lastRequest < interval) return;
     if (typeof window.mushiverseRefreshAlbaStock !== 'function') return;
     lastRequest = Date.now();
@@ -119,23 +123,47 @@
 
   window.mushiverseAlbaStock = Object.freeze({update,clear,render,refresh:()=>request(true)});
   let timer;
-  function start() {
+  function syncPolling() {
+    if (!canPoll()) {
+      if (timer !== undefined) window.clearInterval(timer);
+      timer = undefined;
+      return;
+    }
+    if (timer !== undefined) return;
     render();
-    request(true);
-    if (timer === undefined) timer = window.setInterval(()=>{render();request();}, interval);
+    request();
+    timer = window.setInterval(() => {
+      if (!canPoll()) return syncPolling();
+      render();
+      request();
+    }, interval);
   }
-  document.addEventListener('mushiverse:language-changed',render);
-  document.addEventListener('mushiverse:profile-account',()=>{
-    if (!signedIn() || owner !== window.user.id) clear();
-    request(true);
+
+  document.addEventListener('mushiverse:language-changed', render);
+  document.addEventListener('mushiverse:profile-account', () => {
+    if (!signedIn() || owner !== window.user.id) {
+      clear();
+      lastRequest = -Infinity;
+    }
+    syncPolling();
+    request();
   });
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();request(true);}});
-  window.addEventListener('offline',clear);
-  window.addEventListener('online',()=>{render();request(true);});
-  window.addEventListener('pagehide',()=>{window.clearInterval(timer);timer=undefined;clear();});
-  window.addEventListener('pageshow',event=>{if(event.persisted)start();});
-  const navigation = new MutationObserver(()=>{render();request();});
-  navigation.observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
-  else start();
+  document.addEventListener('visibilitychange', syncPolling);
+  window.addEventListener('offline', () => {
+    lastRequest = -Infinity;
+    clear();
+    syncPolling();
+  });
+  window.addEventListener('online', syncPolling);
+  window.addEventListener('pagehide', () => {
+    window.clearInterval(timer);
+    timer = undefined;
+    lastRequest = -Infinity;
+    clear();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) syncPolling(); });
+  const navigation = new MutationObserver(syncPolling);
+  navigation.observe(document.body, {attributes:true, attributeFilter:['data-screen','class']});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncPolling, {once:true});
+  else syncPolling();
 })();
