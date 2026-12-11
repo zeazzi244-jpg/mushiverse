@@ -13,6 +13,14 @@ REQUIRED = {"SKU", "Parent Identifier", "Units", "Developer Proceeds", "Customer
             "Country Code", "Currency of Proceeds", "Customer Currency", "Begin Date", "End Date"}
 
 
+def totals_by_currency(output, amount_field, currency_index):
+    totals = {}
+    for key, amounts in output.items():
+        currency = key[currency_index]
+        totals[currency] = totals.get(currency, Decimal(0)) + amounts[amount_field]
+    return dict(sorted(totals.items()))
+
+
 def summarize(source, parent, worldwide=False):
     rows = csv.DictReader(source, delimiter="\t")
     if not rows.fieldnames or not REQUIRED <= set(rows.fieldnames) or len(rows.fieldnames) != len(set(rows.fieldnames)):
@@ -65,6 +73,8 @@ def summarize(source, parent, worldwide=False):
     # selected app and packs. Do not produce a fabricated zero-sales report.
     if worldwide:
         return {"period": report_period, "has_matching_rows": bool(output),
+                "customer_net_by_currency": totals_by_currency(output, "customer_amount_net", 2),
+                "proceeds_net_by_currency": totals_by_currency(output, "developer_proceeds_net", 3),
                 "alerts": [{"country": country, "sku": sku, "reason": reason}
                            for country, sku, reason in sorted(alerts)], "groups": [
             {"country": country, "sku": sku, "customer_currency": customer_ccy,
