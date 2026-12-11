@@ -27,58 +27,75 @@
     "観察を1件記録",
     "今月の観察",
     "観察を10件記録",
-    "異なる昆虫名を3つ記録"
+    "異なる昆虫名を3つ記録",
+    "写真付きの観察を5件記録",
+    "異なる7日間で観察を記録"
   ],
   "en": [
     "Today’s observations",
     "Log one observation",
     "This month’s observations",
     "Log ten observations",
-    "Record three different insect names"
+    "Record three different insect names",
+    "Log five observations with photos",
+    "Observe on seven different days"
   ],
   "ko": [
     "오늘의 관찰",
     "관찰 1건 기록하기",
     "이번 달 관찰",
     "관찰 10건 기록하기",
-    "서로 다른 곤충 이름 3개 기록하기"
+    "서로 다른 곤충 이름 3개 기록하기",
+    "사진이 있는 관찰 5건 기록하기",
+    "서로 다른 7일에 관찰 기록하기"
   ],
   "zh-Hans": [
     "今天的观察",
     "记录一次观察",
     "本月观察",
     "记录十次观察",
-    "记录三个不同的昆虫名称"
+    "记录三个不同的昆虫名称",
+    "记录5次附有照片的观察",
+    "在7个不同日期记录观察"
   ],
   "zh-Hant": [
     "今天的觀察",
     "記錄一次觀察",
     "本月觀察",
     "記錄十次觀察",
-    "記錄三個不同的昆蟲名稱"
+    "記錄三個不同的昆蟲名稱",
+    "記錄5次附有照片的觀察",
+    "在7個不同日期記錄觀察"
   ],
   "es": [
     "Observaciones de hoy",
     "Registra una observación",
     "Observaciones del mes",
     "Registra diez observaciones",
-    "Registra tres nombres distintos de insectos"
+    "Registra tres nombres distintos de insectos",
+    "Registra cinco observaciones con foto",
+    "Observa en siete días distintos"
   ],
   "fr": [
     "Observations du jour",
     "Consignez une observation",
     "Observations du mois",
     "Consignez dix observations",
-    "Notez trois noms d’insectes différents"
+    "Notez trois noms d’insectes différents",
+    "Consignez cinq observations avec photo",
+    "Observez sur sept jours différents"
   ],
   "de": [
     "Heutige Beobachtungen",
     "Erfasse eine Beobachtung",
     "Beobachtungen dieses Monats",
     "Erfasse zehn Beobachtungen",
-    "Erfasse drei verschiedene Insektennamen"
+    "Erfasse drei verschiedene Insektennamen",
+    "Erfasse fünf Beobachtungen mit Foto",
+    "Beobachte an sieben verschiedenen Tagen"
   ]
 };
+  const monthlyLimits = [10, 3, 5, 7];
   const thresholds = [3, 2, 1, 2];
 
   function dayKey(date) {
@@ -163,7 +180,7 @@
         const titles=missionCopy[lang];
         for(const [group,title,keys,values,limits] of [
           ['day',titles[0],[titles[1]],current.daily,[1]],
-          ['month',titles[2],titles.slice(3),current.monthly,[10,3]]
+          ['month',titles[2],titles.slice(3),current.monthly,monthlyLimits]
         ]){
           const section=document.createElement('section');
           section.dataset.period=group;
@@ -226,7 +243,7 @@
       state = Array.isArray(rows) && !result.error
         ? {...active, values: progress(rows, week),
           daily:progress(rows,{first:week.today,today:week.today},[1]),
-          monthly:progress(rows,{first:week.monthFirst,today:week.today},[10,3]),
+          monthly:progress(rows,{first:week.monthFirst,today:week.today},monthlyLimits),
           partial: result.count > rows.length}
         : {...active, error: true};
       paint();
