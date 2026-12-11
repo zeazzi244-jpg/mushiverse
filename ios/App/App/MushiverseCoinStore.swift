@@ -142,6 +142,7 @@ final class MushiverseCoinStore: ObservableObject {
         canRequestSandboxRefund = false
         #endif
         isStarted = false
+        products = []
         sandboxPurchasesEnabled = false
         ownerPilotAvailable = false
         generalProductionProducts = []
@@ -153,6 +154,9 @@ final class MushiverseCoinStore: ObservableObject {
 
     func loadProducts() async {
         guard !isPurchasing, !isRetrying, !Task.isCancelled else { return }
+        // A reload may follow an Apple Account or storefront change.
+        products = []
+        sandboxPurchasesEnabled = false
         generalProductionProducts = []
         ownerPilotAvailable = false
         productLoadGeneration += 1
@@ -205,7 +209,10 @@ final class MushiverseCoinStore: ObservableObject {
             return
         }
         guard isStarted, !Task.isCancelled, canPurchase, Self.expectedType(product.id) == .consumable,
-              product.type == .consumable, products.contains(where: { $0.id == product.id }) else { return }
+              product.type == .consumable, products.contains(where: {
+                  $0.id == product.id && $0.displayPrice == product.displayPrice &&
+                  $0.price == product.price && $0.priceFormatStyle.currencyCode == product.priceFormatStyle.currencyCode
+              }) else { return }
         let generation = lifecycleGeneration
         let ownerCheckout = ownerPilotAvailable && !Self.purchasesEnabled
         let generalCheckout = generalProductionProducts.contains(product.id)
