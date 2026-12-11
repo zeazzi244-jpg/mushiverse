@@ -139,7 +139,7 @@ test('daily, weekly and monthly goals share an account-level read but use distin
   const request=app.open();
   app.queries[0].resolve({data:[
     {observed_at:'2026-11-30',insect_name:'November'},
-    {observed_at:'2026-12-01',insect_name:'Earlier'},
+    {observed_at:'2026-12-01',insect_name:'Earlier',image_url:'photo.jpg'},
     {observed_at:'2026-12-06',insect_name:'Today'}
   ],count:3});
   await request;
@@ -150,6 +150,8 @@ test('daily, weekly and monthly goals share an account-level read but use distin
   assert.match(daily.children[1].children[0].textContent,/1 \/ 1/);
   assert.match(monthly.children[1].children[0].textContent,/2 \/ 10/);
   assert.match(monthly.children[1].children[1].textContent,/2 \/ 3/);
+  assert.match(monthly.children[1].children[2].textContent,/1 \/ 5/);
+  assert.match(monthly.children[1].children[3].textContent,/2 \/ 7/);
 });
 
 test('missions roll over on local midnight without reopening the Home screen', async () => {
