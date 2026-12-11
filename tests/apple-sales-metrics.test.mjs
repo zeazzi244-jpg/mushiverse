@@ -45,3 +45,17 @@ test('worldwide reports keep storefront, product and both currencies separate',(
   assert.equal(groups.find(row=>row.country==='JP').refunded_units,1);
   assert.equal(groups.filter(row=>row.country==='DE').length,2);
 });
+
+test('worldwide monitoring distinguishes missing sales data and flags unusual charges', () => {
+  const empty = run([], '--worldwide');
+  assert.equal(JSON.parse(empty.stdout).has_matching_rows, false);
+  const free = paid.replace('110.2', '0').replace('160', '0').replace('JP\tJPY\tJPY', 'SG\tSGD\tSGD');
+  const mismatch = paid.replace('JPY\tJPY', 'USD\tUSD');
+  const report = run([paid, free, free, mismatch, refund], '--worldwide');
+  assert.equal(report.status, 0, report.stderr);
+  const data = JSON.parse(report.stdout);
+  assert.equal(data.has_matching_rows, true);
+  assert.deepEqual(data.alerts.map(a => [a.country, a.reason]), [
+    ['JP', 'unexpected_japan_currency'], ['SG', 'zero_customer_price']
+  ]);
+});
