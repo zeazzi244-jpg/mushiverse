@@ -63,10 +63,13 @@ test('Production policy is not proof of a signature and must remain outside cred
 });
 
 test('verified foreign-store payloads map all seven product IDs to coin quantities',()=>{
-  for(const [storefront,currency] of [['USA','USD'],['GBR','GBP'],['DEU','EUR'],['KOR','KRW'],['TWN','TWD'],['HKG','HKD'],['SGP','SGD'],['JPN','JPY']]){
+  for(const [storefront,currency] of [['USA','USD'],['GBR','GBP'],['DEU','EUR'],['KOR','KRW'],['TWN','TWD'],['HKG','HKD'],['SGP','SGD'],['CAN','CAD'],['NZL','NZD'],['JPN','JPY']]){
     for(const coins of [100,300,500,1200,2500,5500,12000]){
       const productId='mushiverse.coins.'+coins;
-      assert.equal(validateProduction({...signed,productId,storefront,currency},{...expected,productId}).coins,coins);
+      const transaction = {...signed, productId, storefront, currency};
+      const request = {...expected, productId};
+      assert.equal(validateProduction(transaction, request).coins, coins);
+      assert.throws(() => validateProduction({...transaction, environment:'Sandbox'}, request), /environment/);
     }
   }
 });
