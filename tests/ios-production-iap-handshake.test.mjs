@@ -104,3 +104,12 @@ test('only durable evidence that StoreKit did not open survives for automatic ca
 test('only the app with net receipt support advertises the checkout capability', () => {
   assert.match(store, /request\["receipt_protocol"\] = "net-v1"/);
 });
+
+test('storefront refresh clears prior offers and rejects a stale purchase button', () => {
+  const source = readFileSync('ios/App/App/MushiverseCoinStore.swift', 'utf8');
+  const load = source.slice(source.indexOf('func loadProducts()'), source.indexOf('func purchase('));
+  assert.match(load, /products = \[\][\s\S]*sandboxPurchasesEnabled = false[\s\S]*Product\.products/);
+  const checkout = source.slice(source.indexOf('func purchase('), source.indexOf('let ownerCheckout ='));
+  assert.match(checkout, /\$0\.displayPrice == product\.displayPrice/);
+  assert.match(checkout, /\$0\.priceFormatStyle\.currencyCode == product\.priceFormatStyle\.currencyCode/);
+});
