@@ -13,7 +13,7 @@ const idle=()=>new Promise(resolve=>setImmediate(resolve));
 function wallet(scenarios, stock) {
   const calls=[], events=[], listeners=new Map();
   const standard=new Set(['mvPaidCoinPanel','mvPaidCoinBalance','mvPaidCoinSingle','mvPaidCoinTen',
-    'mvPaidCoinRetry','mvPaidCoinMore','mvPaidCoinHistory','mvPaidCoinMessage']);
+    'mvPaidTitle','mvPaidIntro','mvPaidCoinRefresh','mvPaidCoinRetry','mvPaidCoinMore','mvPaidCoinHistory','mvPaidCoinMessage']);
   const nodes={}, settings=new Map(), stockUpdates=[];
   let childMode=false;
   class Element {
@@ -55,7 +55,7 @@ function wallet(scenarios, stock) {
   runInNewContext(ui,{window,document,Element,localStorage:{getItem:key=>settings.get(key)??null,setItem:(key,value)=>settings.set(key,value)},sessionStorage:{getItem:()=>null},
     Event:class {constructor(type){this.type=type;}},globalPreferredLanguage:()=>locale});
   return {
-    window,catalogue,profile,calls,events,stockUpdates,settings,
+    window,catalogue,profile,calls,events,stockUpdates,settings,nodes,
     dialog:()=>document.body.children.find(child=>child.tag==='dialog'),
     labels:()=>catalogue.children[0]?.children.filter(node=>node.tag==='button').map(button=>button.textContent)??[],
     activate(){listeners.get('mushiverse:profile-account')();},
@@ -149,4 +149,20 @@ test('dedicated stock reads preserve history and discard interrupted cross-accou
   await idle();
   assert.equal(app.stockUpdates.at(-1),null);
   assert.deepEqual(app.calls,['status','legendary_status','legendary_status','status']);
+});
+
+test('paid wallet translates costs and controls without another server request', async () => {
+  const app = wallet({alice:[]});
+  app.activate();
+  await idle();
+  const calls = app.calls.length;
+  const titles = new Set();
+  for (const lang of ['ja','en','ko','zh-Hans','zh-Hant','fr','es','de']) {
+    app.language(lang);
+    titles.add(app.nodes.mvPaidTitle.textContent);
+    assert.match(app.nodes.mvPaidIntro.textContent, /50.*450/);
+    assert.ok(app.nodes.mvPaidCoinRefresh.textContent);
+  }
+  assert.equal(titles.size, 8);
+  assert.equal(app.calls.length, calls);
 });
