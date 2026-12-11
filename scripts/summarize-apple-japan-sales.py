@@ -18,6 +18,7 @@ def summarize(source, parent, worldwide=False):
     if not rows.fieldnames or not REQUIRED <= set(rows.fieldnames) or len(rows.fieldnames) != len(set(rows.fieldnames)):
         raise ValueError("Apple Summary Sales Report header does not match")
     output = {}
+    alerts = set()
     report_period = None
     for row in rows:
         if row.get("Parent Identifier") != parent or row.get("SKU") not in PACKS.values():
@@ -45,6 +46,11 @@ def summarize(source, parent, worldwide=False):
             raise ValueError("Mixed report periods; summarize each non-overlapping export separately")
         if not customer.is_finite() or not proceeds.is_finite() or proceeds < 0 or (units > 0 and customer < 0) or (units < 0 and customer > 0):
             raise ValueError(f"Unexpected amount signs on row {rows.line_num}")
+        if worldwide and units > 0:
+            if customer == 0:
+                alerts.add((country, row["SKU"], "zero_customer_price"))
+            if country == "JP" and customer_currency != "JPY":
+                alerts.add((country, row["SKU"], "unexpected_japan_currency"))
         report_period = period
         key = (country, row["SKU"], customer_currency, proceeds_currency)
         pack = output.setdefault(key, {
@@ -58,7 +64,9 @@ def summarize(source, parent, worldwide=False):
     # Missing matching rows mean this file contains no usable evidence for the
     # selected app and packs. Do not produce a fabricated zero-sales report.
     if worldwide:
-        return {"period": report_period, "groups": [
+        return {"period": report_period, "has_matching_rows": bool(output),
+                "alerts": [{"country": country, "sku": sku, "reason": reason}
+                           for country, sku, reason in sorted(alerts)], "groups": [
             {"country": country, "sku": sku, "customer_currency": customer_ccy,
              "proceeds_currency": proceeds_ccy, **amounts}
             for (country, sku, customer_ccy, proceeds_ccy), amounts in sorted(output.items())
