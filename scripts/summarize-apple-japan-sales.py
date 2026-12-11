@@ -88,17 +88,51 @@ def summarize(source, parent, worldwide=False):
     return {"period": report_period, "country": "JP", "packs": packs}
 
 
+CONTENT_IDS = dict(zip(
+    ("6837059684", "6837903968", "6837903861", "6837903863", "6837903865", "6837904040", "6837903749"),
+    PACKS.values(), strict=True
+))
+
+
+def paying_users(source):
+    """Keep Apple Analytics counts separate across overlapping cohorts."""
+    rows = csv.DictReader(source, delimiter="\t")
+    fields = {"Date", "App Apple Identifier", "Content Apple Identifier", "Territory", "Paying Users"}
+    if not rows.fieldnames or not fields <= set(rows.fieldnames) or len(set(rows.fieldnames)) != len(rows.fieldnames):
+        raise ValueError("Expected an Apple App Store Purchases report")
+    output = []
+    for row in rows:
+        if row["App Apple Identifier"] != "6826061606":
+            continue
+        sku = CONTENT_IDS.get(row["Content Apple Identifier"])
+        if not sku:
+            continue
+        if None in row or any(row[field] is None for field in fields):
+            raise ValueError(f"Incomplete Analytics row {rows.line_num}")
+        count = row["Paying Users"].strip()
+        if (count and not re.fullmatch(r"[0-9]+", count)) or not row["Territory"].strip() or not row["Date"]:
+            raise ValueError(f"Invalid Analytics row {rows.line_num}")
+        output.append({"row": rows.line_num, "date": row["Date"], "territory": row["Territory"],
+                       "sku": sku, "paying_users": int(count) if count else None})
+    return {"counts_are_additive": False, "cohorts": output}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path, help="The original App Store Connect export, .tsv or .gz")
-    parser.add_argument("--parent", required=True, help="The existing app SKU (not the bundle ID)")
+    parser.add_argument("--paying-users", action="store_true", help="Read one Apple Analytics Purchases report without summing overlapping users")
+    parser.add_argument("--parent", help="The existing app SKU (not the bundle ID)")
     parser.add_argument("--worldwide", action="store_true",
                         help="Group every storefront by SKU, customer currency and proceeds currency")
     args = parser.parse_args()
+    if args.paying_users and (args.parent or args.worldwide):
+        parser.error("Use --paying-users alone for an Analytics export")
+    if not args.paying_users and not args.parent:
+        parser.error("Sales exports require --parent")
     opener = gzip.open if args.report.suffix == ".gz" else open
     try:
         with opener(args.report, "rt", encoding="utf-8-sig", newline="") as source:
-            result = summarize(source, args.parent, args.worldwide)
+            result = paying_users(source) if args.paying_users else summarize(source, args.parent, args.worldwide)
     except (OSError, ValueError, csv.Error) as error:
         parser.exit(1, f"Report rejected: {error}\n")
     print(json.dumps(result, default=str, indent=2))
