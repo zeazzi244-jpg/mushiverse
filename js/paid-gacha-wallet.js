@@ -246,13 +246,37 @@
     return row;
   }
 
+  const walletCopy = {
+    ja: ['購入コイン専用ガチャ','無料コインとは別に、1回50コイン、10回450コインを使います。','購入コイン','Apple返金の精算確認中','有料ガチャは現在停止中','1回引く','10回引く','未完了の有料ガチャを再確認','購入コイン残高を更新','過去の有料カードをもっと見る','有料ガチャの獲得カードはまだありません。'],
+    en: ['Purchased coin draws','One draw costs 50 purchased coins and ten cost 450. Free coins are separate.','purchased coins','Apple refund under review','Paid draws paused','Draw once','Draw ten','Check unfinished draw','Refresh balance','Show earlier cards','No cards from paid draws yet.'],
+    ko: ['유료 코인 뽑기','무료 코인과 별도로 1회에 50코인, 10회에 450코인을 사용합니다.','유료 코인','Apple 환불 확인 중','유료 뽑기 일시 중지','1회 뽑기','10회 뽑기','미완료 뽑기 확인','잔액 새로고침','이전 카드 보기','유료 뽑기로 얻은 카드가 없습니다.'],
+    'zh-Hans': ['付费金币抽卡','付费金币与免费金币分开计算。单抽50金币，十连抽450金币。','付费金币','正在核对 Apple 退款','付费抽卡已暂停','单抽','十连抽','查看未完成的抽卡','刷新余额','查看更多卡牌','尚未通过付费抽卡获得卡牌。'],
+    'zh-Hant': ['付費金幣抽卡','付費金幣與免費金幣分開計算。單抽50金幣，十連抽450金幣。','付費金幣','正在核對 Apple 退款','付費抽卡已暫停','單抽','十連抽','查看未完成的抽卡','更新餘額','查看更多卡牌','尚未透過付費抽卡獲得卡牌。'],
+    es: ['Tiradas con monedas compradas','Una tirada cuesta 50 monedas compradas y diez cuestan 450. Las gratuitas se contabilizan aparte.','monedas compradas','Reembolso de Apple en revisión','Tiradas de pago en pausa','Una tirada','Diez tiradas','Revisar tirada pendiente','Actualizar saldo','Ver cartas anteriores','Aún no hay cartas de pago.'],
+    fr: ['Tirages avec pièces achetées','Un tirage coûte 50 pièces achetées et dix coûtent 450 pièces. Les pièces gratuites sont séparées.','pièces achetées','Remboursement Apple en cours de vérification','Tirages payants suspendus','Un tirage','Dix tirages','Vérifier le tirage en attente','Actualiser le solde','Voir les cartes précédentes','Aucune carte de tirage payant.'],
+    de: ['Ziehungen mit gekauften Münzen','Eine Ziehung kostet 50 gekaufte Münzen, zehn kosten 450. Gratis-Münzen zählen separat.','gekaufte Münzen','Apple-Erstattung wird geprüft','Bezahlte Ziehungen pausiert','Eine Ziehung','Zehn Ziehungen','Offene Ziehung prüfen','Guthaben aktualisieren','Frühere Karten anzeigen','Noch keine Karten aus bezahlten Ziehungen.']
+  };
+
   function render() {
     renderCatalogueProofs();
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
     panel.hidden = !account || !isCurrent(account,accountEpoch);
     if (panel.hidden) return;
-    byID('mvPaidCoinBalance').textContent = balance.toLocaleString('ja-JP') + ' 購入コイン' +
-      (refundHeld ? '（Apple返金の精算確認中）' : drawsEnabled ? '' : '（有料ガチャは現在停止中）');
+    const preferred = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
+    const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
+    const [title, intro, coins, held, paused, single, ten, retry, refreshLabel, more, empty] = walletCopy[lang];
+    panel.setAttribute('aria-label', title);
+    const heading = byID('mvPaidTitle');
+    if (heading) heading.textContent = title;
+    const description = byID('mvPaidIntro');
+    if (description) description.textContent = intro;
+    const state = refundHeld ? held : drawsEnabled ? '' : paused;
+    byID('mvPaidCoinBalance').textContent = balance.toLocaleString(lang) + ' ' + coins + (state ? ' · ' + state : '');
+    byID('mvPaidCoinSingle').textContent = single + ' · 50';
+    byID('mvPaidCoinTen').textContent = ten + ' · 450';
+    byID('mvPaidCoinRetry').textContent = retry;
+    byID('mvPaidCoinRefresh').textContent = refreshLabel;
+    byID('mvPaidCoinMore').textContent = more;
     let pending, storageFailed = false;
     try { pending = pendingRead(); }
     catch { storageFailed = true; message('未完了の抽選を読み込めません。アプリを開き直してください。'); }
@@ -272,7 +296,7 @@
       if(count > 300)break;
     }
     if(!list.children.length){
-      const li = document.createElement('li'); li.textContent='有料ガチャの獲得カードはまだありません。'; list.append(li);
+      const li = document.createElement('li'); li.textContent=empty; list.append(li);
     }
   }
 
@@ -380,8 +404,8 @@
     const panel = document.createElement('section');
     panel.id='mvPaidCoinPanel'; panel.hidden=true;
     panel.setAttribute('aria-label','購入コイン専用ガチャ');
-    const heading=document.createElement('h2');heading.textContent='購入コイン専用ガチャ';
-    const intro=document.createElement('p');intro.textContent='購入コインは無料コインと別管理です。1回50コイン、10回450コイン。抽選と残高の減算はサーバーが行います。';
+    const heading=document.createElement('h2');heading.id='mvPaidTitle';heading.textContent='購入コイン専用ガチャ';
+    const intro=document.createElement('p');intro.id='mvPaidIntro';intro.textContent='購入コインは無料コインと別管理です。1回50コイン、10回450コイン。抽選と残高の減算はサーバーが行います。';
     const odds=document.createElement('p');
     odds.className='mvAlbaPaidOdds';
     odds.textContent='1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はN枠です。10回とも同じ条件です。';
@@ -423,6 +447,6 @@
   document.addEventListener('click',event=>{
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
-  document.addEventListener('mushiverse:language-changed',renderCatalogueProofs);
+  document.addEventListener('mushiverse:language-changed',render);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 })();
