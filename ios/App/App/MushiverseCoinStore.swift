@@ -418,7 +418,14 @@ final class MushiverseCoinStore: ObservableObject {
                 throw PurchaseError.serverRejected
             }
             await transaction.finish()
-            lastError = receipt.coins < packCoins ? "一部返金後の残り\(receipt.coins)コインを反映しました。" : nil
+            if receipt.coins < packCoins {
+                let format = MushiverseCoinShopView.localized(
+                    "一部返金後に反映したコイン数：%@", "Coins credited after partial refund: %@"
+                )
+                lastError = String(format: format, receipt.coins.formatted())
+            } else {
+                lastError = nil
+            }
         } catch {
             // Deliberately leave the StoreKit transaction unfinished for retry.
             lastError = "購入の反映を確認できませんでした。未完了の購入を再確認してください。"
