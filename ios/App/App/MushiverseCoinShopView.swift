@@ -14,10 +14,10 @@ struct MushiverseCoinShopView: View {
         "Sandbox refund request sent.": ["샌드박스 환불 요청을 보냈습니다.", "沙盒退款申请已提交。", "沙盒退款申請已送出。", "Solicitud de reembolso de Sandbox enviada.", "Demande de remboursement Sandbox envoyée.", "Sandbox-Erstattungsanfrage gesendet."],
         "Could not start the Sandbox refund request.": ["샌드박스 환불 요청을 시작할 수 없습니다.", "无法发起沙盒退款申请。", "無法提出沙盒退款申請。", "No se pudo iniciar la solicitud de reembolso de Sandbox.", "Impossible de lancer la demande de remboursement Sandbox.", "Sandbox-Erstattungsanfrage konnte nicht gestartet werden."],
         "Coins credited after partial refund: %@": ["부분 환불 후 지급된 코인: %@", "部分退款后到账的金币：%@", "部分退款後入帳的金幣：%@", "Monedas abonadas tras el reembolso parcial: %@", "Pièces créditées après remboursement partiel : %@", "Gutgeschriebene Münzen nach Teilerstattung: %@"],
+        "Price and currency depend on your App Store region. Check the total on Apple’s confirmation screen.": ["가격과 통화는 App Store 지역에 따라 달라집니다. Apple 확인 화면에서 총액을 확인하세요.", "价格和货币取决于 App Store 地区。请在 Apple 确认页面核对总额。", "價格與幣別依 App Store 地區而定。請在 Apple 確認畫面核對總額。", "El precio y la moneda dependen de tu región del App Store. Comprueba el total en la pantalla de confirmación de Apple.", "Le prix et la devise dépendent de votre région App Store. Vérifiez le total sur l’écran de confirmation d’Apple.", "Preis und Währung hängen von deiner App Store-Region ab. Prüfe den Gesamtbetrag in der Kaufbestätigung von Apple."],
         "MUSHIVERSE Shop": ["무시버스 상점", "MUSHIVERSE 商店", "MUSHIVERSE 商店", "Tienda MUSHIVERSE", "Boutique MUSHIVERSE", "MUSHIVERSE-Shop"],
         "Sandbox test purchases do not affect your regular coin balance.": ["샌드박스 테스트 구매는 일반 코인 잔액에 반영되지 않습니다.", "沙盒测试购买不会影响正常金币余额。", "沙盒測試購買不會影響一般金幣餘額。", "Las compras de prueba no afectan a tu saldo normal.", "Les achats de test ne modifient pas votre solde habituel.", "Testkäufe verändern dein reguläres Münzguthaben nicht."],
         "Purchases are not available yet.": ["아직 구매할 수 없습니다.", "暂未开放购买。", "尚未開放購買。", "Compras aún no disponibles.", "Achats bientôt disponibles.", "Käufe sind noch nicht verfügbar."],
-        "Prices are provided by Apple.": ["가격은 Apple에서 제공합니다.", "价格由 Apple 提供。", "價格由 Apple 提供。", "Precios proporcionados por Apple.", "Prix fournis par Apple.", "Preise von Apple."],
         "Gacha Coins": ["뽑기 코인", "抽卡金币", "抽卡金幣", "Monedas de gacha", "Pièces de tirage", "Gacha-Münzen"],
         "Reload Apple products": ["Apple 상품 새로고침", "重新加载 Apple 商品", "重新載入 Apple 商品", "Recargar productos de Apple", "Recharger les produits Apple", "Apple-Produkte neu laden"],
         "Check unfinished purchases": ["미완료 구매 확인", "检查未完成的购买", "檢查未完成的購買", "Revisar compras pendientes", "Vérifier les achats en attente", "Offene Käufe prüfen"],
@@ -93,7 +93,7 @@ struct MushiverseCoinShopView: View {
                 Text(Self.localized("現在は販売準備中です。", "Purchases are not available yet."))
                     .foregroundStyle(gold)
             }
-            Text(Self.localized("価格はAppleの商品情報から表示します。", "Prices are provided by Apple."))
+            Text(Self.localized("価格と通貨はApp Storeの地域によって異なります。Appleの購入確認画面で合計額をご確認ください。", "Price and currency depend on your App Store region. Check the total on Apple’s confirmation screen."))
                 .font(.footnote)
 
             HStack(spacing: 8) {
