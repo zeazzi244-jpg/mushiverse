@@ -67,6 +67,7 @@ test('Awaken and +3 share a single activation, CPU follows the same rule',()=>{
   assert.ok(play(g,trio[0],'awaken'));
   assert.equal(g.rounds[0].a,10);
   assert.equal(g.rounds[0].b,10);
+  assert.equal(g.rounds[0].enemyBoost,"awaken");
   assert.equal(play(g,trio[1],true),false);
   assert.equal(g.hand.length,2);
 });
@@ -81,4 +82,23 @@ test('Score requires a completed victory and local bests keep only five valid re
   assert.deepEqual([...bests([120,210,223,305,230],339)],[339,305,230,223,210]);
   assert.deepEqual([...bests([{},-1,999,'300',null],220)],[220]);
   assert.deepEqual([...bests(null)],[]);
+});
+const {challengeDate,dailyMatch,readDailyBest}=window.mushiverseBattle;
+test('Japan midnight starts a new daily puzzle, including New Year',()=>{
+  assert.equal(challengeDate(Date.parse('2026-12-31T14:59:59.999Z')),'2026-12-31');
+  assert.equal(challengeDate(Date.parse('2026-12-31T15:00:00Z')),'2027-01-01');
+});
+test('Daily challenges replay identically across catalogue order and use unique loan cards',()=>{
+  const first=dailyMatch(species,'2026-12-12');
+  assert.deepEqual(first,dailyMatch([...species].reverse(),'2026-12-12'));
+  assert.notDeepEqual(first,dailyMatch(species,'2026-12-13'));
+  assert.equal(new Set(first.hand.map(card=>card.name)).size,3);
+  assert.ok(first.hand.every(c=>c.loan && c.rarity==='N'));
+});
+test('Daily best rejects stale or corrupted records and handles unavailable storage',()=>{
+  const day='2026-12-12';
+  for(const [raw,expected] of [['?',null],['null',null],[JSON.stringify({date:day,points:0}),0],[JSON.stringify({date:day,points:346}),null],[JSON.stringify({date:'2026-12-11',points:230}),null]]){
+    assert.equal(readDailyBest('test',day,{getItem:()=>raw}),expected);
+  }
+  assert.equal(readDailyBest('test',day,{getItem(){throw Error()}}),null);
 });

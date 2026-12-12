@@ -20,10 +20,10 @@
     const loans = list.filter(c => c.loan && c.rarity === 'N');
     return mine.concat(loans.slice(0, Math.max(0, 3 - mine.length)));
   }
-  function shuffle(input) {
+  function shuffle(input, random = Math.random) {
     const out = input.slice();
     for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(random() * (i + 1));
       [out[i], out[j]] = [out[j], out[i]];
     }
     return out;
@@ -41,15 +41,41 @@
     scores.push(points);
     return scores.filter(n=>Number.isInteger(n)&&n>=100&&n<=345).sort((a,b)=>b-a).slice(0,5);
   }
-  function pointsFor(game) {
-    if (game.rounds.length!==3 || game.score[0]<=game.score[1]) return null;
+  function duelPoints(game) {
     return game.score[0]*100 + game.rounds.reduce((sum,r)=>sum+r.a,0);
   }
-  function match(team) {
+  function pointsFor(game) {
+    if (game.rounds.length!==3 || game.score[0]<=game.score[1]) return null;
+    return duelPoints(game);
+  }
+  function challengeDate(now = Date.now()) {
+    return new Date(now + 9*60*60*1000).toISOString().slice(0,10);
+  }
+  function dailyMatch(species, date) {
+    let seed = Number(date.replaceAll('-', ''));
+    function random() {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    const common = Array.from(new Map(species)).filter(([,rarity])=>rarity==='N')
+      .sort(([a],[b])=>a<b?-1:a>b?1:0);
+    const cards = shuffle(common,random).slice(0,3).map(([name,rarity])=>({
+      name, rarity, stats:ratings(name), loan:true
+    }));
+    return match(cards,random);
+  }
+  function readDailyBest(key,date,storage) {
+    try {
+      const record=JSON.parse((storage??localStorage).getItem(key));
+      if(record?.date===date && Number.isInteger(record.points) && record.points>=0 && record.points<=345) return record.points;
+    } catch {}
+    return null;
+  }
+  function match(team, random = Math.random) {
     if (team.length !== 3 || new Set(team.map(c => c.name)).size !== 3) throw Error('team');
     // Mirror match: CPU commits its order and boost before seeing any move.
-    return {hand:team.slice(), cpu:shuffle(team), terrain:shuffle([0,1,2]),
-      cpuBoost:Math.floor(Math.random()*3), boost:true, rounds:[], score:[0,0]};
+    return {hand:team.slice(), cpu:shuffle(team,random), terrain:shuffle([0,1,2],random),
+      cpuBoost:Math.floor(random()*3), boost:true, rounds:[], score:[0,0]};
   }
   function play(game, card, boost) {
     const i = game.rounds.length;
@@ -62,7 +88,7 @@
     if (a !== b) game.score[a > b ? 0 : 1]++;
     if (boost) game.boost = false;
     game.hand = game.hand.filter(c => c !== card);
-    game.rounds.push({card, foe, a, b, area, boost, enemyBoost:game.cpuBoost === i});
+    game.rounds.push({card, foe, a, b, area, boost, enemyBoost});
     return true;
   }
   const languages = ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
@@ -76,6 +102,16 @@
     'Duel d’insectes|Choisis 3 espèces|Forêt|Ciel|Lac|Prêt|Au hasard|Jouer|Toi|Victoire|Défaite|Égalité|Suite|Rejouer|Modifier l’équipe|Retour|Même équipe pour les deux camps. Chaque carte sert une fois. Le meilleur score par habitat gagne. Un pouvoir chacun. Le plus de victoires en trois manches gagne. Aucune carte ni pièce dépensée.|Précédent|Joue une carte',
     'Insektenduell|Wähle 3 Arten|Wald|Luft|See|Leihkarte|Zufall|Start|Du|Sieg|Niederlage|Unentschieden|Weiter|Revanche|Team ändern|Zurück|Die CPU hat dasselbe Team. Jede Karte und die Spezialfähigkeit sind je einmal nutzbar. Der höhere Habitatwert gewinnt. Wer in drei Runden öfter gewinnt, siegt. Kein Verbrauch von Karten oder Münzen.|Zurück|Spiele eine Karte'
   ].map(row => row.split('|'));
+  const dailyLabels = [
+    '今日のチャレンジ|本日の自己ベスト|毎日、日本時間0時に練習用の3枚と対戦順が替わります。',
+    'Daily challenge|Daily best|The three loan cards and battle order change at midnight in Japan.',
+    '오늘의 도전|오늘의 최고 점수|매일 일본 시간 자정에 대여 카드 3장과 대전 순서가 바뀝니다.',
+    '每日挑战|今日最高分|日本时间每天零点更新三张借用卡和对战顺序。',
+    '每日挑戰|今日最高分|日本時間每天零點更新三張借用卡和對戰順序。',
+    'Desafío diario|Récord del día|Las tres cartas prestadas y el orden cambian a medianoche en Japón.',
+    'Défi du jour|Record du jour|Les trois cartes prêtées et l’ordre changent à minuit au Japon.',
+    'Tagesaufgabe|Tagesrekord|Die drei Leihkarten und die Reihenfolge wechseln um Mitternacht in Japan.'
+  ].map(line=>line.split('|'));
   const extras = [
     '覚醒|必殺技は1試合にどちらか1回。＋3か、覚醒で最高値を使う。|相性で有利なら＋2|端末内のベスト5|まだ勝利がありません|勝った試合のみ記録。ラウンド勝利数×100＋自分の3戦の合計値。|保存できませんでした|使用済み|属性|順位',
     'Awaken|Once per match, choose +3 or use your highest stat with Awaken.|Type advantage +2|Local top 5|No wins yet|Winning matches only. 100 per round won plus your three power totals.|Could not save|Used|Type|Rank',
@@ -106,6 +142,30 @@
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
+    let dailyDate, dailyBest, dailyText;
+    const dailyKey = ()=>scoreKey()+':daily';
+    function dailyPanel() {
+      const day=dailyDate || challengeDate();
+      const best=day===dailyDate ? dailyBest : readDailyBest(dailyKey(),day);
+      const panel=el('section',null,'duelDaily');
+      panel.append(el('h3',dailyText[0]+' · '+day),el('p',dailyText[1]+' · '+(best??'—')));
+      if (!game) {
+        panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
+          dailyDate=challengeDate();
+          start();
+        },'duelDailyStart'));
+      }
+      return panel;
+    }
+    function saveDaily() {
+      const points=duelPoints(game);
+      dailyBest=Math.max(dailyBest??0,points);
+      if (dailyDate!==challengeDate()) return;
+      try {
+        dailyBest=Math.max(dailyBest,readDailyBest(dailyKey(),dailyDate)??0);
+        localStorage.setItem(dailyKey(),JSON.stringify({date:dailyDate,points:dailyBest}));
+      } catch {saveFailed=true;}
+    }
     function saveWin() {
       const points = pointsFor(game);
       if (points===null) return;
@@ -124,6 +184,7 @@
     function translate() {
       const lang = locale();
       t = labels[languages.indexOf(lang)] || labels[1];
+      dailyText=dailyLabels[languages.indexOf(lang)] || dailyLabels[1];
       x = extras[languages.indexOf(lang)] || extras[1];
       entry.lang = dialog.lang = lang;
       entry.textContent = t[0] + '  ·  CPU';
@@ -167,7 +228,11 @@
     }
     function start() {
       rank=0; saveFailed=false;
-      game = match(team);
+      if (dailyDate) {
+        dailyDate=challengeDate();
+        dailyBest=readDailyBest(dailyKey(),dailyDate);
+        game=dailyMatch(species,dailyDate);
+      } else game=match(team);
       charged = reveal = false;
     }
     function render() {
@@ -185,7 +250,7 @@
         actions.append(button(t[6],()=>{team=shuffle(list).slice(0,3)}),go);
         const count = el('h3',t[1]+' · '+team.length+'/3');
         count.setAttribute('aria-live','polite');
-        dialog.append(count,actions,board());
+        dialog.append(count,actions,board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>{team=team.filter(x=>x!==card)},'duelChip'));
         dialog.append(el('p',t[16]),el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
@@ -211,6 +276,7 @@
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
         title.textContent = (reveal?i:i+1)+'/3 · '+icons[area]+t[area+2];
         dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
+        if (dailyDate) dialog.append(el('small',dailyText[0]+' · '+dailyDate));
         if (reveal) {
           const r = game.rounds[i-1];
           const result = el('h3',r.a+' vs '+r.b+' · '+outcome(r.a,r.b),'duelResult');
@@ -226,7 +292,9 @@
               final.append(el('div',points+(rank?' · '+x[9]+' '+rank:'')));
               if (saveFailed) final.append(el('small',x[6]));
             }
-            dialog.append(final,board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null}));
+            if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
+            if (dailyDate && saveFailed && points===null) final.append(el('small',x[6]));
+            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null}));
           } else dialog.append(button(t[12],()=>{reveal=false},'duelGo'));
         } else {
           dialog.append(el('p',game.terrain.map((v,j)=>(j===i?'▶ ':'')+icons[v]+t[v+2]).join(' → ')));
@@ -243,7 +311,10 @@
             el('p',game.boost?x[1]:x[7]),skills,el('p',t[18]),grid);
           for (const c of game.hand) grid.append(tile(c,()=>{
             reveal = play(game,c,charged);
-            if (reveal && game.rounds.length===3) saveWin();
+            if (reveal && game.rounds.length===3) {
+              if (dailyDate) saveDaily();
+              else saveWin();
+            }
             charged = false;
           },area,charged,foe));
         }
@@ -253,6 +324,7 @@
     }
     entry.onclick=()=>{
       if (dialog.open) return;
+      dailyDate=null;
       owner=window.user?.id;
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
       catch { scores=[]; }
@@ -273,5 +345,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests,challengeDate,dailyMatch,readDailyBest});
 })();
