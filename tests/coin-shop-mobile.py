@@ -1,0 +1,87 @@
+from playwright.sync_api import sync_playwright
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from functools import partial
+from threading import Thread
+class Handler(SimpleHTTPRequestHandler):
+ def log_message(self,*args): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory='www'))
+Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+ page=b.new_page(viewport={'width':375,'height':667},is_mobile=True,has_touch=True,reduced_motion='reduce')
+ page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
+ page.set_default_timeout(3500)
+ failures=[]
+ page.on('pageerror',lambda e: failures.append(e.stack[:380]))
+ page.add_init_script("""
+ window.fixture={open:0,impacts:0,amount:100,calls:[]};
+ window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
+   MushiverseCoins:{async openShop(){fixture.open++},async closeShop(){},async addListener(name,cb){fixture[name]=cb}},
+   MushiverseHaptics:{async impact(){fixture.impacts++}}
+ }};
+ """)
+ page.goto(url,wait_until='domcontentloaded')
+ page.evaluate("""()=>{
+   window.user={id:'fixture'};
+   localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify({coins:1000000,cards:[]}));
+   window.db={auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:'fixture'}}}})},
+    functions:{invoke:async(name,{body})=>{if(name!=='paid-gacha-wallet')return {error:'offline'};fixture.calls.push([name,body.action]);return {data:{ok:true,balance:fixture.amount,draws:[],draws_enabled:true}}}}};
+   document.dispatchEvent(new Event('mushiverse:profile-account'));
+   window.dispatchEvent(new Event('pageshow'));
+ }""")
+ page.wait_for_function("document.querySelector('#mv116Paid')?.textContent.includes('100')")
+ def click_shop(selector,amount):
+  trigger=page.locator(selector)
+  trigger.scroll_into_view_if_needed()
+  previous=page.evaluate('[document.body.dataset.screen,scrollY,fixture.open]')
+  trigger.tap()
+  page.wait_for_function('count=>fixture.open===count+1',arg=previous[2])
+  trigger.evaluate('b=>b.click()')
+  assert page.evaluate('fixture.open')==previous[2]+1
+  page.evaluate('amount=>{fixture.amount=amount;fixture.shopClosed()}',amount)
+  page.wait_for_function("amount=>document.querySelector('#mv116Paid').textContent.includes(String(amount))",arg=amount)
+  assert page.evaluate('[document.body.dataset.screen,scrollY]')==previous[:2]
+  assert trigger.evaluate('b=>document.activeElement===b')
+  assert page.locator('#mv116Coins').inner_text()=='1,000,000'
+ click_shop('#mv116CoinsPlus',200)
+ assert page.evaluate('fixture.impacts')==0
+ page.emulate_media(reduced_motion='no-preference')
+ page.locator('nav [data-tab="gacha"]').click()
+ click_shop('#mv77CoinsPlus',300)
+ click_shop('#mvPaidCoinBalancePlus',400)
+ assert page.evaluate('fixture.impacts')==2
+ assert page.evaluate("fixture.calls.every(([service,action])=>service==='paid-gacha-wallet'&&action==='status')"),page.evaluate('fixture.calls')
+ labels=set()
+ for width in [320,375,390,430]:
+  page.set_viewport_size({'width':width,'height':667})
+  for locale in ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']:
+   page.evaluate("""lang=>{localStorage.setItem('mushiverse-language-v1',lang);document.dispatchEvent(new Event('mushiverse:language-changed'))}""",locale)
+   assert page.locator('.mvShopPlus:visible').count()==3
+   labels.add(page.locator('#mv116CoinsPlus').get_attribute('aria-label'))
+   errors=page.evaluate("""()=>[...document.querySelectorAll('.mvShopPlus')].flatMap(b=>{
+     const r=b.getBoundingClientRect(),group=b.parentNode,amt=group.firstElementChild;
+     return r.left>=0&&r.right<=innerWidth&&r.width>=44&&r.height>=44&&
+       amt.getBoundingClientRect().right<=r.left+.5&&group.scrollWidth<=group.clientWidth+1?
+       []:[[b.id,r.x,r.width,r.height,group.scrollWidth,group.clientWidth]]
+   })""")
+   assert not errors,(locale,width,errors)
+ assert len(labels)==8,labels
+ print('32 viewport/language combinations, three entry points, no charge, return focus, haptics and paid refresh OK')
+ page.set_viewport_size({'width':320,'height':568})
+ for tab in ['home','post','collection','map','profile','gacha']:
+  page.locator('nav [data-tab="'+tab+'"]').click()
+  assert page.locator('#mv116CoinsPlus').is_visible(),tab
+  assert page.locator('#mv116CoinsPlus').evaluate('b=>b.getBoundingClientRect().right<=innerWidth'),tab
+ print('All six tabs OK')
+ page.evaluate("document.body.classList.add('mv128Kids')")
+ assert not page.locator('.mvShopPlus:visible').count()
+ page.evaluate("document.body.classList.remove('mv128Kids');window.user=null;document.dispatchEvent(new Event('mushiverse:profile-account'))")
+ page.locator('#mv116CoinsPlus').tap()
+ page.wait_for_selector('#mvShopNotice:not(:empty)')
+ assert page.evaluate('fixture.open')==3
+ assert page.locator('#mv116Paid').is_hidden()
+ print('Kids mode, sign-out and sign-in prompt OK')
+ assert not failures,failures
+ b.close()
+server.shutdown()

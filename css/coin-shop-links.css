@@ -1,0 +1,34 @@
+.mvShopBalance {
+  display:inline-flex; align-items:center; gap:6px; max-width:100%; min-width:0;
+  vertical-align:middle; white-space:normal; font-variant-numeric:tabular-nums;
+}
+.mvShopBalance > :first-child {min-width:0; overflow-wrap:anywhere}
+body .mvShopBalance > button.mvShopPlus {
+  display:inline-grid; place-items:center; flex:none; width:44px; height:44px;
+  min-width:44px; min-height:44px; padding:0; margin:0; border-radius:50%;
+  border:1px solid #e5d395; color:#fff; box-sizing:border-box;
+  background:linear-gradient(155deg,#23845d,#075338 65%,#063c2e);
+  box-shadow:inset 0 2px 2px #ffffff42,inset 0 -3px 3px #00241b59,0 2px 5px #001f1e42;
+  font:700 25px/1 system-ui,sans-serif; touch-action:manipulation; cursor:pointer;
+}
+body .mvShopBalance > button.mvShopPlus:focus-visible {outline:3px solid #ffda74;outline-offset:2px}
+body .mvShopBalance > button.mvShopPlus[hidden],body.mv128Kids .mvShopPlus,#mv116Paid[hidden]{display:none!important}
+#mv116Paid {display:block;font-size:.8rem;color:#d2ffdf}
+#mv116Hud .mv116HudTop {flex-wrap:wrap;row-gap:5px}
+#mv116Hud .mv116HudIdentity {flex:1 1 82px;overflow-wrap:anywhere}
+#mv116Hud .mv116HudCoin:has(.mvShopPlus) {
+  max-width:100%;box-sizing:border-box;margin-inline-start:auto;padding:3px 4px 3px 8px;white-space:normal
+}
+#mv116Hud .mv116HudCoin img {max-width:100%}
+#mv77Coins .mv118CoinRow {max-width:100%}
+#mv77Coins .mv118CoinRow span {white-space:normal;overflow-wrap:anywhere;min-width:0}
+#mvPaidCoinPanel .mvShopBalance,#mvPaidGacha .mvShopBalance {display:flex;justify-content:space-between}
+#mvShopNotice:not(:empty) {
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);inset-inline:12px;
+  z-index:2147483647;background:#103b2d;color:white;border:1px solid #dfce8a;
+  border-radius:14px;padding:12px;text-align:center;pointer-events:none;overflow-wrap:anywhere
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.forceReduce):not(.mvGachaEco) .mvShopPlus {transition:transform .13s ease}
+  body:not(.forceReduce):not(.mvGachaEco) .mvShopPlus:active {transform:scale(.91)}
+}

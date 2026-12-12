@@ -20,6 +20,7 @@ struct MushiverseCoinShopView: View {
         "Test purchase": ["테스트 구매", "测试购买", "測試購買", "Compra de prueba", "Achat de test", "Testkauf"],
         "Buy": ["구매", "购买", "購買", "Comprar", "Acheter", "Kaufen"],
         "Coming soon": ["판매 준비 중", "即将开放", "即將開放", "Próximamente", "Bientôt disponible", "Demnächst"],
+        "Back": ["뒤로", "返回", "返回", "Volver", "Retour", "Zurück"],
         "Close": ["닫기", "关闭", "關閉", "Cerrar", "Fermer", "Schließen"],
         "coins": ["코인", "金币", "金幣", "monedas", "pièces", "Münzen"],
         "Checking unfinished purchases…": ["미완료 구매 확인 중…", "正在检查未完成的购买…", "正在檢查未完成的購買…", "Revisando compras pendientes…", "Vérification des achats en attente…", "Offene Käufe werden geprüft…"],

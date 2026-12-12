@@ -3240,7 +3240,7 @@ setTimeout(render,1200);window.addEventListener('online',()=>setTimeout(render,3
      const {data,error}=await window.db.functions.invoke('get-premium-status',{body:{}});
      if(error)throw error;
      return data||{plan:'free',status:'inactive'};
-   }catch(e){return {plan:currentPlan?.()||'free',status:'check_failed'}}
+   }catch(e){return {plan:window.currentPlan?.()||'free',status:'check_failed'}}
  }
  function ensure(){
    const p=document.getElementById('profile');if(!p||document.getElementById('v52Money'))return null;
@@ -4180,7 +4180,7 @@ function renderFirstDrawGuide(claimed,needsCoins=state.coins<COST&&state.tickets
   window.mushiverseGachaFirstDraw?.render({claimed,needsCoins,hasCard:cards.some(card=>typeof card?.name==='string'&&card.name.length>0),locale:typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'});
 }
 function ensure(){const profile=el('profile');if(!profile)return;let panel=el('mvDailyGame');if(!panel){panel=document.createElement('section');panel.id='mvDailyGame';panel.setAttribute('aria-label','ログインボーナスとムシガチャ');panel.innerHTML=`<h2>🎁 ログインボーナス</h2><p class="mv77Sub">1日1回受け取れます。受け取れない日があっても、365日分の進み具合は引き継がれます。</p><p id="mv77BonusProgress" class="mv77Sub"></p><details><summary>365日分の報酬を見る</summary><ol id="mv77BonusSchedule" style="max-height:14rem;overflow:auto;list-style:none;padding-inline-start:1rem"></ol></details><div class="mv77Stats"><span class="mv77Stat" id="mv77Coins"></span><span class="mv77Stat" id="mv77Tickets"></span><span class="mv77Stat" id="mv77Streak"></span></div><button type="button" id="mv77Claim">🎁 今日のボーナスを受け取る</button><h3>🪲 ムシガチャ</h3><p class="mv77Sub">1回50コイン、またはチケット1枚。10連は450コイン。SSR 0.1% / SR 1.9% / R 18% / N 80%。各回独立抽選・天井なし。</p><p id="mv77DrawHint" class="mv77Sub" role="status" hidden></p><button type="button" id="mv77Draw" aria-describedby="mv77DrawHint">1回引く · 50コイン／券1枚</button><button type="button" id="mv77Ten">10回引く · 450コイン</button><div id="mv77Result" class="mv77Result" role="status" aria-live="polite"></div><h3>📗 ガチャコレクション <span id="mv77Count"></span></h3><div id="mv79Progress" class="mv79Progress" aria-live="polite"></div><p class="mv79Note">ガチャで獲得したカードです。野外で発見・撮影した昆虫の図鑑記録とは別に管理されます。カードをタップすると詳細を表示します。</p><label for="mv81Page">ラインナップ</label> <select id="mv81Page"></select><div id="mv81Catalogue" class="mv81Catalogue" aria-label="架空昆虫のガチャカード図鑑"></div><h3>🎴 所持カード</h3><div id="mv77Cards" class="mv77Cards"></div><h3>📜 最近のガチャ履歴</h3><div id="mv78History" class="mv78History"></div><p class="mv77Warn">無料ボーナスとカードはこの端末に保存されます。アプリの削除や端末の変更で失われる場合があります。</p>`;const membership=el('mvMembershipStatus');if(membership&&membership.parentElement===profile)membership.insertAdjacentElement('afterend',panel);else profile.querySelector('h1')?.insertAdjacentElement('afterend',panel);panel.addEventListener('click',e=>{const id=e.target?.id;if(id==='mv77Claim')claim()});el('mv81Page').addEventListener('change',render)}const gachaMount=el('mv86GachaMount');if(gachaMount&&panel.parentElement!==gachaMount){el('mvGachaLoading')?.remove();gachaMount.append(panel)}return panel}
-function render(){if(!ensure())return;const key=userKey();if(key!==lastUserKey||!state){lastUserKey=key;state=read()}applyFreeCoinGrant();const claimed=state.lastClaim>=today();renderBonusSchedule(claimed);el('mv77Coins').innerHTML='<span class="mv118CoinRow"><span class="mvRainbowCoin" aria-hidden="true"><img src="assets/rainbow-insect-coin.svg" alt="" width="64" height="64"></span><span>'+Math.max(0,Math.floor(Number(state.coins)||0)).toLocaleString('ja-JP')+' コイン</span></span>';el('mv77Tickets').textContent='🎟️ '+state.tickets+' 枚';el('mv77Streak').textContent='🔥 連続 '+state.streak+' 日';el('mv77Claim').disabled=claimed||working;el('mv77Claim').textContent=claimed?'✓ 本日は受取済み':'🎁 今日のボーナスを受け取る';const needsCoins=state.coins<COST&&state.tickets<1;
+function render(){if(!ensure())return;const key=userKey();if(key!==lastUserKey||!state){lastUserKey=key;state=read()}applyFreeCoinGrant();const claimed=state.lastClaim>=today();renderBonusSchedule(claimed);el('mv77Coins').innerHTML='<span class="mv118CoinRow"><span class="mvRainbowCoin" aria-hidden="true"><img src="assets/rainbow-insect-coin.svg" alt="" width="64" height="64"></span><span>'+Math.max(0,Math.floor(Number(state.coins)||0)).toLocaleString('ja-JP')+' コイン</span></span>';globalThis.mushiverseCoinLinks?.free(state.coins);el('mv77Tickets').textContent='🎟️ '+state.tickets+' 枚';el('mv77Streak').textContent='🔥 連続 '+state.streak+' 日';el('mv77Claim').disabled=claimed||working;el('mv77Claim').textContent=claimed?'✓ 本日は受取済み':'🎁 今日のボーナスを受け取る';const needsCoins=state.coins<COST&&state.tickets<1;
 const cards=displayCards(state.cards);
 renderSingleDrawHint(claimed,needsCoins);
 renderFirstDrawGuide(claimed,needsCoins,cards);
@@ -5601,6 +5601,8 @@ body.mv128Kids #mv134CoinStore{display:none!important}
 @media(max-width:380px){#mv134CoinStore .mv134Pack strong{flex-basis:100%}#mv134CoinStore .mv134Pack button{width:100%}}
 #premiumHub,#premiumPreview,#premiumLab,#premiumTools,#v52Money,#v53Offer,#billingV54,#subscriptionValue,#v57RevenueHardening,#v58BillingResilience,#v59NativeStore{display:none!important}
 </style>
+<link rel="stylesheet" href="css/coin-shop-links.css">
+<script src="js/coin-shop-links.js"></script>
 <script id="mv134-coin-store">
 (()=>{'use strict';
 const kidMode=()=>document.body.classList.contains('mv128Kids')||localStorage.getItem('mushiverse-display-mode-v1')==='kids';
@@ -5659,9 +5661,13 @@ section.append(h);
       if(current!==generation)close();
     }catch{
       if(current===generation){feedback=4;paint()}
-    }finally{open.disabled=false}
+    }finally{
+      open.disabled=false;
+      if(current===generation && feedback)window.mushiverseCoinLinks?.feedback(status.textContent);
+    }
   });
-gacha.append(section)}
+gacha.append(section);
+window.mushiverseCoinLinks?.connect({open,kidMode,native:nativeShop()})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script>

@@ -250,8 +250,9 @@
     renderCatalogueProofs();
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
     panel.hidden = !account || !isCurrent(account,accountEpoch);
+    window.mushiverseCoinLinks?.wallet(panel.hidden?null:account,balance);
     if (panel.hidden) return;
-    byID('mvPaidCoinBalance').textContent = balance.toLocaleString('ja-JP') + ' 購入コイン' +
+    byID('mvPaidCoinBalance').textContent = window.mushiverseCoinLinks?.paidText(balance,refundHeld,drawsEnabled) ?? balance.toLocaleString('ja-JP') + ' 購入コイン' +
       (refundHeld ? '（Apple返金の精算確認中）' : drawsEnabled ? '' : '（有料ガチャは現在停止中）');
     let pending, storageFailed = false;
     try { pending = pendingRead(); }
@@ -402,6 +403,7 @@
     const shop=byID('mv134CoinStore');
     if(shop?.parentElement===gacha) shop.insertAdjacentElement('afterend',panel);
     else gacha.append(panel);
+    window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
     style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
@@ -412,6 +414,10 @@
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
+  document.addEventListener('mushiverse:shop-closed',()=>{
+    if (busy) refreshAfterSwitch=true;
+    else void refresh();
+  });
   document.addEventListener('mushiverse:profile-account',()=>{
     if(window.user?.id!==account || kids()) {
       accountEpoch++;
@@ -423,6 +429,10 @@
   document.addEventListener('click',event=>{
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
-  document.addEventListener('mushiverse:language-changed',renderCatalogueProofs);
+  document.addEventListener('mushiverse:language-changed',()=>{
+    renderCatalogueProofs();
+    if(account && isCurrent(account,accountEpoch) && window.mushiverseCoinLinks && byID('mvPaidCoinBalance'))
+      byID('mvPaidCoinBalance').textContent=window.mushiverseCoinLinks.paidText(balance,refundHeld,drawsEnabled);
+  });
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 })();
