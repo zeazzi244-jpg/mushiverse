@@ -43,7 +43,42 @@ test('CPU commits, bonus and cards cannot be replayed, match ends after three ro
 test('Mirror plays tie and a shifted bonus trades one win each',()=>{
   for(const shift of [0,1]){
     const g=match(pool(species,[]));
-    g.cpu.forEach((card,i)=>play(g,card,i===(g.cpuBoost+shift)%3));
+    const best = g.cpu[g.cpuBoost].stats;
+    const skill = Math.max(...best)-best[g.terrain[g.cpuBoost]]>3 ? 'awaken' : true;
+    g.cpu.forEach((card,i)=>play(g,card,i===(g.cpuBoost+shift)%3 ? (shift ? true : skill) : false));
     assert.deepEqual([...g.score],[shift,shift]);
   }
+});
+const {power,bests,pointsFor}=window.mushiverseBattle;
+const trio=[[10,6,2],[2,10,6],[6,2,10]].map((stats,i)=>({stats,name:String(i)}));
+test('Habitat types form a cycle, ties are neutral, skill uses the peak stat',()=>{
+  trio.forEach((card,i)=>{
+    const rival=trio[(i+1)%3];
+    assert.equal(power(card,rival,i,false).total,12);
+    assert.equal(power(card,rival,i,true).total,15);
+    assert.equal(power(card,card,i,false).total,10);
+    assert.equal(power(rival,card,i,false).total,2);
+    assert.equal(power(rival,card,i,'awaken').total,10);
+  });
+});
+test('Awaken and +3 share a single activation, CPU follows the same rule',()=>{
+  const g=match(trio);
+  g.cpu=trio.slice();g.terrain=[2,0,1];g.cpuBoost=0;
+  assert.ok(play(g,trio[0],'awaken'));
+  assert.equal(g.rounds[0].a,10);
+  assert.equal(g.rounds[0].b,10);
+  assert.equal(play(g,trio[1],true),false);
+  assert.equal(g.hand.length,2);
+});
+test('Score requires a completed victory and local bests keep only five valid results',()=>{
+  const g=match(trio);
+  assert.equal(pointsFor(g),null);
+  g.cpu=[trio[1],trio[2],trio[0]];g.terrain=[0,1,2];g.cpuBoost=0;
+  trio.forEach((card,i)=>play(g,card,i===0));
+  assert.equal(pointsFor(g),339);
+  g.score=[1,1];assert.equal(pointsFor(g),null);
+  g.score=[0,2];assert.equal(pointsFor(g),null);
+  assert.deepEqual([...bests([120,210,223,305,230],339)],[339,305,230,223,210]);
+  assert.deepEqual([...bests([{},-1,999,'300',null],220)],[220]);
+  assert.deepEqual([...bests(null)],[]);
 });
