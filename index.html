@@ -4733,6 +4733,8 @@ window.addEventListener('pageshow',clean);
 <script src="js/original-card-lore.js"></script>
 <script src="js/collection-tools.js"></script>
 <script src="js/collector-showcase.js"></script>
+<link rel="stylesheet" href="css/card-battle.css">
+<script src="js/card-battle.js"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
 const species=window.mushiverseGachaCatalogue || [];
@@ -4882,6 +4884,7 @@ function render(){
 }
 function activate(which){const isGacha=which==='gacha';$('mv90Wild').hidden=isGacha;$('mv90Gacha').hidden=!isGacha;$('mv90WildTab').classList.toggle('mv90Active',!isGacha);$('mv90GachaTab').classList.toggle('mv90Active',isGacha);$('mv90WildTab').setAttribute('aria-selected',String(!isGacha));$('mv90GachaTab').setAttribute('aria-selected',String(isGacha));if(isGacha)render()}
 function init(){if(!$('mv90WildTab'))return;
+ window.mushiverseBattle?.mount($('mv90Stats'),species,readCards,()=>copy().lang);
  translateControls();
  document.addEventListener('mushiverse:language-changed',()=>{
   translateControls();

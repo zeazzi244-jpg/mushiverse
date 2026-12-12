@@ -1,0 +1,49 @@
+#mvDuelOpen,#mvDuel button {
+  box-sizing:border-box; min-height:44px; width:auto; max-width:100%; padding:9px 13px;
+  border:1px solid #639884; border-radius:15px; background:#163f36; color:#f6fff9;
+  font:inherit; font-weight:700; cursor:pointer; touch-action:manipulation;
+  white-space:normal; overflow-wrap:anywhere; margin:3px;
+}
+#mvDuelOpen,#mvDuel .duelGo {
+  background:linear-gradient(115deg,#155841,#083027 70%,#215846);
+  color:#ffe9a7; border:1px solid #dabb69; box-shadow:inset 0 1px #fff3,0 4px 14px #001d1730;
+}
+#collection #mvDuelOpen {display:block;width:100%;margin:10px 0;padding:14px}
+#mvDuel::backdrop {background:#010e0ce6}
+#mvDuel {
+  background:radial-gradient(ellipse at top,#154e42,transparent 22rem),#061c19;
+  color:#ecfff5;border:1px solid #8fb99b;border-radius:24px;box-sizing:border-box;
+  width:min(96vw,540px);max-width:96vw;max-height:88vh;
+  max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto;overscroll-behavior:contain; padding:clamp(10px,3vw,20px);margin:auto;
+  font: 1rem/1.45 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere
+}
+#mvDuel h2,#mvDuel h3,#mvDuel p {color:inherit;margin:10px 0;line-height:1.4}
+#mvDuel h2 {color:#ffe7a0;font-size:1.28em}
+#mvDuel h3 {font-size:1.14em}
+#mvDuel p {font-size:.92em;color:#cff0df}
+#mvDuel .duelRow {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#mvDuel .duelGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+#mvDuel .duelPair {grid-template-columns:repeat(2,minmax(0,1fr))}
+#mvDuel .duelCard {display:flex;align-items:center;flex-direction:column;gap:5px;
+  background:linear-gradient(#21453c,#092922);border:1px solid #70a88e;border-radius:13px;
+  padding:5px 3px;margin:0;min-width:0;width:100%;box-sizing:border-box;font-size:.83em}
+#mvDuel .duelArt {width:100%;aspect-ratio:1;overflow:hidden;border-radius:9px;position:relative}
+#mvDuel .duelArt :is(.mvSharedCardArt,img,svg) {width:100%;height:100%;object-fit:contain;display:block;margin:0}
+#mvDuel .duelStats {display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:auto;font-size:.95em}
+#mvDuel mark {border-radius:6px;background:#ffe396;color:#05251b;padding:0 3px}
+#mvDuel small,#mvDuel .duelResult {color:#ffe498;font-weight:bold}
+#mvDuel button[aria-pressed=true] {border-color:#ffe28e;box-shadow:inset 0 0 0 2px #ffe28e;background:#245943}
+#mvDuel button:disabled {opacity:.58;cursor:default}
+#mvDuelOpen:focus-visible,#mvDuel button:focus-visible {outline:3px solid #84f3fc;outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){
+  #mvDuel .duelPair {animation:duelIn .28s ease-out}
+  #mvDuel button:active,#mvDuelOpen:active {transform:scale(.97)}
+  @keyframes duelIn {from{opacity:.45;transform:translateY(10px) scale(.96)}}
+}
+#mvDuel span.habitat0 {color:#acffc2}
+#mvDuel span.habitat1 {color:#ffe29b}
+#mvDuel span.habitat2 {color:#8ceaff}
+#mvDuelTitle:focus {outline:none}
+#mvDuel .duelCard strong {text-wrap:balance;line-height:1.35;min-height:2.7em}
+#mvDuel .duelStats {column-gap:6px;font-variant-numeric:tabular-nums}
