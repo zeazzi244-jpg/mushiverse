@@ -1682,7 +1682,12 @@ function renderFieldIntel(){
   el.innerHTML=`<h2 style="margin:0 0 5px">🧠 採集インテリジェンス Pro</h2><div class="muted">自分の過去記録だけを使った傾向分析${MONETIZATION.billingEnabled?'':'（決済OFF中はテスト開放）'}</div><div class="intelGrid"><div class="intelCell"><small>最も活発な月</small><b>${bestMonth?`${Number(bestMonth[0])}月`:'-'}</b></div><div class="intelCell"><small>得意な分類</small><b>${esc(bestCat?.[0]||'-')}</b></div><div class="intelCell"><small>よく行く地域</small><b>${esc(bestArea?.[0]||'-')}</b></div><div class="intelCell"><small>写真つき率</small><b>${photoRate}%</b></div><div class="intelCell"><small>種類の多様性</small><b>${diversity}%</b></div><div class="intelCell"><small>総記録</small><b>${my.length}件</b></div></div><div class="intelHint">💡 ${esc(hint)}</div>`;
 }
 function hidePostLocal(id){hiddenPosts.add(String(id));saveIdSet(HIDDEN_POSTS_KEY,hiddenPosts);closeDetail();render();toast('この投稿をこの端末で非表示にしました')}
-function blockUserLocal(uid){if(!uid)return;blockedUsers.add(String(uid));saveIdSet(BLOCKED_USERS_KEY,blockedUsers);closeDetail();render();toast('この投稿者の投稿をこの端末で非表示にしました')}
+window.mvProfileSafety={hidden:id=>blockedUsers.has(String(id)),block:id=>{hideProfileAuthor(id);try{render()}catch{}},visible:record=>observationVisible(record)};
+function hideProfileAuthor(uid){
+ blockedUsers.add(String(uid));saveIdSet(BLOCKED_USERS_KEY,blockedUsers);
+ document.dispatchEvent(new Event('mushiverse:social-change'));
+}
+function blockUserLocal(uid){if(!uid)return;hideProfileAuthor(uid);closeDetail();render();toast('この投稿者の投稿をこの端末で非表示にしました')}
 async function reportPostLocal(id){
  const r=records.find(x=>String(x.id)===String(id));if(!r)return;
  if(!user){toast('通報するにはログインしてください');tab('profile');return}
@@ -1946,6 +1951,7 @@ function translateGlobalAuth(){
 }
 // v67: make the language helper accessible from later standalone scripts.
 Object.defineProperty(window,'globalLang',{configurable:true,value:globalLang});
+Object.defineProperty(window,'globalPreferredLanguage',{configurable:true,value:globalPreferredLanguage});
 function globalPrefs(){try{return JSON.parse(localStorage.getItem(GLOBAL_LOCALE_KEY)||'{}')||{}}catch{return {}}}
 function saveGlobalPrefs(v){try{localStorage.setItem(GLOBAL_LOCALE_KEY,JSON.stringify(v))}catch{}}
 function applyGlobalLanguage(){
@@ -3035,7 +3041,7 @@ function v47BackendSnapshot(){
 }
 function v47RenderPublic(){
   v47EnsurePublicBadge(); const el=document.getElementById('v47PublicBadge'); if(!el)return;
-  const en=v47En(), back=v47BackendSnapshot(), online=navigator.onLine, globalReady=!!globalDbCapabilityV30?.available;
+  const en=v47En(), back=v47BackendSnapshot(), online=navigator.onLine, globalReady=!!window.globalDbCapabilityV30?.available;
   const safety=back?.ok?'ONLINE':(online?'CHECKING':'OFFLINE');
   el.innerHTML=`<div class="v47PublicTop"><div><span class="v47PublicMark">🌿 ${en?'PUBLIC BETA':'公開ベータ'}</span><h3>${en?'MUSHIVERSE Web Beta':'ムシバース Web公開ベータ'}</h3></div><span class="v47PublicVersion">v${APP_VERSION}</span></div><p>${en?'Record, identify and discover insects while keeping exact location private.':'昆虫を記録・AI判定・発見できる公開ベータ版です。正確な現在地は公開しない設計です。'}</p><div class="v47PublicState"><div class="v47PublicCell"><small>${en?'Network':'通信'}</small><b>${online?'ONLINE':'OFFLINE'}</b></div><div class="v47PublicCell"><small>${en?'Global database':'世界DB'}</small><b>${globalReady?'READY':'SYNCING'}</b></div><div class="v47PublicCell"><small>${en?'Safety backend':'安全バックエンド'}</small><b>${safety}</b></div></div><div class="v47PublicNote">${en?'This is the stable Web public-beta channel. Payments remain disabled until the legal, billing and App Store release steps are complete.':'Web版は安定公開ベータ段階です。決済は、法的表示・課金・App Store公開工程が完了するまで引き続きOFFです。'}</div>`;
 }
@@ -4068,6 +4074,8 @@ window.mushiverseCardArt ??= () => {
 };
 </script>
 <script src="js/login-bonus-preview.js"></script>
+<link rel="stylesheet" href="css/profile-hub.css">
+<script src="js/profile-hub.js"></script>
 <script id="mv-v77-game">
 window.mushiverseCataloguePage=(select,total,message)=>{
   const size=24;
@@ -4121,6 +4129,7 @@ function applyFreeCoinGrant(){
   if(account.app_metadata?.mushiverse_free_coin_grant_v3===10000&&!state.freeCoinGrantV3)state={...state,coins:state.coins+10000,freeCoinGrantV3:true};
   if(account.app_metadata?.mushiverse_free_coin_grant_v4===100000&&!state.freeCoinGrantV4)state={...state,coins:state.coins+100000,freeCoinGrantV4:true};
   if(state!==before&&!save())state=before;
+  if(state!==before)globalThis.mvHub?.log(userKey(),state.coins-before.coins);
 }
 function save(){try{localStorage.setItem(storageKey(),JSON.stringify(state));return true}catch{drawStatus(gachaResultText('saveError','保存に失敗しました。ブラウザの保存設定を確認してください。'));return false}}
 function message(t){const n=el('mv77Result');if(n)n.textContent=t}
@@ -4157,9 +4166,9 @@ drawHint.hidden=!needsCoins;
 const shortfall=COST-state.coins;
 drawHint.textContent=needsCoins?(claimed?gachaResultText('need','ガチャ1回まであと '+shortfall+' コイン。',shortfall):gachaResultText('earn','今日のボーナスを受け取って、コインを集めよう。')):'';
 el('mv77Draw').disabled=working||needsCoins;el('mv77Ten').disabled=working||state.coins<450;for(const id of ['mv77Draw','mv77Ten'])el(id).setAttribute('aria-busy',String(working));el('mv77Count').textContent='('+cards.length+'枚)';const ownedNames=new Set(cards.map(c=>c?.name));const collected=INSECTS.filter(([name])=>ownedNames.has(name)).length;const progress=el('mv79Progress');if(progress)progress.textContent='収集 '+collected+' / '+INSECTS.length+' 種類 · '+Math.floor(collected/INSECTS.length*100)+'%';const catalogue=el('mv81Catalogue');if(catalogue){const owned=ownedNames;const page=window.mushiverseCataloguePage(el('mv81Page'),INSECTS.length);catalogue.replaceChildren(...INSECTS.slice(page.start,page.end).map(([name,rarity],i)=>{const tile=document.createElement('div');tile.className='mv81Tile mv123Tier-'+rarity+' '+(owned.has(name)?'mv81Owned':'mv81Locked');const num=document.createElement('small');num.textContent=String(page.start+i+1).padStart(3,'0');const symbol=window.mushiverseCardArt(name,rarity);const label=document.createElement('strong');label.textContent=name;const tier=document.createElement('small');tier.textContent=rarity+' · '+(owned.has(name)?'所持':'未所持');tile.append(num,symbol,label,tier);tile.setAttribute('role','button');tile.tabIndex=0;tile.addEventListener('click',()=>openCardDetail(name));tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCardDetail(name)}});return tile}))}const counts={};for(const card of cards){const name=String(card?.name||'');if(!name)continue;counts[name]=(counts[name]||0)+1}el('mv77Cards').replaceChildren(...Object.entries(counts).slice(-30).reverse().map(([name,n])=>{const item=document.createElement('div');item.className='mv77Card mv78Collectible';const sample=cards.find(c=>c?.name===name);const rarity=['N','R','SR','SSR','LR'].includes(sample?.rarity)?sample.rarity:'N';item.classList.add('mv123Tier-'+rarity);const emoji=name.includes('チョウ')?'🦋':name.includes('テントウ')?'🐞':'🪲';const art=window.mushiverseCardArt(name,rarity);const title=document.createElement('strong');title.textContent=name;const meta=document.createElement('span');meta.className='mv78Rarity mv78'+rarity;meta.textContent=rarity+' · '+n+'枚';item.classList.add('mv78Tier'+rarity);item.setAttribute('role','button');item.setAttribute('tabindex','0');item.setAttribute('aria-label',name+'の詳細を見る');item.addEventListener('click',()=>openCardDetail(name));item.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCardDetail(name)}});item.append(art,title,meta);return item}));if(!cards.length)el('mv77Cards').textContent='まだカードがありません。';const history=el('mv78History');if(history){history.replaceChildren(...state.history.slice(-5).reverse().map(h=>{const row=document.createElement('div');row.className='mv78HistoryRow';const date=document.createElement('small');const d=new Date(h.at);date.textContent=Number.isNaN(d.getTime())?'ガチャ履歴':d.toLocaleString('ja-JP');const result=document.createElement('span');result.textContent=Array.isArray(h.results)?h.results.map(result=>typeof result==='string'?result.replace(/^((?:N|R|SR|SSR|LR):)(.+)$/u,(_,tier,name)=>tier+(window.mushiverseGachaDisplayName?.(name)??name)):result).join(' / '):'';row.append(date,result);return row}));if(!state.history.length)history.textContent='まだガチャ履歴はありません。'}}
-function claim(){if(working)return;working=true;try{render();const date=today();if(state.lastClaim>=date){message('今日はすでに受け取り済みです。');return}const before={...state};const day=state.bonusDay%BONUS_DAYS+1;const reward=bonusCoins(day);state.coins+=reward;state.bonusDay=day;state.streak=dayNumber(date)-dayNumber(state.lastClaim)===1?state.streak+1:1;state.lastClaim=date;if(!save()){state=before;return}document.dispatchEvent(new Event('mushiverse:coin-reward'));message('ログインボーナス '+day+'日目：'+reward+'コインを受け取りました。')}finally{working=false;render()}}
+function claim(){if(working)return;working=true;try{render();const date=today();if(state.lastClaim>=date){message('今日はすでに受け取り済みです。');return}const before={...state};const day=state.bonusDay%BONUS_DAYS+1;const reward=bonusCoins(day);state.coins+=reward;state.bonusDay=day;state.streak=dayNumber(date)-dayNumber(state.lastClaim)===1?state.streak+1:1;state.lastClaim=date;if(!save()){state=before;return}globalThis.mvHub?.log(userKey(),reward);document.dispatchEvent(new Event('mushiverse:coin-reward'));message('ログインボーナス '+day+'日目：'+reward+'コインを受け取りました。')}finally{working=false;render()}}
 function pick(){const roll=Math.floor(Math.random()*1000);const rarity=roll<1?'SSR':roll<20?'SR':roll<200?'R':'N';const pool=pools[rarity];const [name,,,id]=pool[Math.floor(Math.random()*pool.length)];return {name,rarity,...(id?{id}:{}),at:new Date().toISOString()}}
-function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{render();const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||gachaResultText('insufficient','コインまたはチケットが足りません。');drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent='角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(markNewCards(got,displayCards(before.cards)));message('🎉 '+got.map(x=>'['+x.rarity+'] '+x.name).join(' / '))}finally{working=false;render()}}
+function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{render();const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||gachaResultText('insufficient','コインまたはチケットが足りません。');drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent='角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}globalThis.mvHub?.log(userKey(),state.coins-before.coins);render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(markNewCards(got,displayCards(before.cards)));message('🎉 '+got.map(x=>'['+x.rarity+'] '+x.name).join(' / '))}finally{working=false;render()}}
 function markNewCards(results, owned){
  const seen=new Set(owned.map(card=>card?.name));
  return results.map(card=>{
@@ -4554,7 +4563,7 @@ function initProfile(){
   if(!id||!client||document.body.classList.contains('mv128Kids'))return;
   try{
    const results=await Promise.all([
-    client.from('insect_posts').select('insect_name,image_url,observed_at',{count:'exact'}).eq('user_id',id).order('created_at',{ascending:false}).limit(1000),
+    client.from('insect_posts').select('insect_name,image_url,observed_at,created_at',{count:'exact'}).eq('user_id',id).order('created_at',{ascending:false}).limit(1000),
     client.from('user_follows').select('follower_id',{count:'exact',head:true}).eq('followed_id',id),
     client.from('user_follows').select('followed_id',{count:'exact',head:true}).eq('follower_id',id)
    ]);
@@ -4572,7 +4581,7 @@ function initProfile(){
    for(const post of posts.data.slice(0,6)){
     const entry=document.createElement('article');
     const name=document.createElement('b');name.textContent=post.insect_name||'名前未設定';
-    const date=document.createElement('small');date.textContent=post.observed_at||'';
+    const date=document.createElement('small');date.dataset.posted=post.created_at||post.observed_at||'';date.textContent=window.mvHub?.date(date.dataset.posted)||'';
     let url;try{url=new URL(post.image_url)}catch{}
     if(url?.protocol==='https:'){const img=document.createElement('img');img.src=url.href;img.alt='';img.loading='lazy';entry.append(img)}
     entry.append(name,date);recent.append(entry);
@@ -4591,6 +4600,7 @@ function initProfile(){
   paint();setTimeout(()=>{void refreshPosts();void refreshUsername()},0);
  });
  document.querySelector('.nav [data-tab=profile]').addEventListener('click',refreshPosts);
+ window.mvHub?.mount(refreshPosts);
  window.addEventListener('online',refreshPosts);
  window.addEventListener('online',refreshUsername);
  void refreshPosts();void refreshUsername();
@@ -4694,6 +4704,7 @@ function updateProfileRate(onDraw=false){
   levelCelebration={owner,level:progress.level,leveled:progress.level>previousCollector.level,data};
  }
  previousCollector=progress?{owner,level:progress.level,achieved:data?.achieved??0}:null;
+ window.mvHub?.collection({owner,found,total:species.length,cards,progress});
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
@@ -5077,6 +5088,7 @@ async function refresh(){
  }catch{if(seq===refreshSequence)status.textContent='図鑑全体ランキングを読み込めません。時間をおいて更新してください'}
 }
 async function openPublicProfile(entry){
+ if(window.mvProfileSafety?.hidden(entry.user_id))return;
  if(document.body.classList.contains('mv128Kids'))return;
  let dialog=byId('mv105PublicProfile');
  if(!dialog){dialog=document.createElement('dialog');dialog.id='mv105PublicProfile';document.body.append(dialog)}
@@ -5190,13 +5202,15 @@ async function refresh(){
  output.textContent='読み込み中…';
  const {data,error}=await db.from('user_follows').select('followed_id').eq('follower_id',user.id).limit(100);
  if(error){output.textContent='フォロー一覧を取得できません';return}
- const ids=(data||[]).map(x=>x.followed_id);
+ if(user.id!==window.user?.id)return;
+ const ids=(data||[]).map(x=>x.followed_id).filter(id=>!window.mvProfileSafety?.hidden(id));
  if(!ids.length){output.textContent='まだフォローしているユーザーはいません';return}
  const {data:people,error:err}=await db.from('gacha_collection_leaderboard').select('user_id,display_name,catalogue_unique_species,catalogue_total_species').in('user_id',ids);
+ if(user.id!==window.user?.id)return;
  if(err){output.textContent='ユーザー名を取得できません';return}
  output.replaceChildren();
  const list=document.createElement('ul'),names=new Map((people||[]).map(x=>[x.user_id,x]));
- for(const uid of ids){const p=names.get(uid),item=document.createElement('li');
+ for(const uid of ids){if(window.mvProfileSafety?.hidden(uid))continue;const p=names.get(uid),item=document.createElement('li');
  if(p){const button=document.createElement('button');button.textContent=String(p.display_name||'ユーザー')+'（'+window.mushiverseCatalogueRankingScore(p)+'）';button.addEventListener('click',()=>{document.querySelector('[data-tab="collection"]')?.click();document.getElementById('mv104Ranking')?.scrollIntoView({block:'start',behavior:'smooth'})});item.append(button)}
  else item.textContent='ランキング未参加のユーザー';
  list.append(item)}
@@ -5205,6 +5219,8 @@ async function refresh(){
 function init(){
  const parent=document.getElementById('mvMembershipStatus');if(!parent||document.getElementById('mv108Follows'))return;
  const panel=document.createElement('section');panel.id='mv108Follows';panel.innerHTML='<h3>👥 フォロー中のユーザー</h3><button type="button" id="mv108FollowsRefresh">一覧を更新</button><div id="mv108FollowsList" role="status"></div>';
+ document.addEventListener('mushiverse:profile-account',refresh);
+ document.addEventListener('mushiverse:social-change',refresh);
  parent.append(panel);document.getElementById('mv108FollowsRefresh').addEventListener('click',refresh);refresh();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
  document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab="profile"]'))setTimeout(refresh,250)},true);
@@ -5229,6 +5245,7 @@ function init(){
  // The follow-feed section is already part of the shipped HTML.
  // Do not generate a duplicate: attach behavior to the existing controls.
  const panel=document.getElementById('mv110FollowFeed');
+ document.addEventListener('mushiverse:social-change',refresh);
  const reload=document.getElementById('mv110Reload');
  if(!panel||!reload)return;
  reload.addEventListener('click',refresh);
@@ -5253,7 +5270,7 @@ async function refresh(){
   ]);
   if(n!==request)return;if(postsRes.error)throw postsRes.error;
   const names=new Map((namesRes.data||[]).map(x=>[x.user_id,x.display_name]));
-  const items=postsRes.data||[];
+  const items=(postsRes.data||[]).filter(p=>window.mvProfileSafety?.visible(p));
   for(const p of items){
    const li=document.createElement('li'),title=document.createElement('strong'),meta=document.createElement('small');
    title.textContent='🪲 '+String(p.insect_name||'昆虫の記録');
