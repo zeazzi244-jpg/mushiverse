@@ -105,3 +105,31 @@ test('backgrounding stops the timer and rapid foreground events reuse the fresh 
   assert.equal(app.polling(), false);
   assert.equal(app.polls(), 2);
 });
+
+test('new live drop labels are shown in all eight languages only with fresh, enabled stock', () => {
+  const labels = {
+    ja: 'LR排出中', en: 'LR drops active', ko: 'LR 획득 가능',
+    'zh-Hans': 'LR 掉落开放', 'zh-Hant': 'LR 掉落開放',
+    es: 'LR disponible en el gacha', fr: 'LR disponible dans le gacha',
+    de: 'LR im Gacha verfügbar',
+  };
+  for (const [locale, liveLabel] of Object.entries(labels)) {
+    const app = mount();
+    app.language(locale);
+    assert.notEqual(app.state.textContent, liveLabel);
+    app.stock.update(snapshot(0), 'owner');
+    assert.equal(app.state.lang, locale);
+    assert.equal(app.state.textContent, liveLabel);
+    assert.match(app.count.textContent, /0/);
+    assert.match(app.count.textContent, /3/);
+    app.stock.update(snapshot(1, false), 'owner');
+    assert.notEqual(app.state.textContent, liveLabel);
+    app.stock.update(snapshot(3, false), 'owner');
+    assert.notEqual(app.state.textContent, liveLabel);
+    if (locale === 'ja') assert.equal(app.state.textContent, '世界限定・排出終了');
+    app.stock.update(snapshot(0), 'owner');
+    app.tick(66000);
+    assert.notEqual(app.state.textContent, liveLabel);
+    assert.equal(app.count.hidden, true);
+  }
+});
