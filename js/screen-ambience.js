@@ -9,7 +9,7 @@
     es:'Sonido ambiental', fr:'Ambiance sonore', de:'Hintergrundklang'
   };
   const buttons = [];
-  let enabled = saved(), context, current, buffer, draw = false, pageHidden = false, unlock;
+  let enabled = saved(), context, current, buffer, draw = false, duel = false, pageHidden = false, unlock;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -94,7 +94,7 @@
   }
 
   function wanted() {
-    return enabled && !pageHidden && !document.hidden &&
+    return enabled && !duel && !pageHidden && !document.hidden &&
       (!document.body.classList.contains('mv128Kids') || document.body.dataset.screen === 'gacha');
   }
 
@@ -208,6 +208,7 @@
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
     document.addEventListener('click',startFromGesture,{capture:true});
+    document.addEventListener('mushiverse:duel-sound',event=>{duel=event.detail===true;sync()});
     document.addEventListener('mushiverse:language-changed',paint);
     document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });

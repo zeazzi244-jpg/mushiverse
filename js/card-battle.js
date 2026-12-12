@@ -10,9 +10,11 @@
     const shift = (hash >>> 4) % 3;
     return values.slice(shift).concat(values.slice(0, shift));
   }
-  function pool(species, cards) {
+  function pool(species, cards, verifiedSeraph=false) {
     const owned = new Set(cards.map(c => c?.name));
     const unique = new Map(species);
+    unique.delete(seraph);
+    if(verifiedSeraph) {unique.set(seraph,'LR');owned.add(seraph);}
     const list = Array.from(unique, ([name, rarity]) => ({
       name, rarity, stats: ratings(name), loan: !owned.has(name)
     }));
@@ -29,10 +31,22 @@
     return out;
   }
   const affinity = card => card.stats.indexOf(Math.max(...card.stats));
+  const seraph='創世の白蝶・アルバセラフ';
+  function attributes(card) {
+    const [attack,defense,speed]=card.stats;
+    const trait=card.name===seraph && card.rarity==='LR'?3:affinity(card);
+    return {attack,defense,speed,trait};
+  }
+  function ability(card,rival,area) {
+    const a=attributes(card), b=attributes(rival);
+    if(a.trait===3) return area===affinity(card)?2:4;
+    const advantage=[a.attack>b.defense,a.defense>b.attack,a.speed>b.speed][a.trait];
+    return advantage?4:2;
+  }
   function power(card, rival, area, skill) {
     const base = card.stats[area];
     const edge = (affinity(card)+1)%3 === affinity(rival) ? 2 : 0;
-    const extra = skill==='awaken' ? Math.max(...card.stats)-base : skill ? 3 : 0;
+    const extra = skill==='ability' ? Math.min(ability(card,rival,area),15-base-edge) : skill==='awaken' ? Math.max(...card.stats)-base : skill ? 3 : 0;
     return {base, edge, extra, total:base+edge+extra};
   }
   // Personal bests only. Never persist identity, cards, payment data or rewards.
@@ -63,6 +77,42 @@
       name, rarity, stats:ratings(name), loan:true
     }));
     return match(cards,random);
+  }
+  function weekStart(date) {
+    const monday=new Date(date+'T00:00:00Z');
+    monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+    return monday.toISOString().slice(0,10);
+  }
+  function weeklyMatch(species,date) {
+    const monday=weekStart(date), game=dailyMatch(species,monday);
+    const bosses=Array.from(new Map(species)).filter(([,r])=>r==='SSR').sort(([a],[b])=>a<b?-1:a>b?1:0);
+    if(!bosses.length) return game;
+    const index=Math.floor(Date.parse(monday)/604800000)%bosses.length;
+    const [name,rarity]=bosses[index];
+    // The same boss returns in each habitat. Both sides have one special.
+    game.cpu=game.terrain.map(()=>({name,rarity,stats:ratings(name)}));
+    game.boss=name;
+    return game;
+  }
+  function tuneCPU(game,difficulty) {
+    if(difficulty===1) return game;
+    const [a,b,c]=game.cpu;
+    const orders=[[a,b,c],[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]];
+    const strength=order=>order.reduce((sum,card,i)=>sum+card.stats[game.terrain[i]],0);
+    orders.sort((left,right)=>strength(left)-strength(right));
+    game.cpu=orders[difficulty===2?5:0];
+    if(difficulty===2){
+      const gain=game.cpu.map((card,i)=>Math.max(3,Math.max(...card.stats)-card.stats[game.terrain[i]]));
+      game.cpuBoost=gain.indexOf(Math.max(...gain));
+    }
+    return game;
+  }
+  function recordResult(previous,score) {
+    const safe=key=>Number.isSafeInteger(previous?.[key]) && previous[key]>=0?previous[key]:0;
+    const won=score[0]>score[1], lost=score[0]<score[1];
+    const streak=won?safe('streak')+1:0;
+    return {wins:safe('wins')+Number(won),losses:safe('losses')+Number(lost),
+      draws:safe('draws')+Number(!won&&!lost),streak,best:Math.max(safe('best'),streak)};
   }
   function readDailyBest(key,date,storage) {
     try {
@@ -112,6 +162,17 @@
     'Défi du jour|Record du jour|Les trois cartes prêtées et l’ordre changent à minuit au Japon.',
     'Tagesaufgabe|Tagesrekord|Die drei Leihkarten und die Reihenfolge wechseln um Mitternacht in Japan.'
   ].map(line=>line.split('|'));
+  const advanced = [
+    '攻撃|防御|素早さ|突撃|甲殻防御|先制|白金の六翼|初級|標準|上級|週間ボス戦|連勝|最高連勝|対戦ガイド|場と相手の属性を確認しよう。|カードの最終値を比べ、1枚を選ぼう。|必殺技は1回。固有技は条件を満たすと＋4、ほかは＋2。|対戦の音楽と効果音|難易度|今週の記録|自分の攻撃 ＞ 相手の防御|自分の防御 ＞ 相手の攻撃|自分の素早さ ＞ 相手の素早さ|苦手な場・中立の場',
+    'Attack|Defense|Speed|Charge|Carapace|Quick strike|Platinum Wings|Easy|Standard|Expert|Weekly boss|Streak|Best streak|Duel guide|Check the habitat and enemy type.|Compare your cards’ final power and pick one.|One special per match. Unique skills grant +4 if their condition holds, otherwise +2.|Battle music and sounds|Difficulty|Weekly best|Your attack > enemy defense|Your defense > enemy attack|Your speed > enemy speed|Outside your favored habitat',
+    '공격|방어|속도|돌진|갑각 방어|선제공격|백금의 여섯 날개|초급|보통|고급|주간 보스|연승|최고 연승|대전 안내|환경과 상대 속성을 확인하세요.|최종 점수를 비교하고 한 장을 고르세요.|필살기는 한 번. 고유기는 조건 충족 시 +4, 그 외 +2입니다.|대전 음악 및 효과음|난이도|주간 최고|내 공격 > 상대 방어|내 방어 > 상대 공격|내 속도 > 상대 속도|주 속성 외 환경',
+    '攻击|防御|速度|冲锋|甲壳|先制|白金六翼|初级|标准|专家|每周首领|连胜|最高连胜|对战指南|查看场地和敌方属性。|比较最终数值，选一张卡。|每场一次必杀。专属技满足条件时加4，否则加2。|对战音乐与音效|难度|本周最佳|己方攻击 > 敌方防御|己方防御 > 敌方攻击|己方速度 > 敌方速度|非主场地',
+    '攻擊|防禦|速度|衝鋒|甲殼|先制|白金六翼|初級|標準|專家|每週首領|連勝|最高連勝|對戰指南|查看場地和敵方屬性。|比較最終數值，選一張卡。|每場一次必殺。專屬技滿足條件時加4，否則加2。|對戰音樂與音效|難度|本週最佳|我方攻擊 > 敵方防禦|我方防禦 > 敵方攻擊|我方速度 > 敵方速度|非主場地',
+    'Ataque|Defensa|Velocidad|Carga|Coraza|Golpe rápido|Alas de platino|Fácil|Normal|Experto|Jefe semanal|Racha|Mejor racha|Guía|Comprueba el hábitat y el tipo rival.|Compara el poder final y elige una carta.|Un especial por duelo. La habilidad propia da +4 si cumple su condición y +2 en caso contrario.|Música y efectos|Dificultad|Récord semanal|Tu ataque > defensa rival|Tu defensa > ataque rival|Tu velocidad > velocidad rival|Fuera del hábitat favorito',
+    'Attaque|Défense|Vitesse|Charge|Carapace|Frappe rapide|Ailes de platine|Facile|Normal|Expert|Boss hebdomadaire|Série|Meilleure série|Guide|Vérifie le terrain et le type adverse.|Compare les valeurs finales et choisis une carte.|Un spécial par duel. La capacité donne +4 si sa condition est remplie, sinon +2.|Musique et sons|Difficulté|Record hebdomadaire|Attaque > défense adverse|Défense > attaque adverse|Vitesse > vitesse adverse|Hors de son habitat favori',
+    'Angriff|Abwehr|Tempo|Ansturm|Panzer|Erstschlag|Platinflügel|Leicht|Normal|Profi|Wochenboss|Siegesserie|Beste Serie|Spielanleitung|Prüfe Gebiet und Gegnertyp.|Vergleiche die Endwerte und spiele eine Karte.|Eine Spezialaktion je Duell. Die Fähigkeit bringt +4 bei erfüllter Bedingung, sonst +2.|Musik und Effekte|Stufe|Wochenrekord|Angriff > gegnerische Abwehr|Abwehr > gegnerischer Angriff|Tempo > gegnerisches Tempo|Außerhalb des bevorzugten Gebiets'
+  ].map(line=>line.split('|'));
+  const abilityLabel=['固有技','Ability','고유기','专属技','專屬技','Habilidad','Capacité','Fähigkeit'];
   const extras = [
     '覚醒|必殺技は1試合にどちらか1回。＋3か、覚醒で最高値を使う。|相性で有利なら＋2|端末内のベスト5|まだ勝利がありません|勝った試合のみ記録。ラウンド勝利数×100＋自分の3戦の合計値。|保存できませんでした|使用済み|属性|順位',
     'Awaken|Once per match, choose +3 or use your highest stat with Awaken.|Type advantage +2|Local top 5|No wins yet|Winning matches only. 100 per round won plus your three power totals.|Could not save|Used|Type|Rank',
@@ -142,25 +203,57 @@
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
+    let difficulty=1, weekly=false, music=false, advancedText, guide=0, record;
+    const sound=window.mushiverseDuelSound;
+    function readRecord() {
+      try {return JSON.parse(localStorage.getItem(scoreKey()+':results'))||{};} catch {return {};}
+    }
+    function musicButton() {
+      const toggle=button(advancedText[17],()=>{
+        music=!music;
+        if(!music)sound?.stop();
+        else if(game && game.rounds.length<3)sound?.start();
+      });
+      toggle.setAttribute('aria-pressed',String(music));
+      return toggle;
+    }
+    function settings() {
+      const panel=el('div',null,'duelSettings');
+      const level=el('label',advancedText[18]+' ');
+      const select=el('select');
+      for(let i=0;i<3;i++) select.append(new Option(advancedText[7+i],String(i),false,i===difficulty));
+      select.onchange=()=>{difficulty=Number(select.value)};
+      level.append(select);
+      const toggle=musicButton();
+      const tutorial=el('details');
+      tutorial.append(el('summary',advancedText[13]),el('p',(guide+1)+'/3 · '+advancedText[14+guide]));
+      const next=button(t[12],()=>{guide=(guide+1)%3;reopenGuide=true});
+      tutorial.append(next);tutorial.open=reopenGuide;reopenGuide=false;
+      panel.append(level,toggle,tutorial,el('p',t[9]+' '+(record.wins||0)+' · '+t[10]+' '+(record.losses||0)+' · '+t[11]+' '+(record.draws||0)),
+        el('p',advancedText[11]+' '+(record.streak||0)+' · '+advancedText[12]+' '+(record.best||0)));
+      return panel;
+    }
+    let reopenGuide=false;
     let dailyDate, dailyBest, dailyText;
-    const dailyKey = ()=>scoreKey()+':daily';
+    const dailyKey = ()=>scoreKey()+(weekly?':weekly':':daily');
+    const period=()=>weekly?weekStart(challengeDate()):challengeDate();
     function dailyPanel() {
       const day=dailyDate || challengeDate();
       const best=day===dailyDate ? dailyBest : readDailyBest(dailyKey(),day);
       const panel=el('section',null,'duelDaily');
-      panel.append(el('h3',dailyText[0]+' · '+day),el('p',dailyText[1]+' · '+(best??'—')));
+      panel.append(el('h3',(weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
       if (!game) {
         panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
-          dailyDate=challengeDate();
+          weekly=false;dailyDate=period();
           start();
-        },'duelDailyStart'));
+        },'duelDailyStart'),button(advancedText[10],()=>{weekly=true;dailyDate=period();start()},'duelBossStart'));
       }
       return panel;
     }
     function saveDaily() {
       const points=duelPoints(game);
       dailyBest=Math.max(dailyBest??0,points);
-      if (dailyDate!==challengeDate()) return;
+      if (dailyDate!==period()) return;
       try {
         dailyBest=Math.max(dailyBest,readDailyBest(dailyKey(),dailyDate)??0);
         localStorage.setItem(dailyKey(),JSON.stringify({date:dailyDate,points:dailyBest}));
@@ -183,6 +276,7 @@
     }
     function translate() {
       const lang = locale();
+      advancedText=advanced[languages.indexOf(lang)] || advanced[1];
       t = labels[languages.indexOf(lang)] || labels[1];
       dailyText=dailyLabels[languages.indexOf(lang)] || dailyLabels[1];
       x = extras[languages.indexOf(lang)] || extras[1];
@@ -210,6 +304,10 @@
       node.append(pic,el('small',c.rarity + (c.loan ? ' · '+t[5] : '')),el('strong',c.name));
       const type = affinity(c);
       node.append(el('span',icons[type]+t[type+2],'habitat'+type));
+      const attr=attributes(c);
+      const abilityInfo=el('small',advancedText[3+attr.trait]+' · '+advancedText[20+attr.trait]);
+      node.append(el('small',[attr.attack,attr.defense,attr.speed].map((v,i)=>advancedText[i]+' '+v).join(' · ')),abilityInfo);
+      if(!action && bonus) node.classList.add('duelBurst','burst'+c.rarity);
       const stats = el('div',null,'duelStats');
       c.stats.forEach((v,i) => {
         const value = el(i===area?'mark':'span',icons[i]+v);
@@ -221,7 +319,7 @@
       if (rival) {
         const {base,edge,extra,total} = power(c,rival,area,bonus);
         const summary = el('strong',base+(edge?' +2':'')+(bonus?' +'+extra:'')+' = '+total,'duelPower');
-        if (bonus) node.append(el('small',bonus==='awaken'?x[0]:'+3'));
+        if (bonus) node.append(el('small',bonus==='ability'?advancedText[3+attr.trait]:bonus==='awaken'?x[0]:'+3'));
         node.append(summary);
       }
       return node;
@@ -229,10 +327,11 @@
     function start() {
       rank=0; saveFailed=false;
       if (dailyDate) {
-        dailyDate=challengeDate();
+        dailyDate=period();
         dailyBest=readDailyBest(dailyKey(),dailyDate);
-        game=dailyMatch(species,dailyDate);
-      } else game=match(team);
+        game=weekly?weeklyMatch(species,dailyDate):dailyMatch(species,dailyDate);
+      } else game=tuneCPU(match(team),difficulty);
+      if(music)sound?.start();
       charged = reveal = false;
     }
     function render() {
@@ -250,7 +349,7 @@
         actions.append(button(t[6],()=>{team=shuffle(list).slice(0,3)}),go);
         const count = el('h3',t[1]+' · '+team.length+'/3');
         count.setAttribute('aria-live','polite');
-        dialog.append(count,actions,board(),dailyPanel());
+        dialog.append(count,actions,settings(),board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>{team=team.filter(x=>x!==card)},'duelChip'));
         dialog.append(el('p',t[16]),el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
@@ -276,7 +375,7 @@
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
         title.textContent = (reveal?i:i+1)+'/3 · '+icons[area]+t[area+2];
         dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
-        if (dailyDate) dialog.append(el('small',dailyText[0]+' · '+dailyDate));
+        if (dailyDate) dialog.append(el('small',(weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
         if (reveal) {
           const r = game.rounds[i-1];
           const result = el('h3',r.a+' vs '+r.b+' · '+outcome(r.a,r.b),'duelResult');
@@ -294,24 +393,27 @@
             }
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
             if (dailyDate && saveFailed && points===null) final.append(el('small',x[6]));
-            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null}));
+            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;sound?.stop()}));
           } else dialog.append(button(t[12],()=>{reveal=false},'duelGo'));
         } else {
           dialog.append(el('p',game.terrain.map((v,j)=>(j===i?'▶ ':'')+icons[v]+t[v+2]).join(' → ')));
           const foe = game.cpu[i], type = affinity(foe);
           const skills = el('div',null,'duelSkills');
-          for (const skill of [true,'awaken']) {
-            const btn=button(skill===true?'+3':x[0],()=>{charged=charged===skill?false:skill});
+          for (const skill of [true,'awaken','ability']) {
+            const btn=button(skill===true?'+3':skill==='awaken'?x[0]:abilityLabel[languages.indexOf(locale())] || abilityLabel[1],()=>{charged=charged===skill?false:skill});
             btn.disabled = !game.boost;
             btn.setAttribute('aria-pressed',String(charged===skill));
             skills.append(btn);
           }
           dialog.append(el('b','CPU · '+x[8]+' '+icons[type]+t[type+2]),
             el('p',x[2]+'   ▲ → ◆ → ● → ▲'),
-            el('p',game.boost?x[1]:x[7]),skills,el('p',t[18]),grid);
+            el('p',game.boost?advancedText[16]:x[7]),skills,el('p',t[18]),grid);
           for (const c of game.hand) grid.append(tile(c,()=>{
             reveal = play(game,c,charged);
+            if(reveal && music)sound?.cue(game.rounds.length===3 && game.score[0]>game.score[1],charged,game.rounds.length===3);
             if (reveal && game.rounds.length===3) {
+              record=recordResult(readRecord(),game.score);
+              try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
               if (dailyDate) saveDaily();
               else saveWin();
             }
@@ -319,16 +421,17 @@
           },area,charged,foe));
         }
       }
+      if(game && game.rounds.length<3) dialog.append(musicButton());
       dialog.scrollTop=0;
       if (dialog.open) title.focus({preventScroll:true});
     }
     entry.onclick=()=>{
       if (dialog.open) return;
       dailyDate=null;
-      owner=window.user?.id;
+      owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
       catch { scores=[]; }
-      list=pool(species,readCards());
+      list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true);
       team=list.length===3?list.slice():[];
       page=0;
       game=null;
@@ -337,6 +440,7 @@
     };
     dialog.onclose=()=>{
       if (dialog.open) return;
+      sound?.stop();
       dialog.replaceChildren();
       list=team=game=owner=scores=null;
       entry.focus({preventScroll:true});
@@ -345,5 +449,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests,challengeDate,dailyMatch,readDailyBest});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability});
 })();

@@ -65,3 +65,20 @@
 #mvDuel .duelDaily {margin:12px 0;padding:10px;border:1px solid #809b62;border-radius:16px;background:linear-gradient(115deg,#163f35,#173124)}
 #mvDuel .duelDaily h3 {color:#ffe497;margin:4px}
 #mvDuel .duelDaily p {margin:4px}
+#mvDuel .duelSettings {padding:10px;border-block:1px solid #426053;margin:12px 0;color:#e7f6eb}
+#mvDuel .duelSettings select {min-height:44px;max-width:100%;background:#183e33;color:#fff;border-radius:10px;padding:4px}
+#mvDuel .duelSettings summary {cursor:pointer;padding:12px;min-height:44px}
+#mvDuel .duelBossStart {border-color:#c893d8;color:#ffe1ff;background:#402c43}
+#mvDuel .duelBurst {--burst:#d3e9d9;position:relative;overflow:hidden;border:2px solid var(--burst);box-shadow:inset 0 0 12px color-mix(in srgb,var(--burst) 35%,transparent)}
+#mvDuel .burstR {--burst:#80deff} #mvDuel .burstSR {--burst:#dda1ff} #mvDuel .burstSSR {--burst:#ffd06f}
+#mvDuel .burstLR {--burst:#fff3cf;background:linear-gradient(145deg,#34423c,#605d50,#233e39)}
+#mvDuel .burstLR::before {content:"❮❮❮   ◯   ❯❯❯";color:#fff1cf;letter-spacing:.12em}
+@media(prefers-reduced-motion:no-preference){
+  #mvDuel .duelBurst::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,var(--burst),transparent 65%);opacity:.45;animation:duelShine .6s ease-out forwards}
+  #mvDuel .burstSR::after {background:repeating-linear-gradient(115deg,transparent 0 25%,#e5b9ff 29%,transparent 35%)}
+  #mvDuel .burstSSR::after {background:conic-gradient(from 120deg,transparent,#ffd678,transparent,#fff6bd,transparent)}
+  #mvDuel .burstLR::after {background:radial-gradient(ellipse,transparent 35%,#fff1d0 45%,#d7deec 50%,transparent 60%)}
+  #mvDuel .duelVictory::before {animation:duelCrown .65s ease-out}
+  @keyframes duelCrown {from{transform:translateY(10px) scale(.7);opacity:.2}to{transform:none;opacity:1}}
+}
+.mvGachaEco #mvDuel *, .mvGachaEco #mvDuel ::before, .mvGachaEco #mvDuel ::after {animation:none!important;transition:none!important}

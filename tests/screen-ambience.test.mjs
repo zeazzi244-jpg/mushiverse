@@ -183,3 +183,13 @@ test('forest gacha lowers the shared soundtrack without restarting it',()=>{
   assert.equal(app.sources.length,1);
   assert.equal(app.sources[0].starts,1);
 });
+
+test('dedicated battle music releases the shared soundtrack and restores it on close',()=>{
+  const app=harness({on:true});
+  app.send('click',{isTrusted:true});
+  assert.equal(app.sources.length,1);
+  app.send('mushiverse:duel-sound',{detail:true});
+  assert.ok(app.sources[0].stops.length);
+  app.send('mushiverse:duel-sound',{detail:false});
+  assert.equal(app.sources.length,2);
+});

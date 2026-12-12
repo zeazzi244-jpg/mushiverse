@@ -102,3 +102,33 @@ test('Daily best rejects stale or corrupted records and handles unavailable stor
   }
   assert.equal(readDailyBest('test',day,{getItem(){throw Error()}}),null);
 });
+const {weeklyMatch,weekStart,recordResult,tuneCPU,attributes,ability}=window.mushiverseBattle;
+test('Weekly boss keeps the same identity through Sunday and changes on Monday',()=>{
+ const week=weeklyMatch(species,'2026-12-12');
+ assert.deepEqual(week,weeklyMatch(species,'2026-12-13'));
+ assert.equal(weekStart('2027-01-01'),'2026-12-28');
+ assert.notEqual(week.boss,weeklyMatch(species,'2026-12-14').boss);
+ assert.ok(week.cpu.every(c=>c.name===week.boss && c.rarity==='SSR'));
+});
+test('CPU difficulty commits to ordered strength without changing cards',()=>{
+ const game=match(trio);
+ const fitness=level=>tuneCPU({...game},level).cpu.reduce((sum,c,i)=>sum+c.stats[game.terrain[i]],0);
+ assert.ok(fitness(0)<=fitness(1) && fitness(1)<=fitness(2));
+});
+test('All cards share the power cap. Legendary ability only appears on the owned named LR.',()=>{
+ const name='創世の白蝶・アルバセラフ';
+ assert.equal(pool(species,[{name,rarity:'LR'}]).some(c=>c.name===name),false);
+ const lr=pool(species,[],true)[0];
+ assert.equal(attributes(lr).trait,3);
+ assert.equal(pool(species,[]).some(c=>c.name===name),false);
+ assert.equal(ability(lr,trio[0],lr.stats.indexOf(Math.max(...lr.stats))),2);
+ for(const c of [...pool(species,species.map(([name])=>({name}))),lr]){
+   assert.equal(c.stats.reduce((a,b)=>a+b),18);
+   for(const foe of trio)for(const area of [0,1,2])assert.ok(power(c,foe,area,'ability').total<=15);
+ }
+});
+test('Finished games track the streak and personal record across draws and losses',()=>{
+ let record;
+ for(const score of [[2,0],[2,1],[1,1],[0,1],[2,0]]) record=recordResult(record,score);
+ assert.deepEqual({...record},{wins:3,losses:1,draws:1,streak:1,best:2});
+});

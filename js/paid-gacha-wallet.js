@@ -178,6 +178,8 @@
     showcase.hidden=false;
   }
 
+  // Read-only eligibility for the local duel. Do not expose receipts or editions.
+  window.mushiverseHasDuelSeraph = () => Boolean(account && isCurrent(account,accountEpoch) && catalogueCertificates(draws).length);
   let catalogueProofs;
   function renderCatalogueProofs() {
     const owner=account, epoch=accountEpoch;
