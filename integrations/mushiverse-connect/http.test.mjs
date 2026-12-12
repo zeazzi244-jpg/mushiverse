@@ -51,7 +51,7 @@ test('legacy initialization, read-only tools and exact catalogue',async()=>{
   assert.equal((await call(msg('initialize',{protocolVersion:'2025-11-25'}))).result.protocolVersion,'2025-11-25');
   assert.equal((await send({jsonrpc:'2.0',method:'notifications/initialized'},t)).status,202);
   const {tools}=(await call(msg('tools/list'))).result;
-  assert.equal(tools.length,6);
+  assert.equal(tools.length,7);
   for(const {name,annotations} of tools){
     assert(annotations.readOnlyHint);
     assert((await call(msg('tools/call',{name}))).result.structuredContent);
@@ -77,4 +77,29 @@ test('request limit and fail closed when database is unavailable',async()=>{
   const serve=handler({issuer,database:async()=>{throw Error('secret')}});
   const r=await serve(new Request(resource,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+code},body:JSON.stringify(msg('ping'))}));
   assert.equal(r.status,503);assert(!String(await r.text()).includes('secret'));
+});
+
+import {progress,sales} from './sources.mjs';
+test('Apple evidence is time-bound, separate by currency and absent by default',()=>{
+  const row={period:['2026-12-01','2026-12-09'],has_matching_rows:true,alerts:[],
+    customer_net_by_currency:{JPY:'160'},proceeds_net_by_currency:{JPY:'100.12'}};
+  row.countries=[{...row,country:'JP'}];
+  const compute=()=>sales(JSON.stringify({day:row,month:row}));
+  assert.equal(sales(null).month,null);
+  assert.equal(compute().day,null);
+  assert.equal(compute().month.targetGapJPY,999840);
+  row.customer_net_by_currency.USD='1.99';
+  assert.equal(compute().month.targetGapJPY,null);
+  row.alerts=['missing'];
+  assert.equal(compute().month,null);
+});
+test('GitHub source only releases approved branch names and commit hashes',async()=>{
+  assert.equal(await progress(async()=>{throw Error('unavailable')}),null);
+  const sha='a'.repeat(40);
+  const data=await progress(async(url,options)=>{
+    assert.equal(options.headers.authorization,undefined);
+    return Response.json([{name:'main',commit:{sha,author:'private'}},{name:'private',commit:{sha}}]);
+  });
+  assert.equal(data.branches.main,sha);
+  assert(!JSON.stringify(data).includes('private'));
 });

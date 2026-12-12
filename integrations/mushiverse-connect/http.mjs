@@ -21,7 +21,7 @@ async function body(req){
   }
   return new TextDecoder('utf-8',{fatal:true}).decode(buf.subarray(0,size));
 }
-export function handler({database,issuer,log=()=>{},clock=Date.now}){
+export function handler({database,issuer,log=()=>{},clock=Date.now,enrich=async s=>s}){
   if(!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(issuer))throw Error('Missing consent origin');
   const meta=base+'/resource';
   const denied=()=>json({error:'invalid_token'},401,{'WWW-Authenticate':'Bearer resource_metadata="'+meta+'", scope="'+scope+'"'});
@@ -70,7 +70,9 @@ export function handler({database,issuer,log=()=>{},clock=Date.now}){
     if(session?.limited)return json(null,429,{'Retry-After':'60'});
     if(session?.authorized!==true)return denied();
     if(!('id' in msg))return json(null,202);
-    const reply=rpc(msg,version,session.snapshot);
+    const snapshot=session.snapshot&&method==='tools/call'?
+      await enrich(session.snapshot,params.name):session.snapshot;
+    const reply=rpc(msg,version,snapshot);
     return json(reply,modern&&reply.error?.code===-32601?404:reply.error?.code===-32022?400:200);
   }
   return async req=>{

@@ -3,6 +3,7 @@ const known=['2026-07-28','2025-11-25','2025-06-18','2025-03-26'];
 const serverInfo={name:'mushiverse-connect',version:'0.2.0'};
 const capabilities={tools:{}};
 const descriptions={
+  development:'公開GitHubの開発ブランチの先頭コミット。取得できない項目はnull。',
   report:'運営レポート。日本時間の本日・今週（月曜始まり）・今月。取得不可はゼロと解釈しない。',
   members:'登録済み・確認済みアカウント、現存ユーザーの新規登録、投稿者数、国別の観察状況。',
   billing:'Apple本番の付与済み購入、失効、返金保留と購入者数。売上金額はAppleレポートが必要。',
@@ -29,14 +30,18 @@ function summarize(key,s,page){
   const gacha={albaseraph,paidDraws:paid.draws,rarity:paid.rarity,initialCredits:paid.initialCredits,
     drawCoins:paid.drawCoins,walletBalance:paid.walletBalance,
     note:'残高は正の残高を持つアカウントが5件未満なら非表示。初回付与総額は返金控除前。無料分は端末管理。'};
+  const development={github:s.github??null};
+  billing.appleReports=s.sales??null;
+  billing.monthlyGapJPY=s.sales?.month?.targetGapJPY??null;
+  billing.periodNote='Apple資料は記載期間の集計。JSTの購入件数とは期間が異なることがある。複数通貨は合算しない。';
   const health={database:'集計応答あり',alerts:[
     ...(paid.refundHolds?['返金保留あり']:[]),
     ...(paid.pendingClaimsUnknownEnvironment?['環境未確定の申請あり。入金・失敗の判定は不可']:[]),
     ...(Object.values(paid.rarity).reduce((a,b)=>a+b,0)!==paid.draws?['レア度内訳に差異あり']:[])
   ]};
-  const sections={members,billing,gacha,health};
+  const sections={members,billing,gacha,health,development};
   return {asOf,timezone,windows,...(key==='report'?sections:{[key]:sections[key]}),
-    unavailable:['アクティブユーザー','無料コイン・無料抽選','日週月・国別売上と収益','購入失敗数','アプリ全体の稼働率・エラー','GitHubの最新進捗'],
+    unavailable:['アクティブユーザー','無料コイン・無料抽選',...['day','week','month'].filter(k=>!s.sales?.[k]).map(k=>'Apple売上・収益 '+k),'購入失敗数','アプリ全体の稼働率・エラー',...(s.github?[]:['GitHubの最新進捗'])],
     note:'null は取得不可。日週月は日本時間の当日・月曜以降・月初以降。'};
 }
 export const failure=(id,code,message,data)=>({jsonrpc:'2.0',id,error:{code,message,...(data?{data}:{})}});

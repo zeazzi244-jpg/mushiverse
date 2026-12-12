@@ -1,4 +1,10 @@
 import {handler} from './http.mjs';
+import {progress,sales} from './sources.mjs';
+async function enrich(snapshot:Record<string,unknown>,name:string){
+  if(name==='mushiverse_development'||name==='mushiverse_report')snapshot.github=await progress();
+  if(name==='mushiverse_report'||name==='mushiverse_billing')snapshot.sales=sales(Deno.env.get('MV_CONNECT_SALES'));
+  return snapshot;
+}
 const issuer=Deno.env.get('MV_CONNECT_ISSUER');
 const project='https://jhowxtdemlsmetcwhekr.supabase.co';
 const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -14,7 +20,7 @@ async function database(name:string,args:unknown){
   return await res.json();
 }
 // Install only the HTTPS health check until the consent host is verified.
-const serve = issuer ? handler({database,issuer,log:(row:unknown)=>console.info(JSON.stringify(row))}) : null;
+const serve = issuer ? handler({database,issuer,enrich,log:(row:unknown)=>console.info(JSON.stringify(row))}) : null;
 Deno.serve((request:Request)=>{
   if(serve)return serve(request);
   const health=request.method==='GET' && new URL(request.url).pathname.endsWith('/health');
