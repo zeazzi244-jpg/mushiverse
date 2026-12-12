@@ -2,14 +2,14 @@
 (() => {
   'use strict';
   const copy = {
-    ja: ['アルバセラフ','世界限定・排出終了','LR排出停止中','LR発行可能','発行状況は未確認','世界限定3枚 · 発行済み {i}枚 · 残り {r}枚','購入コインガチャで提供中かつ在庫がある場合、LRの基本排出率は1枚につき0.01%。'],
-    en: ['ALBA SERAPH','Worldwide edition · Sold out','LR issuance paused','LR issuance enabled','Stock unavailable','Only 3 worldwide · {i} issued · {r} remaining','When available in the purchased-coin gacha, the base LR rate is 0.01% per card while stock lasts.'],
-    ko: ['알바 세라프','전 세계 한정 · 발행 종료','LR 발행 중지','LR 발행 가능','발행 현황을 확인할 수 없음','전 세계 3장 한정 · {i}장 발행 · {r}장 남음','유료 코인 뽑기에서 제공 중이고 재고가 있으면 LR 기본 확률은 카드당 0.01%입니다.'],
-    'zh-Hans': ['阿尔巴炽天使','全球限量 · 已发完','LR 暂停发行','LR 可发行','暂无法确认发行状态','全球限量3张 · 已发行 {i} 张 · 剩余 {r} 张','付费金币扭蛋开放且有库存时，LR 基础概率为每张0.01%。'],
-    'zh-Hant': ['阿爾巴熾天使','全球限量 · 已發完','LR 暫停發行','LR 可發行','暫無法確認發行狀態','全球限量3張 · 已發行 {i} 張 · 剩餘 {r} 張','付費金幣扭蛋開放且有庫存時，LR 基礎機率為每張0.01%。'],
-    es: ['ALBA SERAPH','Edición mundial · Agotada','Emisión LR suspendida','Emisión LR habilitada','Disponibilidad no confirmada','Solo 3 en el mundo · {i} emitidas · {r} restantes','Si está disponible en el gacha de monedas compradas, la probabilidad base LR es del 0,01 % por carta hasta agotar existencias.'],
-    fr: ['ALBA SERAPH','Édition mondiale · Épuisée','Émission LR suspendue','Émission LR activée','Disponibilité non confirmée','3 exemplaires au monde · {i} émis · {r} restants','Lorsqu’elle est disponible dans le gacha en pièces achetées, la probabilité de base LR est de 0,01 % par carte jusqu’à épuisement.'],
-    de: ['ALBA SERAPH','Weltweite Edition · Ausverkauft','LR-Ausgabe pausiert','LR-Ausgabe aktiviert','Verfügbarkeit nicht bestätigt','Weltweit nur 3 · {i} ausgegeben · {r} übrig','Wenn im Gacha mit gekauften Münzen verfügbar, beträgt die LR-Grundchance pro Karte 0,01 %, solange Vorrat reicht.']
+    ja: ['アルバセラフ','世界限定・排出終了','LR排出停止中','LR排出中','発行状況は未確認','世界限定3枚 · 発行済み {i}枚 · 残り {r}枚','購入コインガチャで提供中かつ在庫がある場合、LRの基本排出率は1枚につき0.01%。'],
+    en: ['ALBA SERAPH','Worldwide edition · Sold out','LR issuance paused','LR drops active','Stock unavailable','Only 3 worldwide · {i} issued · {r} remaining','When available in the purchased-coin gacha, the base LR rate is 0.01% per card while stock lasts.'],
+    ko: ['알바 세라프','전 세계 한정 · 발행 종료','LR 발행 중지','LR 획득 가능','발행 현황을 확인할 수 없음','전 세계 3장 한정 · {i}장 발행 · {r}장 남음','유료 코인 뽑기에서 제공 중이고 재고가 있으면 LR 기본 확률은 카드당 0.01%입니다.'],
+    'zh-Hans': ['阿尔巴炽天使','全球限量 · 已发完','LR 暂停发行','LR 掉落开放','暂无法确认发行状态','全球限量3张 · 已发行 {i} 张 · 剩余 {r} 张','付费金币扭蛋开放且有库存时，LR 基础概率为每张0.01%。'],
+    'zh-Hant': ['阿爾巴熾天使','全球限量 · 已發完','LR 暫停發行','LR 掉落開放','暫無法確認發行狀態','全球限量3張 · 已發行 {i} 張 · 剩餘 {r} 張','付費金幣扭蛋開放且有庫存時，LR 基礎機率為每張0.01%。'],
+    es: ['ALBA SERAPH','Edición mundial · Agotada','Emisión LR suspendida','LR disponible en el gacha','Disponibilidad no confirmada','Solo 3 en el mundo · {i} emitidas · {r} restantes','Si está disponible en el gacha de monedas compradas, la probabilidad base LR es del 0,01 % por carta hasta agotar existencias.'],
+    fr: ['ALBA SERAPH','Édition mondiale · Épuisée','Émission LR suspendue','LR disponible dans le gacha','Disponibilité non confirmée','3 exemplaires au monde · {i} émis · {r} restants','Lorsqu’elle est disponible dans le gacha en pièces achetées, la probabilité de base LR est de 0,01 % par carte jusqu’à épuisement.'],
+    de: ['ALBA SERAPH','Weltweite Edition · Ausverkauft','LR-Ausgabe pausiert','LR im Gacha verfügbar','Verfügbarkeit nicht bestätigt','Weltweit nur 3 · {i} ausgegeben · {r} übrig','Wenn im Gacha mit gekauften Münzen verfügbar, beträgt die LR-Grundchance pro Karte 0,01 %, solange Vorrat reicht.']
   };
   // LR draws, when available, use part of the N allocation.
   const paidRates = {
