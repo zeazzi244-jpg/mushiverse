@@ -32,7 +32,7 @@ export function handler({database,issuer,log=()=>{},clock=Date.now,enrich=async 
     if(req.method==='GET'&&path==='/resource')return json({
       resource,authorization_servers:[issuer],scopes_supported:[scope],bearer_methods_supported:['header']
     });
-    if(req.method==='GET'&&path==='/health')return json({service:'mushiverse-connect',mode:'read-only'});
+    if(req.method==='GET'&&path==='/health')return json({service:'mushiverse-connect',ready:true,mode:'read-only'});
     if(!['/mcp','/token'].includes(path))return json(null,404);
     if(req.method!=='POST')return json(null,405,{Allow:'POST'});
     const bucket=Math.floor(clock()/60000);

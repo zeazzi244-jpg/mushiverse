@@ -5,7 +5,7 @@ async function enrich(snapshot:Record<string,unknown>,name:string){
   if(name==='mushiverse_report'||name==='mushiverse_billing')snapshot.sales=sales(Deno.env.get('MV_CONNECT_SALES'));
   return snapshot;
 }
-const issuer=Deno.env.get('MV_CONNECT_ISSUER');
+const issuer=Deno.env.get('MV_CONNECT_DISABLED')==='true' ? undefined : 'https://mushiverse-connect-consent.onrender.com';
 const project='https://jhowxtdemlsmetcwhekr.supabase.co';
 const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 if(!key||Deno.env.get('SUPABASE_URL')!==project)throw Error('Invalid deployment');
@@ -19,7 +19,7 @@ async function database(name:string,args:unknown){
   if(!res.ok)throw Error('Unavailable');
   return await res.json();
 }
-// Install only the HTTPS health check until the consent host is verified.
+// The emergency stop keeps only the readiness endpoint available.
 const serve = issuer ? handler({database,issuer,enrich,log:(row:unknown)=>console.info(JSON.stringify(row))}) : null;
 Deno.serve((request:Request)=>{
   if(serve)return serve(request);
