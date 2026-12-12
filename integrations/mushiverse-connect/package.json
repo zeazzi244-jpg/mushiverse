@@ -1,0 +1,9 @@
+{
+  "name":"mushiverse-connect",
+  "private":true,
+  "type":"module",
+  "scripts":{
+    "test":"node catalogue-build.mjs --check && node --test *.test.mjs && node database-check.mjs"
+  },
+  "devDependencies":{"@electric-sql/pglite":"0.6.3"}
+}

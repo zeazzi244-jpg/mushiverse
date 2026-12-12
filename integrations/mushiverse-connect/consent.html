@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://jhowxtdemlsmetcwhekr.supabase.co; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>MUSHIVERSE Connect | 運営者認証</title>
+<style>
+body{background:#071e18;color:#f1fff4;font:17px/1.6 system-ui;margin:auto;padding:2rem 1rem;max-width:27rem}
+h1{font-size:1.4rem;color:#f0db9b}label{display:block;margin-top:1rem}
+button,input{background:#163b31;border:1px solid #8abab0;color:white;font:inherit;border-radius:.7rem;padding:.7rem;box-sizing:border-box;width:100%}
+button{background:#176546;margin-top:1rem;font-weight:700}button:disabled{opacity:.55}
+#status{color:#ffe7aa}
+</style>
+<h1>MUSHIVERSE Connect</h1>
+<p>自分でChatGPTから接続を開始した場合のみ許可してください。登録数・購入・返金・抽選の集計と図鑑をChatGPTに15分間共有します。ユーザーの個別情報や変更権限は含みません。</p>
+<p id="status" role="status">接続リクエストを確認しています。</p>
+<form hidden method="post">
+<label>運営者メールアドレス<input id="email" type="email" required autocomplete="username"></label>
+<label>パスワード<input id="password" type="password" required autocomplete="current-password"></label>
+<label>認証アプリの6桁コード<input id="mfa" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code"></label>
+<button>本人確認して読み取りを許可</button>
+</form>
+<script type="module" src="./consent.js"></script>
+</html>

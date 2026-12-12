@@ -1,0 +1,23 @@
+import {handler} from './http.mjs';
+const issuer=Deno.env.get('MV_CONNECT_ISSUER');
+const project='https://jhowxtdemlsmetcwhekr.supabase.co';
+const key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+if(!key||Deno.env.get('SUPABASE_URL')!==project)throw Error('Invalid deployment');
+async function database(name:string,args:unknown){
+  if(!['mv_connect_read','mv_connect_exchange'].includes(name))throw Error('Disabled');
+  const res=await fetch(project+'/rest/v1/rpc/'+name,{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),
+    headers:{apikey:key!,'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+    body:JSON.stringify(args)
+  });
+  if(!res.ok)throw Error('Unavailable');
+  return await res.json();
+}
+// Install only the HTTPS health check until the consent host is verified.
+const serve = issuer ? handler({database,issuer,log:(row:unknown)=>console.info(JSON.stringify(row))}) : null;
+Deno.serve((request:Request)=>{
+  if(serve)return serve(request);
+  const health=request.method==='GET' && new URL(request.url).pathname.endsWith('/health');
+  return Response.json(health?{service:'mushiverse-connect',ready:false,mode:'read-only'}:{error:'temporarily_unavailable'},
+    {status:health?200:503,headers:{'Cache-Control':'no-store'}});
+});
