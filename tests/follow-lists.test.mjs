@@ -8,7 +8,7 @@ const window={};runInNewContext(src,{window});
 const {read}=window.mushiverseFollowLists;
 function backend(rows,people){
   const calls=[];
-  const db={from(table){
+  const db={auth:{getUser:async()=>({data:{user:{id:'owner'}}})},from(table){
     calls.push(['from',table]);
     return {
       select:key=>(calls.push(['select',key]),this),
@@ -43,7 +43,27 @@ test('a guest, invalid direction and an account switch cannot return a former ac
   assert.equal(await read(db,'owner','posts',0,()=>true,()=>true),null);
   assert.equal(calls.length,0);
   let runs=0;
-  assert.equal(await read(db,'old','followers',0,()=>true,()=>++runs===1),null);
+  assert.equal(await read(db,'owner','followers',0,()=>true,()=>++runs<3),null);
+  assert.equal(calls.some(c=>c[0]==='range'),true);
   assert.equal(calls.some(c=>c[0]==='in'),false);
   assert.doesNotMatch(src,/\.(insert|delete|update|rpc)\(/);
+});
+
+test('no list queries are made if the auth backend is absent, signed out, mismatched, or unreachable',async()=>{
+  for(const auth of [undefined,{data:{user:null}},{data:{user:{id:'different'}}},{error:new Error('offline')}]){
+    const {db,calls}=backend([],[]);
+    db.auth=auth===undefined?undefined:{getUser:async()=>auth};
+    await assert.rejects(read(db,'owner','followers',0,()=>true,()=>true),/follow-list-unavailable/);
+    assert.equal(calls.length,0);
+  }
+});
+test('account switch while authenticating never issues a query',async()=>{
+  const {db,calls}=backend([],[]);
+  let finish, valid=true;
+  db.auth.getUser=()=>new Promise(resolve=>{finish=resolve;});
+  const result=read(db,'owner','following',0,()=>true,()=>valid);
+  valid=false;
+  finish({data:{user:{id:'owner'}}});
+  assert.equal(await result,null);
+  assert.equal(calls.length,0);
 });

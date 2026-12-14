@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  // Same self-scoped list queries as the existing profile-hub prototype.
-  // Do not expose private account records, IDs or hidden display names.
+  // Scope the view to the verified session, not the app's cached profile.
+  // This is a client guard, not a substitute for database access controls.
   const pageSize = 50;
   const words = {
     ja:['フォロワー','フォロー中','閉じる','読み込み中…','まだユーザーがいません','一覧を取得できません','次の50件','前の50件','非公開のユーザー'],
@@ -15,6 +15,9 @@
   };
   async function read(db,owner,kind,start,allowed,valid){
     if(!db?.from || !owner || !valid() || !['followers','following'].includes(kind) || !Number.isSafeInteger(start) || start<0) return null;
+    const auth = await db.auth?.getUser?.();
+    if(!valid())return null;
+    if(auth?.error||auth?.data?.user?.id!==owner)throw Error('follow-list-unavailable');
     const [mine,other] = kind==='followers' ? ['followed_id','follower_id'] : ['follower_id','followed_id'];
     const {data,error} = await db.from('user_follows').select(other).eq(mine,owner)
       .order('created_at',{ascending:false}).order(other).range(start,start+pageSize);

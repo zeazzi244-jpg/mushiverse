@@ -20,7 +20,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         page.evaluate("""()=>{
           window.user = {id:'owner-a'};
           window.followQueries=[];
-          window.db={from(table){
+          window.db={auth:{async getUser(){return {data:{user:{id:'owner-a'}}};}},from(table){
             const q={column:'',select(c){this.column=c;return this;},eq(c,v){window.followQueries.push([table,c,v]);return this;},order(){return this;},
               async range(){return {data:[{[this.column]:this.column==='follower_id'?'fan-id':'following-id'}]};},
               async in(c,ids){return {data:ids.map(id=>({user_id:id,display_name:id==='fan-id'?'Moss Beetle':'Forest Moth'}))};}};
