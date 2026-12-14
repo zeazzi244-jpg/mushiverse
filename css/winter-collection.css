@@ -212,6 +212,20 @@ body.mv128Kids #mvCardMarket { display: none; }
   #mv90Dialog > button:focus-visible { outline-color: Highlight; }
 }
 
+
+#mv90Stats.mvCatalogueComplete {
+  position:relative;overflow:hidden;border:1px solid #dfca83;
+  background:linear-gradient(115deg,#193e34,#334b34 55%,#193e34);color:#fff3c7;
+}
+#mv90Stats.mvCatalogueComplete::after {
+  content:'';position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:linear-gradient(115deg,transparent 38%,#ffe9aa69 50%,transparent 62%);
+}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.forceReduce):not(.mvGachaEco) #mv90Stats.mvCatalogueComplete::after {animation:mvCatalogueGleam 1.2s ease-out}
+  @keyframes mvCatalogueGleam {from{opacity:.8;transform:translateX(-90%)}to{opacity:0;transform:translateX(90%)}}
+}
+
 /* Foil is display-only. A single strip per eligible surface moves once. */
 .mvSharedCardArt[data-card-rarity="N"] { --mvFoil: #abedbd; --mvFoilStrength: .18; }
 .mvSharedCardArt[data-card-rarity="R"] { --mvFoil: #85d6ff; --mvFoilStrength: .25; }

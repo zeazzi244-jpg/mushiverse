@@ -55,6 +55,13 @@ function caption(key,count){
 const reduceMotion=()=>document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||
  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const CSS=`
+/* The narrow light ring uses the revealed capsule tone and preserves the cabinet artwork. */
+#mv88Reveal[data-phase="3"]:has(.mv88CapsuleOrb[data-capsule-tone="N"]) {--rim-light:#84e8a5}
+#mv88Reveal[data-phase="3"]:has(.mv88CapsuleOrb[data-capsule-tone="R"]) {--rim-light:#79c9ff}
+#mv88Reveal[data-phase="3"]:has(.mv88CapsuleOrb[data-capsule-tone="SR"]) {--rim-light:#d9aaff}
+#mv88Reveal[data-phase="3"]:has(.mv88CapsuleOrb[data-capsule-tone="SSR"]) {--rim-light:#ffe594}
+#mv88Reveal[data-phase="3"] .mv88MachinePaint {outline:2px solid var(--rim-light,transparent);outline-offset:-2px;box-shadow:0 0 12px var(--rim-light,transparent)}
+
 #mv88Reveal{--deluxe:#7affe3}
 #mv88Reveal[data-variant="0"]{--deluxe:#86ffb1}
 #mv88Reveal[data-variant="1"]{--deluxe:#9ad6ff}
@@ -190,6 +197,11 @@ function build(overlay){
    const rarity=cards.some(x=>x.classList.contains('mv88Card-SSR'))?'SSR':cards.some(x=>x.classList.contains('mv88Card-SR'))?'SR':cards.some(x=>x.classList.contains('mv88Card-R'))?'R':'N';
    final.textContent=rarity==='SSR'?caption('legend'):rarity==='SR'?caption('rare'):cards.length===10?caption('ten'):caption('companion');
    count.textContent=caption(cards.length===1?'one':'many',cards.length);
+   if(cards.length===10){
+     const tiers=['LR','SSR','SR','R','N'].map(tier=>[tier,cards.filter(card=>card.classList.contains('mv88Card-'+tier)).length]);
+     const breakdown=tiers.filter(([,total])=>total).map(([tier,total])=>tier+' × '+total);
+     if(breakdown.length) count.textContent+=' · '+breakdown.join(' / ');
+   }
    final.hidden=false;count.hidden=false;chapter.hidden=true;label.hidden=true;
    if(!reduceMotion()&&!document.hidden){
     const flash=document.createElement('div');flash.className='mvDeluxeSpotlight';flash.setAttribute('aria-hidden','true');overlay.append(flash);
