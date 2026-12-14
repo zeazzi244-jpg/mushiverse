@@ -4374,6 +4374,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 #mv86GachaMount{min-height:80px}.appCopyright{margin-bottom:16px!important;min-height:0!important}#profile{padding-bottom:10px!important}#gacha #mvDailyGame{display:block!important}
 </style>
 <link rel="stylesheet" href="css/follow-lists.css">
+<script src="js/public-follow-counts.js"></script>
 <script src="js/follow-lists.js"></script>
 <script id="mv86Script">
 (function(){'use strict';
@@ -5101,13 +5102,12 @@ async function openPublicProfile(entry){
  const current=getUser(),sb=window.db;
  if(sb?.from&&entry.user_id){
   const load=async()=>{
-   const [followers,following,mine]=await Promise.all([
-    sb.from('user_follows').select('follower_id',{count:'exact',head:true}).eq('followed_id',entry.user_id),
-    sb.from('user_follows').select('followed_id',{count:'exact',head:true}).eq('follower_id',entry.user_id),
+   const [counts,mine]=await Promise.all([
+    window.mushiversePublicFollowCounts(sb,entry.user_id).catch(()=>null),
     current?.id?sb.from('user_follows').select('follower_id').eq('follower_id',current.id).eq('followed_id',entry.user_id).maybeSingle():Promise.resolve({data:null})
    ]);
    if(!dialog.open)return;
-   social.textContent=followers.error||following.error?'フォロー情報は取得できません':'フォロワー '+(followers.count||0)+'人 ・ フォロー中 '+(following.count||0)+'人';
+   social.textContent=counts?'フォロワー '+counts.followers+'人 ・ フォロー中 '+counts.following+'人':'フォロー情報は取得できません';
    const followed=!!mine.data;follow.textContent=followed?'フォロー解除':'フォローする';follow.hidden=!current?.id||current.id===entry.user_id;
    follow.onclick=async()=>{
     follow.disabled=true;

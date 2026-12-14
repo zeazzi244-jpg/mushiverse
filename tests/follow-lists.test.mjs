@@ -67,3 +67,20 @@ test('account switch while authenticating never issues a query',async()=>{
   assert.equal(await result,null);
   assert.equal(calls.length,0);
 });
+
+test('public profile counts preserve unavailable and restricted results without reading edges',async()=>{
+  runInNewContext(readFileSync('js/public-follow-counts.js','utf8'),{window});
+  const publicCounts=window.mushiversePublicFollowCounts;
+  for(const response of [{error:{code:'42501'}},{data:[]},{data:[{followers:-1,following:0}]}]){
+    assert.equal(await publicCounts({rpc:async()=>response},'public-profile'),null);
+  }
+  const row={followers:0,following:4};
+  assert.deepEqual(await publicCounts({rpc:async()=>({data:[row]})},'public-profile'),row);
+  const columns=[];
+  const db={rpc:async()=>({error:{code:'PGRST202'}}),from:()=>({select(column,options){
+    assert.equal(options.head,true);columns.push(column);
+    return {eq:async(key,profile)=>({count:key===column&&profile==='legacy'?0:null})};
+  }})};
+  assert.equal((await publicCounts(db,'legacy')).following,0);
+  assert.deepEqual(columns,['followed_id','follower_id']);
+});
