@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const window={};
+runInNewContext(readFileSync('js/card-battle.js','utf8'),{window});
+const {pool,match,play,ratings}=window.mushiverseBattle;
+const species=Array.from({length:400},(_,i)=>['種'+i,i<200?'N':'SSR']);
+const owned=Object.freeze([{name:'種380'},{name:'種380'},{name:'unknown'}]);
+test('Loans only fill missing slots with commons, without mutation',()=>{
+  const team=pool(species,owned);
+  assert.equal(team.length,3);
+  assert.equal(team[0].name,'種380');
+  assert.ok(team.slice(1).every(c=>c.loan && c.rarity==='N'));
+  assert.equal(pool(species,[]).length,3);
+  assert.equal(pool(species,species.map(([name])=>({name}))).length,400);
+  assert.throws(()=>match(team.slice(1)));
+  assert.throws(()=>match([team[0],team[0],team[2]]));
+});
+test('All species get a stable budget and three distinct strengths',()=>{
+  for(const [name] of species){
+    const stats=ratings(name);
+    assert.equal(stats.reduce((a,b)=>a+b),18);
+    assert.equal(new Set(stats).size,3);
+    assert.deepEqual(stats,ratings(name));
+  }
+});
+test('CPU commits, bonus and cards cannot be replayed, match ends after three rounds',()=>{
+  const team=pool(species,owned),g=match(team);
+  assert.equal(new Set(g.terrain).size,3);
+  const cpu=g.cpu.slice();
+  assert.equal(play(g,team[0],true),true);
+  assert.equal(play(g,team[0],false),false);
+  assert.equal(play(g,team[1],true),false);
+  assert.equal(play(g,team[1],false),true);
+  assert.equal(play(g,team[2],false),true);
+  assert.equal(play(g,team[2],false),false);
+  assert.deepEqual(g.cpu,cpu);
+  assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
+  assert.equal(g.rounds.length,3);
+  assert.equal(team.length,3);
+});
+test('Mirror plays tie and a shifted bonus trades one win each',()=>{
+  for(const shift of [0,1]){
+    const g=match(pool(species,[]));
+    const best = g.cpu[g.cpuBoost].stats;
+    const skill = Math.max(...best)-best[g.terrain[g.cpuBoost]]>3 ? 'awaken' : true;
+    g.cpu.forEach((card,i)=>play(g,card,i===(g.cpuBoost+shift)%3 ? (shift ? true : skill) : false));
+    assert.deepEqual([...g.score],[shift,shift]);
+  }
+});
+const {power,bests,pointsFor}=window.mushiverseBattle;
+const trio=[[10,6,2],[2,10,6],[6,2,10]].map((stats,i)=>({stats,name:String(i)}));
+test('Habitat types form a cycle, ties are neutral, skill uses the peak stat',()=>{
+  trio.forEach((card,i)=>{
+    const rival=trio[(i+1)%3];
+    assert.equal(power(card,rival,i,false).total,12);
+    assert.equal(power(card,rival,i,true).total,15);
+    assert.equal(power(card,card,i,false).total,10);
+    assert.equal(power(rival,card,i,false).total,2);
+    assert.equal(power(rival,card,i,'awaken').total,10);
+  });
+});
+test('Awaken and +3 share a single activation, CPU follows the same rule',()=>{
+  const g=match(trio);
+  g.cpu=trio.slice();g.terrain=[2,0,1];g.cpuBoost=0;
+  assert.ok(play(g,trio[0],'awaken'));
+  assert.equal(g.rounds[0].a,10);
+  assert.equal(g.rounds[0].b,10);
+  assert.equal(g.rounds[0].enemyBoost,"awaken");
+  assert.equal(play(g,trio[1],true),false);
+  assert.equal(g.hand.length,2);
+});
+test('Score requires a completed victory and local bests keep only five valid results',()=>{
+  const g=match(trio);
+  assert.equal(pointsFor(g),null);
+  g.cpu=[trio[1],trio[2],trio[0]];g.terrain=[0,1,2];g.cpuBoost=0;
+  trio.forEach((card,i)=>play(g,card,i===0));
+  assert.equal(pointsFor(g),339);
+  g.score=[1,1];assert.equal(pointsFor(g),null);
+  g.score=[0,2];assert.equal(pointsFor(g),null);
+  assert.deepEqual([...bests([120,210,223,305,230],339)],[339,305,230,223,210]);
+  assert.deepEqual([...bests([{},-1,999,'300',null],220)],[220]);
+  assert.deepEqual([...bests(null)],[]);
+});
+const {challengeDate,dailyMatch,readDailyBest}=window.mushiverseBattle;
+test('Japan midnight starts a new daily puzzle, including New Year',()=>{
+  assert.equal(challengeDate(Date.parse('2026-12-31T14:59:59.999Z')),'2026-12-31');
+  assert.equal(challengeDate(Date.parse('2026-12-31T15:00:00Z')),'2027-01-01');
+});
+test('Daily challenges replay identically across catalogue order and use unique loan cards',()=>{
+  const first=dailyMatch(species,'2026-12-12');
+  assert.deepEqual(first,dailyMatch([...species].reverse(),'2026-12-12'));
+  assert.notDeepEqual(first,dailyMatch(species,'2026-12-13'));
+  assert.equal(new Set(first.hand.map(card=>card.name)).size,3);
+  assert.ok(first.hand.every(c=>c.loan && c.rarity==='N'));
+});
+test('Daily best rejects stale or corrupted records and handles unavailable storage',()=>{
+  const day='2026-12-12';
+  for(const [raw,expected] of [['?',null],['null',null],[JSON.stringify({date:day,points:0}),0],[JSON.stringify({date:day,points:346}),null],[JSON.stringify({date:'2026-12-11',points:230}),null]]){
+    assert.equal(readDailyBest('test',day,{getItem:()=>raw}),expected);
+  }
+  assert.equal(readDailyBest('test',day,{getItem(){throw Error()}}),null);
+});
+const {weeklyMatch,weekStart,recordResult,tuneCPU,attributes,ability}=window.mushiverseBattle;
+test('Weekly boss keeps the same identity through Sunday and changes on Monday',()=>{
+ const week=weeklyMatch(species,'2026-12-12');
+ assert.deepEqual(week,weeklyMatch(species,'2026-12-13'));
+ assert.equal(weekStart('2027-01-01'),'2026-12-28');
+ assert.notEqual(week.boss,weeklyMatch(species,'2026-12-14').boss);
+ assert.ok(week.cpu.every(c=>c.name===week.boss && c.rarity==='SSR'));
+});
+test('CPU difficulty commits to ordered strength without changing cards',()=>{
+ const game=match(trio);
+ const fitness=level=>tuneCPU({...game},level).cpu.reduce((sum,c,i)=>sum+c.stats[game.terrain[i]],0);
+ assert.ok(fitness(0)<=fitness(1) && fitness(1)<=fitness(2));
+});
+test('All cards share the power cap. Legendary ability only appears on the owned named LR.',()=>{
+ const name='創世の白蝶・アルバセラフ';
+ assert.equal(pool(species,[{name,rarity:'LR'}]).some(c=>c.name===name),false);
+ const lr=pool(species,[],true)[0];
+ assert.equal(attributes(lr).trait,3);
+ assert.equal(pool(species,[]).some(c=>c.name===name),false);
+ assert.equal(ability(lr,trio[0],lr.stats.indexOf(Math.max(...lr.stats))),2);
+ for(const c of [...pool(species,species.map(([name])=>({name}))),lr]){
+   assert.equal(c.stats.reduce((a,b)=>a+b),18);
+   for(const foe of trio)for(const area of [0,1,2])assert.ok(power(c,foe,area,'ability').total<=15);
+ }
+});
+test('Finished games track the streak and personal record across draws and losses',()=>{
+ let record;
+ for(const score of [[2,0],[2,1],[1,1],[0,1],[2,0]]) record=recordResult(record,score);
+ assert.deepEqual({...record},{wins:3,losses:1,draws:1,streak:1,best:2});
+});
+test('Saved decks restore in order using only the current pool and fail atomically',()=>{
+ const {restoreDeck}=window.mushiverseBattle;
+ const hand=pool(species,[]);
+ const names=hand.map(c=>c.name).reverse();
+ assert.deepEqual([...restoreDeck(names,hand)].map(c=>c.name),[...names]);
+ for(const invalid of [null,{},[names[0],names[0],names[2]],['absent',...names.slice(1)]]){
+  assert.equal(restoreDeck(invalid,hand).length,0);
+ }
+});
+test('Monthly champions are stable through the month and rotate at Japan midnight',()=>{
+ const {monthlyMatch,monthStart}=window.mushiverseBattle;
+ const before=monthlyMatch(species,'2026-12-01');
+ assert.deepEqual(before,monthlyMatch(species,'2026-12-31'));
+ assert.equal(monthStart(challengeDate(Date.parse('2026-12-31T15:00:00Z'))),'2027-01-01');
+ const after=monthlyMatch(species,'2027-01-01');
+ assert.notEqual(before.cpu[0].name,after.cpu[0].name);
+ assert.equal(new Set(after.cpu.map(c=>c.name)).size,3);
+ assert.ok(after.cpu.every(c=>c.rarity==='SSR'));
+});
+test('Master commits to a deck order, one special and a turn before player input',()=>{
+ const {tuneCPU}=window.mushiverseBattle;
+ const g=tuneCPU(match(trio),3), order=g.cpu.slice(),skill=g.cpuSkill,turn=g.cpuBoost;
+ assert.equal(new Set(order).size,3);
+ assert.ok([true,'ability','awaken'].includes(skill));
+ for(const card of trio) assert.equal(play(g,card,false),true);
+ assert.deepEqual([...g.cpu],[...order]);
+ assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
+ assert.equal(g.rounds[turn].enemyBoost,skill);
+});
