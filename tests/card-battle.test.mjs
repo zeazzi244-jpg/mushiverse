@@ -161,3 +161,27 @@ test('Master commits to a deck order, one special and a turn before player input
  assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
  assert.equal(g.rounds[turn].enemyBoost,skill);
 });
+
+
+test('Five-card mirror match consumes five distinct cards and one special',()=>{
+ const team=pool(species,species.slice(0,5).map(([name])=>({name})));
+ const g=match(team,()=>0.4);
+ assert.equal(g.terrain.length,5);
+ assert.equal(new Set(g.terrain).size,3);
+ for(const card of team) assert.equal(play(g,card,false),true);
+ assert.equal(g.rounds.length,5);
+ assert.equal(play(g,team[0],false),false);
+ assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
+});
+test('Five-card CPU difficulty preserves every card and commits before play',()=>{
+ const team=pool(species,species.slice(0,5).map(([name])=>({name})));
+ for(const level of [0,1,2,3]){
+  const g=tuneCPU(match(team,()=>0.4),level);
+  assert.equal(g.cpu.length,5);
+  assert.equal(new Set(g.cpu).size,5);
+  assert.ok(g.cpuBoost>=0 && g.cpuBoost<5);
+  const order=g.cpu.slice();
+  for(const card of team) assert.ok(play(g,card,false));
+  assert.deepEqual(g.cpu,order);
+ }
+});
