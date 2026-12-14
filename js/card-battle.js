@@ -188,6 +188,12 @@
     }
     return game;
   }
+  function recentMatches(record) {
+    if(!Array.isArray(record?.recent))return [];
+    return record.recent.slice(0,10).filter(row=>Array.isArray(row)&&row.length===3
+      && [3,5].includes(row[0]) && row.slice(1).every(n=>Number.isInteger(n)&&n>=0)
+      && row[1]+row[2]<=row[0]);
+  }
   function recordResult(previous,score) {
     const safe=key=>Number.isSafeInteger(previous?.[key]) && previous[key]>=0?previous[key]:0;
     const won=score[0]>score[1], lost=score[0]<score[1];
@@ -342,6 +348,14 @@
       tutorial.append(next);tutorial.open=reopenGuide;reopenGuide=false;
       panel.append(level,toggle,tutorial,el('p',t[9]+' '+(record.wins||0)+' · '+t[10]+' '+(record.losses||0)+' · '+t[11]+' '+(record.draws||0)),
         el('p',advancedText[11]+' '+(record.streak||0)+' · '+advancedText[12]+' '+(record.best||0)));
+      const history=el('details',null,'duelHistory');
+      const historyLabels=['最近の対戦','Recent matches','최근 대전','最近对战','最近對戰','Duelos recientes','Duels récents','Letzte Duelle'];
+      const recent=recentMatches(record);
+      history.append(el('summary',(historyLabels[languages.indexOf(locale())]||historyLabels[1])+' · '+recent.length));
+      for(const [size,player,cpu] of recent){
+        history.append(el('p',size+' vs '+size+' · '+t[player>cpu?9:player<cpu?10:11]+' · '+player+' : '+cpu));
+      }
+      panel.append(history);
       return panel;
     }
     let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=3;
@@ -579,7 +593,9 @@
             reveal = play(game,c,charged);
             if(reveal && music)sound?.cue(game.rounds.length===game.terrain.length && game.score[0]>game.score[1],charged,game.rounds.length===game.terrain.length);
             if (reveal && game.rounds.length===game.terrain.length) {
-              record=recordResult(readRecord(),game.score);
+              const previousResult=readRecord();
+              record=recordResult(previousResult,game.score);
+              record.recent=[[game.terrain.length,...game.score],...recentMatches(previousResult)].slice(0,10);
               try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
               if(owner && !dailyDate && chapter===null){
                 const owned=new Set(readCards().map(c=>c?.name));
@@ -635,5 +651,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability,cardProgress,addPracticeXp});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
 })();

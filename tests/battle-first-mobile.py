@@ -55,6 +55,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         dialog.locator("button").first.tap()
         battle.tap()
         assert not dialog.locator(".duelCardProgress").first.inner_text().endswith(" 0/100 XP")
+        dialog.locator(".duelHistory summary").tap()
+        assert dialog.locator(".duelHistory p").count()==1
+        assert "5 vs 5" in dialog.locator(".duelHistory p").inner_text()
         browser.close()
     server.shutdown()
 print("Four-button navigation, five-round CPU play and owned-card XP persistence passed at 320px")

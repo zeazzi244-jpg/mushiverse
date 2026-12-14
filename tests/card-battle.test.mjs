@@ -290,3 +290,11 @@ test('practice XP is earned only by owned non-loan cards in completed matches', 
   assert.equal(cardProgress('100').xp,0);
   assert.equal(addPracticeXp({a:1890},g,owned).a,1900);
 });
+
+test('Recent results accept classic and extended scores and bound device history',()=>{
+ const {recentMatches}=window.mushiverseBattle;
+ assert.equal(recentMatches({wins:3}).length,0);
+ const rows=[[3,2,1],[5,3,0],[5,0,0],[3,3,1],[5,-1,1],[5,'1',2],[4,2,1],null];
+ assert.deepEqual(JSON.parse(JSON.stringify(recentMatches({recent:rows}))),rows.slice(0,3));
+ assert.equal(recentMatches({recent:Array(20).fill([5,5,0])}).length,10);
+});
