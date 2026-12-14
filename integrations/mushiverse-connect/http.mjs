@@ -66,7 +66,7 @@ export function handler({database,issuer,log=()=>{},clock=Date.now,enrich=async 
     if((modern||metaVersion)&&(version!==metaVersion||req.headers.get('mcp-method')!==method||
       (method==='tools/call'&&req.headers.get('mcp-name')!==params.name)))return json(failure(id??null,-32020,'HeaderMismatch'),400);
     const session=await database('mv_connect_read',{p_digest:hex(await sha(token)),
-      p_snapshot:method==='tools/call'&&params.name!=='mushiverse_catalogue'});
+      p_snapshot:'id' in msg&&method==='tools/call'&&params.name!=='mushiverse_catalogue'});
     if(session?.limited)return json(null,429,{'Retry-After':'60'});
     if(session?.authorized!==true)return denied();
     if(!('id' in msg))return json(null,202);
