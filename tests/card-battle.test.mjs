@@ -132,3 +132,22 @@ test('Finished games track the streak and personal record across draws and losse
  for(const score of [[2,0],[2,1],[1,1],[0,1],[2,0]]) record=recordResult(record,score);
  assert.deepEqual({...record},{wins:3,losses:1,draws:1,streak:1,best:2});
 });
+test('Saved decks restore in order using only the current pool and fail atomically',()=>{
+ const {restoreDeck}=window.mushiverseBattle;
+ const hand=pool(species,[]);
+ const names=hand.map(c=>c.name).reverse();
+ assert.deepEqual([...restoreDeck(names,hand)].map(c=>c.name),[...names]);
+ for(const invalid of [null,{},[names[0],names[0],names[2]],['absent',...names.slice(1)]]){
+  assert.equal(restoreDeck(invalid,hand).length,0);
+ }
+});
+test('Monthly champions are stable through the month and rotate at Japan midnight',()=>{
+ const {monthlyMatch,monthStart}=window.mushiverseBattle;
+ const before=monthlyMatch(species,'2026-12-01');
+ assert.deepEqual(before,monthlyMatch(species,'2026-12-31'));
+ assert.equal(monthStart(challengeDate(Date.parse('2026-12-31T15:00:00Z'))),'2027-01-01');
+ const after=monthlyMatch(species,'2027-01-01');
+ assert.notEqual(before.cpu[0].name,after.cpu[0].name);
+ assert.equal(new Set(after.cpu.map(c=>c.name)).size,3);
+ assert.ok(after.cpu.every(c=>c.rarity==='SSR'));
+});

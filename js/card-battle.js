@@ -78,6 +78,28 @@
     }));
     return match(cards,random);
   }
+  function restoreDeck(names, pool) {
+    if (!Array.isArray(names) || names.length!==3 || new Set(names).size!==3) return [];
+    const byName=new Map(pool.map(card=>[card.name,card]));
+    const cards=names.map(name=>byName.get(name));
+    return cards.every(Boolean)?cards:[];
+  }
+  function monthStart(date) {return date.slice(0,7)+'-01';}
+  function monthlyMatch(species,date) {
+    const first=monthStart(date);
+    const game=dailyMatch(species,first);
+    // All players face the same three visiting champions throughout the month.
+    const champions=Array.from(new Map(species)).filter(([,r])=>r==='SSR')
+      .sort(([a],[b])=>a<b?-1:a>b?1:0);
+    if(champions.length>=3){
+      const offset=(Number(first.slice(0,4))*12+Number(first.slice(5,7)))*3;
+      game.cpu=game.hand.map((_,i)=>{
+        const [name,rarity]=champions[(offset+i)%champions.length];
+        return {name,rarity,stats:ratings(name)};
+      });
+    }
+    return tuneCPU(game,2);
+  }
   function weekStart(date) {
     const monday=new Date(date+'T00:00:00Z');
     monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
@@ -162,6 +184,16 @@
     'Défi du jour|Record du jour|Les trois cartes prêtées et l’ordre changent à minuit au Japon.',
     'Tagesaufgabe|Tagesrekord|Die drei Leihkarten und die Reihenfolge wechseln um Mitternacht in Japan.'
   ].map(line=>line.split('|'));
+  const journey = [
+    'デッキを保存|保存しました|森の遠征|月間王者戦|今月の自己ベスト|倒木を越えて、森の番人に挑もう。|風に消えた羽音を追って、空の門を開こう。|水辺の主を倒し、森に朝を取り戻そう。|全章クリア|次の章へ',
+    'Save deck|Deck saved|Forest expedition|Monthly champions|Monthly best|Cross the fallen tree and challenge the forest guard.|Follow the fading wingbeats to open the sky gate.|Defeat the pond guardian to bring dawn back to the forest.|Expedition complete|Next chapter',
+    '덱 저장|저장 완료|숲의 원정|월간 챔피언전|이달의 최고 점수|쓰러진 나무를 넘어 숲지기에게 도전하세요.|날갯소리를 따라 하늘의 문을 여세요.|물가의 수호자를 물리쳐 숲의 새벽을 되찾으세요.|전 장 완료|다음 장',
+    '保存卡组|已保存|森林远征|月度冠军战|本月最佳|越过倒木，挑战森林守卫。|追随振翅声，打开天空之门。|击败水边守护者，让黎明重返森林。|全章通关|下一章',
+    '儲存牌組|已儲存|森林遠征|每月冠軍戰|本月最佳|越過倒木，挑戰森林守衛。|追隨振翅聲，打開天空之門。|擊敗水邊守護者，讓黎明重返森林。|全章通關|下一章',
+    'Guardar mazo|Mazo guardado|Expedición forestal|Campeones del mes|Récord mensual|Cruza el tronco caído y desafía al guardián.|Sigue el batir de alas hasta la puerta del cielo.|Vence al guardián del lago para devolver el alba al bosque.|Expedición completa|Siguiente capítulo',
+    'Enregistrer le jeu|Jeu enregistré|Expédition en forêt|Champions du mois|Record du mois|Franchis le tronc et affronte le garde forestier.|Suis les battements d’ailes vers la porte du ciel.|Bats le gardien du lac pour ramener l’aube en forêt.|Expédition terminée|Chapitre suivant',
+    'Deck speichern|Deck gespeichert|Waldexpedition|Monatsmeister|Monatsrekord|Überquere den Baumstamm und fordere den Waldwächter heraus.|Folge dem Flügelschlag zum Himmelstor.|Besiege den Teichwächter und bringe den Morgen zurück.|Expedition geschafft|Nächstes Kapitel'
+  ].map(row=>row.split('|'));
   const advanced = [
     '攻撃|防御|素早さ|突撃|甲殻防御|先制|白金の六翼|初級|標準|上級|週間ボス戦|連勝|最高連勝|対戦ガイド|場と相手の属性を確認しよう。|カードの最終値を比べ、1枚を選ぼう。|必殺技は1回。固有技は条件を満たすと＋4、ほかは＋2。|対戦の音楽と効果音|難易度|今週の記録|自分の攻撃 ＞ 相手の防御|自分の防御 ＞ 相手の攻撃|自分の素早さ ＞ 相手の素早さ|苦手な場・中立の場',
     'Attack|Defense|Speed|Charge|Carapace|Quick strike|Platinum Wings|Easy|Standard|Expert|Weekly boss|Streak|Best streak|Duel guide|Check the habitat and enemy type.|Compare your cards’ final power and pick one.|One special per match. Unique skills grant +4 if their condition holds, otherwise +2.|Battle music and sounds|Difficulty|Weekly best|Your attack > enemy defense|Your defense > enemy attack|Your speed > enemy speed|Outside your favored habitat',
@@ -233,20 +265,40 @@
         el('p',advancedText[11]+' '+(record.streak||0)+' · '+advancedText[12]+' '+(record.best||0)));
       return panel;
     }
+    let monthly=false, chapter=null, cleared=0, savedMessage='', j;
+    function readLocal(suffix) {
+      try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
+    }
+    function storyPanel() {
+      const panel=el('section',null,'duelDaily');
+      const next=Math.min(2,cleared);
+      panel.append(el('h3',j[2]+' · '+cleared+'/3'),el('p',cleared===3?j[8]:j[5+next]));
+      for(let i=0;i<=next;i++){
+        const enter=button(j[2]+' '+(i+1),()=>{chapter=i;start()},'duelChapter');
+        enter.disabled=team.length!==3;
+        panel.append(enter);
+      }
+      return panel;
+    }
+    function storyWin(){
+      if(game.score[0]<=game.score[1] || chapter!==cleared)return;
+      cleared=Math.min(3,cleared+1);
+      try{localStorage.setItem(scoreKey()+':chapters',String(cleared));}catch{saveFailed=true;}
+    }
     let reopenGuide=false;
     let dailyDate, dailyBest, dailyText;
-    const dailyKey = ()=>scoreKey()+(weekly?':weekly':':daily');
-    const period=()=>weekly?weekStart(challengeDate()):challengeDate();
+    const dailyKey = ()=>scoreKey()+(monthly?':monthly':weekly?':weekly':':daily');
+    const period=()=>monthly?monthStart(challengeDate()):weekly?weekStart(challengeDate()):challengeDate();
     function dailyPanel() {
       const day=dailyDate || challengeDate();
       const best=day===dailyDate ? dailyBest : readDailyBest(dailyKey(),day);
       const panel=el('section',null,'duelDaily');
-      panel.append(el('h3',(weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
+      panel.append(el('h3',(monthly?j[3]:weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(monthly?j[4]:weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
       if (!game) {
         panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
           weekly=false;dailyDate=period();
           start();
-        },'duelDailyStart'),button(advancedText[10],()=>{weekly=true;dailyDate=period();start()},'duelBossStart'));
+        },'duelDailyStart'),button(advancedText[10],()=>{weekly=true;dailyDate=period();start()},'duelBossStart'),button(j[3],()=>{monthly=true;dailyDate=period();start()},'duelMonthStart'));
       }
       return panel;
     }
@@ -276,6 +328,7 @@
     }
     function translate() {
       const lang = locale();
+      j=journey[languages.indexOf(lang)]||journey[1];
       advancedText=advanced[languages.indexOf(lang)] || advanced[1];
       t = labels[languages.indexOf(lang)] || labels[1];
       dailyText=dailyLabels[languages.indexOf(lang)] || dailyLabels[1];
@@ -329,7 +382,13 @@
       if (dailyDate) {
         dailyDate=period();
         dailyBest=readDailyBest(dailyKey(),dailyDate);
-        game=weekly?weeklyMatch(species,dailyDate):dailyMatch(species,dailyDate);
+        game=monthly?monthlyMatch(species,dailyDate):weekly?weeklyMatch(species,dailyDate):dailyMatch(species,dailyDate);
+      } else if(chapter!==null){
+        game=tuneCPU(match(team),chapter);
+        if(chapter===2){
+          const boss=weeklyMatch(species,'2026-01-05');
+          if(boss.boss){game.cpu=boss.cpu; game.boss=boss.boss;}
+        }
       } else game=tuneCPU(match(team),difficulty);
       if(music)sound?.start();
       charged = reveal = false;
@@ -349,7 +408,15 @@
         actions.append(button(t[6],()=>{team=shuffle(list).slice(0,3)}),go);
         const count = el('h3',t[1]+' · '+team.length+'/3');
         count.setAttribute('aria-live','polite');
-        dialog.append(count,actions,settings(),board(),dailyPanel());
+        const save=button(j[0],()=>{
+          try {localStorage.setItem(scoreKey()+':deck',JSON.stringify(team.map(c=>c.name)));savedMessage=j[1];}
+          catch {savedMessage=x[6];}
+        },'duelSaveDeck');
+        save.disabled=team.length!==3;
+        actions.append(save);
+        dialog.append(count,actions);
+        if(savedMessage){const status=el('p',savedMessage);status.setAttribute('role','status');dialog.append(status);}
+        dialog.append(settings(),storyPanel(),board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>{team=team.filter(x=>x!==card)},'duelChip'));
         dialog.append(el('p',t[16]),el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
@@ -375,7 +442,8 @@
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
         title.textContent = (reveal?i:i+1)+'/3 · '+icons[area]+t[area+2];
         dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
-        if (dailyDate) dialog.append(el('small',(weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
+        if(chapter!==null) dialog.append(el('p',j[2]+' '+(chapter+1)+' · '+j[5+chapter]+(game.boss?' · '+game.boss:'')));
+        if (dailyDate) dialog.append(el('small',(monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
         if (reveal) {
           const r = game.rounds[i-1];
           const result = el('h3',r.a+' vs '+r.b+' · '+outcome(r.a,r.b),'duelResult');
@@ -393,7 +461,9 @@
             }
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
             if (dailyDate && saveFailed && points===null) final.append(el('small',x[6]));
-            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;sound?.stop()}));
+            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
+            if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
+            if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
           } else dialog.append(button(t[12],()=>{reveal=false},'duelGo'));
         } else {
           dialog.append(el('p',game.terrain.map((v,j)=>(j===i?'▶ ':'')+icons[v]+t[v+2]).join(' → ')));
@@ -414,6 +484,7 @@
             if (reveal && game.rounds.length===3) {
               record=recordResult(readRecord(),game.score);
               try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
+              if(chapter!==null) storyWin();
               if (dailyDate) saveDaily();
               else saveWin();
             }
@@ -432,7 +503,11 @@
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
       catch { scores=[]; }
       list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true);
-      team=list.length===3?list.slice():[];
+      monthly=false; chapter=null;savedMessage='';
+      const progress=readLocal(':chapters');
+      cleared=Number.isInteger(progress)&&progress>=0&&progress<=3?progress:0;
+      team=restoreDeck(readLocal(':deck'),list);
+      if(!team.length && list.length===3)team=list.slice();
       page=0;
       game=null;
       render();
@@ -449,5 +524,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability});
 })();
