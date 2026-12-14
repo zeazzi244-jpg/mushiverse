@@ -44,8 +44,8 @@ final class MushiverseCoinPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresent
             let content = NavigationView {
                 ScrollView { MushiverseCoinShopView(store: store, purchasesEnabled: MushiverseCoinStore.purchasesEnabled) }
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(MushiverseCoinShopView.localized("閉じる", "Close")) { self.dismissShop() }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(MushiverseCoinShopView.localized("戻る", "Back")) { self.dismissShop() }
                         }
                     }
             }
@@ -60,10 +60,18 @@ final class MushiverseCoinPlugin: CAPPlugin, CAPBridgedPlugin, UIAdaptivePresent
     }
 
     @MainActor private func dismissShop() {
+        guard store != nil else { return }
         store?.stop()
         store = nil
-        shop?.dismiss(animated: true)
+        let presented = shop
         shop = nil
+        if let presented, presented.presentingViewController != nil {
+            presented.dismiss(animated: true) { [weak self] in
+                self?.notifyListeners("shopClosed", data: [:])
+            }
+        } else {
+            notifyListeners("shopClosed", data: [:])
+        }
     }
 
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {

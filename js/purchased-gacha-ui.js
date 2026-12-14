@@ -49,6 +49,7 @@
       body.mv128Kids #mvPaidGacha{display:none!important}`;
     document.head.append(style);
     $('gacha').append(panel);
+    window.mushiverseCoinLinks?.install();
     $('mvPaidRefresh').addEventListener('click',refresh);
     $('mvPaidOne').addEventListener('click',()=>draw(1));
     $('mvPaidTen').addEventListener('click',()=>draw(10));
@@ -89,8 +90,9 @@
       }
       const coins=result.data.balance;
       if(!Number.isSafeInteger(coins)||coins<0)throw Error('invalid_balance');
+      window.mushiverseCoinLinks?.wallet(active.user.id,coins);
       const enabled=result.data.draws_enabled===true;
-      $('mvPaidBalance').textContent='購入コイン残高：'+coins.toLocaleString('ja-JP')+' コイン'+
+      $('mvPaidBalance').textContent=window.mushiverseCoinLinks?.paidText(coins,false,enabled) ?? '購入コイン残高：'+coins.toLocaleString('ja-JP')+' コイン'+
         (enabled?'':'（有料ガチャは現在停止中）');
       $('mvPaidOne').disabled=!enabled||coins<50;
       $('mvPaidTen').disabled=!enabled||coins<450;
@@ -158,6 +160,7 @@
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
+  document.addEventListener('mushiverse:shop-closed',()=>{if($('mvPaidGacha'))void refresh();});
   document.addEventListener('mushiverse:profile-account',()=>{clearAccountView();if($('mvPaidGacha'))queueMicrotask(refresh);});
   document.addEventListener('click',e=>{if(e.target?.closest?.('[data-tab="gacha"]'))queueMicrotask(refresh);},true);
 })();

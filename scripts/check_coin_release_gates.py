@@ -8,22 +8,38 @@ store = (root / "ios/App/App/MushiverseCoinStore.swift").read_text(encoding="utf
 shop = (root / "ios/App/App/MushiverseCoinShopView.swift").read_text(encoding="utf-8")
 backend = (root / "supabase/functions/credit-apple-gacha-coins/index.ts").read_text(encoding="utf-8")
 
+# The storefront renders StoreKit products dynamically. Check the ID/amount
+# mapping and the sandbox checkout guard independently of which rows are visible.
+expected = {f"mushiverse.coins.{n}": n for n in (100, 300, 500, 1200, 2500, 5500, 12000)}
+catalog = store.partition("static let productionCoinAmounts = [")[2].partition("]")[0]
+packs = re.findall(r'"(mushiverse[.]coins[.]\d+)": (\d+)', catalog.replace('sandboxProductID:', '"mushiverse.coins.100":'))
+sandbox_load = store.partition('let hasPilotPack = storefrontProductIDs.contains(Self.sandboxProductID)')[2].partition('} else if app.environment == .production')[0]
+
 checks = {
-    "purchase UI has release gate": "store.canOffer(id)" in shop
+    "seven store product IDs match their coin amounts": len(packs) == len(expected)
+        and {key: int(n) for key, n in packs} == expected
+        and "ForEach(store.products.sorted" in shop
+        and "if let coins = MushiverseCoinStore.productionCoinAmounts[product.id]" in shop
+        and "productRow(product: product, coins: coins)" in shop,
+    "purchase UI has release gate": "let available = store.canOffer(product.id)" in shop
         and ".disabled(!available || !store.canPurchase)" in shop
         and "guard canOffer(product.id)" in store
         and 'sandboxPurchasesEnabled && productID == Self.sandboxProductID' in store,
-    "sandbox gate requires verified Apple app transaction": all(fragment in store for fragment in (
+    "sandbox gate requires verified Apple app transaction": all(fragment in sandbox_load for fragment in (
         "let appResult = try? await AppTransaction.shared",
         "case .verified(let app) = appResult",
         'app.bundleID == "com.rikuto.mushiverse"',
         "if app.environment == .sandbox {",
-        "transaction.environment == .sandbox",
-    )) and store.count("sandboxPurchasesEnabled = true") == 1,
+        "sandboxPurchasesEnabled = hasPilotPack",
+    )) and "transaction.environment == .sandbox" in store
+        and [v for v in re.findall(r'\bsandboxPurchasesEnabled\s*=\s*([^\n]+)', store) if v != 'false'] == ['hasPilotPack'],
     "shop shows preparation notice": "現在は販売準備中です" in shop,
     "sandbox shop is limited to the submitted 100-coin product": 'sandboxPurchasesEnabled && productID == Self.sandboxProductID' in store
-        and 'productRow(id: MushiverseCoinStore.sandboxProductID, coins: 100)' in shop and not any(label in shop for label in ('月額プレミアム', '冒険パス')),
-    "general sales stay disabled": "static let purchasesEnabled = false" in store,
+        and 'static let sandboxProductID = "mushiverse.coins.100"' in store
+        and 'app.environment != .sandbox || product.id != Self.sandboxProductID {' in store
+        and 'proof.productID == Self.sandboxProductID' in store
+        and not any(label in shop for label in ('月額プレミアム', '冒険パス')),
+    "unconditional purchase flag stays disabled": "static let purchasesEnabled = false" in store,
     "honor Apple payment restrictions": "AppStore.canMakePayments" in store,
     "purchase requires active shop": "guard isStarted, !Task.isCancelled" in store,
     "credit requests use signed transaction": "result.jwsRepresentation" in store,
@@ -43,4 +59,4 @@ for name, ok in checks.items():
     print(f'{"PASS" if ok else "FAIL"}: {name}')
 if not all(checks.values()):
     raise SystemExit("Release invariants failed")
-print("Static release invariants passed; paid purchases remain disabled pending Apple verification.")
+print("Static checks passed. Live storefront availability and device behavior are not tested.")

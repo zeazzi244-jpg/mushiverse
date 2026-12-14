@@ -10,7 +10,8 @@
     const shift = (hash >>> 4) % 3;
     return values.slice(shift).concat(values.slice(0, shift));
   }
-  function pool(species, cards, verifiedSeraph=false) {
+  function pool(species, cards, verifiedSeraph=false, size=3) {
+    if (![3,5].includes(size)) throw Error('deck size');
     const owned = new Set(cards.map(c => c?.name));
     const unique = new Map(species);
     unique.delete(seraph);
@@ -18,10 +19,10 @@
     const mine=[], loans=[];
     for(const [name,rarity] of unique){
       const loan=!owned.has(name);
-      if(loan && (rarity!=='N' || loans.length===3)) continue;
+      if(loan && (rarity!=='N' || loans.length===size)) continue;
       (loan?loans:mine).push({name,rarity,stats:ratings(name),loan});
     }
-    return mine.concat(loans.slice(0,Math.max(0,3-mine.length)));
+    return mine.concat(loans.slice(0,Math.max(0,size-mine.length)));
   }
   function shuffle(input, random = Math.random) {
     const out = input.slice();
@@ -60,7 +61,7 @@
     return game.score[0]*100 + game.rounds.reduce((sum,r)=>sum+r.a,0);
   }
   function pointsFor(game) {
-    if (game.rounds.length!==3 || game.score[0]<=game.score[1]) return null;
+    if (game.rounds.length!==game.terrain.length || game.score[0]<=game.score[1]) return null;
     return duelPoints(game);
   }
   function challengeDate(now = Date.now()) {
@@ -79,8 +80,8 @@
     }));
     return match(cards,random);
   }
-  function restoreDeck(names, pool) {
-    if (!Array.isArray(names) || names.length!==3 || new Set(names).size!==3) return [];
+  function restoreDeck(names, pool, size=3) {
+    if (!Array.isArray(names) || ![3,5].includes(size) || names.length!==size || new Set(names).size!==size) return [];
     const byName=new Map(pool.map(card=>[card.name,card]));
     const cards=names.map(name=>byName.get(name));
     return cards.every(Boolean)?cards:[];
@@ -119,27 +120,41 @@
   }
   function tuneCPU(game,difficulty) {
     if(difficulty===1) return game;
-    const [a,b,c]=game.cpu;
-    const orders=[[a,b,c],[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]];
-    if(difficulty===3){
-      // Pick once at setup against all possible cards, without seeing any future move.
-      let maximum=-Infinity;
-      for(const order of orders) for(let turn=0;turn<3;turn++) for(const skill of [true,'awaken','ability']){
-        let value=0;
-        order.forEach((card,i)=>{
-          for(const opponent of game.hand){
-            const area=game.terrain[i];
-            const difference=power(card,opponent,area,i===turn&&skill).total-power(opponent,card,area,false).total;
-            value+=20*Math.sign(difference)+difference;
-          }
-        });
-        if(value>maximum){maximum=value; game.cpu=order;game.cpuBoost=turn;game.cpuSkill=skill;}
+    const original=game.cpu;
+    const skills=[true,'awaken','ability'];
+    // Precompute slot scores once. Even the 120 possible five-card orders
+    // never need to evaluate powers again, and never see the player's future moves.
+    const weights=game.terrain.map(area=>original.map(card=>
+      difficulty===3 ? [false,...skills].map(skill=>game.hand.reduce((sum,opponent)=>{
+        const difference=power(card,opponent,area,skill).total-power(opponent,card,area,false).total;
+        return sum+20*Math.sign(difference)+difference;
+      },0)) : [card.stats[area]]
+    ));
+    let best=difficulty===0?Infinity:-Infinity;
+    let bestOrder=null,bestTurn=game.cpuBoost,bestSkill=game.cpuSkill;
+    const order=[];
+    function visit(mask,score){
+      const round=order.length;
+      if(round<original.length){
+        for(let i=0;i<original.length;i++) if(!(mask&(1<<i))){
+          order.push(i);
+          visit(mask|(1<<i),score+weights[round][i][0]);
+          order.pop();
+        }
+        return;
       }
-      return game;
+      if(difficulty===3){
+        order.forEach((id,i)=>skills.forEach((skill,j)=>{
+          const value=score+weights[i][id][j+1]-weights[i][id][0];
+          if(value>best){best=value;bestOrder=order.slice();bestTurn=i;bestSkill=skill;}
+        }));
+      } else if(difficulty===0?score<best:score>=best){
+        best=score;bestOrder=order.slice();
+      }
     }
-    const strength=order=>order.reduce((sum,card,i)=>sum+card.stats[game.terrain[i]],0);
-    orders.sort((left,right)=>strength(left)-strength(right));
-    game.cpu=orders[difficulty===2?5:0];
+    visit(0,0);
+    game.cpu=bestOrder.map(i=>original[i]);
+    if(difficulty===3){game.cpuBoost=bestTurn;game.cpuSkill=bestSkill;}
     if(difficulty===2){
       const gain=game.cpu.map((card,i)=>Math.max(3,Math.max(...card.stats)-card.stats[game.terrain[i]]));
       game.cpuBoost=gain.indexOf(Math.max(...gain));
@@ -161,14 +176,14 @@
     return null;
   }
   function match(team, random = Math.random) {
-    if (team.length !== 3 || new Set(team.map(c => c.name)).size !== 3) throw Error('team');
+    if (![3,5].includes(team.length) || new Set(team.map(c => c.name)).size !== team.length) throw Error('team');
     // Mirror match: CPU commits its order and boost before seeing any move.
-    return {hand:team.slice(), cpu:shuffle(team,random), terrain:shuffle([0,1,2],random),
-      cpuBoost:Math.floor(random()*3), boost:true, rounds:[], score:[0,0]};
+    return {hand:team.slice(), cpu:shuffle(team,random), terrain:team.length===3?shuffle([0,1,2],random):shuffle([0,1,2,...shuffle([0,1,2],random).slice(0,2)],random),
+      cpuBoost:Math.floor(random()*team.length), boost:true, rounds:[], score:[0,0]};
   }
   function play(game, card, boost) {
     const i = game.rounds.length;
-    if (i >= 3 || !game.hand.includes(card) || (boost && !game.boost)) return false;
+    if (i >= game.terrain.length || !game.hand.includes(card) || (boost && !game.boost)) return false;
     const foe = game.cpu[i], area = game.terrain[i];
     const enemyBoost = game.cpuBoost===i &&
       (game.cpuSkill ?? (Math.max(...foe.stats)-foe.stats[area]>3 ? 'awaken' : true));
@@ -276,7 +291,7 @@
       const toggle=button(advancedText[17],()=>{
         music=!music;
         if(!music)sound?.stop();
-        else if(game && game.rounds.length<3)sound?.start();
+        else if(game && game.rounds.length<game.terrain.length)sound?.start();
       });
       toggle.setAttribute('aria-pressed',String(music));
       return toggle;
@@ -299,7 +314,8 @@
         el('p',advancedText[11]+' '+(record.streak||0)+' · '+advancedText[12]+' '+(record.best||0)));
       return panel;
     }
-    let monthly=false, chapter=null, cleared=0, savedMessage='', j;
+    let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=3;
+    const deckKey=()=>deckSize===5?':deck5':':deck';
     function readLocal(suffix) {
       try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
     }
@@ -330,9 +346,9 @@
       panel.append(el('h3',(monthly?j[3]:weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(monthly?j[4]:weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
       if (!game) {
         panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
-          weekly=false;dailyDate=period();
+          monthly=false;weekly=false;dailyDate=period();
           start();
-        },'duelDailyStart'),button(advancedText[10],()=>{weekly=true;dailyDate=period();start()},'duelBossStart'),button(j[3],()=>{monthly=true;dailyDate=period();start()},'duelMonthStart'));
+        },'duelDailyStart'),button(advancedText[10],()=>{monthly=false;weekly=true;dailyDate=period();start()},'duelBossStart'),button(j[3],()=>{weekly=false;monthly=true;dailyDate=period();start()},'duelMonthStart'));
       }
       return panel;
     }
@@ -437,22 +453,32 @@
       const grid = el('div',null,'duelGrid');
       if (!game) {
         const actions = el('div',null,'duelRow');
+        const mode=button(deckSize===3?'5 vs 5':'3 vs 3',()=>{
+          deckSize=deckSize===3?5:3;
+          list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true,deckSize);
+          team=restoreDeck(readLocal(deckKey()),list,deckSize);
+          if(!team.length)team=list.slice(0,deckSize);
+          page=0;savedMessage='';
+        });
+        dialog.append(mode);
         const go = button(t[7],start,'duelGo');
-        go.disabled = team.length !== 3;
-        actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,3)}),go);
-        const count = el('h3',t[1]+' · '+team.length+'/3');
+        go.disabled = team.length !== deckSize;
+        actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,deckSize)}),go);
+        const count = el('h3',(deckSize===5?'5 vs 5':t[1])+' · '+team.length+'/'+deckSize);
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
-          try {localStorage.setItem(scoreKey()+':deck',JSON.stringify(team.map(c=>c.name)));savedMessage=j[1];}
+          try {localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));savedMessage=j[1];}
           catch {savedMessage=x[6];}
         },'duelSaveDeck');
-        save.disabled=team.length!==3;
+        save.disabled=team.length!==deckSize;
         actions.append(save);
         dialog.append(count,actions);
         if(savedMessage){const status=el('p',savedMessage);status.setAttribute('role','status');dialog.append(status);}
-        dialog.append(settings(),storyPanel(),board(),dailyPanel());
+        dialog.append(settings());
+        if(deckSize===3)dialog.append(storyPanel(),board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>{savedMessage='';team=team.filter(x=>x!==card)},'duelChip'));
-        dialog.append(el('p',t[16]),el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
+        if(deckSize===3)dialog.append(el('p',t[16]));
+        dialog.append(el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
         if (pages>1) {
           const nav = el('div',null,'duelRow');
@@ -466,7 +492,7 @@
           const selected = team.includes(card);
           const node = tile(card,()=>{savedMessage='';team=selected?team.filter(x=>x!==card):team.concat(card)});
           node.setAttribute('aria-pressed',String(selected));
-          node.disabled = !selected && team.length===3;
+          node.disabled = !selected && team.length===deckSize;
           grid.append(node);
         }
         dialog.append(grid);
@@ -474,7 +500,7 @@
         const i = game.rounds.length;
         const area = game.terrain[reveal?i-1:i];
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
-        title.textContent = (reveal?i:i+1)+'/3 · '+icons[area]+t[area+2];
+        title.textContent = (reveal?i:i+1)+'/'+game.terrain.length+' · '+icons[area]+t[area+2];
         dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
         if(chapter!==null) dialog.append(el('p',j[2]+' '+(chapter+1)+' · '+j[5+chapter]+(game.boss?' · '+game.boss:'')));
         if (dailyDate) dialog.append(el('small',(monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
@@ -484,7 +510,7 @@
           grid.classList.add('duelPair');
           grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card));
           dialog.append(grid,result);
-          if (i===3) {
+          if (i===game.terrain.length) {
             const final = el('h2',outcome(...game.score)+' · '+game.score.join(' : '));
             final.setAttribute('role','status');
             const points = pointsFor(game);
@@ -495,7 +521,7 @@
             }
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
             if (dailyDate && saveFailed && points===null) final.append(el('small',x[6]));
-            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
+            dialog.append(final,dailyDate?dailyPanel():deckSize===3?board():el('div'),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
             if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
           } else dialog.append(button(t[12],()=>{reveal=false},'duelGo'));
@@ -514,25 +540,25 @@
             el('p',game.boost?advancedText[16]:x[7]),skills,el('p',t[18]),grid);
           for (const c of game.hand) grid.append(tile(c,()=>{
             reveal = play(game,c,charged);
-            if(reveal && music)sound?.cue(game.rounds.length===3 && game.score[0]>game.score[1],charged,game.rounds.length===3);
-            if (reveal && game.rounds.length===3) {
+            if(reveal && music)sound?.cue(game.rounds.length===game.terrain.length && game.score[0]>game.score[1],charged,game.rounds.length===game.terrain.length);
+            if (reveal && game.rounds.length===game.terrain.length) {
               record=recordResult(readRecord(),game.score);
               try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
               if(chapter!==null) storyWin();
               if (dailyDate) saveDaily();
-              else saveWin();
+              else if(deckSize===3)saveWin();
             }
             charged = false;
           },area,charged,foe));
         }
       }
-      if(game && game.rounds.length<3) dialog.append(musicButton());
+      if(game && game.rounds.length<game.terrain.length) dialog.append(musicButton());
       dialog.scrollTop=0;
       if (dialog.open) title.focus({preventScroll:true});
     }
     entry.onclick=()=>{
       if (dialog.open) return;
-      dailyDate=null;
+      dailyDate=null;deckSize=3;
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
       catch { scores=[]; }

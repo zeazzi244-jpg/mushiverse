@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const window={};
 runInNewContext(readFileSync('js/card-battle.js','utf8'),{window});
-const {pool,match,play,ratings}=window.mushiverseBattle;
+const {pool,match,play,ratings,restoreDeck}=window.mushiverseBattle;
 const species=Array.from({length:400},(_,i)=>['種'+i,i<200?'N':'SSR']);
 const owned=Object.freeze([{name:'種380'},{name:'種380'},{name:'unknown'}]);
 test('Loans only fill missing slots with commons, without mutation',()=>{
@@ -160,4 +160,115 @@ test('Master commits to a deck order, one special and a turn before player input
  assert.deepEqual([...g.cpu],[...order]);
  assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
  assert.equal(g.rounds[turn].enemyBoost,skill);
+});
+
+
+test('Five-card mirror match consumes five distinct cards and one special',()=>{
+ const team=pool(species,species.slice(0,5).map(([name])=>({name})));
+ const g=match(team,()=>0.4);
+ assert.equal(g.terrain.length,5);
+ assert.equal(new Set(g.terrain).size,3);
+ for(const card of team) assert.equal(play(g,card,false),true);
+ assert.equal(g.rounds.length,5);
+ assert.equal(play(g,team[0],false),false);
+ assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
+});
+test('Five-card CPU difficulty preserves every card and commits before play',()=>{
+ const team=pool(species,species.slice(0,5).map(([name])=>({name})));
+ for(const level of [0,1,2,3]){
+  const g=tuneCPU(match(team,()=>0.4),level);
+  assert.equal(g.cpu.length,5);
+  assert.equal(new Set(g.cpu).size,5);
+  assert.ok(g.cpuBoost>=0 && g.cpuBoost<5);
+  const order=g.cpu.slice();
+  for(const card of team) assert.ok(play(g,card,false));
+  assert.deepEqual(g.cpu,order);
+ }
+});
+
+
+test('Five-card loan decks remain free, distinct and independently restorable',()=>{
+ const hand=pool(species,[],false,5);
+ assert.equal(hand.length,5);
+ assert.equal(new Set(hand.map(c=>c.name)).size,5);
+ assert.ok(hand.every(c=>c.loan && c.rarity==='N'));
+ const names=hand.map(c=>c.name);
+ assert.equal(restoreDeck(names,hand,5).length,5);
+ assert.equal(restoreDeck(names,hand).length,0);
+ assert.equal(restoreDeck([names[0],...names.slice(0,4)],hand,5).length,0);
+});
+
+test('Battle entry plays five cards through final result and persists only versioned deck and scores',()=>{
+  class Element {
+    constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.isConnected=true;}
+    append(...nodes){this.children.push(...nodes);}
+    replaceChildren(...nodes){this.children=nodes;}
+    after(node){this.parent.append(node);}
+    setAttribute(key,value){this[key]=value;}
+    focus(){}
+    showModal(){this.open=true;}
+    close(){this.open=false;this.onclose?.();}
+  }
+  function all(root,predicate){
+    return [...(predicate(root)?[root]:[]),...root.children.flatMap(c=>all(c,predicate))];
+  }
+  const body=new Element('body'),anchor=new Element('div');
+  anchor.parent=body;body.append(anchor);
+  const document={body,createElement:tag=>new Element(tag),addEventListener(){},
+    getElementById:id=>all(body,node=>node.id===id)[0]};
+  const previous='mv-duel-v2:guest';
+  const oldDeck=['種0','種1','種2'];
+  const data=new Map([[previous+':deck',JSON.stringify(oldDeck)],[previous,'[333]']]);
+  const localStorage={getItem:key=>data.get(key)??null,setItem:(key,val)=>data.set(key,val)};
+  const appWindow={mushiverseCardArt:()=>new Element('img')};
+  runInNewContext(readFileSync('js/card-battle.js','utf8'),{
+    window:appWindow, document, localStorage, Option:class extends Element {constructor(){super('option');}}
+  });
+  appWindow.mushiverseBattle.mount(anchor,species,()=>[] ,()=> 'ja');
+  document.getElementById('mvDuelOpen').onclick();
+  const dialog=document.getElementById('mvDuel');
+  const find=(klass)=>all(dialog,node=>node.className===klass)[0];
+  const mode=(text)=>all(dialog,node=>node.tag==='button'&&node.textContent===text)[0];
+  assert.ok(all(dialog,node=>node.textContent==='3種類を選ぼう · 3/3').length);
+  assert.ok(find('duelDailyStart'));
+  mode('5 vs 5').onclick();
+  assert.ok(all(dialog,node=>node.textContent==='5 vs 5 · 5/5').length);
+  assert.equal(find('duelDailyStart'),undefined);
+  assert.equal(all(dialog,node=>node.className==='duelChip').length,5);
+  find('duelSaveDeck').onclick();
+  assert.deepEqual(JSON.parse(data.get(previous+':deck5')),['種0','種1','種2','種3','種4']);
+  assert.equal(data.get(previous+':deck'),JSON.stringify(oldDeck));
+  find('duelGo').onclick();
+  for(let i=1;i<=5;i++){
+    assert.match(document.getElementById('mvDuelTitle').textContent,new RegExp('^'+i+'/5'));
+    assert.equal(all(dialog,node=>node.tag==='button'&&node.className==='duelCard').length,6-i);
+    all(dialog,node=>node.tag==='button'&&node.className==='duelCard')[0].onclick();
+    if(i<5) find('duelGo').onclick();
+  }
+  assert.equal(all(dialog,node=>node.role==='status').length,1);
+  const result=JSON.parse(data.get(previous+':results'));
+  assert.equal(result.wins+result.losses+result.draws,1);
+  assert.equal(data.get(previous),'[333]');
+});
+
+test('Optimized master picks the same best 5-card strategy as exhaustive power scoring',()=>{
+ const g=match(pool(species,[],false,5),()=>0.42);
+ const originals=g.cpu.slice();
+ const permutations=cards=>cards.length===0?[[]]:cards.flatMap((card,i)=>permutations(cards.filter((_,j)=>j!==i)).map(rest=>[card,...rest]));
+ let best;
+ for(const order of permutations(originals)) for(let turn=0;turn<5;turn++) for(const skill of [true,'awaken','ability']){
+   let value=0;
+   order.forEach((card,i)=>{
+     const area=g.terrain[i];
+     for(const foe of g.hand){
+       const d=power(card,foe,area,i===turn&&skill).total-power(foe,card,area,false).total;
+       value+=20*Math.sign(d)+d;
+     }
+   });
+   if(!best||value>best.value) best={order,turn,skill,value};
+ }
+ tuneCPU(g,3);
+ assert.deepEqual([...g.cpu],best.order);
+ assert.equal(g.cpuBoost,best.turn);
+ assert.equal(g.cpuSkill,best.skill);
 });
