@@ -119,12 +119,12 @@
   }
   function tuneCPU(game,difficulty) {
     if(difficulty===1) return game;
-    const [a,b,c]=game.cpu;
-    const orders=[[a,b,c],[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]];
+    const permutations=cards=>cards.length===0?[[]]:cards.flatMap((card,i)=>permutations(cards.filter((_,j)=>j!==i)).map(rest=>[card,...rest]));
+    const orders=permutations(game.cpu);
     if(difficulty===3){
       // Pick once at setup against all possible cards, without seeing any future move.
       let maximum=-Infinity;
-      for(const order of orders) for(let turn=0;turn<3;turn++) for(const skill of [true,'awaken','ability']){
+      for(const order of orders) for(let turn=0;turn<game.cpu.length;turn++) for(const skill of [true,'awaken','ability']){
         let value=0;
         order.forEach((card,i)=>{
           for(const opponent of game.hand){
@@ -139,7 +139,7 @@
     }
     const strength=order=>order.reduce((sum,card,i)=>sum+card.stats[game.terrain[i]],0);
     orders.sort((left,right)=>strength(left)-strength(right));
-    game.cpu=orders[difficulty===2?5:0];
+    game.cpu=orders[difficulty===2?orders.length-1:0];
     if(difficulty===2){
       const gain=game.cpu.map((card,i)=>Math.max(3,Math.max(...card.stats)-card.stats[game.terrain[i]]));
       game.cpuBoost=gain.indexOf(Math.max(...gain));
