@@ -185,3 +185,15 @@ test('Five-card CPU difficulty preserves every card and commits before play',()=
   assert.deepEqual(g.cpu,order);
  }
 });
+
+
+test('Five-card loan decks remain free, distinct and independently restorable',()=>{
+ const hand=pool(species,[],false,5);
+ assert.equal(hand.length,5);
+ assert.equal(new Set(hand.map(c=>c.name)).size,5);
+ assert.ok(hand.every(c=>c.loan && c.rarity==='N'));
+ const names=hand.map(c=>c.name);
+ assert.equal(restoreDeck(names,hand,5).length,5);
+ assert.equal(restoreDeck(names,hand).length,0);
+ assert.equal(restoreDeck([names[0],...names.slice(0,4)],hand,5).length,0);
+});
