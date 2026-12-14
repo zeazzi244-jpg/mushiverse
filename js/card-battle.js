@@ -61,7 +61,7 @@
     return game.score[0]*100 + game.rounds.reduce((sum,r)=>sum+r.a,0);
   }
   function pointsFor(game) {
-    if (game.rounds.length!==3 || game.score[0]<=game.score[1]) return null;
+    if (game.rounds.length!==game.terrain.length || game.score[0]<=game.score[1]) return null;
     return duelPoints(game);
   }
   function challengeDate(now = Date.now()) {
