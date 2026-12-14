@@ -618,7 +618,7 @@
       const progress=readLocal(':chapters');
       cleared=Number.isInteger(progress)&&progress>=0&&progress<=3?progress:0;
       team=restoreDeck(readLocal(':deck'),list);
-      if(!team.length && list.length===3)team=list.slice();
+      if(!team.length)team=list.slice(0,deckSize);
       page=0;
       game=null;
       render();

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync, lstatSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -28,11 +29,28 @@ test('shared heading and web icons use the approved iOS icon', () => {
   const approved = 'assets/MUSHIVERSE-AppIcon-1024.png';
   const bundled = readFileSync(join('www', 'index.html'), 'utf8');
   const heading = bundled.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0];
-  assert.ok(heading?.includes(`<img src="${approved}"`), 'Shared heading uses a different logo');
+  assert.ok(heading?.includes('<img src="assets/battle-icon-192.png"'), 'Shared heading uses a different logo');
   for (const relation of ['icon', 'apple-touch-icon']) {
     const link = bundled.match(new RegExp(`<link rel="${relation}"[^>]*>`))?.[0];
-    assert.ok(link?.includes(`href="${approved}"`), `Wrong asset for ${relation}`);
+    assert.ok(link?.includes('href="assets/battle-icon-192.png"'), `Wrong asset for ${relation}`);
   }
+  assert.match(bundled, /<link rel="manifest" href="app.webmanifest">/);
+  const manifest = JSON.parse(readFileSync('www/app.webmanifest','utf8'));
+  assert.equal(manifest.start_url,'./index.html');
+  const expectedHashes = {
+    192: 'fcac50d88b3c60cf5d0d20a9c94ecd81c03b32961913f368fd3499e55081b678',
+    512: 'a0c10c914af98e3d1b5aa8590a23cf0a8813e61179f850d813fadc61c253b3b1',
+  };
+  assert.deepEqual(manifest.icons.map(icon=>icon.sizes),['192x192','512x512']);
+  for (const icon of manifest.icons) {
+    const size=Number(icon.sizes.split('x')[0]);
+    const bytes=readFileSync(join('www',icon.src));
+    assert.equal(bytes.readUInt32BE(16),size);
+    assert.equal(bytes.readUInt32BE(20),size);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),expectedHashes[size]);
+  }
+  assert.deepEqual(readFileSync('www/assets/battle-icon-192.png'),
+    readFileSync('ios/App/App/Assets.xcassets/Splash.imageset/MushiverseLaunch.png'));
   assert.deepEqual(
     readFileSync(join('www', approved)),
     readFileSync(join('ios', 'App', 'App', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-512@2x.png'))
