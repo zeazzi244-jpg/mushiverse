@@ -73,8 +73,13 @@
         status.textContent=list.childElementCount?'':t[4];prev.hidden=start===0;next.hidden=!result.next;
       }catch{if(valid()){status.textContent=t[5];prev.hidden=start===0;}}
     }
-    dialog.addEventListener('close',()=>{rev++;list.replaceChildren();status.textContent='';if(opener&&!opener.disabled&&document.body.dataset.screen==='profile')opener.focus();});
-    document.addEventListener('mushiverse:profile-account',()=>{rev++;if(dialog.open)dialog.close();sync();});
+    function clear(){rev++;list.replaceChildren();status.textContent='';}
+    dialog.addEventListener('close',()=>{
+      if(dialog.open)return;
+      clear();
+      if(opener&&!opener.disabled&&document.body.dataset.screen==='profile')opener.focus();
+    });
+    document.addEventListener('mushiverse:profile-account',()=>{clear();if(dialog.open)dialog.close();sync();});
     document.addEventListener('mushiverse:language-changed',()=>{localize();if(dialog.open)void open(kind,offset);});
     new MutationObserver(()=>{sync();if(dialog.open&&document.body.dataset.screen!=='profile')dialog.close();})
       .observe(document.body,{attributes:true,attributeFilter:['class','data-screen']});
