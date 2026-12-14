@@ -759,6 +759,7 @@ const HIDDEN_POSTS_KEY='mushiverse-hidden-posts-v1',BLOCKED_USERS_KEY='mushivers
 function readIdSet(key){try{return new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{return new Set()}}
 function saveIdSet(key,set){try{localStorage.setItem(key,JSON.stringify([...set]))}catch{}}
 let hiddenPosts=readIdSet(HIDDEN_POSTS_KEY),blockedUsers=readIdSet(BLOCKED_USERS_KEY);
+Object.defineProperty(window,'mushiverseIsLocallyBlocked',{value:id=>blockedUsers.has(String(id)),configurable:true});
 function readLocalReports(){try{const x=JSON.parse(localStorage.getItem(LOCAL_REPORTS_KEY)||'[]');return Array.isArray(x)?x:[]}catch{return []}}
 function saveLocalReports(x){try{localStorage.setItem(LOCAL_REPORTS_KEY,JSON.stringify(x.slice(-100)))}catch{}}
 function runtimeMode(){return NATIVE_SHELL?'iOSネイティブ連携':IS_STANDALONE?'ホーム画面アプリ':'Web版'}
@@ -1893,8 +1894,8 @@ function translateGlobalNavigation(lang){
   const nav=document.querySelector('nav.nav');
   if(nav){
     nav.setAttribute('aria-label',['メインメニュー','Main navigation','주 메뉴','主菜单','主選單','Navegación principal','Navigation principale','Hauptnavigation'][index]);nav.setAttribute('lang',lang);
-    for(const button of nav.querySelectorAll('button[data-tab]')){
-      const pair=labels[button.dataset.tab];if(!pair)continue;
+    for(const button of nav.querySelectorAll('button[data-tab],#mvBattleNav')){
+      const pair=button.id==='mvBattleNav'?['バトル','Battle','배틀','对战','對戰','Combate','Combat','Kampf']:button.dataset.tab==='profile'?labels.home:button.dataset.tab==='collection'?['カード','Cards','카드','卡牌','卡牌','Cartas','Cartes','Karten']:labels[button.dataset.tab];if(!pair)continue;
       // Preserve the icon, event handlers and live notification badge.
       const label=[...button.childNodes].find(node=>node.nodeType===3&&pair.includes(node.textContent.trim()));
       if(label)label.textContent=pair[index];
@@ -1946,6 +1947,7 @@ function translateGlobalAuth(){
 }
 // v67: make the language helper accessible from later standalone scripts.
 Object.defineProperty(window,'globalLang',{configurable:true,value:globalLang});
+Object.defineProperty(window,'globalPreferredLanguage',{configurable:true,value:globalPreferredLanguage});
 function globalPrefs(){try{return JSON.parse(localStorage.getItem(GLOBAL_LOCALE_KEY)||'{}')||{}}catch{return {}}}
 function saveGlobalPrefs(v){try{localStorage.setItem(GLOBAL_LOCALE_KEY,JSON.stringify(v))}catch{}}
 function applyGlobalLanguage(){
@@ -3035,7 +3037,7 @@ function v47BackendSnapshot(){
 }
 function v47RenderPublic(){
   v47EnsurePublicBadge(); const el=document.getElementById('v47PublicBadge'); if(!el)return;
-  const en=v47En(), back=v47BackendSnapshot(), online=navigator.onLine, globalReady=!!globalDbCapabilityV30?.available;
+  const en=v47En(), back=v47BackendSnapshot(), online=navigator.onLine, globalReady=!!window.globalDbCapabilityV30?.available;
   const safety=back?.ok?'ONLINE':(online?'CHECKING':'OFFLINE');
   el.innerHTML=`<div class="v47PublicTop"><div><span class="v47PublicMark">🌿 ${en?'PUBLIC BETA':'公開ベータ'}</span><h3>${en?'MUSHIVERSE Web Beta':'ムシバース Web公開ベータ'}</h3></div><span class="v47PublicVersion">v${APP_VERSION}</span></div><p>${en?'Record, identify and discover insects while keeping exact location private.':'昆虫を記録・AI判定・発見できる公開ベータ版です。正確な現在地は公開しない設計です。'}</p><div class="v47PublicState"><div class="v47PublicCell"><small>${en?'Network':'通信'}</small><b>${online?'ONLINE':'OFFLINE'}</b></div><div class="v47PublicCell"><small>${en?'Global database':'世界DB'}</small><b>${globalReady?'READY':'SYNCING'}</b></div><div class="v47PublicCell"><small>${en?'Safety backend':'安全バックエンド'}</small><b>${safety}</b></div></div><div class="v47PublicNote">${en?'This is the stable Web public-beta channel. Payments remain disabled until the legal, billing and App Store release steps are complete.':'Web版は安定公開ベータ段階です。決済は、法的表示・課金・App Store公開工程が完了するまで引き続きOFFです。'}</div>`;
 }
@@ -4371,6 +4373,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 .mv86LocationControls{display:flex;flex-direction:column;gap:8px;margin:12px 0}.mv86LocationControls span{font-size:12px;color:#536a5c}
 #mv86GachaMount{min-height:80px}.appCopyright{margin-bottom:16px!important;min-height:0!important}#profile{padding-bottom:10px!important}#gacha #mvDailyGame{display:block!important}
 </style>
+<link rel="stylesheet" href="css/follow-lists.css">
+<script src="js/follow-lists.js"></script>
 <script id="mv86Script">
 (function(){'use strict';
 const $=id=>document.getElementById(id);
@@ -4386,6 +4390,7 @@ function initProfile(){
  const card=document.createElement('section');card.id='mv86ProfileCard';
  card.innerHTML='<div id="mv86Cover"><div class="mvProfileActions"><button type="button" id="mv86ProfileEdit" aria-expanded="false" aria-controls="mv86ProfileEditor">プロフィール編集</button><button id="mv86CoverButton" type="button">背景を変更</button></div><div class="mvProfileIdentity"><img id="mv86Avatar" alt="プロフィール画像"><h2 id="mv86Name">昆虫採集家</h2><p id="mv86Username" hidden></p></div></div><div id="mv86ProfileBody"><p id="mv86Bio"></p><section id="mvFirstSteps" aria-labelledby="mvFirstStepsTitle"><h3 id="mvFirstStepsTitle">最初の昆虫を見つけよう</h3><p id="mvFirstStepsBody">まず図鑑で身近な昆虫を探しましょう。写真付きの観察記録を投稿するにはアカウントが必要です。投稿前に、写真や文章に住所などの個人情報がないことを確認しましょう。</p><div class="mvFirstStepActions"><button type="button" id="mvExploreGuide" class="btn">図鑑を見る</button><button type="button" id="mvStartSignIn" class="btn outline">登録・ログイン</button></div></section><div id="mv86Stats"><div><b id="mv86Posts">0</b><small>採集記録</small></div><div><b id="mv109Followers">0</b><small>フォロワー</small></div><div><b id="mv86Following">0</b><small>フォロー</small></div><div><b id="mv86Species">0</b><small>発見した種類</small></div><div><b id="mv86CardRate">0%</b><small>カード収集率</small></div></div><div id="mv86ProfileEditor" hidden><form id="mv86UsernameForm"><label for="mv86EditUsername">ユーザー名</label><input id="mv86EditUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="mv86UsernameHelp" placeholder="例 mushi_123"><small id="mv86UsernameHelp">半角英数字と _ で3〜24文字。英字は小文字で登録されます。</small><button type="submit" id="mv86SaveUsername" class="btn">ユーザー名を保存</button><p id="mv86UsernameStatus" role="status"></p></form><label>表示名<input id="mv86EditName" type="text" maxlength="30" placeholder="表示名"></label><label>自己紹介<textarea id="mv86EditBio" rows="3" maxlength="160" placeholder="好きな昆虫や採集のこと"></textarea></label><label>プロフィール写真<input id="mv86AvatarFile" type="file" accept="image/*"></label><label><input id="mv86RemoveAvatar" type="checkbox"> プロフィール写真を削除</label><label>カバー写真<input id="mv86CoverFile" type="file" accept="image/*"></label><label><input id="mv86RemoveCover" type="checkbox"> カバー写真を削除</label><button type="button" id="mv86ImportLegacy" hidden>以前の端末プロフィールを読み込む</button><button type="button" id="mv86SaveProfile" class="btn">保存する</button><button type="button" id="mv86CancelProfile">キャンセル</button><p id="mv86ProfileStatus" role="status"></p><p style="font-size:11px">表示名・自己紹介・写真はこの端末内に保存されます。</p></div><section id="mv86RecentPosts" aria-label="自分の投稿"></section></div>';
  root.prepend(card);
+ window.mushiverseFollowLists?.mount({hidden:id=>window.mushiverseIsLocallyBlocked?.(id)!==false,locale:window.globalPreferredLanguage});
  const toggle=document.createElement('button');toggle.id='mv86AdvancedToggle';toggle.type='button';toggle.textContent='⚙️ 設定・その他の機能を表示';card.after(toggle);
  toggle.setAttribute('aria-expanded','false');
  toggle.addEventListener('click',()=>{
@@ -5207,7 +5212,7 @@ async function refresh(){
  output.append(list);
 }
 function init(){
- const parent=document.getElementById('mvMembershipStatus');if(!parent||document.getElementById('mv108Follows'))return;
+ const parent=document.getElementById('mvMembershipStatus');if(!parent||document.getElementById('mvFollowDialog')||document.getElementById('mv108Follows'))return;
  const panel=document.createElement('section');panel.id='mv108Follows';panel.innerHTML='<h3>👥 フォロー中のユーザー</h3><button type="button" id="mv108FollowsRefresh">一覧を更新</button><div id="mv108FollowsList" role="status"></div>';
  parent.append(panel);document.getElementById('mv108FollowsRefresh').addEventListener('click',refresh);refresh();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
@@ -5594,4 +5599,4 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="js/account-deletion.js"></script>
 <script src="js/winter-field-event.js"></script>
 <script src="js/product-activity.js"></script>
-<style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden]{display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const rewards=document.getElementById('mvBattleHomeRewards');for(const id of ['seasonBoard','updateInbox','missionBoard','weeklyQuest']){const panel=document.getElementById(id);if(panel&&rewards)rewards.append(panel);}const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script></body></html>
+<style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden],html body nav.nav :is([data-tab=home],[data-tab=post],[data-tab=map]){display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const rewards=document.getElementById('mvBattleHomeRewards');for(const id of ['seasonBoard','updateInbox','missionBoard','weeklyQuest']){const panel=document.getElementById(id);if(panel&&rewards)rewards.append(panel);}const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script></body></html>

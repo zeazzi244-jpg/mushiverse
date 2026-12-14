@@ -69,7 +69,7 @@ with sync_playwright() as pw:
  assert len(labels)==8,labels
  print('32 viewport/language combinations, three entry points, no charge, return focus, haptics and paid refresh OK')
  page.set_viewport_size({'width':320,'height':568})
- assert page.locator('nav.nav button:visible').count()==4
+ assert page.locator('nav.nav button:visible').count()==4,page.locator('nav.nav button:visible').evaluate_all('(buttons)=>buttons.map(b=>[b.id,b.dataset.tab,b.textContent])')
  for tab in ['profile','gacha','collection']:
   page.locator('nav [data-tab="'+tab+'"]').click()
   assert page.locator('#mv116CoinsPlus').is_visible(),tab
