@@ -124,17 +124,29 @@
     const orders=permutations(game.cpu);
     if(difficulty===3){
       // Pick once at setup against all possible cards, without seeing any future move.
+      // Reuse each matchup across the 120 possible five-card orders.
+      const skills=[false,true,'awaken','ability'];
+      const scores=new Map(game.cpu.map(card=>[card,game.terrain.map(area=>
+        skills.map(skill=>game.hand.reduce((sum,opponent)=>{
+          const difference=power(card,opponent,area,skill).total-power(opponent,card,area,false).total;
+          return sum+20*Math.sign(difference)+difference;
+        },0))
+      )]));
       let maximum=-Infinity;
-      for(const order of orders) for(let turn=0;turn<game.cpu.length;turn++) for(const skill of [true,'awaken','ability']){
-        let value=0;
-        order.forEach((card,i)=>{
-          for(const opponent of game.hand){
-            const area=game.terrain[i];
-            const difference=power(card,opponent,area,i===turn&&skill).total-power(opponent,card,area,false).total;
-            value+=20*Math.sign(difference)+difference;
+      for(const order of orders){
+        const rounds=order.map((card,i)=>scores.get(card)[i]);
+        const baseline=rounds.reduce((sum,values)=>sum+values[0],0);
+        for(let turn=0;turn<rounds.length;turn++){
+          for(let skill=1;skill<skills.length;skill++){
+            const value=baseline-rounds[turn][0]+rounds[turn][skill];
+            if(value>maximum){
+              maximum=value;
+              game.cpu=order;
+              game.cpuBoost=turn;
+              game.cpuSkill=skills[skill];
+            }
           }
-        });
-        if(value>maximum){maximum=value; game.cpu=order;game.cpuBoost=turn;game.cpuSkill=skill;}
+        }
       }
       return game;
     }
@@ -553,7 +565,7 @@
       const progress=readLocal(':chapters');
       cleared=Number.isInteger(progress)&&progress>=0&&progress<=3?progress:0;
       team=restoreDeck(readLocal(':deck'),list);
-      if(!team.length && list.length===3)team=list.slice();
+      if(!team.length)team=list.slice(0,deckSize);
       page=0;
       game=null;
       render();
