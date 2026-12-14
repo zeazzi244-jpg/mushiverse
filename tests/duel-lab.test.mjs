@@ -16,12 +16,17 @@ test('Two synthetic friends complete one loopback match. Invitation, moves and r
      const move=path+'/play/'+round+'-';
      assert.equal((await post(move+round,key)).status,200);
      assert.equal((await post(move+round,key)).status,409);
+     const reconnect=await (await fetch(lab.url+path+'/state',{headers:{authorization:'Bearer '+guest}})).json();
+     assert.equal(reconnect.history.length,round);
+     assert.equal(reconnect.submitted,false);
+     if(round)assert.deepEqual(reconnect.history[round-1].cards,[round-1,round%3]);
      assert.equal((await post(move+((round+1)%3),guest)).status,200);
    }
    assert.equal((await post(path+'/play/2-1',key)).status,409);
    const state=await (await fetch(lab.url+path+'/state',{headers:{authorization:'Bearer '+guest}})).json();
    const ranks=await (await fetch(lab.url+'/rank')).json();
    assert.equal(state.round,3);
+   assert.equal(state.history.length,3);
    assert.equal(ranks.length,3);
    assert.ok(ranks.every(row=>Object.keys(row).sort().join()==='name,wins'));
    assert.equal(ranks.reduce((n,r)=>n+r.wins,0),Number(state.score[0]!==state.score[1]));

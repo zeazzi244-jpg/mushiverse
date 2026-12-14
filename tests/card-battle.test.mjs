@@ -151,3 +151,13 @@ test('Monthly champions are stable through the month and rotate at Japan midnigh
  assert.equal(new Set(after.cpu.map(c=>c.name)).size,3);
  assert.ok(after.cpu.every(c=>c.rarity==='SSR'));
 });
+test('Master commits to a deck order, one special and a turn before player input',()=>{
+ const {tuneCPU}=window.mushiverseBattle;
+ const g=tuneCPU(match(trio),3), order=g.cpu.slice(),skill=g.cpuSkill,turn=g.cpuBoost;
+ assert.equal(new Set(order).size,3);
+ assert.ok([true,'ability','awaken'].includes(skill));
+ for(const card of trio) assert.equal(play(g,card,false),true);
+ assert.deepEqual([...g.cpu],[...order]);
+ assert.equal(g.rounds.filter(r=>r.enemyBoost).length,1);
+ assert.equal(g.rounds[turn].enemyBoost,skill);
+});

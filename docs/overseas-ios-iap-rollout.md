@@ -50,3 +50,23 @@ Apple一次資料：[価格の表示](https://developer.apple.com/documentation/
 
 - 開発版 `3bcfb8b` に対して、課金表示とStoreKitのテストデータの検査10件、全回帰テスト525件、iOS向けファイル検査が合格。ドル価格をアプリが固定・換算せずAppleから受け取ること、商品なしと読み込みエラーを区別し、商品なしでは購入行を出さず無料ガチャを案内することをコードとテストデータで確認した。実機やiOSシミュレーターでの表示確認ではない。
 - 米国用Sandboxテスターは作成済み。利用中のiPhoneにSandboxサインイン項目が出ず、Appleの米国ストアでの購入・返金は未検証。海外の本番販売は開始していない。
+
+## 2026年12月14日　公開ストアの商品表示を再照合
+
+この日付より前の日本限定という記録は当時の状態を示す。次の4ストアでは同じアプリIDの公開商品ページに全7商品が掲載されていた。通貨は各ページの表示を採用。StoreKitの購入、署名検証、返金の実機結果や全地域の法令適合性は別途確認が必要。
+
+|コイン|[日本](https://apps.apple.com/jp/app/id6826061606)|[米国](https://apps.apple.com/us/app/id6826061606)|[英国](https://apps.apple.com/gb/app/id6826061606)|[シンガポール](https://apps.apple.com/sg/app/id6826061606)|
+|---:|---:|---:|---:|---:|
+|100|¥160|$0.99|£0.99|S$0.98|
+|300|¥320|$1.99|£1.99|S$2.98|
+|500|¥480|$2.99|£2.99|S$3.98|
+|1,200|¥980|$5.99|£5.99|S$8.98|
+|2,500|¥1,800|$9.99|£9.99|S$14.98|
+|5,500|¥3,600|$22.99|£22.99|S$34.98|
+|12,000|¥7,800|$49.99|£49.99|S$69.98|
+
+米国・英国でも商品名が日本語で表示されていた。次回のストア更新では、商品説明の英語ローカライズを管理画面で確認する。この表は確認記録に限る。アプリの価格は引き続きStoreKitが返す値を表示する。
+
+有料のランダムアイテムを扱う場合、購入前に排出確率を表示する。ゲーム機能拡大時には年齢区分アンケートの回答も見直す。[Apple審査ガイドライン 3.1.1](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase) ／ [地域別の年齢区分](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
+
+地域別確認例として、EUのトレーダーに該当する場合は連絡先の確認・表示要件がある。ベトナムのゲーム配信についてAppleはライセンス番号と対応URLの掲載を案内している。アプリの実態・販売者の状況によって該当性が変わるため、これらの条件を満たしたとみなして地域を追加しない。[EUのトレーダー要件](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements) ／ [ベトナムのゲーム配信](https://developer.apple.com/news/?id=06h4gf33)

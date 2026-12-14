@@ -15,12 +15,13 @@
     const unique = new Map(species);
     unique.delete(seraph);
     if(verifiedSeraph) {unique.set(seraph,'LR');owned.add(seraph);}
-    const list = Array.from(unique, ([name, rarity]) => ({
-      name, rarity, stats: ratings(name), loan: !owned.has(name)
-    }));
-    const mine = list.filter(c => !c.loan);
-    const loans = list.filter(c => c.loan && c.rarity === 'N');
-    return mine.concat(loans.slice(0, Math.max(0, 3 - mine.length)));
+    const mine=[], loans=[];
+    for(const [name,rarity] of unique){
+      const loan=!owned.has(name);
+      if(loan && (rarity!=='N' || loans.length===3)) continue;
+      (loan?loans:mine).push({name,rarity,stats:ratings(name),loan});
+    }
+    return mine.concat(loans.slice(0,Math.max(0,3-mine.length)));
   }
   function shuffle(input, random = Math.random) {
     const out = input.slice();
@@ -120,6 +121,22 @@
     if(difficulty===1) return game;
     const [a,b,c]=game.cpu;
     const orders=[[a,b,c],[a,c,b],[b,a,c],[b,c,a],[c,a,b],[c,b,a]];
+    if(difficulty===3){
+      // Pick once at setup against all possible cards, without seeing any future move.
+      let maximum=-Infinity;
+      for(const order of orders) for(let turn=0;turn<3;turn++) for(const skill of [true,'awaken','ability']){
+        let value=0;
+        order.forEach((card,i)=>{
+          for(const opponent of game.hand){
+            const area=game.terrain[i];
+            const difference=power(card,opponent,area,i===turn&&skill).total-power(opponent,card,area,false).total;
+            value+=20*Math.sign(difference)+difference;
+          }
+        });
+        if(value>maximum){maximum=value; game.cpu=order;game.cpuBoost=turn;game.cpuSkill=skill;}
+      }
+      return game;
+    }
     const strength=order=>order.reduce((sum,card,i)=>sum+card.stats[game.terrain[i]],0);
     orders.sort((left,right)=>strength(left)-strength(right));
     game.cpu=orders[difficulty===2?5:0];
@@ -154,7 +171,7 @@
     if (i >= 3 || !game.hand.includes(card) || (boost && !game.boost)) return false;
     const foe = game.cpu[i], area = game.terrain[i];
     const enemyBoost = game.cpuBoost===i &&
-      (Math.max(...foe.stats)-foe.stats[area]>3 ? 'awaken' : true);
+      (game.cpuSkill ?? (Math.max(...foe.stats)-foe.stats[area]>3 ? 'awaken' : true));
     const a = power(card,foe,area,boost).total;
     const b = power(foe,card,area,enemyBoost).total;
     if (a !== b) game.score[a > b ? 0 : 1]++;
@@ -215,6 +232,21 @@
     'Éveil|Une fois par duel, choisis +3 ou Éveil pour utiliser ta meilleure valeur.|Avantage de type +2|Top 5 local|Aucune victoire|Victoires uniquement. 100 par manche gagnée plus le total de tes trois scores.|Échec de sauvegarde|Utilisé|Type|Rang',
     'Erwachen|Einmal pro Duell +3 oder mit Erwachen den höchsten Wert nutzen.|Typvorteil +2|Lokale Top 5|Noch kein Sieg|Nur Siege. 100 pro gewonnener Runde plus die Summe deiner drei Endwerte.|Speichern fehlgeschlagen|Verbraucht|Typ|Platz'
   ].map(row=>row.split('|'));
+  function scoutingPanel(name,rarity,locale) {
+    const index=languages.indexOf(locale), words=advanced[index]||advanced[1];
+    const base=labels[index]||labels[1];
+    const card={name,rarity,stats:ratings(name)};
+    const {attack,defense,speed,trait}=attributes(card);
+    const panel=document.createElement('details');
+    const header=document.createElement('summary');
+    header.textContent=base[0]+' · '+words[3+trait];
+    const numbers=document.createElement('p');
+    numbers.textContent=[attack,defense,speed].map((v,i)=>words[i]+' '+v).join(' · ');
+    const rule=document.createElement('p');
+    rule.textContent=words[20+trait]+' → +4 · '+base[2+affinity(card)];
+    panel.append(header,numbers,rule);
+    return panel;
+  }
   function mount(anchor, species, readCards, locale) {
     if (!anchor || species.length < 3 || document.getElementById('mvDuelOpen')) return;
     const el = (tag, text, cls) => {
@@ -254,6 +286,8 @@
       const level=el('label',advancedText[18]+' ');
       const select=el('select');
       for(let i=0;i<3;i++) select.append(new Option(advancedText[7+i],String(i),false,i===difficulty));
+      const master=['達人','Master','달인','大师','大師','Maestro','Maître','Meister'];
+      select.append(new Option(master[languages.indexOf(locale())]||master[1],'3',false,difficulty===3));
       select.onchange=()=>{difficulty=Number(select.value)};
       level.append(select);
       const toggle=musicButton();
@@ -405,7 +439,7 @@
         const actions = el('div',null,'duelRow');
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== 3;
-        actions.append(button(t[6],()=>{team=shuffle(list).slice(0,3)}),go);
+        actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,3)}),go);
         const count = el('h3',t[1]+' · '+team.length+'/3');
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
@@ -417,7 +451,7 @@
         dialog.append(count,actions);
         if(savedMessage){const status=el('p',savedMessage);status.setAttribute('role','status');dialog.append(status);}
         dialog.append(settings(),storyPanel(),board(),dailyPanel());
-        for (const card of team) dialog.append(button(card.name+' ×',()=>{team=team.filter(x=>x!==card)},'duelChip'));
+        for (const card of team) dialog.append(button(card.name+' ×',()=>{savedMessage='';team=team.filter(x=>x!==card)},'duelChip'));
         dialog.append(el('p',t[16]),el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
         if (pages>1) {
@@ -430,7 +464,7 @@
         }
         for (const card of list.slice(page*9,page*9+9)) {
           const selected = team.includes(card);
-          const node = tile(card,()=>{team=selected?team.filter(x=>x!==card):team.concat(card)});
+          const node = tile(card,()=>{savedMessage='';team=selected?team.filter(x=>x!==card):team.concat(card)});
           node.setAttribute('aria-pressed',String(selected));
           node.disabled = !selected && team.length===3;
           grid.append(node);
@@ -524,5 +558,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability});
 })();

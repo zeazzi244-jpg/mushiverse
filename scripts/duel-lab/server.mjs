@@ -25,7 +25,7 @@ export async function startLab(){
     if(!players.has(token))return send(403,{});
     if(req.method==='POST' && req.url==='/invite'){
       if(rooms.size>=32)return send(429,{});
-      const room={id:randomUUID(),invite:randomUUID(),keys:[token,null],used:[[],[]],score:[0,0],pending:[null,null],round:0};
+      const room={id:randomUUID(),invite:randomUUID(),keys:[token,null],history:[],used:[[],[]],score:[0,0],pending:[null,null],round:0};
       rooms.set(room.id,room);
       return send(201,{id:room.id,invite:room.invite,key:room.keys[0]});
     }
@@ -38,14 +38,16 @@ export async function startLab(){
     }
     const seat=room.keys.indexOf(token);
     if(!token||seat<0)return send(403,{});
-    if(req.method==='GET'&&action==='state')return send(200,{round:room.round,score:room.score,ready:!!room.keys[1],submitted:room.pending[seat]!==null,used:room.used[seat]});
+    if(req.method==='GET'&&action==='state')return send(200,{round:room.round,score:room.score,history:room.history,ready:!!room.keys[1],submitted:room.pending[seat]!==null,used:room.used[seat]});
     if(req.method!=='POST'||action!=='play'||!/^\d-[0-2]$/.test(arg||''))return send(400,{});
     const [round,card]=arg.split('-').map(Number);
     if(!room.keys[1]||round!==room.round||round>=3||room.used[seat].includes(card)||room.pending[seat]!==null)return send(409,{});
     room.pending[seat]=card;
     if(room.pending.every(n=>n!==null)){
       const [a,b]=room.pending.map(i=>cards[i]);
-      const diff=battle.power(a,b,round,false).total-battle.power(b,a,round,false).total;
+      const power=[battle.power(a,b,round,false).total,battle.power(b,a,round,false).total];
+      const diff=power[0]-power[1];
+      room.history.push({round,cards:room.pending.slice(),power});
       if(diff)room.score[diff>0?0:1]++;
       room.pending.forEach((n,i)=>room.used[i].push(n));
       room.pending=[null,null];room.round++;

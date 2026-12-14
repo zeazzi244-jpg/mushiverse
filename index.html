@@ -4734,8 +4734,8 @@ window.addEventListener('pageshow',clean);
 <script src="js/collection-tools.js"></script>
 <script src="js/collector-showcase.js"></script>
 <link rel="stylesheet" href="css/card-battle.css">
-<script src="js/duel-sound.js"></script>
-<script src="js/card-battle.js"></script>
+<script defer src="js/duel-sound.js"></script>
+<script defer src="js/card-battle.js"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
 const species=window.mushiverseGachaCatalogue || [];
@@ -4801,7 +4801,9 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
-d.append(close,h,p,art,lore??note,star);if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
+d.append(close,h,p,art,lore??note,star);
+if(count>0 && window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));
+if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
