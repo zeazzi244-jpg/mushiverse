@@ -1,0 +1,59 @@
+(() => {
+  let context, timer, endTimer, step=0;
+  const melody=[196,247,294,392,330,294,247,220,196,262,330,392,349,294,262,220];
+  function stop() {
+    clearTimeout(endTimer);
+    clearInterval(timer);
+    timer=null;
+    const old=context;
+    context=null;
+    if(old) {
+      old.close().catch(()=>{});
+      document.dispatchEvent(new CustomEvent('mushiverse:duel-sound',{detail:false}));
+    }
+  }
+  function volume() {
+    try {
+      if(localStorage.getItem('mushiverse-display-mode-v1')==='kids') return 0;
+      if(localStorage.getItem('mushiverse-tap-sounds-enabled')==='false'||localStorage.getItem('mushiverse-gacha-mute')==='true') return 0;
+      const stored=localStorage.getItem('mushiverse-gacha-volume');
+      return stored===null?0.5:Math.min(1,Math.max(0,Number(stored)||0));
+    } catch {return 0;}
+  }
+  function note(hz,length,delay=0,loudness=0.045) {
+    if(!context||document.hidden||!volume()) return;
+    const t=context.currentTime+delay;
+    const osc=context.createOscillator(), gain=context.createGain();
+    osc.type='triangle'; osc.frequency.value=hz;
+    gain.gain.setValueAtTime(0.0001,t);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,loudness*volume()),t+0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t+length);
+    osc.connect(gain);gain.connect(context.destination);
+    osc.onended=()=>{osc.disconnect();gain.disconnect()};
+    osc.start(t);osc.stop(t+length);
+  }
+  function start() {
+    if(endTimer) {stop();endTimer=null;}
+    if(context||document.hidden||!volume())return;
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return;
+    try {
+      context=new Audio();
+      const active=context;
+      document.dispatchEvent(new CustomEvent('mushiverse:duel-sound',{detail:true}));
+      active.resume().catch(()=>{if(context===active)stop()});
+      step=0;
+      const beat=()=>{if(document.hidden||!volume())return stop();note(melody[step++%melody.length],0.30);};
+      beat();timer=setInterval(beat,420);
+    } catch {stop();}
+  }
+  function cue(win,skill,finished) {
+    if(!context)return;
+    const phrase=win?[392,494,587,784]:skill?[330,494,660]:[247,330];
+    if(finished){clearInterval(timer);endTimer=setTimeout(stop,700);}
+    phrase.forEach((hz,i)=>note(hz,0.18,i*0.10,0.07));
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+  window.addEventListener('pagehide',stop);
+  window.mushiverseDuelSound={start,stop,cue};
+})();
