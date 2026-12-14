@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const window={};
 runInNewContext(readFileSync('js/card-battle.js','utf8'),{window});
-const {pool,match,play,ratings}=window.mushiverseBattle;
+const {pool,match,play,ratings,restoreDeck}=window.mushiverseBattle;
 const species=Array.from({length:400},(_,i)=>['種'+i,i<200?'N':'SSR']);
 const owned=Object.freeze([{name:'種380'},{name:'種380'},{name:'unknown'}]);
 test('Loans only fill missing slots with commons, without mutation',()=>{
