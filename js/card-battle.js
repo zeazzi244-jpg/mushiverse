@@ -161,14 +161,14 @@
     return null;
   }
   function match(team, random = Math.random) {
-    if (team.length !== 3 || new Set(team.map(c => c.name)).size !== 3) throw Error('team');
+    if (![3,5].includes(team.length) || new Set(team.map(c => c.name)).size !== team.length) throw Error('team');
     // Mirror match: CPU commits its order and boost before seeing any move.
-    return {hand:team.slice(), cpu:shuffle(team,random), terrain:shuffle([0,1,2],random),
-      cpuBoost:Math.floor(random()*3), boost:true, rounds:[], score:[0,0]};
+    return {hand:team.slice(), cpu:shuffle(team,random), terrain:team.length===3?shuffle([0,1,2],random):shuffle([0,1,2,...shuffle([0,1,2],random).slice(0,2)],random),
+      cpuBoost:Math.floor(random()*team.length), boost:true, rounds:[], score:[0,0]};
   }
   function play(game, card, boost) {
     const i = game.rounds.length;
-    if (i >= 3 || !game.hand.includes(card) || (boost && !game.boost)) return false;
+    if (i >= game.terrain.length || !game.hand.includes(card) || (boost && !game.boost)) return false;
     const foe = game.cpu[i], area = game.terrain[i];
     const enemyBoost = game.cpuBoost===i &&
       (game.cpuSkill ?? (Math.max(...foe.stats)-foe.stats[area]>3 ? 'awaken' : true));
