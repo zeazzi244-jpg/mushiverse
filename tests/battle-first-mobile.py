@@ -35,6 +35,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             if round_number<5: dialog.locator("button.duelGo").tap()
         assert dialog.get_by_role("status").is_visible()
         assert page.evaluate("localStorage.getItem('mv-duel-v2:guest:results')!==null")
+        assert page.evaluate("localStorage.getItem('mv-duel-v2:guest:practice-xp-v1')===null")
+        dialog.locator("button").first.tap()
+        page.evaluate("""() => {
+            window.user={id:'practice-owner'};
+            const names=window.mushiverseGachaCatalogue.slice(0,5).map(([name,rarity])=>({name,rarity}));
+            localStorage.setItem('mushiverse-v77-game:user:practice-owner', JSON.stringify({cards:names}));
+        }""")
+        battle.tap()
+        dialog.get_by_role("button",name="5 vs 5",exact=True).tap()
+        assert dialog.locator(".duelCardProgress").first.inner_text().endswith("0/100 XP")
+        dialog.locator("button.duelGo").tap()
+        for round_number in range(1,6):
+            dialog.locator(".duelGrid button").first.tap()
+            if round_number<5: dialog.locator("button.duelGo").tap()
+        assert dialog.locator(".duelEarnedXp").is_visible()
+        saved=page.evaluate("JSON.parse(localStorage.getItem('mv-duel-v2:user:practice-owner:practice-xp-v1'))")
+        assert len(saved)==5 and all(x in (10,15,30) for x in saved.values()),saved
+        dialog.locator("button").first.tap()
+        battle.tap()
+        assert not dialog.locator(".duelCardProgress").first.inner_text().endswith(" 0/100 XP")
         browser.close()
     server.shutdown()
-print("Four-button navigation and five real CPU rounds completed in a 320px mobile browser")
+print("Four-button navigation, five-round CPU play and owned-card XP persistence passed at 320px")

@@ -51,6 +51,33 @@
     const extra = skill==='ability' ? Math.min(ability(card,rival,area),15-base-edge) : skill==='awaken' ? Math.max(...card.stats)-base : skill ? 3 : 0;
     return {base, edge, extra, total:base+edge+extra};
   }
+  // Local practice progress is cosmetic; never changes power, inventory or currency.
+  const maxCardXp=1900;
+  const cardLevelLabels=['育成Lv','Training Lv','훈련 Lv','训练等级','訓練等級','Nivel de práctica','Niveau d’entraînement','Trainingsstufe'];
+  const localTrainingLabels=['育成はこの端末に保存','Training is saved on this device','훈련은 이 기기에 저장됩니다','训练仅保存在本设备','訓練僅儲存在本裝置','El progreso se guarda en este dispositivo','L’entraînement est enregistré sur cet appareil','Training wird auf diesem Gerät gespeichert'];
+  function cardProgress(value) {
+    const xp=Number.isInteger(value) && value>0 ? Math.min(value,maxCardXp) : 0;
+    const level=1+Math.floor(xp/100);
+    return {xp,level,step:level===20?100:xp%100};
+  }
+  function addPracticeXp(previous,game,owned,catalogue=owned) {
+    const next=Object.create(null);
+    for(const name of catalogue) {
+      if(typeof name==='string' && Object.hasOwn(previous||{},name)) {
+        const {xp}=cardProgress(previous[name]);
+        if(xp)next[name]=xp;
+      }
+    }
+    if(game.rounds.length!==game.terrain.length || !game.rounds.length)return next;
+    const gained=game.score[0]>game.score[1]?30:game.score[0]===game.score[1]?15:10;
+    const seen=new Set();
+    for(const {card} of game.rounds){
+      if(!card || card.loan || !owned.has(card.name) || seen.has(card.name))continue;
+      seen.add(card.name);
+      next[card.name]=Math.min(maxCardXp,(next[card.name]||0)+gained);
+    }
+    return next;
+  }
   // Personal bests only. Never persist identity, cards, payment data or rewards.
   function bests(history, points) {
     const scores = Array.isArray(history) ? history.slice(0,5) : [];
@@ -281,6 +308,9 @@
     let t, list, team, game, page, reveal, charged, owner;
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
+    let xpByCard=null, earnedXp=0;
+    const trainingCatalogue=new Set(species.map(([name])=>name));
+    const progressKey=':practice-xp-v1';
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
     let difficulty=1, weekly=false, music=false, advancedText, guide=0, record;
     const sound=window.mushiverseDuelSound;
@@ -398,13 +428,18 @@
       };
       return node;
     }
-    function tile(c, action, area, bonus, rival) {
+    function tile(c, action, area, bonus, rival, showProgress=false) {
       const node = action ? button('',action,'duelCard') : el('div',null,'duelCard');
       const art = window.mushiverseCardArt(c.name,c.rarity);
       art.setAttribute('aria-hidden','true');
       const pic = el('div',null,'duelArt');
       pic.append(art);
       node.append(pic,el('small',c.rarity + (c.loan ? ' · '+t[5] : '')),el('strong',c.name));
+      if(showProgress && owner && !c.loan){
+        const {level,step}=cardProgress(Object.hasOwn(xpByCard||{},c.name)?xpByCard[c.name]:0);
+        const label=cardLevelLabels[languages.indexOf(locale())]||cardLevelLabels[1];
+        node.append(el('small',label+' '+level+' · '+step+'/100 XP','duelCardProgress'));
+      }
       const type = affinity(c);
       node.append(el('span',icons[type]+t[type+2],'habitat'+type));
       const attr=attributes(c);
@@ -428,7 +463,7 @@
       return node;
     }
     function start() {
-      rank=0; saveFailed=false;
+      rank=0; earnedXp=0; saveFailed=false;
       if (dailyDate) {
         dailyDate=period();
         dailyBest=readDailyBest(dailyKey(),dailyDate);
@@ -475,6 +510,7 @@
         dialog.append(count,actions);
         if(savedMessage){const status=el('p',savedMessage);status.setAttribute('role','status');dialog.append(status);}
         dialog.append(settings());
+        if(owner)dialog.append(el('small',localTrainingLabels[languages.indexOf(locale())]||localTrainingLabels[1]));
         if(deckSize===3)dialog.append(storyPanel(),board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>{savedMessage='';team=team.filter(x=>x!==card)},'duelChip'));
         if(deckSize===3)dialog.append(el('p',t[16]));
@@ -490,7 +526,7 @@
         }
         for (const card of list.slice(page*9,page*9+9)) {
           const selected = team.includes(card);
-          const node = tile(card,()=>{savedMessage='';team=selected?team.filter(x=>x!==card):team.concat(card)});
+          const node = tile(card,()=>{savedMessage='';team=selected?team.filter(x=>x!==card):team.concat(card)},undefined,undefined,undefined,true);
           node.setAttribute('aria-pressed',String(selected));
           node.disabled = !selected && team.length===deckSize;
           grid.append(node);
@@ -520,7 +556,8 @@
               if (saveFailed) final.append(el('small',x[6]));
             }
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
-            if (dailyDate && saveFailed && points===null) final.append(el('small',x[6]));
+            if (saveFailed && points===null) final.append(el('small',x[6]));
+            if(earnedXp)final.append(el('small','+'+earnedXp+' XP','duelEarnedXp'));
             dialog.append(final,dailyDate?dailyPanel():deckSize===3?board():el('div'),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
             if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
@@ -544,6 +581,19 @@
             if (reveal && game.rounds.length===game.terrain.length) {
               record=recordResult(readRecord(),game.score);
               try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
+              if(owner && !dailyDate && chapter===null){
+                const owned=new Set(readCards().map(c=>c?.name));
+                if(window.mushiverseHasDuelSeraph?.()===true)owned.add(seraph);
+                else owned.delete(seraph);
+                const previous=readLocal(progressKey);
+                const next=addPracticeXp(previous,game,owned,trainingCatalogue);
+                try{
+                  localStorage.setItem(scoreKey()+progressKey,JSON.stringify(next));xpByCard=next;
+                  earnedXp=Object.keys(next).reduce((sum,name)=>sum+Math.max(0,next[name]-
+                    (Object.hasOwn(previous||{},name)?cardProgress(previous[name]).xp:0)),0);
+                }
+                catch{saveFailed=true;}
+              }
               if(chapter!==null) storyWin();
               if (dailyDate) saveDaily();
               else if(deckSize===3)saveWin();
@@ -564,6 +614,7 @@
       catch { scores=[]; }
       list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true);
       monthly=false; chapter=null;savedMessage='';
+      xpByCard=owner?readLocal(progressKey):null;
       const progress=readLocal(':chapters');
       cleared=Number.isInteger(progress)&&progress>=0&&progress<=3?progress:0;
       team=restoreDeck(readLocal(':deck'),list);
@@ -577,12 +628,12 @@
       if (dialog.open) return;
       sound?.stop();
       dialog.replaceChildren();
-      list=team=game=owner=scores=null;
+      list=team=game=owner=scores=xpByCard=null;
       entry.focus({preventScroll:true});
     };
     document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open)dialog.close()});
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,attributes,ability,cardProgress,addPracticeXp});
 })();

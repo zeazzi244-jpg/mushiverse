@@ -272,3 +272,21 @@ test('Optimized master picks the same best 5-card strategy as exhaustive power s
  assert.equal(g.cpuBoost,best.turn);
  assert.equal(g.cpuSkill,best.skill);
 });
+
+test('practice XP is earned only by owned non-loan cards in completed matches', () => {
+  const {addPracticeXp,cardProgress}=window.mushiverseBattle;
+  const owned=new Set(['a','loan','__proto__']);
+  const g={terrain:[0,1,2,0,1],score:[3,2],rounds:[
+    {card:{name:'a'}},{card:{name:'a'}},{card:{name:'loan',loan:true}},
+    {card:{name:'__proto__'}},{card:{name:'unowned'}}
+  ]};
+  const previous={a:90,unowned:99};
+  assert.equal(JSON.stringify(addPracticeXp(previous,g,owned)),'{"a":120,"__proto__":30}');
+  assert.equal(JSON.stringify(addPracticeXp(previous,{...g,rounds:[]},owned)),'{"a":90}');
+  assert.equal(addPracticeXp({former:85},g,owned,new Set([...owned,'former'])).former,85);
+  assert.equal(cardProgress(120).level,2);
+  assert.equal(cardProgress(120).step,20);
+  assert.equal(cardProgress(999999).level,20);
+  assert.equal(cardProgress('100').xp,0);
+  assert.equal(addPracticeXp({a:1890},g,owned).a,1900);
+});
