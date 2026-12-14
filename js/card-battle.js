@@ -330,9 +330,9 @@
       panel.append(el('h3',(monthly?j[3]:weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(monthly?j[4]:weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
       if (!game) {
         panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
-          weekly=false;dailyDate=period();
+          monthly=false;weekly=false;dailyDate=period();
           start();
-        },'duelDailyStart'),button(advancedText[10],()=>{weekly=true;dailyDate=period();start()},'duelBossStart'),button(j[3],()=>{monthly=true;dailyDate=period();start()},'duelMonthStart'));
+        },'duelDailyStart'),button(advancedText[10],()=>{monthly=false;weekly=true;dailyDate=period();start()},'duelBossStart'),button(j[3],()=>{weekly=false;monthly=true;dailyDate=period();start()},'duelMonthStart'));
       }
       return panel;
     }
