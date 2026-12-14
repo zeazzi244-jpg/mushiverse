@@ -277,7 +277,7 @@
       const toggle=button(advancedText[17],()=>{
         music=!music;
         if(!music)sound?.stop();
-        else if(game && game.rounds.length<3)sound?.start();
+        else if(game && game.rounds.length<game.terrain.length)sound?.start();
       });
       toggle.setAttribute('aria-pressed',String(music));
       return toggle;
@@ -300,7 +300,8 @@
         el('p',advancedText[11]+' '+(record.streak||0)+' · '+advancedText[12]+' '+(record.best||0)));
       return panel;
     }
-    let monthly=false, chapter=null, cleared=0, savedMessage='', j;
+    let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=3;
+    const deckKey=()=>deckSize===5?':deck5':':deck';
     function readLocal(suffix) {
       try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
     }
@@ -438,22 +439,32 @@
       const grid = el('div',null,'duelGrid');
       if (!game) {
         const actions = el('div',null,'duelRow');
+        const mode=button(deckSize===3?'5 vs 5':'3 vs 3',()=>{
+          deckSize=deckSize===3?5:3;
+          list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true,deckSize);
+          team=restoreDeck(readLocal(deckKey()),list,deckSize);
+          if(!team.length)team=list.slice(0,deckSize);
+          page=0;savedMessage='';
+        });
+        dialog.append(mode);
         const go = button(t[7],start,'duelGo');
-        go.disabled = team.length !== 3;
-        actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,3)}),go);
-        const count = el('h3',t[1]+' · '+team.length+'/3');
+        go.disabled = team.length !== deckSize;
+        actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,deckSize)}),go);
+        const count = el('h3',(deckSize===5?'5 vs 5':t[1])+' · '+team.length+'/'+deckSize);
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
-          try {localStorage.setItem(scoreKey()+':deck',JSON.stringify(team.map(c=>c.name)));savedMessage=j[1];}
+          try {localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));savedMessage=j[1];}
           catch {savedMessage=x[6];}
         },'duelSaveDeck');
-        save.disabled=team.length!==3;
+        save.disabled=team.length!==deckSize;
         actions.append(save);
         dialog.append(count,actions);
         if(savedMessage){const status=el('p',savedMessage);status.setAttribute('role','status');dialog.append(status);}
-        dialog.append(settings(),storyPanel(),board(),dailyPanel());
+        dialog.append(settings());
+        if(deckSize===3)dialog.append(storyPanel(),board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>{savedMessage='';team=team.filter(x=>x!==card)},'duelChip'));
-        dialog.append(el('p',t[16]),el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
+        if(deckSize===3)dialog.append(el('p',t[16]));
+        dialog.append(el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
         if (pages>1) {
           const nav = el('div',null,'duelRow');
@@ -467,7 +478,7 @@
           const selected = team.includes(card);
           const node = tile(card,()=>{savedMessage='';team=selected?team.filter(x=>x!==card):team.concat(card)});
           node.setAttribute('aria-pressed',String(selected));
-          node.disabled = !selected && team.length===3;
+          node.disabled = !selected && team.length===deckSize;
           grid.append(node);
         }
         dialog.append(grid);
@@ -475,7 +486,7 @@
         const i = game.rounds.length;
         const area = game.terrain[reveal?i-1:i];
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
-        title.textContent = (reveal?i:i+1)+'/3 · '+icons[area]+t[area+2];
+        title.textContent = (reveal?i:i+1)+'/'+game.terrain.length+' · '+icons[area]+t[area+2];
         dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
         if(chapter!==null) dialog.append(el('p',j[2]+' '+(chapter+1)+' · '+j[5+chapter]+(game.boss?' · '+game.boss:'')));
         if (dailyDate) dialog.append(el('small',(monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
@@ -485,7 +496,7 @@
           grid.classList.add('duelPair');
           grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card));
           dialog.append(grid,result);
-          if (i===3) {
+          if (i===game.terrain.length) {
             const final = el('h2',outcome(...game.score)+' · '+game.score.join(' : '));
             final.setAttribute('role','status');
             const points = pointsFor(game);
@@ -496,7 +507,7 @@
             }
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
             if (dailyDate && saveFailed && points===null) final.append(el('small',x[6]));
-            dialog.append(final,dailyDate?dailyPanel():board(),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
+            dialog.append(final,dailyDate?dailyPanel():deckSize===3?board():el('div'),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
             if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
           } else dialog.append(button(t[12],()=>{reveal=false},'duelGo'));
@@ -515,25 +526,25 @@
             el('p',game.boost?advancedText[16]:x[7]),skills,el('p',t[18]),grid);
           for (const c of game.hand) grid.append(tile(c,()=>{
             reveal = play(game,c,charged);
-            if(reveal && music)sound?.cue(game.rounds.length===3 && game.score[0]>game.score[1],charged,game.rounds.length===3);
-            if (reveal && game.rounds.length===3) {
+            if(reveal && music)sound?.cue(game.rounds.length===game.terrain.length && game.score[0]>game.score[1],charged,game.rounds.length===game.terrain.length);
+            if (reveal && game.rounds.length===game.terrain.length) {
               record=recordResult(readRecord(),game.score);
               try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
               if(chapter!==null) storyWin();
               if (dailyDate) saveDaily();
-              else saveWin();
+              else if(deckSize===3)saveWin();
             }
             charged = false;
           },area,charged,foe));
         }
       }
-      if(game && game.rounds.length<3) dialog.append(musicButton());
+      if(game && game.rounds.length<game.terrain.length) dialog.append(musicButton());
       dialog.scrollTop=0;
       if (dialog.open) title.focus({preventScroll:true});
     }
     entry.onclick=()=>{
       if (dialog.open) return;
-      dailyDate=null;
+      dailyDate=null;deckSize=3;
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
       catch { scores=[]; }
