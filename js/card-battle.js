@@ -10,7 +10,8 @@
     const shift = (hash >>> 4) % 3;
     return values.slice(shift).concat(values.slice(0, shift));
   }
-  function pool(species, cards, verifiedSeraph=false) {
+  function pool(species, cards, verifiedSeraph=false, size=3) {
+    if (![3,5].includes(size)) throw Error('deck size');
     const owned = new Set(cards.map(c => c?.name));
     const unique = new Map(species);
     unique.delete(seraph);
@@ -18,10 +19,10 @@
     const mine=[], loans=[];
     for(const [name,rarity] of unique){
       const loan=!owned.has(name);
-      if(loan && (rarity!=='N' || loans.length===3)) continue;
+      if(loan && (rarity!=='N' || loans.length===size)) continue;
       (loan?loans:mine).push({name,rarity,stats:ratings(name),loan});
     }
-    return mine.concat(loans.slice(0,Math.max(0,3-mine.length)));
+    return mine.concat(loans.slice(0,Math.max(0,size-mine.length)));
   }
   function shuffle(input, random = Math.random) {
     const out = input.slice();
@@ -79,8 +80,8 @@
     }));
     return match(cards,random);
   }
-  function restoreDeck(names, pool) {
-    if (!Array.isArray(names) || names.length!==3 || new Set(names).size!==3) return [];
+  function restoreDeck(names, pool, size=3) {
+    if (!Array.isArray(names) || ![3,5].includes(size) || names.length!==size || new Set(names).size!==size) return [];
     const byName=new Map(pool.map(card=>[card.name,card]));
     const cards=names.map(name=>byName.get(name));
     return cards.every(Boolean)?cards:[];
