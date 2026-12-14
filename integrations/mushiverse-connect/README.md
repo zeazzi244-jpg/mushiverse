@@ -21,7 +21,7 @@ Any future gifts, events, moderation or emergency controls require a separate de
 
 ## Optional reports
 
-MV_CONNECT_SALES may contain private JSON keyed by day, week and month. Each value must be the output of scripts/summarize-apple-japan-sales.py --worldwide for this app and period. Do not check financial data into Git. Alerts, missing exports or invalid data leave the affected amounts unavailable. Compare only the recorded reporting period. The goal gap is calculated for JPY-only months, without converting foreign amounts. Public GitHub branch heads are refreshed on demand, cached per worker for five minutes and omit commit messages.
+MV_CONNECT_SALES may contain private JSON keyed by day, week and month. Each value must be the output of scripts/summarize-apple-japan-sales.py --worldwide for this app and period. Do not check financial data into Git. Alerts, missing exports or invalid data leave the affected amounts unavailable. Compare only the recorded reporting period. The goal gap is calculated for JPY-only months, without converting foreign amounts. Connect reads only the fixed repository’s five allowlisted branch heads (including dev/battle-first-navigation) and the state of PR #61. Results are refreshed on demand and cached per worker for ten minutes; unavailable branches or PR state are null and do not mask other verified results. No private repository credentials, commit messages, PR descriptions, or contributor data are used.
 
 Private connection settings
 - MCP https://jhowxtdemlsmetcwhekr.supabase.co/functions/v1/mushiverse-connect/mcp

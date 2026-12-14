@@ -1,23 +1,43 @@
 // Fixed public GitHub origin. Do not forward operator tokens, free text or author data.
-let cached;
-export async function progress(request=fetch,now=Date.now()){
-  if(cached && now-cached.at<300000)return cached.value;
-  const value={asOf:new Date(now).toISOString(),branches:{}};
+const repo='https://api.github.com/repos/zeazzi244-jpg/mushiverse';
+const approvedBranches=[
+  'main','dev/mushiverse-connect','dev/battle-first-navigation','dev/next-growth','dev/1.1.0-profile-social'
+];
+let cached,inFlight;
+async function readGithub(request,path){
   try{
-    const res=await request('https://api.github.com/repos/zeazzi244-jpg/mushiverse/branches?per_page=100',{
+    const res=await request(repo+path,{
       headers:{accept:'application/vnd.github+json','user-agent':'MushiverseConnect/0.2'},
       signal:AbortSignal.timeout(3000),redirect:'error'
     });
-    if(!res.ok)throw Error('unavailable');
-    const branches=await res.json();
-    for(const key of ['main','dev/mushiverse-connect','dev/next-growth','dev/1.1.0-profile-social']){
-      const sha=branches.find(b=>b.name===key)?.commit?.sha;
-      value.branches[key]=/^[a-f0-9]{40}$/.test(sha)?sha:null;
-    }
-    if(!value.branches.main)throw Error('unavailable');
-    cached={at:now,value};
-    return value;
+    return res.ok?await res.json():null;
   }catch{return null;}
+}
+async function fetchProgress(request,now){
+  const [branches,pull]=await Promise.all([
+    Promise.all(approvedBranches.map(async name=>{
+      const b=await readGithub(request,'/branches/'+encodeURIComponent(name));
+      const sha=b?.commit?.sha;
+      return [name,b?.name===name&&/^[a-f0-9]{40}$/.test(sha)?sha:null];
+    })),
+    readGithub(request,'/pulls/61')
+  ]);
+  const pullRequest61=pull?.number===61&&['open','closed'].includes(pull?.state)&&
+    typeof pull?.draft==='boolean'&&typeof pull?.merged==='boolean'&&!(pull.state==='open'&&pull.merged)
+    ?{number:61,state:pull.state,draft:pull.draft,merged:pull.merged}:null;
+  return branches.some(([,sha])=>sha)||pullRequest61
+    ?{asOf:new Date(now).toISOString(),branches:Object.fromEntries(branches),pullRequest61}
+    :null;
+}
+export async function progress(request=fetch,now=Date.now()){
+  if(request!==fetch)return fetchProgress(request,now);
+  if(cached&&now>=cached.at&&now-cached.at<600000)return cached.value;
+  if(inFlight)return inFlight;
+  inFlight=fetchProgress(request,now).then(value=>{
+    // Keep the same cache window when GitHub is down to avoid exhausting its unauthenticated rate limit.
+    cached={at:now,value};return value;
+  }).finally(()=>{inFlight=null;});
+  return inFlight;
 }
 
 // Optional private aggregates from summarize-apple-japan-sales.py --worldwide.

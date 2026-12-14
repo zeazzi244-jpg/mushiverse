@@ -93,13 +93,36 @@ test('Apple evidence is time-bound, separate by currency and absent by default',
   row.alerts=['missing'];
   assert.equal(compute().month,null);
 });
-test('GitHub source only releases approved branch names and commit hashes',async()=>{
+test('GitHub source finds current battle development and PR 61 without leaking metadata',async()=>{
   assert.equal(await progress(async()=>{throw Error('unavailable')}),null);
-  const sha='a'.repeat(40);
+  const sha='a'.repeat(40), battle='b'.repeat(40), prefix='https://api.github.com/repos/zeazzi244-jpg/mushiverse';
+  const paths=[];
   const data=await progress(async(url,options)=>{
+    assert(url.startsWith(prefix+'/'));
     assert.equal(options.headers.authorization,undefined);
-    return Response.json([{name:'main',commit:{sha,author:'private'}},{name:'private',commit:{sha}}]);
-  });
+    assert.equal(options.redirect,'error');
+    paths.push(decodeURIComponent(url.slice(prefix.length)));
+    if(url===prefix+'/pulls/61')return Response.json({number:61,state:'closed',merged:true,draft:false,title:'private'});
+    const name=decodeURIComponent(url.split('/').at(-1));
+    if(name==='main')return Response.json({name,commit:{sha,author:'private'}});
+    if(name==='dev/battle-first-navigation')return Response.json({name,commit:{sha:battle}});
+    return new Response(null,{status:404});
+  },0);
+  assert.equal(data.asOf,'1970-01-01T00:00:00.000Z');
   assert.equal(data.branches.main,sha);
+  assert.equal(data.branches['dev/battle-first-navigation'],battle);
+  assert.equal(data.branches['dev/next-growth'],null);
+  assert.deepEqual(data.pullRequest61,{number:61,state:'closed',draft:false,merged:true});
+  assert.equal(paths.length,6);
   assert(!JSON.stringify(data).includes('private'));
+});
+test('GitHub source preserves partial availability and rejects mismatched branch names',async()=>{
+  const data=await progress(async url=>{
+    if(url.endsWith('/pulls/61'))throw Error('unavailable');
+    const name=decodeURIComponent(url.split('/').at(-1));
+    return Response.json({name:name==='main'?'other':name,commit:{sha:'c'.repeat(40)}});
+  });
+  assert.equal(data.branches.main,null);
+  assert.equal(data.branches['dev/mushiverse-connect'],'c'.repeat(40));
+  assert.equal(data.pullRequest61,null);
 });
