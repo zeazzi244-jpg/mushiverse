@@ -99,11 +99,11 @@ test('first steps follow the current language and preserve the collection action
   };
   runInNewContext(source + '\ntranslateGlobalAuth()', context);
   assert.equal(elements.mvFirstSteps.lang, 'es');
-  assert.match(elements.mvFirstStepsBody.textContent, /datos personales/);
-  assert.equal(elements.mvExploreGuide.textContent, 'Abrir la guía de campo');
+  assert.match(elements.mvFirstStepsBody.textContent, /Colecciona cartas, forma un equipo y participa en combates/);
+  assert.equal(elements.mvExploreGuide.textContent, 'Ver cartas');
   assert.equal(elements.mvExploreGuide.onclick, navigate);
   context.navigator.language = 'zh-TW';
   runInNewContext('translateGlobalAuth()', context);
   assert.equal(elements.mvFirstSteps.lang, 'zh-Hant');
-  assert.equal(elements.mvExploreGuide.textContent, '開啟圖鑑');
+  assert.equal(elements.mvExploreGuide.textContent, '查看卡牌');
 });
