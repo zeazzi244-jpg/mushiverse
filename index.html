@@ -746,12 +746,11 @@ async function backendFetch(input,options={}){
     parentSignal?.removeEventListener('abort',abort);
   }
 }
-let db,authStorage;
+let db;
 try{
   const auth=window.mushiverseAuthSession.authOptions(window);
-  authStorage=auth.storage;
   db=window.supabase?.createClient(SUPABASE_URL,KEY,{global:{fetch:backendFetch},auth});
-  if(authStorage)window.mushiverseClearNativeAuth=()=>authStorage.clear();
+  if(auth.storage)window.mushiverseClearNativeAuth=()=>auth.storage.clear();
 }
 catch(e){console.warn('MUSHIVERSE startup: client initialization',e?.name||'Error')}
 window.db=db;
