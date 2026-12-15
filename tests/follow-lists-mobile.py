@@ -20,11 +20,10 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         page.evaluate("""()=>{
           window.user = {id:'owner-a'};
           window.followQueries=[];
-          window.db={auth:{async getUser(){return {data:{user:{id:'owner-a'}}};}},from(table){
-            const q={column:'',select(c){this.column=c;return this;},eq(c,v){window.followQueries.push([table,c,v]);return this;},order(){return this;},
-              async range(){return {data:[{[this.column]:this.column==='follower_id'?'fan-id':'following-id'}]};},
-              async in(c,ids){return {data:ids.map(id=>({user_id:id,display_name:id==='fan-id'?'Moss Beetle':'Forest Moth'}))};}};
-            return q;
+          window.db={auth:{async getUser(){return {data:{user:{id:'owner-a'}}};}},async rpc(name,args){
+            if(name!=='my_follow_list_v1')throw Error('Unexpected RPC');
+            window.followQueries.push([name,args.direction,args.expected_owner]);
+            return {data:[args.direction==='followers'?{peer_id:'fan-id',display_name:'Moss Beetle'}:{peer_id:'following-id',display_name:'Forest Moth'}]};
           }};
           document.dispatchEvent(new Event('mushiverse:profile-account'));
         }""")
@@ -46,7 +45,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             page.evaluate("""locale=>{localStorage.setItem('mushiverse-language-v1',locale);
                 document.dispatchEvent(new Event('mushiverse:language-changed'));}""", locale)
         assert dialog.locator("h2").inner_text()=="Gefolgt"
-        assert page.evaluate("followQueries.filter(([table])=>table==='user_follows').every(([,,owner])=>owner==='owner-a')")
+        assert page.evaluate("followQueries.length>=2 && followQueries.every(([,,owner])=>owner==='owner-a')")
         page.evaluate("""()=>{window.user={id:'owner-b'};document.dispatchEvent(new Event('mushiverse:profile-account'));}""")
         assert not dialog.is_visible()
         assert dialog.locator("li").count()==0

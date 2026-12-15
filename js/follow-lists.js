@@ -14,22 +14,17 @@
     de:['Follower','Gefolgt','Schließen','Wird geladen…','Noch keine Nutzer','Liste konnte nicht geladen werden','Nächste 50','Vorherige 50','Privater Nutzer'],
   };
   async function read(db,owner,kind,start,allowed,valid){
-    if(!db?.from || !owner || !valid() || !['followers','following'].includes(kind) || !Number.isSafeInteger(start) || start<0) return null;
+    if(!db?.rpc || !owner || !valid() || !['followers','following'].includes(kind) || !Number.isSafeInteger(start) || start<0) return null;
     const auth = await db.auth?.getUser?.();
     if(!valid())return null;
     if(auth?.error||auth?.data?.user?.id!==owner)throw Error('follow-list-unavailable');
-    const [mine,other] = kind==='followers' ? ['followed_id','follower_id'] : ['follower_id','followed_id'];
-    const {data,error} = await db.from('user_follows').select(other).eq(mine,owner)
-      .order('created_at',{ascending:false}).order(other).range(start,start+pageSize);
+    const {data,error}=await db.rpc('my_follow_list_v1',{expected_owner:owner,direction:kind,page_offset:start});
     if(!valid())return null;
     if(error||!Array.isArray(data))throw Error('follow-list-unavailable');
-    const ids=[...new Set(data.slice(0,pageSize).map(row=>row[other]))].filter(id=>typeof id==='string'&&id!==owner&&allowed(id));
-    if(!ids.length) return {names:[],next:data.length>pageSize};
-    const people = await db.from('gacha_collection_leaderboard').select('user_id,display_name').in('user_id',ids);
-    if(!valid())return null;
-    if(people.error||!Array.isArray(people.data))throw Error('follow-list-unavailable');
-    const names = new Map(people.data.map(row=>[row.user_id,String(row.display_name||'').trim()]));
-    return {names:ids.filter(allowed).map(id=>names.get(id)||null),next:data.length>pageSize};
+    const names=data.slice(0,pageSize)
+      .filter(row=>typeof row?.peer_id==='string' && row.peer_id!==owner && allowed(row.peer_id))
+      .map(row=>String(row.display_name||'').trim()||null);
+    return {names,next:data.length>pageSize};
   }
   function mount({hidden,locale}){
     const host=document.getElementById('mv86Stats');
