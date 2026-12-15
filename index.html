@@ -722,6 +722,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
 <nav class="nav" aria-label="メインメニュー"><button data-tab="home" class="navHomeBtn" hidden><b>🏡</b>ホーム<span id="navNoticeBadge" class="navNoticeBadge" hidden>0</span></button><button data-tab="post" hidden><b>➕</b>記録</button><button type="button" id="mvBattleNav"><b>⚔️</b>バトル</button><button data-tab="gacha"><b><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="27" height="27" role="img" aria-label="ガシャポン" style="vertical-align:middle"><rect x="5" y="2" width="26" height="22" rx="5" fill="#e8f6e4" stroke="#2e6d4d" stroke-width="2"/><path d="M8 10a10 10 0 0 1 20 0v8H8z" fill="#8fd1bb"/><circle cx="13" cy="13" r="4" fill="#ffbe7d"/><circle cx="22" cy="12" r="4" fill="#c4a2f5"/><rect x="9" y="24" width="18" height="9" rx="2" fill="#236e53"/><circle cx="18" cy="22" r="5" fill="#fff" stroke="#236e53" stroke-width="2"/><path d="M18 19v6m-3-3h6" stroke="#236e53" stroke-width="2"/></svg></b>ガチャ</button><button data-tab="collection"><b>📗</b>カード</button><button data-tab="map" hidden><b>🗺️</b>マップ</button><button data-tab="profile" class="active"><b>👤</b>ホーム</button></nav><div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="detailModal" class="detailModal" aria-hidden="true"><div class="detailSheet"><button id="detailClose" class="detailClose" type="button" aria-label="閉じる">×</button><div id="detailContent"></div></div></div><script src="assets/vendor/leaflet/leaflet.js"></script><script src="assets/vendor/supabase/supabase.js"></script>
 <script src="js/world-observations.js"></script>
+<script src="js/auth-session-storage.js"></script>
 <script>
 (()=>{'use strict';
 const SUPABASE_URL='https://jhowxtdemlsmetcwhekr.supabase.co';
@@ -745,8 +746,13 @@ async function backendFetch(input,options={}){
     parentSignal?.removeEventListener('abort',abort);
   }
 }
-let db;
-try{db=window.supabase?.createClient(SUPABASE_URL,KEY,{global:{fetch:backendFetch}})}
+let db,authStorage;
+try{
+  const auth=window.mushiverseAuthSession.authOptions(window);
+  authStorage=auth.storage;
+  db=window.supabase?.createClient(SUPABASE_URL,KEY,{global:{fetch:backendFetch},auth});
+  if(authStorage)window.mushiverseClearNativeAuth=()=>authStorage.clear();
+}
 catch(e){console.warn('MUSHIVERSE startup: client initialization',e?.name||'Error')}
 window.db=db;
 const $=id=>document.getElementById(id);
@@ -769,6 +775,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // v70: make HTML escaping available to later script blocks.
 window.esc=esc;
 let user=null,records=[],likes=[],selectedPhoto=null,currentAiName=null,currentAiConfidence=null;
+let authRestorePending=Boolean(db);
 // v68: expose the live record array to legacy scripts outside the core IIFE.
 // Getter follows reassignment after each Supabase refresh; no data is copied or reset.
 Object.defineProperty(window,'records',{configurable:true,enumerable:false,get:()=>records});
@@ -788,11 +795,17 @@ $('post').querySelector('.hint').textContent='ログインすると写真と昆�
 $('collection').querySelector('.hint').textContent='みんなの投稿から発見した昆虫を種類ごとに表示し、分類傾向やレア度も見られます。';
 $('home').querySelector('.hint').textContent='みんなの採集記録を検索・並び替えしながら、季節のおすすめや人気地域も見られます。';
 function authUI(){
+ if(authRestorePending&&!user){
+   $('authArea').innerHTML='<p role="status" aria-live="polite">'+authText('ログイン状態を確認しています…','Restoring your session…')+'</p>';
+   $('mvPostSignIn').hidden=true;
+   $('recordForm').querySelector('button[type="submit"]').disabled=true;
+   return;
+ }
  $('authArea').innerHTML=user?`<h2 data-en="👤 Signed in">👤 ログイン中</h2><p class="fineprint">${esc(user.email||'ユーザー')}</p><button class="btn outline" id="signOut" data-en="Sign out">ログアウト</button>`:`<h2 data-en="👤 Create an account or sign in">👤 会員登録・ログイン</h2><label class="field"><span data-en="Email address">メールアドレス</span><input type="email" id="authEmail" autocomplete="email" placeholder="メールアドレス" data-en-placeholder="Email address"></label><label class="field"><span data-en="Password (at least 6 characters)">パスワード（6文字以上）</span><input type="password" id="authPassword" autocomplete="current-password" placeholder="パスワード" data-en-placeholder="Password"></label><div class="authrow"><button class="btn" id="signUp" data-en="Create account">新規登録</button><button class="btn outline" id="signIn" data-en="Sign in">ログイン</button></div><p id="authFeedback" role="status" aria-live="polite"></p><p class="fineprint" data-en="After registering, open the confirmation link in your email before signing in.">新規登録後、届いた確認メールのリンクを開いてからログインしてください。</p>`;
  applyInlineTranslations();translateGlobalAuth();
  $('mvPostSignIn').hidden=Boolean(user);
  $('recordForm').querySelector('button[type="submit"]').disabled=!user;
- if(user){$('signOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error)toast(error.message)}}
+ if(user){$('signOut').onclick=async()=>{try{const {error}=await db.auth.signOut();if(error)throw error}catch{toast(authText('ログアウトできませんでした。通信を確認して再試行してください。','Could not sign out. Check your connection and try again.'))}}}
  else {for(const [id,mode] of [['signUp','up'],['signIn','in']]){$(id).disabled=!db;$(id).onclick=async()=>{const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6){toast(authText('メールアドレスと6文字以上のパスワードを入力してください','Enter your email address and a password of at least 6 characters.'));return}$(id).disabled=true;const feedback=$('authFeedback');feedback.textContent=mode==='in'?authText('ログインしています…','Signing in…'):authText('登録しています…','Creating account…');try{const {data,error}=mode==='up'?await db.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname}):await db.auth.signInWithPassword({email,password});if(error)throw error;feedback.textContent='';toast(mode==='up'?authText('確認メールを送信しました。メールをご確認ください','Confirmation email sent. Check your inbox.'):authText('ログインしました','Signed in'));if(data?.session?.user){applyStartupUser(data.session.user);tab('home')}}catch(e){console.warn('MUSHIVERSE sign-in failed',e?.name||'Error',String(e?.message||'').slice(0,180));const interrupted=/abort|timed? ?out|failed to fetch|load failed|network/i.test(String(e?.message))||e?.name==='AbortError';const reason=interrupted?authText('通信が中断されました。接続を確認して、もう一度お試しください。','Connection interrupted. Check your connection and try again.'):authText('認証エラー：','Authentication error: ')+e.message;feedback.textContent=reason;toast(reason)}finally{const b=$(id);if(b)b.disabled=false}}}}
 }
 const MAP_GEO_CACHE_KEY='mushiverse_map_geocode_v2';
@@ -2201,44 +2214,57 @@ document.addEventListener('click',async e=>{
  if(e.target.closest?.('#copyGlobalMigration')){const payload=JSON.stringify(buildGlobalMigrationPayload(),null,2);try{await navigator.clipboard.writeText(payload);toast(globalLang()==='en'?'Migration JSON copied':'移行JSONをコピーしました')}catch{toast(globalLang()==='en'?'Copy failed':'コピーできませんでした')}return}
  if(e.target.closest?.('#exportGlobalMigration')){const payload=JSON.stringify(buildGlobalMigrationPayload(),null,2),blob=new Blob([payload],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mushiverse-global-migration-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200);toast(globalLang()==='en'?'Migration JSON exported':'移行JSONを書き出しました');return}
 });
-let backendSync=null,authSubscribed=false,authRevision=0;
+let backendSync=null,authSubscribed=false,authRevision=0,backendResyncRequested=false;
 function applyStartupUser(next){
   const changed=user?.id!==next?.id||typeof window.user==='undefined';
   user=next;window.user=user;
-  if(changed){syncedBillingPlan=null;authUI();document.dispatchEvent(new Event('mushiverse:profile-account'))}
+  const wasPending=authRestorePending;authRestorePending=false;
+  if(changed||wasPending){syncedBillingPlan=null;authUI();if(changed)document.dispatchEvent(new Event('mushiverse:profile-account'))}
 }
 function syncStartupBackend(){
-  if(!db||!navigator.onLine||backendSync)return backendSync;
+  if(!db||backendSync)return backendSync;
   backendSync=(async()=>{
-    const revision=authRevision;
-    // Subscribe before session restoration so a slow network getUser() cannot
-    // hold the SDK auth lock while the player presses the login button.
+    // Register once, before restore, even if WKWebView is temporarily offline.
     if(!authSubscribed){
       db.auth.onAuthStateChange((event,session)=>{
         const next=session?.user||null;
         if(event==='INITIAL_SESSION'){
-          if(user?.id!==next?.id)applyStartupUser(next);
+          // Missing/failed initial SDK callback is not an explicit sign-out.
+          // getSession below resolves the restored state; a valid session may arrive first.
+          if(authRevision===0&&next&&user?.id!==next.id)applyStartupUser(next);
           return;
         }
-        if(user?.id===next?.id)return;
+        if(event!=='SIGNED_OUT'&&!next)return;
+        if(event!=='SIGNED_OUT'&&user?.id===next?.id)return;
         authRevision++;
         applyStartupUser(next);
-        setTimeout(()=>{void syncStartupBackend()},0);
+        if(backendSync)backendResyncRequested=true;
+        else setTimeout(()=>{void syncStartupBackend()},0);
       });
       authSubscribed=true;
     }
-    // getSession reads/restores the SDK session; authorization for purchases
-    // and protected backend data remains enforced independently on the server.
+    const revision=authRevision;
+    // The SDK handles expiry and refresh; never restore identity from a cached user ID.
     const {data,error}=await db.auth.getSession();
     if(error&&error.name!=='AuthSessionMissingError')throw error;
     if(revision===authRevision)applyStartupUser(data?.session?.user||null);
+    if(!navigator.onLine)return;
     await load();
     await syncBillingGuard();
     await syncBillingPlan();
     render();
     await handleBillingReturn();
-  })().catch(e=>console.warn('MUSHIVERSE startup: backend sync',e?.name||'Error'))
-    .finally(()=>{backendSync=null});
+  })().catch(e=>{
+    if(authRestorePending){
+      authRestorePending=false;authUI();
+      const feedback=$('authFeedback');
+      if(feedback)feedback.textContent=authText('ログイン状態を確認できませんでした。通信が戻ると再試行します。','Could not restore your session. Retrying when connected.');
+    }
+    console.warn('MUSHIVERSE startup: backend sync',e?.name||'Error');
+  }).finally(()=>{
+    backendSync=null;
+    if(backendResyncRequested){backendResyncRequested=false;setTimeout(()=>{void syncStartupBackend()},0)}
+  });
   return backendSync;
 }
 function init(){
