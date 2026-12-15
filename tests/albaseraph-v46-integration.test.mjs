@@ -29,10 +29,12 @@ function startApp({replay=false, loseFirst=false}={}) {
       Object.assign(this,{tag,children:[],dataset:{},attributes:new Map(),className:'',textContent:'',hidden:false});
       this.classList={
         contains:name=>this.className.split(' ').includes(name),
-        add:name=>{if(!this.classList.contains(name)) this.className+=' '+name;}
+        add:name=>{if(!this.classList.contains(name)) this.className+=' '+name;},
+        toggle:(name,force)=>{if(force){if(!this.classList.contains(name))this.className+=' '+name;}else this.className=this.className.split(' ').filter(x=>x!==name).join(' ');}
       };
     }
     append(...nodes) { for(const node of nodes){node.parentElement=this;this.children.push(node);} }
+    prepend(...nodes) { for(const node of nodes)node.parentElement=this;this.children.unshift(...nodes); }
     replaceChildren(...nodes) { for(const node of this.children)node.parentElement=null;this.children=[];this.append(...nodes); }
     setAttribute(name,value) { this.attributes.set(name,value); }
     all(predicate) { return this.children.flatMap(node=>[...(predicate(node)?[node]:[]),...node.all(predicate)]); }
@@ -73,21 +75,21 @@ function startApp({replay=false, loseFirst=false}={}) {
         assert.equal(service,'paid-gacha-wallet');
         const owner=window.user.id;
         requests.push([owner,body.action]);
-        if(body.action==='status'){
+        if(body.action==='unified_status'){
           if(statusUnavailable)return {data:null,error:{message:'fixture offline'}};
-          return {data:{ok:true,balance:balances[owner],draws:rows[owner].slice(),draws_enabled:true,has_more:false}};
+          return {data:{ok:true,balance:balances[owner],free_balance:balances[owner],paid_balance:0,paid_draws_enabled:false,claimed:false,bonus_day:0,draws:rows[owner].slice(),draws_enabled:true,has_more:false}};
         }
         if(body.action==='legendary_status'){
           assert.deepEqual(Object.keys(body),['action']);
           return {data:{ok:true,legendary:pendingStock ? await pendingStock() : allocation()}};
         }
-        assert.equal(body.action,'draw');
+        assert.ok(['unified_draw','unified_receipt'].includes(body.action));
         assert.equal(owner,'alice');
         assert.equal(body.draw_id,receiptId);
         requestIds.push(body.draw_id);
         if(loseFirst && rows[owner].length){
           statusUnavailable=false;
-          return {data:{ok:true,replayed:true,draw_id:receiptId,balance:0,results:rows[owner][0].results}};
+          return {data:{ok:true,replayed:true,draw_id:receiptId,balance:0,free_balance:0,paid_balance:0,results:rows[owner][0].results}};
         }
         const results=[{card_id:101,rarity:'LR',edition:1}];
         rows[owner]=[{draw_id:receiptId,created_at:'2026-12-18T00:00:00Z',results}];
@@ -96,7 +98,7 @@ function startApp({replay=false, loseFirst=false}={}) {
           statusUnavailable=true;
           return {data:null,error:{message:'fixture connection dropped after settlement'}};
         }
-        return {data:{ok:true,replayed:replay,draw_id:receiptId,balance:0,results}};
+        return {data:{ok:true,replayed:replay,draw_id:receiptId,balance:0,free_balance:0,paid_balance:0,results}};
       }}
     }
   });
@@ -131,7 +133,7 @@ test('settled LR receipt reaches reveal, catalogue, private title and authentica
   await idle();
   app.draw();
   await idle();
-  assert.deepEqual(app.requests.filter(([,action])=>action==='draw'),[['alice','draw']]);
+  assert.deepEqual(app.requests.filter(([,action])=>action==='unified_draw'),[['alice','unified_draw']]);
   const reveal=app.reveal();
   assert.equal(reveal?.dataset.mode,'still');
   assert.match(reveal.all(node=>node.classList.contains('mvAlbaRevealSerial'))[0].textContent,/001\/003/);
@@ -167,7 +169,7 @@ test('a replayed LR receipt restores ownership without repeating the cinematic',
   assert.equal(app.reveal(),null);
   assert.equal(app.certificate().children[0].textContent,'神話の継承者');
   assert.equal(app.showcase().children[0].hidden,true);
-  assert.equal(app.requests.filter(([,action])=>action==='draw').length,1);
+  assert.equal(app.requests.filter(([,action])=>action==='unified_draw').length,1);
 });
 
 test('a lost response after settlement keeps the draw ID and recovers without reissuing LR',async()=>{
