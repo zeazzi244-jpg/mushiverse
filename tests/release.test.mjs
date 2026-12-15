@@ -158,12 +158,12 @@ test('mobile forms retain readable placeholders and disabled states', () => {
   assert.match(css, /forced-colors:active/, 'Forced-colors accessibility missing');
 });
 
-test('home quest avoids beta label and misleading coin reward promises', () => {
+test('game-only home does not advertise retired field quests or unavailable rewards', () => {
   const html = readFileSync('index.html', 'utf8');
-  assert.match(html, /今日の撮影チャレンジ/, 'Friendly quest heading missing');
-  assert.doesNotMatch(html, /採集クエスト β/, 'Outdated beta label remains');
-  assert.doesNotMatch(html, /審査通過で100コイン（予定）/, 'Unimplemented reward is advertised');
-  assert.match(html, /報酬機能は準備中/, 'Reward status must be explicit');
+  assert.ok(/<body[^>]*data-game-mode="gacha-battle"/.test(html), 'Game-only mode missing');
+  assert.ok(!/<script\b[^>]*(mv82-quests|mvKidPhotoScript|weekly-field-missions\.js|winter-field-event\.js)/.test(html), 'Retired field scripts still initialized');
+  assert.ok(!/今日の撮影チャレンジ|採集クエスト β/.test(html), 'Retired quest UI remains');
+  assert.ok(!/審査通過で100コイン（予定）|報酬機能は準備中/.test(html), 'Retired reward copy remains');
 });
 
 test('gacha machine presents an SSR preview without changing draw probabilities', () => {
