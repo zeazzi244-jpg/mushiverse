@@ -2,6 +2,7 @@ import {createPrivateKey, sign, createHash, X509Certificate} from 'node:crypto';
 import {readFile, writeFile, rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
+import {assertOwnerLane} from './owner-internal-lane.mjs';
 export function token(env=process.env) {
  const now=Math.floor(Date.now()/1000), part=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
  const body=part({alg:'ES256',kid:env.ASC_KEY_ID,typ:'JWT'})+'.'+part({iss:env.ASC_ISSUER_ID,iat:now,exp:now+120,aud:'appstoreconnect-v1'});
@@ -13,7 +14,7 @@ export async function apple(path,method='GET',data,fetcher=fetch) {
  return r.status===204?null:await r.json();
 }
 async function prepare(){
- if(process.env.GITHUB_REF!=='refs/heads/main') throw Error('Unexpected signing branch');
+ assertOwnerLane();
  const dir=process.env.RUNNER_TEMP, p12=join(dir,'signing-identity.p12');
  const pass=createHash('sha256').update('MUSHIVERSE signing backup v1\0').update(Buffer.from(process.env.ASC_API_KEY_P8_BASE64,'base64')).digest('hex');
  const env={...process.env,P12_PASSWORD:pass};
@@ -53,3 +54,4 @@ async function prepare(){
 if(process.argv[1]?.endsWith('/restore-ios-signing.mjs')){
  try {await prepare();}catch(e){console.error(e instanceof Error && e.message.startsWith('Apple ')?e.message:'Signing setup failed; inspect step status. No secrets printed.');process.exitCode=1;}
 }
+
