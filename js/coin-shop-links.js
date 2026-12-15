@@ -11,12 +11,13 @@
     fr: ['Ouvrir la boutique de pièces. Aucun achat à l’ouverture.','Gratuites','Achetées'],
     de: ['Münzshop öffnen. Beim Öffnen wird nichts gekauft.','Gratis','Gekauft']
   };
+  const unifiedLabels={ja:['旧端末','共通'],en:['Legacy','Unified'],ko:['기존','통합'],'zh-Hans':['旧设备','统一'],'zh-Hant':['舊裝置','統一'],es:['Antiguas','Unificadas'],fr:['Anciennes','Unifiées'],de:['Alt','Gemeinsam']};
   let entry, origin, paid, notice, freeAmount;
   function free(amount) {
     freeAmount = amount;
     const caption = by('mv77Coins')?.querySelector('.mv118CoinRow > span:last-child');
     if (caption && Number.isSafeInteger(amount)) {
-      caption.textContent = words()[1]+' '+amount.toLocaleString(language());
+      caption.textContent = (paid?.unified?(unifiedLabels[language()]||unifiedLabels.en)[0]:words()[1])+' '+amount.toLocaleString(language());
     }
   }
   const by = id => document.getElementById(id);
@@ -47,10 +48,11 @@
     }
     const total = by('mv116Paid');
     if (!total) return;
-    const visible = !entry.kidMode() && paid?.owner === window.user?.id && paid?.amount > 0;
+    const visible = !entry.kidMode() && paid?.owner === window.user?.id && (paid?.unified||paid?.amount > 0);
+    const unified=unifiedLabels[language()]||unifiedLabels.en;
     total.hidden = !visible;
-    total.textContent = visible ? purchased+' '+paid.amount.toLocaleString(language()) : '';
-    by('mv116Free').textContent = visible ? free+' ' : '';
+    total.textContent = visible ? (paid.unified?unified[1]:purchased)+' '+paid.amount.toLocaleString(language()) : '';
+    by('mv116Free').textContent = visible ? (paid.unified?unified[0]:free)+' ' : ''; 
   }
   function install() {
     if (!entry) return;
@@ -128,8 +130,9 @@
     clearTimeout(timer);
     timer=setTimeout(()=>{notice.textContent='';},5000);
   }
-  function wallet(owner,amount) {
-    paid = owner && Number.isSafeInteger(amount) ? {owner,amount} : null;
+  function wallet(owner,amount,unified=false) {
+    paid = owner && Number.isSafeInteger(amount) ? {owner,amount,unified} : null;
+    free(freeAmount);
     paint();
   }
   window.mushiverseCoinLinks = Object.freeze({connect,install,feedback,wallet,free,paidText});

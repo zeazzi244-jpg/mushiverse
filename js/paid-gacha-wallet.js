@@ -7,6 +7,8 @@
     localStorage.getItem('mushiverse-display-mode-v1') === 'kids';
   let busy = false, account = '', balance = 0, page = 0, hasMore = false, draws = [], drawsEnabled = false, refundHeld = false;
 
+  let freeBalance=0, paidBalance=0, paidAvailable=false, statusKnown=false, bonusClaimed=false, bonusDay=0;
+  const usableBalance=()=>Math.max(freeBalance,paidAvailable?paidBalance:0);
   let accountEpoch = 0;
   let legendaryDialog;
   let refreshAfterSwitch = false;
@@ -14,7 +16,7 @@
   function resetAccountView() {
     stockRequest=null;
     try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
-    account=''; balance=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
+    account=''; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
     if(legendaryDialog?.open)legendaryDialog.close();
     legendaryDialog?.replaceChildren();
     byID('mvPaidCoinHistory')?.replaceChildren();
@@ -247,31 +249,155 @@
   }
 
   const walletCopy = {
-    ja: ['購入コイン専用ガチャ','無料コインとは別に、1回50コイン、10回450コインを使います。','購入コイン','Apple返金の精算確認中','有料ガチャは現在停止中','1回引く','10回引く','未完了の有料ガチャを再確認','購入コイン残高を更新','過去の有料カードをもっと見る','有料ガチャの獲得カードはまだありません。'],
-    en: ['Purchased coin draws','One draw costs 50 purchased coins and ten cost 450. Free coins are separate.','purchased coins','Apple refund under review','Paid draws paused','Draw once','Draw ten','Check unfinished draw','Refresh balance','Show earlier cards','No cards from paid draws yet.'],
-    ko: ['유료 코인 뽑기','무료 코인과 별도로 1회에 50코인, 10회에 450코인을 사용합니다.','유료 코인','Apple 환불 확인 중','유료 뽑기 일시 중지','1회 뽑기','10회 뽑기','미완료 뽑기 확인','잔액 새로고침','이전 카드 보기','유료 뽑기로 얻은 카드가 없습니다.'],
-    'zh-Hans': ['付费金币抽卡','付费金币与免费金币分开计算。单抽50金币，十连抽450金币。','付费金币','正在核对 Apple 退款','付费抽卡已暂停','单抽','十连抽','查看未完成的抽卡','刷新余额','查看更多卡牌','尚未通过付费抽卡获得卡牌。'],
-    'zh-Hant': ['付費金幣抽卡','付費金幣與免費金幣分開計算。單抽50金幣，十連抽450金幣。','付費金幣','正在核對 Apple 退款','付費抽卡已暫停','單抽','十連抽','查看未完成的抽卡','更新餘額','查看更多卡牌','尚未透過付費抽卡獲得卡牌。'],
-    es: ['Tiradas con monedas compradas','Una tirada cuesta 50 monedas compradas y diez cuestan 450. Las gratuitas se contabilizan aparte.','monedas compradas','Reembolso de Apple en revisión','Tiradas de pago en pausa','Una tirada','Diez tiradas','Revisar tirada pendiente','Actualizar saldo','Ver cartas anteriores','Aún no hay cartas de pago.'],
-    fr: ['Tirages avec pièces achetées','Un tirage coûte 50 pièces achetées et dix coûtent 450 pièces. Les pièces gratuites sont séparées.','pièces achetées','Remboursement Apple en cours de vérification','Tirages payants suspendus','Un tirage','Dix tirages','Vérifier le tirage en attente','Actualiser le solde','Voir les cartes précédentes','Aucune carte de tirage payant.'],
-    de: ['Ziehungen mit gekauften Münzen','Eine Ziehung kostet 50 gekaufte Münzen, zehn kosten 450. Gratis-Münzen zählen separat.','gekaufte Münzen','Apple-Erstattung wird geprüft','Bezahlte Ziehungen pausiert','Eine Ziehung','Zehn Ziehungen','Offene Ziehung prüfen','Guthaben aktualisieren','Frühere Karten anzeigen','Noch keine Karten aus bezahlten Ziehungen.']
-  };
+  "ja": [
+    "共通ガチャ",
+    "新しい無料コインも購入コインもLR対象。無料分を優先し、残高が足りなければ利用可能な購入分を使います。異なる残高を1回の抽選で混ぜることはできません。",
+    "コイン",
+    "Apple返金の精算確認中（購入分のみ）",
+    "抽選状況を確認中",
+    "1回引く",
+    "10回引く",
+    "未完了のガチャを再確認",
+    "残高を更新",
+    "過去のカードをもっと見る",
+    "獲得カードはまだありません。",
+    "今日の無料コインを受け取る",
+    "本日は受取済み",
+    "旧端末コインは従来ガチャで使えます（LR対象外）。"
+  ],
+  "en": [
+    "Unified gacha",
+    "New earned coins and purchased coins have the same LR chance. Earned coins are tried first, then available purchased coins. A draw cannot combine the two balances.",
+    "coins",
+    "Apple refund review (purchased coins only)",
+    "Checking draw availability",
+    "Draw once",
+    "Draw ten",
+    "Check unfinished draw",
+    "Refresh balance",
+    "Show earlier cards",
+    "No cards yet.",
+    "Claim today's free coins",
+    "Claimed today",
+    "Legacy device coins may still be spent in the original gacha (no LR)."
+  ],
+  "ko": [
+    "통합 뽑기",
+    "새 무료 코인과 구매 코인의 LR 확률은 같습니다. 무료 코인을 우선 사용하며 한 번의 뽑기에 두 잔액을 혼합할 수 없습니다.",
+    "코인",
+    "Apple 환불 확인 중 (구매 코인만)",
+    "뽑기 상태 확인 중",
+    "1회 뽑기",
+    "10회 뽑기",
+    "미완료 뽑기 확인",
+    "잔액 새로고침",
+    "이전 카드 보기",
+    "아직 카드가 없습니다.",
+    "오늘의 무료 코인 받기",
+    "오늘 수령 완료",
+    "기존 기기 코인은 기존 뽑기에서 사용 가능합니다 (LR 제외)."
+  ],
+  "zh-Hans": [
+    "统一扭蛋",
+    "新免费金币与购买金币的LR概率相同。优先使用免费金币；一次抽卡不能混合两种余额。",
+    "金币",
+    "Apple退款核对中（仅购买金币）",
+    "正在确认抽卡状态",
+    "单抽",
+    "十连抽",
+    "查看未完成的抽卡",
+    "刷新余额",
+    "查看更多卡牌",
+    "尚未获得卡牌。",
+    "领取今日免费金币",
+    "今日已领取",
+    "旧设备金币仍可用于原扭蛋（不含LR）。"
+  ],
+  "zh-Hant": [
+    "統一扭蛋",
+    "新免費金幣與購買金幣的LR機率相同。優先使用免費金幣；一次抽卡不能混合兩種餘額。",
+    "金幣",
+    "Apple退款核對中（僅購買金幣）",
+    "正在確認抽卡狀態",
+    "單抽",
+    "十連抽",
+    "查看未完成的抽卡",
+    "更新餘額",
+    "查看更多卡牌",
+    "尚未獲得卡牌。",
+    "領取今日免費金幣",
+    "今日已領取",
+    "舊裝置金幣仍可用於原扭蛋（不含LR）。"
+  ],
+  "es": [
+    "Gacha unificado",
+    "Las nuevas monedas gratuitas y compradas tienen la misma probabilidad LR. Se priorizan las gratuitas; no se mezclan saldos en una tirada.",
+    "monedas",
+    "Reembolso Apple en revisión (solo compradas)",
+    "Comprobando disponibilidad",
+    "Una tirada",
+    "Diez tiradas",
+    "Revisar tirada pendiente",
+    "Actualizar saldo",
+    "Ver cartas anteriores",
+    "Aún no hay cartas.",
+    "Recoger monedas gratis de hoy",
+    "Recogidas hoy",
+    "Las monedas antiguas del dispositivo siguen disponibles en el gacha original (sin LR)."
+  ],
+  "fr": [
+    "Gacha unifié",
+    "Les nouvelles pièces gratuites et les pièces achetées ont la même probabilité LR. Les gratuites sont prioritaires ; les soldes ne sont pas mélangés.",
+    "pièces",
+    "Remboursement Apple en cours (pièces achetées uniquement)",
+    "Vérification de la disponibilité",
+    "Un tirage",
+    "Dix tirages",
+    "Vérifier le tirage en attente",
+    "Actualiser le solde",
+    "Voir les cartes précédentes",
+    "Aucune carte.",
+    "Recevoir les pièces gratuites du jour",
+    "Reçues aujourd’hui",
+    "Les anciennes pièces locales restent utilisables dans le gacha d’origine (sans LR)."
+  ],
+  "de": [
+    "Gemeinsames Gacha",
+    "Neue Gratis- und Kaufmünzen haben dieselbe LR-Chance. Gratis-Münzen haben Vorrang; Guthaben werden bei einer Ziehung nicht gemischt.",
+    "Münzen",
+    "Apple-Erstattung in Prüfung (nur Kaufmünzen)",
+    "Verfügbarkeit prüfen",
+    "Eine Ziehung",
+    "Zehn Ziehungen",
+    "Offene Ziehung prüfen",
+    "Guthaben aktualisieren",
+    "Frühere Karten anzeigen",
+    "Noch keine Karten.",
+    "Heutige Gratis-Münzen abholen",
+    "Heute abgeholt",
+    "Alte lokale Münzen bleiben im ursprünglichen Gacha nutzbar (ohne LR)."
+  ]
+};
 
   function render() {
     renderCatalogueProofs();
+    document.body.classList.toggle('mvUnifiedAuthenticated',!!window.user?.id&&!kids());
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
     panel.hidden = !account || !isCurrent(account,accountEpoch);
-    window.mushiverseCoinLinks?.wallet(panel.hidden?null:account,balance);
+    window.mushiverseCoinLinks?.wallet(panel.hidden?null:account,balance,true);
     if (panel.hidden) return;
     const preferred = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
-    const [title, intro, coins, held, paused, single, ten, retry, refreshLabel, more, empty] = walletCopy[lang];
+    const [title, intro, coins, held, paused, single, ten, retry, refreshLabel, more, empty, claimLabel, claimedLabel, legacyLabel] = walletCopy[lang];
+    const legacyNotice=byID('mvUnifiedLegacyNotice');if(legacyNotice)legacyNotice.textContent=legacyLabel;
+    if(!panel.hidden){const oldOdds=document.querySelector('.mvGachaOdds p');if(oldOdds)oldOdds.textContent=legacyLabel;}
+    const claimButton=byID('mvEarnedBonusClaim');if(claimButton){claimButton.textContent=bonusClaimed?claimedLabel:claimLabel;claimButton.disabled=busy||!statusKnown||bonusClaimed;}
     panel.setAttribute('aria-label', title);
     const heading = byID('mvPaidTitle');
     if (heading) heading.textContent = title;
     const description = byID('mvPaidIntro');
     if (description) description.textContent = intro;
-    const state = refundHeld ? held : drawsEnabled ? '' : paused;
+    const state = !statusKnown ? paused : refundHeld ? held : '';
     byID('mvPaidCoinBalance').textContent = balance.toLocaleString(lang) + ' ' + coins + (state ? ' · ' + state : '');
     byID('mvPaidCoinSingle').textContent = single + ' · 50';
     byID('mvPaidCoinTen').textContent = ten + ' · 450';
@@ -281,8 +407,8 @@
     let pending, storageFailed = false;
     try { pending = pendingRead(); }
     catch { storageFailed = true; message('未完了の抽選を読み込めません。アプリを開き直してください。'); }
-    byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || balance < 50 || storageFailed || !!pending;
-    byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || balance < 450 || storageFailed || !!pending;
+    byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || usableBalance() < 50 || storageFailed || !!pending;
+    byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || usableBalance() < 450 || storageFailed || !!pending;
     byID('mvPaidCoinRetry').hidden = !pending;
     byID('mvPaidCoinRetry').disabled = busy || storageFailed;
     byID('mvPaidCoinMore').hidden = !hasMore;
@@ -308,28 +434,25 @@
     if (busy || epoch!==accountEpoch) return;
     if(!user) { resetAccountView(); return; }
     if(!isCurrent(user.id,epoch)) return;
-    if(account !== user.id) { account=user.id; balance=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
+    if(account !== user.id) { account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
       const requestPage=reset?0:page+1;
-      const result=await invoke({action:'status',page:requestPage});
-      if(!result.ok || !Number.isSafeInteger(result.balance) || result.balance<0 || !Array.isArray(result.draws))
+      const result=await invoke({action:'unified_status',page:requestPage});
+      if(!result.ok || !Number.isSafeInteger(result.balance) || result.balance<0 || !Number.isSafeInteger(result.free_balance) || result.free_balance<0 || !Number.isSafeInteger(result.paid_balance) || result.paid_balance<0 || result.balance!==result.free_balance+result.paid_balance || !Array.isArray(result.draws))
         throw Error('残高情報を確認できませんでした。');
       // Never show one user's wallet after an asynchronous account switch.
       if((await sessionUser())?.id!==user.id || !isCurrent(user.id,epoch)) return;
-      balance=result.balance;
+      balance=result.balance;freeBalance=result.free_balance;paidBalance=result.paid_balance;
+      paidAvailable=result.paid_draws_enabled===true;statusKnown=true;bonusClaimed=result.claimed===true;bonusDay=result.bonus_day;
       drawsEnabled=result.draws_enabled===true;
       refundHeld=result.refund_reconciliation_required===true;
       draws=reset?result.draws:[...draws,...result.draws];
       page=requestPage; hasMore=result.has_more===true;
       const pending=pendingRead();
       if(pending && draws.some(row=>row.draw_id===pending.id)) pendingSave(null);
-      message(refundHeld
-        ? 'Appleの返金を確認しました。購入コインの精算が必要なため、有料ガチャは一時停止しています。獲得カードと履歴は残ります。'
-        : drawsEnabled
-          ? '購入コインはサーバーで管理されます。無料コインとは別残高です。'
-          : '購入コインの残高と獲得履歴は確認できます。有料ガチャは現在停止中です。');
-    } catch(error) { if(isCurrent(user.id,epoch))message(error?.message || '残高情報を取得できませんでした。'); }
+      message('');
+    } catch(error) { if(isCurrent(user.id,epoch)){statusKnown=false;drawsEnabled=false;paidAvailable=false;message(error?.message || '残高情報を取得できませんでした。');} }
     finally { finishRequest(); }
   }
 
@@ -350,6 +473,25 @@
     finally { if(stockRequest===request) stockRequest=null; }
   };
 
+  async function claimEarnedBonus(){
+    if(busy||kids()||!statusKnown||bonusClaimed||!account)return;
+    const epoch=accountEpoch;
+    const user=await sessionUser();
+    if(busy||!user||!isCurrent(user.id,epoch)||account!==user.id)return;
+    busy=true;render();
+    try{
+      const result=await invoke({action:'claim_earned_bonus'});
+      if(!isCurrent(user.id,epoch)||(await sessionUser())?.id!==user.id)return;
+      if(result.ok!==true||!Number.isSafeInteger(result.free_balance)||result.free_balance<0||
+         !Number.isSafeInteger(result.reward)||result.reward<0)throw Error('ボーナスの確認に失敗しました。再確認してください。');
+      freeBalance=result.free_balance;balance=freeBalance+paidBalance;bonusClaimed=result.claimed===true;
+      bonusDay=result.bonus_day;
+      message('ログインボーナス：'+result.reward+' コイン');
+    }catch(error){if(isCurrent(user.id,epoch))message(error?.message||'ボーナスを受け取れませんでした。');}
+    finally{finishRequest();}
+    if(isCurrent(user.id,epoch))await refresh();
+  }
+
   async function draw(count, retry=false) {
     if(busy || kids() || !account || (!drawsEnabled && !retry)) return;
     const epoch=accountEpoch;
@@ -358,7 +500,7 @@
     if(!user || user.id!==account || !isCurrent(user.id,epoch)) { resetAccountView();return; }
     let pending;
     try { pending=pendingRead(); } catch { message('未完了の抽選を確認できません。アプリを開き直してください。'); return; }
-    if(pending && !retry) { message('未確認の購入コインガチャがあります。再確認を押してください。');render();return; }
+    if(pending && !retry) { message('未確認のガチャがあります。再確認を押してください。');render();return; }
     if(!pending && retry) { await refresh(); return; }
     if(!pending) {
       if(!window.crypto?.randomUUID) { message('安全な抽選IDを生成できませんでした。');return; }
@@ -369,27 +511,27 @@
     busy=true;render();
     try {
       const receipt=await invoke(retry && !drawsEnabled
-        ? {action:'receipt',draw_id:pending.id}
-        : {action:'draw',draw_id:pending.id,count:pending.count});
+        ? {action:'unified_receipt',draw_id:pending.id,count:pending.count}
+        : {action:'unified_draw',draw_id:pending.id,count:pending.count});
       if ((await sessionUser())?.id !== user.id || account !== user.id || !isCurrent(user.id,epoch)) return;
       if(receipt.error==='draw_receipt_not_found') {
         message('確定した抽選結果はまだありません。再確認は残高を消費しません。');
         return;
       }
       if(receipt.error==='insufficient_balance') {
-        pendingSave(null); message('購入コインが不足しています。'); return;
+        pendingSave(null); message('利用可能なコインが不足しています。'); return;
       }
       if(!receipt.ok || receipt.draw_id!==pending.id || !Array.isArray(receipt.results) ||
-          receipt.results.length!==pending.count || !Number.isSafeInteger(receipt.balance))
+          receipt.results.length!==pending.count || !Number.isSafeInteger(receipt.balance) || !Number.isSafeInteger(receipt.free_balance) || !Number.isSafeInteger(receipt.paid_balance) || receipt.free_balance<0 || receipt.paid_balance<0 || receipt.balance!==receipt.free_balance+receipt.paid_balance)
         throw Error('抽選結果の確認に失敗しました。同じ抽選IDで再確認してください。');
       // Always recover from the server ledger, never fabricate paid cards locally.
       pendingSave(null);
-      balance=receipt.balance;
+      balance=receipt.balance;freeBalance=receipt.free_balance;paidBalance=receipt.paid_balance;
       if (!retry && receipt.replayed === false) {
         try { window.mushiverseShowAlbaSeraph?.(receipt, user.id); }
         catch { /* An optional animation must not affect a settled draw. */ }
       }
-      message('購入コインガチャ '+pending.count+'回の結果を確認しました。');
+      message('共通ガチャ '+pending.count+'回の結果を確認しました。');
     } catch(error) {
       if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
     } finally { finishRequest(); }
@@ -404,9 +546,9 @@
     if (!gacha || byID('mvPaidCoinPanel')) return;
     const panel = document.createElement('section');
     panel.id='mvPaidCoinPanel'; panel.hidden=true;
-    panel.setAttribute('aria-label','購入コイン専用ガチャ');
-    const heading=document.createElement('h2');heading.id='mvPaidTitle';heading.textContent='購入コイン専用ガチャ';
-    const intro=document.createElement('p');intro.id='mvPaidIntro';intro.textContent='購入コインは無料コインと別管理です。1回50コイン、10回450コイン。抽選と残高の減算はサーバーが行います。';
+    panel.setAttribute('aria-label','共通ガチャ');
+    const heading=document.createElement('h2');heading.id='mvPaidTitle';heading.textContent='共通ガチャ';
+    const intro=document.createElement('p');intro.id='mvPaidIntro';intro.textContent='新しく獲得する無料コインと購入コインは同じLR排出条件です。';
     const odds=document.createElement('p');
     odds.className='mvAlbaPaidOdds';
     odds.textContent='1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はN枠です。10回とも同じ条件です。';
@@ -416,6 +558,7 @@
       const btn=document.createElement('button');btn.type='button';btn.id=id;btn.textContent=label;
       btn.addEventListener('click',handler);actions.append(btn);return btn;
     };
+    make('mvEarnedBonusClaim','今日の無料コインを受け取る',()=>claimEarnedBonus());
     make('mvPaidCoinSingle','1回引く · 50コイン',()=>draw(1));
     make('mvPaidCoinTen','10回引く · 450コイン',()=>draw(10));
     make('mvPaidCoinRetry','未完了の有料ガチャを再確認',()=>draw(1,true));
@@ -423,15 +566,17 @@
     make('mvPaidCoinMore','過去の有料カードをもっと見る',()=>refresh(false));
     const status=document.createElement('p');status.id='mvPaidCoinMessage';status.setAttribute('role','status');
     const history=document.createElement('ul');history.id='mvPaidCoinHistory';
-    panel.append(heading,intro,odds,amount,actions,status,history);
+    const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
+    panel.append(heading,intro,odds,amount,actions,status,legacy,history);
     const shop=byID('mv134CoinStore');
     if(shop?.parentElement===gacha) shop.insertAdjacentElement('afterend',panel);
-    else gacha.append(panel);
+    else gacha.prepend(panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
     style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
     style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
+    style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';
     document.head.append(style);
     render();void refresh();
   }
