@@ -1,0 +1,76 @@
+name: Verify existing 10241 owner-only TestFlight assignment
+on:
+  push:
+    branches: [ci/verify-owner-testflight-10241]
+    paths: ['.github/workflows/verify-owner-testflight-10241.yml']
+permissions:
+  contents: read
+jobs:
+  confirm:
+    if: github.ref == 'refs/heads/ci/verify-owner-testflight-10241' && github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: de0287416e7cf29ea81dc546d1aca23f2e488750
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm existing build and strictly limited group membership
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {apple} from './scripts/restore-ios-signing.mjs';
+          import {all,verifyOwnerGroups} from './scripts/check-owner-testflight.mjs';
+          const app='6826061606', version='10241';
+          const http=e=>String(e?.message||'').match(/HTTP (\d{3})$/)?.[1];
+          const checkedBuild=async()=>{
+            const rows=await all('builds',{'filter[app]':app,'filter[version]':version,'fields[builds]':'version,processingState,buildAudienceType,expired'});
+            if(rows.length!==1||rows[0].attributes?.version!==version||rows[0].attributes?.processingState!=='VALID'||rows[0].attributes?.buildAudienceType!=='INTERNAL_ONLY'||rows[0].attributes?.expired!==false)throw Error('Expected active valid INTERNAL_ONLY 10241 not found.');
+            return rows[0].id;
+          };
+          const groupsFor=async(id)=>{
+            const verified=await verifyOwnerGroups();
+            const groups=await all('apps/'+app+'/betaGroups',{'fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds'});
+            const assigned=[];
+            for(const group of groups){
+              if(typeof group.attributes?.isInternalGroup!=='boolean')throw Error('Unknown group type.');
+              if(!group.attributes.isInternalGroup)continue;
+              let rows;
+              try{rows=await all('betaGroups/'+group.id+'/builds',{'fields[builds]':'version'});}
+              catch(e){if(!['403','404'].includes(http(e)))throw e;rows=await all('betaGroups/'+group.id+'/relationships/builds');}
+              if(!rows.some(b=>b.id===id))continue;
+              if(!verified.safe.includes(group.id))throw Error('Existing build assigned outside the verified owner-only group; no write performed.');
+              assigned.push(group.id);
+            }
+            return {assigned,target:verified.target};
+          };
+          try{
+            const id=await checkedBuild();
+            console.log('Apple confirmed active VALID INTERNAL_ONLY 10241.');
+            let state=await groupsFor(id);
+            if(!state.assigned.length){
+              // Only attach the already-uploaded internal build to an existing, reverified
+              // Account Holder-only group. Never change members, roles, app, build or upload.
+              if(await checkedBuild()!==id)throw Error('Build identity changed.');
+              state=await groupsFor(id);
+              if(!state.assigned.length){
+                await apple('betaGroups/'+state.target+'/relationships/builds','POST',{data:[{type:'builds',id}]});
+                console.log('Existing build added to verified owner-only group.');
+              }
+            }else console.log('Existing owner-only group assignment found; no changes made.');
+            const verified=await groupsFor(id);
+            if(!verified.assigned.length||await checkedBuild()!==id)throw Error('Owner-only assignment is not verified.');
+            console.log('10241 verified in Account Holder-only internal group(s); no other internal group assignment.');
+          }catch(e){
+            console.error(http(e)?'Apple API HTTP '+http(e)+'; verification not completed.':String(e?.message||'Verification failed.'));
+            process.exitCode=1;
+          }
+          JS
