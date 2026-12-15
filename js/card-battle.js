@@ -55,10 +55,14 @@
   const maxCardXp=1900;
   const cardLevelLabels=['育成Lv','Training Lv','훈련 Lv','训练等级','訓練等級','Nivel de práctica','Niveau d’entraînement','Trainingsstufe'];
   const localTrainingLabels=['育成はこの端末に保存','Training is saved on this device','훈련은 이 기기에 저장됩니다','训练仅保存在本设备','訓練僅儲存在本裝置','El progreso se guarda en este dispositivo','L’entraînement est enregistré sur cet appareil','Training wird auf diesem Gerät gespeichert'];
+  const growthForms=[
+    ['進化','覚醒'],['Evolved','Awakened'],['진화','각성'],['进化','觉醒'],
+    ['進化','覺醒'],['Evolución','Despertar'],['Évolution','Éveil'],['Entwicklung','Erwachen']
+  ];
   function cardProgress(value) {
     const xp=Number.isInteger(value) && value>0 ? Math.min(value,maxCardXp) : 0;
     const level=1+Math.floor(xp/100);
-    return {xp,level,step:level===20?100:xp%100};
+    return {xp,level,step:level===20?100:xp%100,form:level>=20?2:level>=10?1:0};
   }
   function addPracticeXp(previous,game,owned,catalogue=owned) {
     const next=Object.create(null);
@@ -315,7 +319,7 @@
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
     let xpByCard=null, earnedXp=0;
-    const trainingCatalogue=new Set(species.map(([name])=>name));
+    const trainingCatalogue=new Set([...species.map(([name])=>name),seraph]);
     const progressKey=':practice-xp-v1';
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
     let difficulty=1, weekly=false, music=false, advancedText, guide=0, record;
@@ -450,8 +454,13 @@
       pic.append(art);
       node.append(pic,el('small',c.rarity + (c.loan ? ' · '+t[5] : '')),el('strong',c.name));
       if(showProgress && owner && !c.loan){
-        const {level,step}=cardProgress(Object.hasOwn(xpByCard||{},c.name)?xpByCard[c.name]:0);
+        const {level,step,form}=cardProgress(Object.hasOwn(xpByCard||{},c.name)?xpByCard[c.name]:0);
         const label=cardLevelLabels[languages.indexOf(locale())]||cardLevelLabels[1];
+        if(form){
+          const stages=growthForms[languages.indexOf(locale())]||growthForms[1];
+          node.append(el('strong',stages[form-1],'duelGrowthForm'));
+          node.dataset.growthForm=String(form);
+        }
         node.append(el('small',label+' '+level+' · '+step+'/100 XP','duelCardProgress'));
       }
       const type = affinity(c);

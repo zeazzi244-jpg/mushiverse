@@ -58,6 +58,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         dialog.locator(".duelHistory summary").tap()
         assert dialog.locator(".duelHistory p").count()==1
         assert "5 vs 5" in dialog.locator(".duelHistory p").inner_text()
+        dialog.locator("button").first.tap()
+        page.evaluate('''() => {
+            const key='mv-duel-v2:user:practice-owner:practice-xp-v1';
+            const xp=JSON.parse(localStorage.getItem(key));
+            const [first,second]=Object.keys(xp);
+            xp[first]=900;
+            xp[second]=1900;
+            localStorage.setItem(key,JSON.stringify(xp));
+        }''')
+        battle.tap()
+        assert dialog.locator('[data-growth-form="1"] .duelGrowthForm').inner_text()=="Evolved"
+        assert dialog.locator('[data-growth-form="2"] .duelGrowthForm').inner_text()=="Awakened"
         browser.close()
     server.shutdown()
 print("Four-button navigation, five-round CPU play and owned-card XP persistence passed at 320px")

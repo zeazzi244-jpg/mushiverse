@@ -298,3 +298,10 @@ test('Recent results accept classic and extended scores and bound device history
  assert.deepEqual(JSON.parse(JSON.stringify(recentMatches({recent:rows}))),rows.slice(0,3));
  assert.equal(recentMatches({recent:Array(20).fill([5,5,0])}).length,10);
 });
+
+test('training form thresholds depend only on local progress, including capped XP',()=>{
+ const {cardProgress}=window.mushiverseBattle;
+ for(const [xp,form] of [[0,0],[899,0],[900,1],[1899,1],[1900,2],[2000,2]]){
+  assert.equal(cardProgress(xp).form,form);
+ }
+});
