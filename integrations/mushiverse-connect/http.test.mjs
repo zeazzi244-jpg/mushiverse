@@ -126,3 +126,23 @@ test('GitHub source preserves partial availability and rejects mismatched branch
   assert.equal(data.branches['dev/mushiverse-connect'],'c'.repeat(40));
   assert.equal(data.pullRequest61,null);
 });
+
+test('notifications never request an aggregate or trigger enrichment',async()=>{
+  const reads=[];
+  let enrichCalls=0;
+  const serve=handler({issuer,database:async(name,args)=>{
+    assert.equal(name,'mv_connect_read');
+    reads.push(args.p_snapshot);
+    return {authorized:true,snapshot:args.p_snapshot?sample:null};
+  },enrich:async s=>{enrichCalls++;return s;}});
+  const send=payload=>serve(new Request(resource,{method:'POST',headers:{
+    'content-type':'application/json',authorization:'Bearer '+code
+  },body:JSON.stringify(payload)}));
+  assert.equal((await send({jsonrpc:'2.0',method:'tools/call',params:{name:'mushiverse_report'}})).status,202);
+  assert.equal((await send({jsonrpc:'2.0',method:'notifications/initialized'})).status,202);
+  assert.deepEqual(reads,[false,false]);
+  assert.equal(enrichCalls,0);
+  assert.equal((await send(msg('tools/call',{name:'mushiverse_report'}))).status,200);
+  assert.deepEqual(reads,[false,false,true]);
+  assert.equal(enrichCalls,1);
+});
