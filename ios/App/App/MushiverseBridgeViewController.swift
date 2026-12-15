@@ -1,11 +1,13 @@
 import Capacitor
 import SwiftUI
 import UIKit
+import Security
 
 final class MushiverseBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MushiverseCoinPlugin())
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
+        bridge?.registerPluginInstance(MushiverseAuthStoragePlugin())
     }
 }
 
@@ -114,6 +116,105 @@ final class MushiverseHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
                 UIImpactFeedbackGenerator(style: style).impactOccurred()
             }
             call.resolve()
+        }
+    }
+}
+
+
+// Dedicated app-local Keychain service. Never saves passwords or logs auth payloads.
+@objc(MushiverseAuthStoragePlugin)
+final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "MushiverseAuthStoragePlugin"
+    let jsName = "MushiverseAuthStorage"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "readSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "storeSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "forgetSession", returnType: CAPPluginReturnPromise)
+    ]
+    private let queue = DispatchQueue(label: "com.rikuto.mushiverse.auth-storage")
+    private let service = "com.rikuto.mushiverse.supabase-session-v1"
+    private let allowed = Set(["sb-jhowxtdemlsmetcwhekr-auth-token",
+                               "sb-jhowxtdemlsmetcwhekr-auth-token-code-verifier",
+                               "sb-jhowxtdemlsmetcwhekr-auth-token-user"])
+    private enum StorageError: Error { case keychain, invalid }
+    private var prepared = false
+
+    private func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service, kSecAttrAccount as String: key,
+         kSecAttrSynchronizable as String: false]
+    }
+    private func prepareInstall() throws {
+        guard !prepared else { return }
+        // Keychain can survive uninstall. An app-container marker distinguishes a
+        // fresh installation from an update and prevents old accounts resurfacing.
+        let directory = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        let marker = directory.appendingPathComponent("mushiverse-auth-install-v1")
+        if !FileManager.default.fileExists(atPath: marker.path) {
+            let status = SecItemDelete([kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service, kSecAttrSynchronizable as String: false] as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw StorageError.keychain }
+            try Data([1]).write(to: marker, options: .atomic)
+        }
+        prepared = true
+    }
+    private func write(_ data: Data, key: String) throws {
+        let base = query(key)
+        let status = SecItemUpdate(base as CFDictionary,
+            [kSecValueData as String: data] as CFDictionary)
+        if status == errSecSuccess { return }
+        guard status == errSecItemNotFound else { throw StorageError.keychain }
+        var item = base
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw StorageError.keychain }
+    }
+    private func perform(_ call: CAPPluginCall, operation: @escaping (String) throws -> [String: Any]) {
+        guard let key = call.getString("key"), allowed.contains(key) else {
+            call.reject("Invalid auth storage key"); return
+        }
+        queue.async { [weak self] in
+            guard let self else { call.reject("Auth storage unavailable"); return }
+            do {
+                try self.prepareInstall()
+                call.resolve(try operation(key))
+            } catch {
+                call.reject("Auth storage unavailable")
+            }
+        }
+    }
+    @objc func readSession(_ call: CAPPluginCall) {
+        perform(call) { key in
+            var request = self.query(key)
+            request[kSecReturnData as String] = true
+            request[kSecMatchLimit as String] = kSecMatchLimitOne
+            var output: CFTypeRef?
+            let status = SecItemCopyMatching(request as CFDictionary, &output)
+            if status == errSecItemNotFound { return ["state": "missing"] }
+            guard status == errSecSuccess, let data = output as? Data,
+                  let flag = data.first else { throw StorageError.keychain }
+            if flag == 0 && data.count == 1 { return ["state": "forgotten"] }
+            guard flag == 1, let value = String(data: Data(data.dropFirst()), encoding: .utf8) else { throw StorageError.invalid }
+            return ["state": "value", "value": value]
+        }
+    }
+    @objc func storeSession(_ call: CAPPluginCall) {
+        guard let value = call.getString("value"), value.utf8.count <= 524288 else {
+            call.reject("Invalid auth storage value"); return
+        }
+        perform(call) { key in
+            var record = Data([1])
+            record.append(Data(value.utf8))
+            try self.write(record, key: key)
+            return [:]
+        }
+    }
+    @objc func forgetSession(_ call: CAPPluginCall) {
+        perform(call) { key in
+            // Replace the credential atomically with a tombstone, not a recoverable backup.
+            try self.write(Data([0]), key: key)
+            return [:]
         }
     }
 }

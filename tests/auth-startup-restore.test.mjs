@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const start = html.indexOf('let backendSync=null,authSubscribed=false,authRevision=0');
+const end = html.indexOf('function init(){', start);
+assert.ok(start >= 0 && end > start, 'startup authentication source found');
+const source = html.slice(start, end);
+const signedIn = { data: { session: { user: { id: 'synthetic-user' } } }, error: null };
+const signedOut = { data: { session: null }, error: null };
+function harness(getSession, online = false) {
+  let callback, loaded = 0;
+  const timers = [];
+  const c = { window: {}, user: null, authRestorePending: true, syncedBillingPlan: null,
+    db: { auth: { onAuthStateChange(fn) { callback = fn; }, getSession } }, navigator: { onLine: online },
+    authUI() {}, document: { dispatchEvent() {} }, Event: class {}, $: () => null,
+    authText: x => x, console: { warn() {} }, setTimeout(fn) { timers.push(fn); },
+    load: async () => { loaded++; }, syncBillingGuard: async () => {}, syncBillingPlan: async () => {}, render() {}, handleBillingReturn: async () => {} };
+  vm.createContext(c); vm.runInContext(source, c);
+  return { run: () => vm.runInContext('syncStartupBackend()', c), event: (e, s) => callback(e, s), c, timers, loaded: () => loaded };
+}
+test('offline startup restores SDK session without calling protected network reads', async () => {
+  const h = harness(async () => signedIn); await h.run();
+  assert.equal(h.c.window.user.id, 'synthetic-user'); assert.equal(h.loaded(), 0);
+});
+test('temporary refresh failure preserves previous authenticated identity; retry succeeds', async () => {
+  let response = signedIn; const h = harness(async () => response); await h.run();
+  response = { data: { session: null }, error: { name: 'AuthRetryableFetchError' } }; await h.run();
+  assert.equal(h.c.window.user.id, 'synthetic-user');
+  response = signedIn; await h.run(); assert.equal(h.c.window.user.id, 'synthetic-user');
+});
+test('initial null callback does not erase a real restored session', async () => {
+  let finish; const h = harness(() => new Promise(r => { finish = r; })); const p = h.run();
+  h.event('INITIAL_SESSION', null); assert.equal(h.c.window.user, undefined);
+  finish(signedIn); await p; assert.equal(h.c.window.user.id, 'synthetic-user');
+});
+test('explicit sign-out wins over stale in-flight result', async () => {
+  let finish; const h = harness(() => new Promise(r => { finish = r; })); const p = h.run();
+  h.event('SIGNED_OUT', null); finish(signedIn); await p;
+  assert.equal(h.c.window.user, null); assert.ok(h.timers.length > 0);
+  h.event('INITIAL_SESSION', signedIn.data.session); assert.equal(h.c.window.user, null);
+});
+test('missing session resolves to guest, not a saved account identifier', async () => {
+  const h = harness(async () => signedOut); await h.run(); assert.equal(h.c.window.user, null);
+});
