@@ -251,7 +251,7 @@
   const walletCopy = {
   "ja": [
     "共通ガチャ",
-    "新しい無料コインも購入コインもLR対象。無料分を優先し、残高が足りなければ利用可能な購入分を使います。異なる残高を1回の抽選で混ぜることはできません。",
+    "新しい無料コインも購入コインもLR対象。無料分を優先し、残高が足りなければ利用可能な購入分を使います。異なる残高を1回の抽選で混ぜることはできません。 1回50コイン、10連450コイン。",
     "コイン",
     "Apple返金の精算確認中（購入分のみ）",
     "抽選状況を確認中",
@@ -267,7 +267,7 @@
   ],
   "en": [
     "Unified gacha",
-    "New earned coins and purchased coins have the same LR chance. Earned coins are tried first, then available purchased coins. A draw cannot combine the two balances.",
+    "New earned coins and purchased coins have the same LR chance. Earned coins are tried first, then available purchased coins. A draw cannot combine the two balances. One draw costs 50 coins, ten cost 450.",
     "coins",
     "Apple refund review (purchased coins only)",
     "Checking draw availability",
@@ -283,7 +283,7 @@
   ],
   "ko": [
     "통합 뽑기",
-    "새 무료 코인과 구매 코인의 LR 확률은 같습니다. 무료 코인을 우선 사용하며 한 번의 뽑기에 두 잔액을 혼합할 수 없습니다.",
+    "새 무료 코인과 구매 코인의 LR 확률은 같습니다. 무료 코인을 우선 사용하며 한 번의 뽑기에 두 잔액을 혼합할 수 없습니다. 1회 50코인, 10회 450코인.",
     "코인",
     "Apple 환불 확인 중 (구매 코인만)",
     "뽑기 상태 확인 중",
@@ -299,7 +299,7 @@
   ],
   "zh-Hans": [
     "统一扭蛋",
-    "新免费金币与购买金币的LR概率相同。优先使用免费金币；一次抽卡不能混合两种余额。",
+    "新免费金币与购买金币的LR概率相同。优先使用免费金币；一次抽卡不能混合两种余额。 单抽50金币，十连450金币。",
     "金币",
     "Apple退款核对中（仅购买金币）",
     "正在确认抽卡状态",
@@ -315,7 +315,7 @@
   ],
   "zh-Hant": [
     "統一扭蛋",
-    "新免費金幣與購買金幣的LR機率相同。優先使用免費金幣；一次抽卡不能混合兩種餘額。",
+    "新免費金幣與購買金幣的LR機率相同。優先使用免費金幣；一次抽卡不能混合兩種餘額。 單抽50金幣，十連450金幣。",
     "金幣",
     "Apple退款核對中（僅購買金幣）",
     "正在確認抽卡狀態",
@@ -331,7 +331,7 @@
   ],
   "es": [
     "Gacha unificado",
-    "Las nuevas monedas gratuitas y compradas tienen la misma probabilidad LR. Se priorizan las gratuitas; no se mezclan saldos en una tirada.",
+    "Las nuevas monedas gratuitas y compradas tienen la misma probabilidad LR. Se priorizan las gratuitas; no se mezclan saldos en una tirada. Una tirada cuesta 50, diez cuestan 450.",
     "monedas",
     "Reembolso Apple en revisión (solo compradas)",
     "Comprobando disponibilidad",
@@ -347,7 +347,7 @@
   ],
   "fr": [
     "Gacha unifié",
-    "Les nouvelles pièces gratuites et les pièces achetées ont la même probabilité LR. Les gratuites sont prioritaires ; les soldes ne sont pas mélangés.",
+    "Les nouvelles pièces gratuites et les pièces achetées ont la même probabilité LR. Les gratuites sont prioritaires ; les soldes ne sont pas mélangés. Un tirage coûte 50 pièces, dix coûtent 450.",
     "pièces",
     "Remboursement Apple en cours (pièces achetées uniquement)",
     "Vérification de la disponibilité",
@@ -363,7 +363,7 @@
   ],
   "de": [
     "Gemeinsames Gacha",
-    "Neue Gratis- und Kaufmünzen haben dieselbe LR-Chance. Gratis-Münzen haben Vorrang; Guthaben werden bei einer Ziehung nicht gemischt.",
+    "Neue Gratis- und Kaufmünzen haben dieselbe LR-Chance. Gratis-Münzen haben Vorrang; Guthaben werden bei einer Ziehung nicht gemischt. Eine Ziehung kostet 50, zehn kosten 450.",
     "Münzen",
     "Apple-Erstattung in Prüfung (nur Kaufmünzen)",
     "Verfügbarkeit prüfen",

@@ -17,7 +17,7 @@ function wallet(scenarios, stock) {
   const nodes={}, settings=new Map(), stockUpdates=[];
   let childMode=false;
   class Element {
-    constructor(tag) { this.tag=tag; this.children=[]; this.hidden=false; this.classList={contains:value=>childMode&&value==='mv128Kids'}; }
+    constructor(tag) { this.tag=tag; this.children=[]; this.hidden=false; this.classList={contains:value=>childMode&&value==='mv128Kids',toggle(){}}; }
     append(...children) { for(const child of children){child.parentElement=this;this.children.push(child);} }
     replaceChildren(...children) { this.children=[];this.append(...children); }
     setAttribute(name,value) { this[name]=value; }
@@ -45,10 +45,10 @@ function wallet(scenarios, stock) {
       functions:{async invoke(_service,{body}){
         calls.push(body.action);
         if(body.action==='legendary_status' && stock) return {data:{ok:true,legendary:await stock()}};
-        if(body.action!=='status')throw Error('certificate preview has no write calls');
+        if(body.action!=='unified_status')throw Error('certificate preview has no write calls');
         const scenario=scenarios[window.user.id];
         const draws=typeof scenario==='function'?await scenario():scenario;
-        return {data:{ok:true,balance:0,draws,has_more:false}};
+        return {data:{ok:true,balance:0,free_balance:0,paid_balance:0,paid_draws_enabled:false,draws_enabled:true,claimed:false,bonus_day:0,draws,has_more:false}};
       }}
     }
   };
@@ -85,7 +85,7 @@ test('catalogue shows valid current owner certificates and clears private detail
   assert.deepEqual(app.dialog().children,[]);
   staleButton.click();
   assert.equal(app.dialog().open,false);
-  assert.deepEqual(app.calls,['status','status']);
+  assert.deepEqual(app.calls,['unified_status','unified_status']);
 });
 
 test('late previous owner status and conflicting serial receipts are not displayed',async()=>{
@@ -127,7 +127,7 @@ test('my-page showcase is opt-in and its preference cannot grant another account
   assert.equal(showcase.children.length,0);
   stale.click();
   assert.equal(showcase.hidden,true);
-  assert.deepEqual(app.calls,['status','status']);
+  assert.deepEqual(app.calls,['unified_status','unified_status']);
 });
 
 test('dedicated stock reads preserve history and discard interrupted cross-account replies',async()=>{
@@ -148,7 +148,7 @@ test('dedicated stock reads preserve history and discard interrupted cross-accou
   await pending;
   await idle();
   assert.equal(app.stockUpdates.at(-1),null);
-  assert.deepEqual(app.calls,['status','legendary_status','legendary_status','status']);
+  assert.deepEqual(app.calls,['unified_status','legendary_status','legendary_status','unified_status']);
 });
 
 test('paid wallet translates costs and controls without another server request', async () => {
