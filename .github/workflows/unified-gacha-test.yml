@@ -2,7 +2,7 @@ name: Unified gacha isolated database
 on:
   pull_request:
     paths:
-      - 'supabase/staged/unified_gacha_earned_v1.sql'
+      - 'supabase/migrations/20261215223200_unified_gacha_earned_v1.sql'
       - 'supabase/functions/paid-gacha-wallet/**'
       - 'tests/sql/unified-earned-gacha-*.sql'
       - 'tests/unified-earned-gacha.test.mjs'
@@ -36,10 +36,10 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/unified-earned-gacha.test.mjs
-      - name: Apply staged SQL only to disposable CI database
+      - name: Apply migration only to disposable CI database
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/sql/unified-earned-gacha-bootstrap.sql
-          psql -v ON_ERROR_STOP=1 -f supabase/staged/unified_gacha_earned_v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215223200_unified_gacha_earned_v1.sql
           psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/unified-earned-gacha-fixture.sql
       - name: Verify concurrent free and purchased draw at final LR slot
         run: |

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const sql=read('supabase/staged/unified_gacha_earned_v1.sql');
+const sql=read('supabase/migrations/20261215223200_unified_gacha_earned_v1.sql');
 const edge=read('supabase/functions/paid-gacha-wallet/index.ts');
 const client=read('js/paid-gacha-wallet.js');
 

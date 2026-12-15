@@ -1,4 +1,4 @@
--- DISPOSABLE Supabase/Postgres only. Apply staged SQL to the disposable DB first.
+-- DISPOSABLE Supabase/Postgres only. Apply the unified earned gacha migration to the disposable DB first.
 -- Opt in using SET mushiverse.fixture = 'on' on that disposable connection.
 -- Installs deterministic RNG inside a transaction and rolls back all changes.
 begin;
