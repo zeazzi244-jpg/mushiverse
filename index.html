@@ -4242,7 +4242,15 @@ function installGachaCrank(){
   handle.setPointerCapture(event.pointerId);
   turn={handle,id:event.pointerId,x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2,
    minRadius:bounds.width*.18,lastAngle:null,rotation:0,ready:false};
-  turn.lastAngle=angle(event);
+  // Cosmetic only: rare machine finishes never affect the draw or rarity RNG.
+  const machine=handle.closest('.mvWoodMachine');
+  if(machine){
+   machine.classList.remove('mvCabinetEmerald','mvCabinetObsidian','mvCabinetPlatinum');
+   const roll=Math.random();
+   const finish=roll<0.002?'mvCabinetPlatinum':roll<0.012?'mvCabinetObsidian':roll<0.05?'mvCabinetEmerald':null;
+   if(finish)machine.classList.add(finish);
+  }
+ turn.lastAngle=angle(event);
  });
 
  document.addEventListener('pointermove',event=>{
@@ -4885,6 +4893,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #mv88Reveal .mv88Card:only-child .mv88CardArt{max-width:min(240px,30vh)}
 
 .mvWoodMachine{position:relative;overflow:hidden;border-radius:14px;background:#18291c}
+/* Rare cabinet colors are visual-only and do not alter paid/free gacha odds. */
+#gacha #mv101Machine .mvWoodMachine:is(.mvCabinetEmerald,.mvCabinetObsidian,.mvCabinetPlatinum){isolation:isolate;transition:box-shadow .3s ease}
+#gacha #mv101Machine .mvWoodMachine:is(.mvCabinetEmerald,.mvCabinetObsidian,.mvCabinetPlatinum)::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;border-radius:inherit;mix-blend-mode:color;opacity:.72}
+#gacha #mv101Machine .mvWoodMachine.mvCabinetEmerald::after{background:#00bb82}
+#gacha #mv101Machine .mvWoodMachine.mvCabinetObsidian::after{background:#1c1835}
+#gacha #mv101Machine .mvWoodMachine.mvCabinetPlatinum::after{background:#d9eaff;opacity:.52;mix-blend-mode:screen}
+#gacha #mv101Machine .mvWoodMachine.mvCabinetEmerald{box-shadow:0 0 28px #13d8a2aa}
+#gacha #mv101Machine .mvWoodMachine.mvCabinetObsidian{box-shadow:0 0 30px #9b72ffaa}
+#gacha #mv101Machine .mvWoodMachine.mvCabinetPlatinum{box-shadow:0 0 36px #f8e9b5cc}
+#gacha #mv101Machine .mvWoodMachine .mvWoodHandle{z-index:2}
+
 #gacha #mv101Machine .mvWoodMachine img{width:100%;height:auto;aspect-ratio:1;display:block;object-fit:contain}
 #gacha #mv101Machine .mvWoodHandle{position:absolute;left:56%;top:62%;transform:translate(-50%,-50%);width:20%;height:20%;min-width:44px;min-height:44px;display:grid;place-items:end center;border:2px solid #ffe9ba;border-radius:50%;padding:0;background:transparent;color:#fff2cf;cursor:grab;touch-action:none;box-shadow:0 0 12px #2b190c}
 #gacha #mv101Machine .mvWoodHandle::before{content:"";position:absolute;inset:0;border-radius:inherit;background:url("assets/gacha/forest-machine.webp") 57.5% 65%/500% 500% no-repeat;transform:rotate(var(--crank-turn,0deg));pointer-events:none}
