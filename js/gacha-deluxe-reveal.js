@@ -81,19 +81,16 @@ const CSS=`
 }
 #mv88Reveal .mv88MachinePaint img { display:block;inline-size:100%;block-size:100%;object-fit:cover }
 #mv88Reveal .mv88CapsuleOrb {
- --shell:#dce5e6; --shellShade:#829091; --shellGlow:#d4e0df66;
+ --shell:#aebbc1; --shellShade:#44545c; --shellGlow:#d4e0df66;
  grid-area:1 / 1; position:relative; z-index:1; box-sizing:border-box;
  inline-size:min(48vw,26vh,11rem); aspect-ratio:1; pointer-events:none;
- border:2px solid #f6fffb; border-radius:50%; overflow:hidden;
- background:radial-gradient(ellipse at 27% 19%,#ffffffdb 1%,transparent 38%),
-   linear-gradient(180deg,var(--shell) 0 45%,#18262c 48% 52%,var(--shellShade) 55% 100%);
- box-shadow:inset -.65rem -.75rem 1.25rem #07151d65,0 .45rem .9rem #08120caa,0 0 .9rem var(--shellGlow);
+
 }
-#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="charge"] { --shell:#f0fcfc; --shellShade:#afc2c1; --shellGlow:#eefdf9b0 }
-#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="N"] { --shell:#84e8a5; --shellShade:#248453; --shellGlow:#74efa8a6 }
-#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="R"] { --shell:#79c9ff; --shellShade:#235bc0; --shellGlow:#5fb8ffbd }
-#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#d9aaff; --shellShade:#7642ae; --shellGlow:#be73ffbf }
-#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#ffe594; --shellShade:#ca871f; --shellGlow:#ffda6cbd }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="charge"] { --shell:#c7dada; --shellShade:#527174; --shellGlow:#eefdf9b0 }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="N"] { --shell:#44bc83; --shellShade:#13553d; --shellGlow:#74efa8a6 }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="R"] { --shell:#429fea; --shellShade:#163e84; --shellGlow:#5fb8ffbd }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#b484e3; --shellShade:#543378; --shellGlow:#be73ffbf }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#f2c464; --shellShade:#8b510f; --shellGlow:#ffda6cbd }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-signal="confirmed"] { border-color:#fff1b9 }
 body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88CapsuleOrb {
  animation:mvCapsuleColorPulse .57s ease-out both;

@@ -31,15 +31,34 @@
 .mvAlbaRevealCapsule {
   grid-area: 1 / 1; position: relative; z-index: 1; box-sizing: border-box;
   inline-size: min(48vw, 26vh, 11rem); pointer-events: none;
-  aspect-ratio: 1; border: 2px solid #f6fffb; border-radius: 50%; overflow: hidden;
-  background: radial-gradient(ellipse at 27% 19%, #ffffffdb 1%, transparent 38%),
-    linear-gradient(#dce5e6 0 46%, #18262c 48% 52%, #829091 55% 100%);
-  box-shadow: inset -.65rem -.75rem 1.25rem #07151d65, 0 .45rem .9rem #08120caa;
+  aspect-ratio: 1;
+  --shell: #e2daca; --shellShade: #857b88; --shellGlow: #f9e3b755;
+}
+/* Curved clear lid, pigmented lower cup and a molded equatorial lip. */
+.mv88CapsuleOrb, .mvAlbaRevealCapsule {
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid #deeae799;
+  background:
+    radial-gradient(ellipse 12% 6% at 29% 19%, #fff 0%, #ffffffa3 37%, transparent 94%),
+    radial-gradient(ellipse 30% 22% at 38% 27%, #ffffff66, transparent),
+    radial-gradient(ellipse 95% 86% at 42% 18%, transparent 38%, #0a122b40 77%, #07121dc9 100%),
+    linear-gradient(168deg, #ffffff38, transparent 34%, #16253538 57%, transparent 66%),
+    radial-gradient(circle at 35% 30%, var(--shell) 18%, var(--shellShade) 85%);
+  box-shadow: inset 2px 2px 4px #ffffff96, inset -3px -4px 6px #10202696,
+    0 .5rem .65rem -.3rem #050b0dc9, 0 0 .65rem var(--shellGlow);
+}
+.mv88CapsuleOrb::before, .mvAlbaRevealCapsule::before {
+  content: ''; position: absolute; z-index: 1; inset: -13% -4% 45%;
+  border-radius: 50%;
+  border-bottom: 2px solid #182c37a8;
+  background: linear-gradient(115deg, #fff4, transparent 28% 60%, #ffffff26);
+  box-shadow: 0 1px 0 #ffffffb8, 0 3px 3px #0b142273, inset 0 -3px 4px #ffffff4d;
 }
 .mvAlbaRevealCapsule::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0;
-  background: radial-gradient(ellipse at 27% 19%, #fff 1%, transparent 46%),
-    linear-gradient(180deg, #fff4cc 0%, #d9d6ff 44%, #6a6365 47% 52%, #e8c2ff 55%, #a0e9ed 79%, #bd985b);
+  background: linear-gradient(130deg, transparent 14%, #e8dfff80 30%, #fff2b47a 45%,
+    transparent 54%, #a6e2e685 70%, #d9b6e666 85%, transparent);
   animation: mvAlbaCapsulePearl .48s .48s ease-out forwards;
 }
 @keyframes mvAlbaCapsulePearl { to { opacity: 1; } }
@@ -63,3 +82,8 @@
 }
 body.forceReduce .mvAlbaRevealDialog *, body.mvGachaEco .mvAlbaRevealDialog *,
 body.forceReduce .mvAlbaRevealDialog *::after, body.mvGachaEco .mvAlbaRevealDialog *::after { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mvAlbaRevealCapsule::after { opacity: 1; }
+}
+body.forceReduce .mvAlbaRevealCapsule::after, body.mvGachaEco .mvAlbaRevealCapsule::after { opacity: 1; }
