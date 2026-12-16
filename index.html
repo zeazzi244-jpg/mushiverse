@@ -693,7 +693,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."> <label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select> <label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select> <label for="mv90Page">範囲</label> <select id="mv90Page"></select></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."> <label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="newest">最近取得した順</option><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select> <label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select> <label for="mv90Page">範囲</label> <select id="mv90Page"></select></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
   <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
@@ -4603,7 +4603,7 @@ function translateControls(){
   document.querySelector(`label[for="${id}"]`).textContent=text(key);
  }
  for(const id of ['mv90Sort','mv90Filter']){
-  for(const option of $(id).options)option.textContent=text(option.value);
+  for(const option of $(id).options)option.textContent=option.value==='newest'?(lang==='ja'?'最近取得した順':'Recently acquired'):text(option.value);
  }
 }
 function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
@@ -4710,7 +4710,11 @@ function render(){
  const numberCard=([name,rarity],i)=>({name,rarity,number:i+1,count:counts.get(name)?.count||0,favorite:favorites.has(name)});
  const additional=[...counts].filter(([name])=>!speciesNumbers.has(name)).map(([name,data])=>[name,data.rarity]);
  const catalogue=[...species,...additional].map(numberCard);
- const items=tools.select(catalogue,{query:$('mv90Search').value,filter:$('mv90Filter').value,sort});
+ const items=tools.select(catalogue,{query:$('mv90Search').value,filter:$('mv90Filter').value,sort:sort==='newest'?'number':sort});
+ if(sort==='newest'){
+  const lastIndex=new Map();cards.forEach((card,i)=>{if(typeof card?.name==='string')lastIndex.set(card.name,i)});
+  items.sort((a,b)=>(lastIndex.get(b.name)??-1)-(lastIndex.get(a.name)??-1)||a.number-b.number);
+ }
  const page=window.mushiverseCataloguePage($('mv90Page'),items.length,message);
  mount.replaceChildren();
  if(!items.length){
@@ -4740,6 +4744,7 @@ function render(){
 }
 function activate(){const isGacha=true;$('mv90Wild').hidden=isGacha;$('mv90Gacha').hidden=!isGacha;$('mv90WildTab').classList.toggle('mv90Active',!isGacha);$('mv90GachaTab').classList.toggle('mv90Active',isGacha);$('mv90WildTab').setAttribute('aria-selected',String(!isGacha));$('mv90GachaTab').setAttribute('aria-selected',String(isGacha));if(isGacha)render()}
 function init(){if(!$('mv90WildTab'))return;
+ const sort=$('mv90Sort');if(sort?.options && Array.from(sort.options).some(option=>option.value==='newest'))sort.value='newest';
  window.mushiverseBattle?.mount($('mv90Stats'),species,readCards,()=>copy().lang);
  translateControls();
  document.addEventListener('mushiverse:language-changed',()=>{
@@ -5490,4 +5495,4 @@ html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><script src="js/cinematic-bgm.js" defer></script></body></html>
+</style><script src="js/cinematic-bgm.js" defer></script><script src="js/home-recent-cards.js" defer></script></body></html>
