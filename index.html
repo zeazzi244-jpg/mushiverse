@@ -4226,7 +4226,8 @@ function showGachaReveal(got){
 }
 
 function installGachaCrank(){
- const turnRequired=Math.PI*2;
+ // Accept tiny pointer rounding error at the end of a full revolution.
+ const turnRequired=Math.PI*2-0.035;
  let turn=null;
 
  function angle(event){
