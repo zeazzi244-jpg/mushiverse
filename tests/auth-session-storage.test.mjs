@@ -62,3 +62,20 @@ test('temporary legacy storage failure before migration retries without marking 
   locked=false;
   assert.equal(await storage.getItem(KEY),'synthetic-old');
 });
+
+
+test('concurrent refresh and logout remain ordered across native storage calls', async () => {
+  const f=fixture(), storage=f.reopen();
+  const writes=[storage.setItem(KEY,'old'),storage.setItem(KEY,'refreshed'),storage.removeItem(KEY)];
+  await Promise.all(writes);
+  assert.equal(await f.reopen().getItem(KEY),null);
+  assert.equal(f.native.get(KEY),null);
+});
+
+test('concurrent reads wait for a pending token refresh', async () => {
+  const f=fixture(), storage=f.reopen();
+  const pending=storage.setItem(KEY,'refreshed');
+  const read=storage.getItem(KEY);
+  await pending;
+  assert.equal(await read,'refreshed');
+});
