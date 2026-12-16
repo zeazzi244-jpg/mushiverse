@@ -379,15 +379,44 @@
   ]
 };
 
+  function mountWalletShortcut() {
+    const nav = document.querySelector('nav.nav');
+    if (!nav || byID('mvWalletNav')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'mvWalletNav';
+    button.hidden = true;
+    button.setAttribute('aria-controls','mvPaidCoinPanel');
+    const icon = document.createElement('b');
+    icon.textContent = '🪙';
+    icon.setAttribute('aria-hidden','true');
+    const label = document.createElement('span');
+    label.id = 'mvWalletNavLabel';
+    button.append(icon,label);
+    button.addEventListener('click',()=>{
+      const panel = byID('mvPaidCoinPanel');
+      if (kids() || !account || !isCurrent(account,accountEpoch) || !panel || panel.hidden) return;
+      nav.querySelector('[data-tab="gacha"]')?.click();
+      const heading = byID('mvPaidTitle');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'center',behavior:'instant'});
+    });
+    nav.append(button);
+  }
+
   function render() {
     renderCatalogueProofs();
     document.body.classList.toggle('mvUnifiedAuthenticated',!!window.user?.id&&!kids());
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
     panel.hidden = !account || !isCurrent(account,accountEpoch);
     window.mushiverseCoinLinks?.wallet(panel.hidden?null:account,balance,true);
+    const shortcut = byID('mvWalletNav');
+    if (shortcut) shortcut.hidden = panel.hidden || kids();
     if (panel.hidden) return;
     const preferred = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
+    if (shortcut) byID('mvWalletNavLabel').textContent = walletCopy[lang][0];
     const [title, intro, coins, held, paused, single, ten, retry, refreshLabel, more, empty, claimLabel, claimedLabel, legacyLabel] = walletCopy[lang];
     const legacyNotice=byID('mvUnifiedLegacyNotice');if(legacyNotice)legacyNotice.textContent=legacyLabel;
     if(!panel.hidden){const oldOdds=document.querySelector('.mvGachaOdds p');if(oldOdds)oldOdds.textContent=legacyLabel;}
@@ -578,6 +607,7 @@
     style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
     style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';
     document.head.append(style);
+    mountWalletShortcut();
     render();void refresh();
   }
 

@@ -32,3 +32,9 @@ body .mvShopBalance > button.mvShopPlus[hidden],body.mv128Kids .mvShopPlus,#mv11
   body:not(.forceReduce):not(.mvGachaEco) .mvShopPlus {transition:transform .13s ease}
   body:not(.forceReduce):not(.mvGachaEco) .mvShopPlus:active {transform:scale(.91)}
 }
+
+html body:not(.mv128Kids) nav.nav:has(#mvWalletNav:not([hidden])) {
+  grid-template-columns: repeat(5,minmax(0,1fr)) !important;
+}
+#mvWalletNav { min-width: 0; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+body.mv128Kids #mvWalletNav { display: none !important; }
