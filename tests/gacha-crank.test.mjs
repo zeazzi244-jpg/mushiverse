@@ -6,10 +6,14 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const crank = source.match(/function installGachaCrank\(\)\{[\s\S]*?\n\}/)[0];
 
-function gesture() {
+function gesture(finishRoll = 0.5) {
   const listeners = new Map();
   const draws = [];
-  const machine = {classList: {remove() {}, add() {}}};
+  const finishes = new Set();
+  const machine = {classList: {
+    remove(...names) { names.forEach(name => finishes.delete(name)); },
+    add(name) { finishes.add(name); }
+  }};
   const handle = {
     closest: selector => selector === '.mvWoodMachine' ? machine : null,
     getBoundingClientRect: () => ({left: 0, top: 0, width: 60, height: 60}),
@@ -21,6 +25,7 @@ function gesture() {
     document: {addEventListener: (type, callback) => listeners.set(type, callback)},
     el: () => null,
     draw: count => draws.push(count),
+    Math: Object.assign(Object.create(Math), { random: () => finishRoll }),
   });
   function send(type, degrees, radius = 26, pointerId = 1) {
     const angle = degrees * Math.PI / 180;
@@ -31,7 +36,7 @@ function gesture() {
       target: {closest: () => handle},
     });
   }
-  return {send, draws};
+  return {send, draws, finishes};
 }
 
 test('one continuous turn in either direction draws once on release', () => {
@@ -78,5 +83,22 @@ test('near-complete turn tolerates touch rounding without allowing short turns',
     send('pointermove', end);
     send('pointerup', end);
     assert.deepEqual(draws, expected, 'rotation ' + end);
+  }
+});
+
+
+test('rare cabinet finishes are cosmetic and never draw or spend coins on touch', () => {
+  for (const [roll, finish] of [
+    [0.001, 'mvCabinetPlatinum'],
+    [0.005, 'mvCabinetObsidian'],
+    [0.03, 'mvCabinetEmerald'],
+    [0.5, null],
+  ]) {
+    const {send, draws, finishes} = gesture(roll);
+    send('pointerdown', 0);
+    assert.deepEqual([...finishes], finish ? [finish] : []);
+    assert.deepEqual(draws, []);
+    send('pointercancel', 0);
+    assert.deepEqual(draws, []);
   }
 });
