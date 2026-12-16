@@ -9,7 +9,9 @@ const crank = source.match(/function installGachaCrank\(\)\{[\s\S]*?\n\}/)[0];
 function gesture() {
   const listeners = new Map();
   const draws = [];
+  const machine = {classList: {remove() {}, add() {}}};
   const handle = {
+    closest: selector => selector === '.mvWoodMachine' ? machine : null,
     getBoundingClientRect: () => ({left: 0, top: 0, width: 60, height: 60}),
     setPointerCapture() {},
     style: {setProperty() {}, removeProperty() {}},
