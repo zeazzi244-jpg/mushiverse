@@ -107,3 +107,23 @@ test('the two isolated progress controls work, and the demo is not shipped',()=>
   ten.click();reset.click();assert.equal(elements['sr-streak'].value,0);
   assert.equal(elements['ssr-streak'].value,0);
 });
+
+test('restart at draw 99 preserves both ceilings and replay protection across a failed save',()=>{
+  let saved=null, fail=false;
+  const store={getItem:()=>saved,setItem:(_,value)=>{if(fail)throw Error('quota');saved=value;}};
+  let game=createPityPreview(store);
+  const draw=(drawId,baseTiers)=>game.draw({source:PREVIEW_SOURCE,drawId,baseTiers});
+  for(let i=0;i<9;i++)draw('ten-'+i,n(10));
+  for(let i=0;i<9;i++)draw('one-'+i,n(1));
+  game=createPityPreview(store);
+  assert.equal(game.drawCount(),18);
+  assert.equal(game.progress().untilSsr,1);
+  fail=true;
+  assert.throws(()=>draw('last',['N']),/quota/);
+  assert.equal(game.progress().untilSsr,1);
+  fail=false;
+  assert.equal(draw('last',['N']).cards[0].ceiling,'SSR');
+  game=createPityPreview(store);
+  assert.equal(draw('last',['N']).replayed,true);
+  assert.equal(game.progress().untilSsr,100);
+});

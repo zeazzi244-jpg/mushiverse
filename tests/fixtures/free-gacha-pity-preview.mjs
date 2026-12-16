@@ -9,7 +9,10 @@ const isSsr = tier => tier === 'SSR';
 const isSrOrBetter = tier => tier === 'SR' || isSsr(tier);
 const tiers = new Set(['N','R','SR','SSR']);
 
-export function createPityPreview() {
+export const previewStorageKey = 'mushiverse-test-only:free-pity-journal-v1';
+export function createPityPreview(storage) {
+  let journal = [];
+  let restoring = true;
   let srMisses = 0, ssrMisses = 0;
   const completed = new Map();
   const snapshot = (sr,ssr) => Object.freeze({
@@ -42,10 +45,21 @@ export function createPityPreview() {
     });
     const result = Object.freeze({drawId, cards:Object.freeze(cards), replayed:false,
       progress:snapshot(sr,ssr)});
+    if (!restoring && storage) {
+      const next = [...journal,{drawId,baseTiers:base}];
+      storage.setItem(previewStorageKey,JSON.stringify(next));
+      journal = next;
+    }
     completed.set(drawId,result);
     srMisses = sr;
     ssrMisses = ssr;
     return result;
   }
-  return Object.freeze({progress,draw});
+  if (storage) {
+    journal = JSON.parse(storage.getItem(previewStorageKey) ?? '[]');
+    if (!Array.isArray(journal)) throw new TypeError('Invalid preview journal');
+    for (const entry of journal) draw({...entry,source:PREVIEW_SOURCE});
+  }
+  restoring = false;
+  return Object.freeze({progress,draw,drawCount:()=>completed.size});
 }

@@ -29,8 +29,9 @@ button:focus-visible {outline:3px solid #ffe29b;outline-offset:3px}
 <p id="result" role="status" aria-atomic="true"></p>
 </main>
 <script type="module">
-import {createPityPreview,PREVIEW_SOURCE,SR_PREVIEW_LIMIT,SSR_PREVIEW_LIMIT} from './free-gacha-pity-preview.mjs';
-let preview=createPityPreview(), id=0;
+import {createPityPreview,PREVIEW_SOURCE,SR_PREVIEW_LIMIT,SSR_PREVIEW_LIMIT,previewStorageKey} from './free-gacha-pity-preview.mjs';
+const storage=globalThis.localStorage;
+let preview=createPityPreview(storage);
 const srBar=document.getElementById('sr-streak'), ssrBar=document.getElementById('ssr-streak');
 const result=document.getElementById('result');
 srBar.max=SR_PREVIEW_LIMIT;
@@ -44,7 +45,7 @@ function paint(text){
   result.textContent=text;
 }
 function testDraw(baseTiers){
-  const {cards}=preview.draw({source:PREVIEW_SOURCE,drawId:'preview-'+ ++id,baseTiers});
+  const {cards}=preview.draw({source:PREVIEW_SOURCE,drawId:'preview-'+(preview.drawCount()+1),baseTiers});
   paint(cards.map((card,i)=>(i+1)+'枚目 '+card.tier+(card.ceiling?'（天井）':'')).join('、'));
 }
 for(const button of document.querySelectorAll('[data-count]')){
@@ -53,6 +54,6 @@ for(const button of document.querySelectorAll('[data-count]')){
 for (const button of document.querySelectorAll('[data-natural]')) {
   button.addEventListener('click',()=>testDraw([button.dataset.natural]));
 }
-document.getElementById('reset').addEventListener('click',()=>{preview=createPityPreview();paint('試作をリセットしました。');});
+document.getElementById('reset').addEventListener('click',()=>{storage?.removeItem(previewStorageKey);preview=createPityPreview(storage);paint('試作をリセットしました。');});
 paint('');
 </script>
