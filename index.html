@@ -4744,7 +4744,7 @@ function render(){
 }
 function activate(){const isGacha=true;$('mv90Wild').hidden=isGacha;$('mv90Gacha').hidden=!isGacha;$('mv90WildTab').classList.toggle('mv90Active',!isGacha);$('mv90GachaTab').classList.toggle('mv90Active',isGacha);$('mv90WildTab').setAttribute('aria-selected',String(!isGacha));$('mv90GachaTab').setAttribute('aria-selected',String(isGacha));if(isGacha)render()}
 function init(){if(!$('mv90WildTab'))return;
- const sort=$('mv90Sort');if(sort?.querySelector('[value="newest"]'))sort.value='newest';
+ const sort=$('mv90Sort');if(sort?.options && Array.from(sort.options).some(option=>option.value==='newest'))sort.value='newest';
  window.mushiverseBattle?.mount($('mv90Stats'),species,readCards,()=>copy().lang);
  translateControls();
  document.addEventListener('mushiverse:language-changed',()=>{
