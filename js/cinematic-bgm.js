@@ -46,7 +46,7 @@ function switchTo(next){
  if(ctx){try{master.disconnect()}catch{}master=ctx.createGain();master.gain.value=settings.muted?0:settings.volume;master.connect(ctx.destination)}
  beat();timer=setInterval(beat,60000/themes[next].tempo/2);
 }
-function sync(){switchTo(detect());if(ctx&&master)master.gain.setTargetAtTime(settings.muted||document.hidden?0:settings.volume,ctx.currentTime,.06)}
+function sync(){const next=detect();const controls=document.getElementById('mvCinematicMusicControls');if(controls)controls.hidden=next==='none';switchTo(next);if(ctx&&master)master.gain.setTargetAtTime(settings.muted||document.hidden?0:settings.volume,ctx.currentTime,.06)}
 function unlock(){
  if(started)return;
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -54,7 +54,7 @@ function unlock(){
 }
 function init(){
  const host=document.createElement('div');host.id='mvCinematicMusicControls';host.innerHTML='<label for="mvCinematicVolume">🎼 BGM音量</label><input id="mvCinematicVolume" type="range" min="0" max="100" step="1" aria-label="BGM音量"><button id="mvCinematicMute" type="button" aria-pressed="false"></button>';
- const css=document.createElement('style');css.textContent='#mvCinematicMusicControls{position:fixed;right:8px;bottom:74px;z-index:999;max-width:320px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:10px;border:1px solid #56765c;border-radius:12px;background:#10281d;color:#f3e9cb;font-size:13px}#mvCinematicMusicControls input{width:105px;accent-color:#d9bb75}#mvCinematicMusicControls button{border:1px solid #bba66b;border-radius:8px;background:#274633;color:white;padding:7px 10px}';document.head.append(css);
+ const css=document.createElement('style');css.textContent='#mvCinematicMusicControls[hidden]{display:none!important}#mvCinematicMusicControls{position:fixed;right:8px;bottom:74px;z-index:999;max-width:320px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:10px;border:1px solid #56765c;border-radius:12px;background:#10281d;color:#f3e9cb;font-size:13px}#mvCinematicMusicControls input{width:105px;accent-color:#d9bb75}#mvCinematicMusicControls button{border:1px solid #bba66b;border-radius:8px;background:#274633;color:white;padding:7px 10px}';document.head.append(css);
  document.body.append(host);
  const volume=host.querySelector('input'),mute=host.querySelector('button');
  function paint(){volume.value=String(Math.round(settings.volume*100));mute.textContent=settings.muted?'🔇 BGM OFF':'🔊 BGM ON';mute.setAttribute('aria-pressed',String(!settings.muted))}
