@@ -13,7 +13,9 @@ export async function apple(path,method='GET',data,fetcher=fetch) {
  return r.status===204?null:await r.json();
 }
 async function prepare(){
- if(process.env.GITHUB_REF!=='refs/heads/main') throw Error('Unexpected signing branch');
+ const ref=process.env.GITHUB_REF;
+ const battleInternal=ref==='refs/heads/dev/battle-first-navigation' && process.env.TESTFLIGHT_INTERNAL==='true' && process.env.REVIEW_CANDIDATE!=='true' && process.env.NET_RECEIPT_INTERNAL!=='true' && process.env.SANDBOX_REFUND_INTERNAL!=='true';
+ if(ref!=='refs/heads/main' && !battleInternal) throw Error('Unexpected signing branch');
  const dir=process.env.RUNNER_TEMP, p12=join(dir,'signing-identity.p12');
  const pass=createHash('sha256').update('MUSHIVERSE signing backup v1\0').update(Buffer.from(process.env.ASC_API_KEY_P8_BASE64,'base64')).digest('hex');
  const env={...process.env,P12_PASSWORD:pass};
