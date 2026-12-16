@@ -68,3 +68,15 @@ test('a half turn does not trigger a draw', () => {
   send('pointerup',180);
   assert.deepEqual(draws, []);
 });
+
+
+test('near-complete turn tolerates touch rounding without allowing short turns', () => {
+  for (const [end, expected] of [[359, [1]], [350, []]]) {
+    const {send, draws} = gesture();
+    send('pointerdown', 0);
+    for (let angle = 30; angle < end; angle += 30) send('pointermove', angle);
+    send('pointermove', end);
+    send('pointerup', end);
+    assert.deepEqual(draws, expected, 'rotation ' + end);
+  }
+});
