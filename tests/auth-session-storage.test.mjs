@@ -49,3 +49,16 @@ test('only auth keys allowed; web uses existing browser storage settings', async
   const opts = authOptions({}); assert.equal(opts.persistSession, true); assert.equal(opts.autoRefreshToken, true); assert.equal(opts.storage, undefined);
   assert.throws(() => authOptions({Capacitor: { getPlatform: () => 'ios', isNativePlatform: () => true }}));
 });
+
+test('temporary legacy storage failure before migration retries without marking the session forgotten', async () => {
+  const f=fixture();
+  const runtime={Capacitor:{getPlatform:()=>'ios',isNativePlatform:()=>true,Plugins:{MushiverseAuthStorage:f.bridge}}};
+  let locked=true;
+  Object.defineProperty(runtime,'localStorage',{get(){if(locked)throw Error('locked');return f.local;}});
+  f.old.set(KEY,'synthetic-old');
+  const storage=authOptions(runtime).storage;
+  await assert.rejects(storage.getItem(KEY));
+  assert.equal(f.native.has(KEY),false);
+  locked=false;
+  assert.equal(await storage.getItem(KEY),'synthetic-old');
+});

@@ -12,7 +12,7 @@
       pending = task.catch(() => {});
       return task;
     }
-    const readLegacy = key => { try { return legacy?.getItem(key) ?? null; } catch { return null; } };
+    const readLegacy = key => legacy?.getItem(key) ?? null;
     const forgetLegacy = key => { try { legacy?.removeItem(key); } catch { /* Native tombstone blocks legacy resurrection. */ } };
     const storage = {
       getItem(key) { return run(key, async () => {
@@ -29,8 +29,7 @@
           forgetLegacy(key);
           return old;
         }
-        // A native tombstone is persisted so a stale legacy copy cannot return after sign-out.
-        await bridge.forgetSession({ key });
+        // Only an explicit removal marks a session as forgotten.
         return null;
       }); },
       setItem(key, value) { return run(key, async () => {
@@ -49,8 +48,8 @@
   function authOptions(runtime = root) {
     const options = { storageKey: KEY, persistSession: true, autoRefreshToken: true };
     if (runtime.Capacitor?.getPlatform?.() === 'ios' && runtime.Capacitor?.isNativePlatform?.() === true) {
-      let legacy;
-      try { legacy = runtime.localStorage; } catch { /* A blocked legacy store does not affect Keychain. */ }
+      const legacy = { getItem: key => runtime.localStorage.getItem(key),
+        removeItem: key => runtime.localStorage.removeItem(key) };
       options.storage = create(runtime.Capacitor.Plugins?.MushiverseAuthStorage, legacy);
     }
     return options;
