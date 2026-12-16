@@ -36,9 +36,9 @@ test('one continuous turn in either direction draws once on release', () => {
   for (const direction of [-1, 1]) {
     const {send, draws} = gesture();
     send('pointerdown', 170);
-    for (const offset of [30, 60, 90, 120, 150]) send('pointermove', 170 + direction * offset);
+    for (const offset of [30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360]) send('pointermove', 170 + direction * offset);
     assert.deepEqual(draws, []);
-    send('pointerup', 170 + direction * 150);
+    send('pointerup', 170 + direction * 360);
     send('lostpointercapture', 170);
     assert.deepEqual(draws, [1]);
   }
@@ -55,5 +55,14 @@ test('taps, short turns, straight swipes, and cancelled turns never draw', () =>
   for (const angle of [40, 80, 120]) send('pointermove', angle);
   send('pointercancel', 120);
   send('pointerup', 120);
+  assert.deepEqual(draws, []);
+});
+
+
+test('a half turn does not trigger a draw', () => {
+  const {send, draws} = gesture();
+  send('pointerdown', 0);
+  for (const angle of [30,60,90,120,150,180]) send('pointermove',angle);
+  send('pointerup',180);
   assert.deepEqual(draws, []);
 });
