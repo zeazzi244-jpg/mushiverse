@@ -20,9 +20,9 @@ test('changing the collection language updates real controls while keeping searc
   const select = (...values) => ({
     value: values[0], options: values.map(value => ({value})), addEventListener() {}
   });
-  const tab = () => ({parentElement: tabs, addEventListener() {}});
+  const tab = () => ({parentElement: tabs, classList: {toggle() {}}, addEventListener() {}, setAttribute(key, value) { this[key] = value; }});
   const elements = {
-    mv90WildTab: tab(), mv90GachaTab: tab(), mv90Gacha: section,
+    mv90WildTab: tab(), mv90GachaTab: tab(), mv90Wild: {hidden: false}, mv90Gacha: section,
     mv90Search: {value: '002', closest: () => controls, addEventListener() {}},
     mv90Sort: select('rarity', 'number', 'copies'),
     mv90Filter: select('owned', 'all', 'missing', 'favorite'),
@@ -42,6 +42,10 @@ test('changing the collection language updates real controls while keeping searc
   runInNewContext(moduleSource + collectionScript, {document, window, globalPreferredLanguage: () => locale});
 
   assert.equal(tabs['aria-label'], '도감 종류');
+  assert.equal(elements.mv90Wild.hidden, true);
+  assert.equal(elements.mv90Gacha.hidden, false);
+  assert.equal(elements.mv90WildTab['aria-selected'], 'false');
+  assert.equal(elements.mv90GachaTab['aria-selected'], 'true');
   assert.equal(controls.lang, 'ko');
   assert.equal(elements.mv90Sort.options[0].textContent, '희귀도');
   for (const [language, title] of [['zh-Hans', '搜索卡片'], ['zh-Hant', '搜尋卡片'],
