@@ -4308,7 +4308,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .nav{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:2px!important;padding-left:3px!important;padding-right:3px!important}
 .nav button{min-width:0!important;padding:7px 1px!important;font-size:10px!important;letter-spacing:-.5px!important}
 .nav button b{font-size:22px!important;display:block!important;margin-bottom:3px}
-#profile:not(.mv86Expanded)>:not(h1):not(#mv86ProfileCard):not(#mv86AdvancedToggle):not(#mvMembershipStatus){display:none!important}
+#profile:not(.mv86Expanded)>:not(h1):not(#mv86ProfileCard):not(#mv86AdvancedToggle):not(#mvMembershipStatus):not(#mvHomeRecentCards){display:none!important}
 #profile #mv86ProfileCard{display:block!important;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 4px 18px #25432b1a;margin:10px 0 16px}
 #mv86Cover{height:160px;background:linear-gradient(135deg,#176c54,#81b966);background-size:cover;background-position:center;position:relative}
 #mv86CoverButton{position:absolute;right:10px;bottom:10px;border:0;border-radius:20px;padding:9px 12px;background:#ffffffed;color:#1b513a;font-weight:700}
@@ -5490,7 +5490,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 html body[data-game-mode="gacha-battle"] main > :is(#home,#post,#map),
 html body[data-game-mode="gacha-battle"] #collection > :is(.mv90Tabs,#mv90Wild),
 html body[data-game-mode="gacha-battle"] #mv90CardNotice,
-html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
+html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvHomeRecentCards,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
 html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
