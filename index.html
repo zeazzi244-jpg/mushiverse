@@ -4226,7 +4226,7 @@ function showGachaReveal(got){
 }
 
 function installGachaCrank(){
- const turnRequired=Math.PI*100/180;
+ const turnRequired=Math.PI*2;
  let turn=null;
 
  function angle(event){
@@ -4257,7 +4257,7 @@ function installGachaCrank(){
   if(Math.abs(step)>Math.PI/2)return;
   turn.rotation+=step;
   turn.ready=Math.abs(turn.rotation)>=turnRequired;
-  const degrees=Math.max(-100,Math.min(100,turn.rotation*180/Math.PI));
+  const degrees=Math.max(-360,Math.min(360,turn.rotation*180/Math.PI));
   turn.handle.style.setProperty('--crank-turn',degrees+'deg');
   turn.handle.classList.toggle('is-turned',turn.ready);
  });
