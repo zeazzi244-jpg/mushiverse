@@ -4075,7 +4075,7 @@ const pools = Object.fromEntries(['N', 'R', 'SR', 'SSR'].map(rarity => [
   rarity, INSECTS.filter(entry => entry[1] === rarity)
 ]));
 const displayCards = entries => window.mushiverseDisplayGachaCards?.(entries) ?? entries;
-function openCardDetail(name){const cards=displayCards(state.cards);const found=INSECTS.find(x=>x[0]===name);const rarity=found?.[1]||cards.find(x=>x?.name===name)?.rarity;if(!rarity)return;const count=cards.filter(x=>x?.name===name).length;const original=window.mushiverseOriginalCard?.(name);const archived=window.mushiverseArchivedCard?.(name);const info=original?['オリジナル昆虫','—',original.habitat,original.description]:archived?['架空のAI昆虫','—','ムシバース','第一弾の幻想昆虫カード。']:['架空のAI昆虫','—','ムシバース','幻想の森で出会えるカード。'];let dialog=el('mv80Dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='mv80Dialog';dialog.className='mv80Dialog';dialog.innerHTML='<div class="mv80Modal"><button type="button" class="mv80Close" aria-label="閉じる">×</button><div class="mv80Body"></div></div>';document.body.append(dialog);dialog.querySelector('.mv80Close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})}const body=dialog.querySelector('.mv80Body');body.replaceChildren();const heading=document.createElement('h2');heading.textContent='🪲 '+name;const badge=document.createElement('p');badge.textContent='レア度 '+rarity+' ／ 所持 '+count+'枚';const data=document.createElement('dl');[['分類',info[0]],['見られる時期',info[1]],['主な生息環境',info[2]],['特徴',info[3]]].forEach(([k,v])=>{const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;data.append(dt,dd)});const note=document.createElement('p');note.className='mv80Disclaimer';note.textContent='ムシバースの世界に登場する架空の昆虫です。';body.append(heading,badge,window.mushiverseCardArt(name,rarity,true),data,note);if(!dialog.open)dialog.showModal();dialog.querySelector('.mv80Close').focus()}
+function openCardDetail(name){const cards=displayCards(state.cards);const found=INSECTS.find(x=>x[0]===name);const rarity=found?.[1]||cards.find(x=>x?.name===name)?.rarity;if(!rarity)return;const count=cards.filter(x=>x?.name===name).length;const original=window.mushiverseOriginalCard?.(name);const archived=window.mushiverseArchivedCard?.(name);const info=original?['オリジナル昆虫','—',original.habitat,original.description]:archived?['架空のAI昆虫','—','ムシバース','第一弾の幻想昆虫カード。']:['架空のAI昆虫','—','ムシバース','幻想の森で出会えるカード。'];let dialog=el('mv80Dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='mv80Dialog';dialog.className='mv80Dialog';dialog.innerHTML='<div class="mv80Modal"><button type="button" class="mv80Close" aria-label="閉じる">×</button><div class="mv80Body"></div></div>';document.body.append(dialog);dialog.querySelector('.mv80Close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})}const body=dialog.querySelector('.mv80Body');body.replaceChildren();const heading=document.createElement('h2');heading.textContent='🪲 '+name;const badge=document.createElement('p');badge.textContent='レア度 '+rarity+' ／ 所持 '+count+'枚';const data=document.createElement('dl');[['分類',info[0]],['見られる時期',info[1]],['主な生息環境',info[2]],['特徴',info[3]]].forEach(([k,v])=>{const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;data.append(dt,dd)});const note=document.createElement('p');note.className='mv80Disclaimer';note.textContent='ムシバースの世界に登場する架空の昆虫です。';body.append(heading,badge,window.mushiverseCardArt(name,rarity,true),data,note);if(window.mushiverseBattle?.scoutingPanel)body.append(window.mushiverseBattle.scoutingPanel(name,rarity,typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'));if(!dialog.open)dialog.showModal();dialog.querySelector('.mv80Close').focus()}
 let lastUserKey='',state=null,working=false;
 const el=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -4641,7 +4641,7 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
-d.append(close,h,p,art,lore??note,star);if(count>0 && window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
+d.append(close,h,p,art,lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -4719,7 +4719,13 @@ function render(){
   const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
-  tile.append(num,art,title,tier);tile.dataset.cardName=name;tile.addEventListener('click',()=>detail(name,rarity,count,number,tile));frag.append(tile);
+  tile.append(num,art,title,tier);
+  if(window.mushiverseBattle){
+   const strength=document.createElement('small');
+   strength.textContent=window.mushiverseBattle.strongestStat(name,lang);
+   tile.append(strength);
+  }
+  tile.dataset.cardName=name;tile.addEventListener('click',()=>detail(name,rarity,count,number,tile));frag.append(tile);
  }
  mount.append(frag);
 }

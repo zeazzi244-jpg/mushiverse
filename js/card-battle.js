@@ -284,12 +284,19 @@
     'Éveil|Une fois par duel, choisis +3 ou Éveil pour utiliser ta meilleure valeur.|Avantage de type +2|Top 5 local|Aucune victoire|Victoires uniquement. 100 par manche gagnée plus le total de tes trois scores.|Échec de sauvegarde|Utilisé|Type|Rang',
     'Erwachen|Einmal pro Duell +3 oder mit Erwachen den höchsten Wert nutzen.|Typvorteil +2|Lokale Top 5|Noch kein Sieg|Nur Siege. 100 pro gewonnener Runde plus die Summe deiner drei Endwerte.|Speichern fehlgeschlagen|Verbraucht|Typ|Platz'
   ].map(row=>row.split('|'));
+  function strongestStat(name,locale) {
+    const stats=ratings(name);
+    const best=affinity({stats});
+    const words=advanced[languages.indexOf(locale)] || advanced[1];
+    return words[best]+' '+stats[best];
+  }
   function scoutingPanel(name,rarity,locale) {
     const index=languages.indexOf(locale), words=advanced[index]||advanced[1];
     const base=labels[index]||labels[1];
     const card={name,rarity,stats:ratings(name)};
     const {attack,defense,speed,trait}=attributes(card);
     const panel=document.createElement('details');
+    panel.open=true;
     const header=document.createElement('summary');
     header.textContent=base[0]+' · '+words[3+trait];
     const numbers=document.createElement('p');
@@ -660,5 +667,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
 })();
