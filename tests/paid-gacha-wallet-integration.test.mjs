@@ -22,8 +22,8 @@ test('existing gacha screen loads syntactically valid paid wallet interface',()=
 
 test('paid draws use server-owned wallet and never mutate free coins in client storage',()=>{
   assert.match(ui,/functions\.invoke\(SERVICE, \{body\}\)/);
-  assert.match(ui,/action:'draw'/);
-  assert.match(ui,/action:'status'/);
+  assert.match(ui,/action:'unified_draw'/);
+  assert.match(ui,/action:'unified_status'/);
   assert.match(ui,/insufficient_balance/);
   assert.match(ui,/pendingSave\(null\)/);
   assert.match(ui,/mushiverseClassicCards/);
@@ -75,6 +75,7 @@ test('an unfinished draw survives relaunch, preserves legacy requests and stays 
 test('a receipt during a refund hold or sales pause is read-only and scoped to the signed-in owner',async()=>{
   const src=api.replace(/^import .*;\s*$/gm,'')
     .replace('body: Record<string,unknown>','body')
+    .replace('receipt: Record<string,unknown>','receipt')
     .replace('request: Request','request')
     .replace('const chunks: Uint8Array[]','const chunks')
     .replace(' as Record<string,unknown>','')
@@ -110,6 +111,6 @@ test('a receipt during a refund hold or sales pause is read-only and scoped to t
   auth=false;
   assert.equal((await request({action:'receipt',draw_id:id}))[0],401);
   assert.deepEqual(calls,['gacha_paid_draws','gacha_coin_wallets','gacha_paid_draws']);
-  assert.match(ui,/retry && !drawsEnabled\s*\? \{action:'receipt'/);
+  assert.match(ui,/retry && !drawsEnabled\s*\? \{action:'unified_receipt'/);
   assert.match(ui,/if\(receipt.error==='draw_receipt_not_found'\)\s*\{[^}]+return;/);
 });

@@ -3,22 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const feedScript=html.match(/<script id="mv110-follow-feed">([\s\S]*?)<\/script>/)?.[1]||'';
 
-test('the follow-feed exists once in the shipped document',()=>{
- assert.equal((html.match(/<section id="mv110FollowFeed"/g)||[]).length,1);
- assert.match(html,/<button type="button" id="mv110Reload">/);
- assert.ok(feedScript);
+test('retired observation follow-feed is not shipped or initialized',()=>{
+ assert.ok(!/<section id="mv110FollowFeed"|id="mv110Reload"|<script id="mv110-follow-feed"|<style id="mv110-follow-feed-style"/.test(html), 'Retired follow-feed remains');
+ assert.ok(/<section id="home" class="hide" inert>/.test(html), 'Legacy observation home is exposed');
 });
 
-test('follow-feed initializes existing controls instead of returning early or creating duplicate markup',()=>{
- assert.match(feedScript,/const panel=document\.getElementById\('mv110FollowFeed'\)/);
- assert.match(feedScript,/reload\.addEventListener\('click',refresh\)/);
- assert.doesNotMatch(feedScript,/createElement\('section'\)/);
- assert.doesNotMatch(feedScript,/if\(!home\|\|document\.getElementById\('mv110FollowFeed'\)\)return/);
-});
-
-test('follow-feed rechecks account state on sign-in or sign-out',()=>{
- assert.match(feedScript,/addEventListener\('mushiverse:profile-account',refresh\)/);
- assert.match(html,/dispatchEvent\(new Event\('mushiverse:profile-account'\)\)/);
+test('account change events and profile follower controls remain wired',()=>{
+ assert.ok(/dispatchEvent\(new Event\('mushiverse:profile-account'\)\)/.test(html), 'Account change refresh missing');
+ assert.ok(html.includes('src="js/follow-lists.js"'), 'Profile following module missing');
 });

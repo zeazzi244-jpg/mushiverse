@@ -1,0 +1,9 @@
+#mv86Stats .mvFollowStat{appearance:none;width:100%;min-height:44px;padding:6px;border:1px solid #bfdac0;border-radius:10px;background:#f2faf0;color:#1b4b34;cursor:pointer;font:inherit}
+#mv86Stats .mvFollowStat:disabled{border-color:transparent;background:transparent;color:inherit;cursor:default}
+#mv86Stats .mvFollowStat :is(b,small){display:block}
+#mvFollowDialog{width:min(26rem,calc(100% - 24px));max-height:75dvh;border:1px solid #bfdac0;border-radius:18px;background:#f8fff5;color:#173729;padding:18px}
+#mvFollowDialog::backdrop{background:#071b13b8}
+#mvFollowDialog h2{margin:0 0 10px}
+#mvFollowDialog li{overflow-wrap:anywhere;margin-block:8px}
+#mvFollowDialog button{min-height:44px;margin:4px;color:#fff;background:#1c5f41;border:0;border-radius:9px;padding:8px 14px;font-weight:700}
+#mvFollowDialog button:focus-visible,#mv86Stats .mvFollowStat:focus-visible{outline:3px solid #ae6700;outline-offset:2px}

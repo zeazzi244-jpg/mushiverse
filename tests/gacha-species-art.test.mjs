@@ -203,3 +203,23 @@ test('shared card rendering selects the correct WebP and retains the original SV
   photograph.dispatchEvent(new Event('error'));
   assert.match(photograph.src, /\/assets\/cards\/original\/tide-swallowtail\.svg$/);
 });
+
+test('catalogue previews show the strongest actual battle stat for every shipped species', () => {
+  const context = readExpansion();
+  const { window, document } = context;
+  document.createElement = () => ({ children: [], append(...nodes) { this.children.push(...nodes); } });
+  runInNewContext(readFileSync('www/js/card-battle.js', 'utf8'), context);
+  const battle = window.mushiverseBattle;
+  const roster = [...window.mushiverseClassicCards, ...window.mushiverseOriginalCards, ...window.mushiverseArchivedCards];
+  assert.equal(new Set(roster.map(card => card.name)).size, 400);
+  for (const { name, rarity } of roster) {
+    const stats = [...battle.ratings(name)];
+    for (const lang of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']) {
+      const panel = battle.scoutingPanel(name, rarity, lang);
+      assert.equal(panel.open, true);
+      const lines = panel.children[1].textContent.split(' · ');
+      assert.deepEqual(lines.map(label => Number(label.split(' ').at(-1))), stats);
+      assert.equal(battle.strongestStat(name, lang), lines[stats.indexOf(Math.max(...stats))]);
+    }
+  }
+});

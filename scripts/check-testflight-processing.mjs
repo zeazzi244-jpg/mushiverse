@@ -4,7 +4,9 @@ if(!version||!/^\d+$/.test(version))throw Error('Missing or invalid signed build
 const apps=await apple('apps?filter%5BbundleId%5D=com.rikuto.mushiverse');
 const appID=apps.data?.[0]?.id;
 if(!appID)throw Error('App not found');
-for(let attempt=0;attempt<18;attempt++){
+// Apple may accept a signed upload before its build API indexes the new build.
+// Allow up to 15 minutes for indexing without relaxing internal-only audience checks.
+for(let attempt=0;attempt<45;attempt++){
  const result=await apple('builds?filter%5Bapp%5D='+appID+'&filter%5Bversion%5D='+version+'&limit=10');
  const build=result.data?.find(item=>item.attributes?.version===version);
  if(build){
@@ -34,5 +36,5 @@ for(let attempt=0;attempt<18;attempt++){
  await new Promise(resolve=>setTimeout(resolve,20000));
 }
 if(process.env.TESTFLIGHT_INTERNAL==='true' || process.env.REVIEW_CANDIDATE==='true')
- throw Error('Apple build audience confirmation pending');
+ throw Error('Apple build audience confirmation pending after 15-minute observation window');
 console.log('Upload submitted; processing still pending after observation window.');

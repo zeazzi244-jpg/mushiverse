@@ -105,6 +105,8 @@
     // Auth removal already invalidated refresh sessions. Clear the SDK's local
     // state even when the now-deleted user cannot call the remote logout API.
     try { await window.db.auth.signOut({ scope: 'local' }); } catch { /* Explicit storage cleanup follows. */ }
+    // After server deletion, remove the native Keychain session even if SDK signOut failed.
+    await window.mushiverseClearNativeAuth?.();
     await clearLocalData({ local: localStorage, session: sessionStorage, cacheStorage: window.caches, databaseFactory: window.indexedDB });
     sessionStorage.setItem('mushiverse-account-deletion-notice', '1');
     window.location.replace(window.location.pathname);

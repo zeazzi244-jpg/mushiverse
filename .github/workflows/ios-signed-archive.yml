@@ -2,6 +2,10 @@ name: iOS signed archive (manual)
 on:
   workflow_dispatch:
     inputs:
+      battle_internal:
+        description: 'Internal-only TestFlight build from the battle-first development branch'
+        type: boolean
+        default: false
       sandbox_refund_internal:
         description: 'Internal-only TestFlight build for a Sandbox refund test'
         type: boolean
@@ -27,7 +31,7 @@ permissions:
   actions: read
 jobs:
   signed-archive:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/dev/battle-first-navigation' && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)
     runs-on: macos-26-intel
     timeout-minutes: 60
     concurrency:
@@ -41,7 +45,7 @@ jobs:
       REVIEW_CANDIDATE: ${{ inputs.review_candidate_upload && 'true' || 'false' }}
       REQUESTED_CANDIDATE_VERSION: ${{ inputs.review_candidate_version }}
       NET_RECEIPT_INTERNAL: ${{ inputs.net_receipt_internal && 'true' || 'false' }}
-      TESTFLIGHT_INTERNAL: ${{ (inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
+      TESTFLIGHT_INTERNAL: ${{ (inputs.battle_internal || inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
       SANDBOX_REFUND_INTERNAL: ${{ inputs.sandbox_refund_internal && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
@@ -62,6 +66,8 @@ jobs:
           printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 -D > "$RUNNER_TEMP/AuthKey.p8"
           grep -q -- 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/AuthKey.p8"
           echo 'Apple signing credentials supplied. Authorization and provisioning will be tested by xcodebuild.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the iOS marketing version against App Store Connect
+        run: node scripts/check-ios-upload-version.mjs
       - name: Install and generate native project
         shell: bash
         run: |
@@ -93,7 +99,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            if (context.ref !== 'refs/heads/main') throw new Error('Unexpected signing ref');
+            if (context.ref !== 'refs/heads/main' && !(context.ref === 'refs/heads/dev/battle-first-navigation' && process.env.TESTFLIGHT_INTERNAL === 'true')) throw new Error('Unexpected signing ref');
             const run = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:42912429942})).data;
             const current = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId})).data;
             if (run.workflow_id !== current.workflow_id || run.head_branch !== 'codex/verified-changes-20261028' || run.conclusion !== 'success') throw new Error('Unexpected signing backup source');

@@ -16,23 +16,23 @@
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <stackView opaque="NO" alignment="center" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="mvL-stack">
-                                <rect key="frame" x="76" y="304" width="223" height="59"/>
+                            <stackView opaque="NO" axis="vertical" alignment="center" spacing="16" translatesAutoresizingMaskIntoConstraints="NO" id="mvL-stack">
+                                <rect key="frame" x="97" y="260" width="181" height="147"/>
                                 <subviews>
                                     <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="Splash" translatesAutoresizingMaskIntoConstraints="NO" id="mvL-logo">
                                         <constraints>
-                                            <constraint firstAttribute="width" constant="58" id="mvL-width"/>
-                                            <constraint firstAttribute="height" constant="58" id="mvL-height"/>
+                                            <constraint firstAttribute="width" constant="96" id="mvL-width"/>
+                                            <constraint firstAttribute="height" constant="96" id="mvL-height"/>
                                         </constraints>
                                     </imageView>
                                     <label opaque="NO" text="MUSHIVERSE" translatesAutoresizingMaskIntoConstraints="NO" id="mvL-wordmark">
-                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="24"/>
-                                        <color key="textColor" red="0.961" green="0.988" blue="0.969" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="28"/>
+                                        <color key="textColor" red="0.984" green="0.925" blue="0.773" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                                     </label>
                                 </subviews>
                             </stackView>
                         </subviews>
-                        <color key="backgroundColor" red="0.024" green="0.22" blue="0.153" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.020" green="0.102" blue="0.078" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="mvL-stack" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="mvL-x"/>
                             <constraint firstItem="mvL-stack" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="mvL-y"/>
