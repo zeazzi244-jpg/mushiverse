@@ -243,7 +243,12 @@ test('Battle entry plays five cards through final result and persists only versi
     assert.match(document.getElementById('mvDuelTitle').textContent,new RegExp('^'+i+'/5'));
     assert.equal(all(dialog,node=>node.tag==='button'&&node.className==='duelCard').length,6-i);
     all(dialog,node=>node.tag==='button'&&node.className==='duelCard')[0].onclick();
-    if(i<5) find('duelGo').onclick();
+    assert.match(find('duelResult').textContent,new RegExp('^ラウンド '+i+'/5'));
+    if(i<5) {
+      assert.equal(data.has(previous+':results'),false);
+      assert.equal(find('duelGo').textContent,'次のラウンドへ');
+      find('duelGo').onclick();
+    }
   }
   assert.equal(all(dialog,node=>node.role==='status').length,1);
   const result=JSON.parse(data.get(previous+':results'));

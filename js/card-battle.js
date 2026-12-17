@@ -290,6 +290,16 @@
     const words=advanced[languages.indexOf(locale)] || advanced[1];
     return words[best]+' '+stats[best];
   }
+  const roundLabels = [
+    ['ラウンド','次のラウンドへ','最終結果','必殺技は対戦中に1回。「＋3」「覚醒」「固有技」から選び、使うカードをタップ。'],
+    ['Round','Next round','Match result','Once per match, pick +3, Awaken or Ability, then tap a card.'],
+    ['라운드','다음 라운드','최종 결과','대전당 한 번, +3·각성·고유기 중 하나를 고른 뒤 카드를 누르세요.'],
+    ['回合','下一回合','最终结果','每场对战限一次：选择 +3、觉醒或专属技，然后点选卡牌。'],
+    ['回合','下一回合','最終結果','每場對戰限一次：選擇 +3、覺醒或專屬技，再點選卡牌。'],
+    ['Ronda','Siguiente ronda','Resultado final','Una vez por duelo, elige +3, Despertar o Habilidad y toca una carta.'],
+    ['Manche','Manche suivante','Résultat final','Une fois par duel, choisis +3, Éveil ou Capacité puis touche une carte.'],
+    ['Runde','Nächste Runde','Endergebnis','Wähle einmal pro Duell +3, Erwachen oder Fähigkeit und tippe dann auf eine Karte.']
+  ];
   function scoutingPanel(name,rarity,locale) {
     const index=languages.indexOf(locale), words=advanced[index]||advanced[1];
     const base=labels[index]||labels[1];
@@ -565,6 +575,7 @@
       } else {
         const i = game.rounds.length;
         const area = game.terrain[reveal?i-1:i];
+        const round = roundLabels[languages.indexOf(locale())] || roundLabels[1];
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
         title.textContent = (reveal?i:i+1)+'/'+game.terrain.length+' · '+icons[area]+t[area+2];
         dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
@@ -572,12 +583,14 @@
         if (dailyDate) dialog.append(el('small',(monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
         if (reveal) {
           const r = game.rounds[i-1];
-          const result = el('h3',r.a+' vs '+r.b+' · '+outcome(r.a,r.b),'duelResult');
+          const result = el('h3',round[0]+' '+i+'/'+game.terrain.length+' · '+outcome(r.a,r.b)+' · '+r.a+' vs '+r.b,'duelResult');
           grid.classList.add('duelPair');
           grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card));
-          dialog.append(grid,result);
+          dialog.append(result);
+          if (i<game.terrain.length) dialog.append(button(round[1],()=>{reveal=false},'duelGo'));
+          dialog.append(grid);
           if (i===game.terrain.length) {
-            const final = el('h2',outcome(...game.score)+' · '+game.score.join(' : '));
+            const final = el('h2',round[2]+' · '+outcome(...game.score)+' · '+game.score.join(' : '));
             final.setAttribute('role','status');
             const points = pointsFor(game);
             if (points!==null) {
@@ -591,7 +604,7 @@
             dialog.append(final,dailyDate?dailyPanel():deckSize===3?board():el('div'),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
             if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
-          } else dialog.append(button(t[12],()=>{reveal=false},'duelGo'));
+          }
         } else {
           dialog.append(el('p',game.terrain.map((v,j)=>(j===i?'▶ ':'')+icons[v]+t[v+2]).join(' → ')));
           const foe = game.cpu[i], type = affinity(foe);
@@ -604,7 +617,7 @@
           }
           dialog.append(el('b','CPU · '+x[8]+' '+icons[type]+t[type+2]),
             el('p',x[2]+'   ▲ → ◆ → ● → ▲'),
-            el('p',game.boost?advancedText[16]:x[7]),skills,el('p',t[18]),grid);
+            el('p',game.boost?round[3]:x[7]),skills,el('p',t[18]),grid);
           for (const c of game.hand) grid.append(tile(c,()=>{
             reveal = play(game,c,charged);
             if(reveal && music)sound?.cue(game.rounds.length===game.terrain.length && game.score[0]>game.score[1],charged,game.rounds.length===game.terrain.length);
