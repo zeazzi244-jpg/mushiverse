@@ -90,6 +90,47 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         battle.tap()
         assert dialog.locator('[data-growth-form="1"] .duelGrowthForm').inner_text()=="Evolved"
         assert dialog.locator('[data-growth-form="2"] .duelGrowthForm').inner_text()=="Awakened"
+        dialog.locator("button").first.tap()
+        # Authenticated status fixture only. No real purchase, draw or award.
+        page.evaluate("""() => {
+            window.user={id:'receipt-owner'};
+            window.walletCalls=[];
+            const ready=new Promise(resolve=>{window.showReceipts=resolve});
+            localStorage.setItem('mv-duel-v2:user:receipt-owner:deck',JSON.stringify([
+              '創世の白蝶・アルバセラフ',window.mushiverseClassicCards[11].name,window.mushiverseClassicCards[0].name
+            ]));
+            window.db={
+              auth:{getSession:async()=>({data:{session:{access_token:'fixture',user:window.user}}})},
+              functions:{invoke:async(service,{body})=>{
+                if(service!=='paid-gacha-wallet')return {error:'offline'};
+                walletCalls.push(body.action);
+                if(body.action!=='unified_status')return {error:'unsupported'};
+                await ready;
+                const draws=[{draw_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',results:[
+                  {card_id:12,rarity:'SR'},{card_id:101,rarity:'LR',edition:1}]}];
+                return {data:{ok:true,draws,balance:0,paid_balance:0,free_balance:0,draws_enabled:false}};
+              }}
+            };
+            document.dispatchEvent(new Event('mushiverse:profile-account'));
+        }""")
+        battle.tap()
+        assert dialog.locator('.duelCard [data-card-rarity="LR"]').count()==0
+        page.evaluate('window.showReceipts()')
+        page.wait_for_function("window.mushiverseHasDuelSeraph?.()===true")
+        assert dialog.locator(".duelCardProgress").count()==2
+        assert 'アルバセラフ' in dialog.locator(".duelChip").first.inner_text()
+        assert dialog.locator('.duelCard [data-card-rarity="LR"]').count()==1
+        assert dialog.locator('.duelCard [data-card-rarity="SR"]').count()==1
+        assert page.evaluate("localStorage.getItem('mushiverse-v77-game:user:receipt-owner')===null || !JSON.parse(localStorage.getItem('mushiverse-v77-game:user:receipt-owner')).cards?.length")
+        assert page.evaluate("walletCalls.every(action=>['unified_status','legendary_status'].includes(action))")
+        page.evaluate("""() => {
+            window.user=null;
+            document.dispatchEvent(new Event('mushiverse:profile-account'));
+        }""")
+        assert not dialog.is_visible()
+        battle.tap()
+        assert dialog.locator('.duelCard [data-card-rarity="LR"]').count()==0
+        assert dialog.locator(".duelCardProgress").count()==0
         browser.close()
     server.shutdown()
 print("Four-button navigation, five-round CPU play and owned-card XP persistence passed at 320px")

@@ -70,6 +70,7 @@ test('catalogue shows valid current owner certificates and clears private detail
   app.activate();
   await idle();
   assert.deepEqual(app.labels(),['自分の所有証明 · 002/003']);
+  assert.equal(app.window.mushiverseHasDuelSeraph(),true);
   app.language('fr');
   assert.deepEqual(app.labels(),['Mon certificat de propriété · 002/003']);
   const staleButton=app.catalogue.children[0].children.find(node=>node.tag==='button');
@@ -78,6 +79,7 @@ test('catalogue shows valid current owner certificates and clears private detail
   assert.match(app.dialog().children.at(-1).textContent,new RegExp(proofA));
   assert.deepEqual(app.events,[]);
   app.window.user={id:'bob'};
+  assert.equal(app.window.mushiverseHasDuelSeraph(),false);
   app.activate();
   await idle();
   assert.deepEqual(app.labels(),[]);
@@ -86,6 +88,29 @@ test('catalogue shows valid current owner certificates and clears private detail
   staleButton.click();
   assert.equal(app.dialog().open,false);
   assert.deepEqual(app.calls,['unified_status','unified_status']);
+});
+
+test('Duel cards use confirmed history, reject ambiguous LR and expose no receipt IDs or other owners',async()=>{
+  const app=wallet({alice:[
+    receipt(proofA,[{card_id:1,rarity:'SR'},card(2),{card_id:1,rarity:'R'}]),
+    receipt(proofB,[card(2),{card_id:2,rarity:'LR'},{card_id:'2',rarity:'SSR'},{card_id:3,rarity:'SSR'}]),
+    receipt('bad-id',[{card_id:2,rarity:'SSR'},card(1)])
+  ],bob:[]});
+  app.window.mushiverseClassicCards=[{name:'first'},{name:'second'}];
+  app.activate();
+  await idle();
+  assert.equal(app.window.mushiverseHasDuelSeraph(),false);
+  const cards=app.window.mushiverseDuelCards();
+  assert.deepEqual(Object.fromEntries(cards),{first:'SR'});
+  cards.set('second','SSR');
+  assert.equal(app.window.mushiverseDuelCards().has('second'),false);
+  assert.deepEqual(app.calls,['unified_status']);
+  app.window.user={id:'bob'};
+  assert.equal(app.window.mushiverseDuelCards().size,0);
+  app.activate();
+  await idle();
+  assert.equal(app.window.mushiverseDuelCards().size,0);
+  assert.equal(app.window.mushiverseHasDuelSeraph(),false);
 });
 
 test('late previous owner status and conflicting serial receipts are not displayed',async()=>{
@@ -102,6 +127,7 @@ test('late previous owner status and conflicting serial receipts are not display
   app.kids();
   await idle();
   assert.deepEqual(app.labels(),[]);
+  assert.equal(app.window.mushiverseHasDuelSeraph(),false);
 });
 
 test('my-page showcase is opt-in and its preference cannot grant another account a title',async()=>{

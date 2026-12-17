@@ -217,7 +217,9 @@ function battleScreen(data=new Map()){
   const document={body,createElement:tag=>new Element(tag),addEventListener(){},
     getElementById:id=>all(body,node=>node.id===id)[0]};
   const localStorage={getItem:key=>data.get(key)??null,setItem:(key,val)=>data.set(key,val)};
-  const appWindow={mushiverseCardArt:()=>new Element('img')};
+  const events=new Map();
+  const appWindow={mushiverseCardArt:()=>new Element('img'),
+    addEventListener(name,handler){events.set(name,handler);}};
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{
     window:appWindow, document, localStorage, Option:class extends Element {constructor(){super('option');}}
   });
@@ -227,6 +229,7 @@ function battleScreen(data=new Map()){
   const find=(klass)=>all(dialog,node=>node.className===klass)[0];
   const mode=(text)=>all(dialog,node=>node.tag==='button'&&node.textContent===text)[0];
   return {dialog,find,mode,all,document,open,appWindow,localStorage,
+    updateInventory:()=>events.get('mushiverse:duel-inventory')(),
     lineup:()=>all(dialog,n=>n.className==='duelChip').map(n=>n.textContent.replace(/ ×$/,''))};
 }
 
@@ -256,6 +259,51 @@ test('The last saved mode and deck order survive a restart without leaking into 
   assert.equal(next.lineup().length,3);
   next.mode('5 vs 5').onclick();
   assert.deepEqual(next.lineup(),first.lineup());
+});
+
+test('Confirmed wallet cards are playable without minting local cards or granting loans XP',()=>{
+  const data=new Map();
+  const {appWindow,open,all,dialog,find,lineup}=battleScreen(data);
+  appWindow.user={id:'player'};
+  appWindow.mushiverseHasDuelSeraph=()=>true;
+  appWindow.mushiverseDuelCards=()=>new Map([['種100','SSR'],['unknown','SSR']]);
+  open();
+  const lr='創世の白蝶・アルバセラフ';
+  assert.deepEqual(lineup(),['種100',lr,'種0']);
+  assert.equal(all(dialog,node=>node.className==='duelCardProgress').length,2);
+  assert.equal(all(dialog,node=>node.tag==='small' && node.textContent==='SSR').length,1);
+  find('duelGo').onclick();
+  for(let i=0;i<3;i++){
+    find('duelCard').onclick();
+    if(i<2)find('duelGo').onclick();
+  }
+  const xp=JSON.parse(data.get('mv-duel-v2:user:player:practice-xp-v1'));
+  assert.deepEqual(Object.keys(xp),['種100',lr]);
+  assert.ok([10,15,30].includes(xp[lr]));
+  assert.equal(data.has('mushiverse-v77-game:user:player'),false);
+});
+
+test('Late inventory does not undo manual edits or replace the hand during a match',()=>{
+  const screen=battleScreen();
+  const {appWindow,open,find,dialog,updateInventory,lineup}=screen;
+  appWindow.user={id:'player'};
+  open();
+  find('duelChip').onclick();
+  assert.deepEqual(lineup(),['種1','種2']);
+  dialog.scrollTop=125;
+  appWindow.mushiverseDuelCards=()=>new Map([['種2','R']]);
+  updateInventory();
+  assert.deepEqual(lineup(),['種1','種2']);
+  assert.equal(dialog.scrollTop,125);
+  assert.equal(find('duelGo').disabled,true);
+  screen.mode('おまかせ').onclick();
+  find('duelGo').onclick();
+  const first=find('duelCard');
+  appWindow.mushiverseDuelCards=()=>new Map([['種100','SSR']]);
+  updateInventory();
+  assert.equal(find('duelCard'),first);
+  first.onclick();
+  assert.match(find('duelResult').textContent,/^ラウンド 1\/3/);
 });
 
 test('Legacy five-only saves reopen and an invalid preference never starts an invalid team',()=>{

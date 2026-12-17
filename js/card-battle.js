@@ -10,11 +10,19 @@
     const shift = (hash >>> 4) % 3;
     return values.slice(shift).concat(values.slice(0, shift));
   }
-  function pool(species, cards, verifiedSeraph=false, size=3) {
+  function pool(species, cards, verifiedSeraph=false, size=3, walletCards=new Map()) {
     if (![3,5].includes(size)) throw Error('deck size');
     const owned = new Set(cards.map(c => c?.name));
     const unique = new Map(species);
     unique.delete(seraph);
+    // A species occupies one slot. Keep the best actually owned printing,
+    // including when its server tier differs from the legacy catalogue.
+    const tiers=['N','R','SR','SSR'];
+    for(const [name,rarity] of walletCards){
+      if(!unique.has(name) || !tiers.includes(rarity))continue;
+      if(!owned.has(name) || tiers.indexOf(rarity)>tiers.indexOf(unique.get(name)))unique.set(name,rarity);
+      owned.add(name);
+    }
     if(verifiedSeraph) {unique.set(seraph,'LR');owned.add(seraph);}
     const mine=[], loans=[];
     for(const [name,rarity] of unique){
@@ -384,13 +392,43 @@
     function readLocal(suffix) {
       try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
     }
+    function currentPool(){
+      return pool(species,readCards(),!!owner && window.mushiverseHasDuelSeraph?.()===true,
+        deckSize,owner?window.mushiverseDuelCards?.():undefined);
+    }
+    let editingTeam=false;
+    function editTeam(next){
+      editingTeam=true;
+      savedMessage='';
+      team=next;
+    }
     function selectDeck(size) {
       deckSize=size;
-      list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true,deckSize);
+      editingTeam=false;
+      list=currentPool();
       team=restoreDeck(readLocal(deckKey()),list,deckSize);
       if(!team.length)team=list.slice(0,deckSize);
       page=0;
       savedMessage='';
+    }
+    function syncTeam(){
+      // An authenticated wallet response can arrive after the player opened
+      // the editor. Never replace a live hand or undo an in-progress edit.
+      if(!owner || owner!==window.user?.id || game)return false;
+      const next=currentPool();
+      if(next.length===list.length && next.every((c,i)=>c.name===list[i].name &&
+          c.loan===list[i].loan && c.rarity===list[i].rarity))return false;
+      list=next;
+      if(editingTeam){
+        const byName=new Map(list.map(c=>[c.name,c]));
+        team=team.map(c=>byName.get(c.name)).filter(Boolean);
+      }else{
+        team=restoreDeck(readLocal(deckKey()),list,deckSize);
+        if(!team.length)team=list.slice(0,deckSize);
+      }
+      page=Math.min(page,Math.max(0,Math.ceil(list.length/9)-1));
+      savedMessage='';
+      return true;
     }
     function openSavedDeck() {
       const preferred=readLocal(':deckSize');
@@ -555,13 +593,14 @@
         dialog.append(modes);
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== deckSize;
-        actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,deckSize)}),go);
+        actions.append(button(t[6],()=>editTeam(shuffle(list).slice(0,deckSize))),go);
         const count = el('h3',(deckSize===5?'5 vs 5':t[1])+' · '+team.length+'/'+deckSize);
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
           try {
             localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));
             localStorage.setItem(scoreKey()+':deckSize',String(deckSize));
+            editingTeam=false;
             savedMessage=j[1];
           }
           catch {savedMessage=x[6];}
@@ -573,7 +612,7 @@
         dialog.append(settings());
         if(owner)dialog.append(el('small',localTrainingLabels[languages.indexOf(locale())]||localTrainingLabels[1]));
         if(deckSize===3)dialog.append(storyPanel(),board(),dailyPanel());
-        for (const card of team) dialog.append(button(card.name+' ×',()=>{savedMessage='';team=team.filter(x=>x!==card)},'duelChip'));
+        for (const card of team) dialog.append(button(card.name+' ×',()=>editTeam(team.filter(x=>x!==card)),'duelChip'));
         if(deckSize===3)dialog.append(el('p',t[16]));
         dialog.append(el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
@@ -587,7 +626,7 @@
         }
         for (const card of list.slice(page*9,page*9+9)) {
           const selected = team.includes(card);
-          const node = tile(card,()=>{savedMessage='';team=selected?team.filter(x=>x!==card):team.concat(card)},undefined,undefined,undefined,true);
+          const node = tile(card,()=>editTeam(selected?team.filter(x=>x!==card):team.concat(card)),undefined,undefined,undefined,true);
           node.setAttribute('aria-pressed',String(selected));
           node.disabled = !selected && team.length===deckSize;
           grid.append(node);
@@ -621,7 +660,11 @@
             if (saveFailed && points===null) final.append(el('small',x[6]));
             if(earnedXp)final.append(el('small','+'+earnedXp+' XP','duelEarnedXp'));
             // Keep the match verdict above the last round, even on a small phone.
-            dialog.append(final,button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
+            dialog.append(final,button(t[13],start,'duelGo'),button(t[14],()=>{
+              game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';
+              sound?.stop();
+              syncTeam();
+            }));
             if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
             dialog.append(result,grid);
@@ -652,9 +695,7 @@
               record.recent=[[game.terrain.length,...game.score],...recentMatches(previousResult)].slice(0,10);
               try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
               if(owner && !dailyDate && chapter===null){
-                const owned=new Set(readCards().map(c=>c?.name));
-                if(window.mushiverseHasDuelSeraph?.()===true)owned.add(seraph);
-                else owned.delete(seraph);
+                const owned=new Set(currentPool().filter(c=>!c.loan).map(c=>c.name));
                 const previous=readLocal(progressKey);
                 const next=addPracticeXp(previous,game,owned,trainingCatalogue);
                 try{
@@ -699,6 +740,14 @@
       entry.focus({preventScroll:true});
     };
     document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open)dialog.close()});
+    window.addEventListener?.('mushiverse:duel-inventory',()=>{
+      if(!dialog.open)return;
+      const scroll=dialog.scrollTop;
+      if(syncTeam()){
+        render();
+        dialog.scrollTop=scroll;
+      }
+    });
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }

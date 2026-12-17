@@ -124,6 +124,24 @@
     return [...proofs.values()].filter(proof=>!ambiguous.has(proof.edition)).sort((a,b)=>a.edition-b.edition);
   }
 
+  // Only project the current account's loaded receipts into practice mode.
+  // Neither the draw IDs nor any wallet state belong in the local deck.
+  const duelHistory=()=>account && statusKnown && isCurrent(account,accountEpoch) ? draws : [];
+  window.mushiverseHasDuelSeraph=()=>catalogueCertificates(duelHistory()).length>0;
+  window.mushiverseDuelCards=()=>{
+    const cards=new Map(), tiers=['N','R','SR','SSR'];
+    for(const row of duelHistory()){
+      if(typeof row?.draw_id!=='string' || !receiptId.test(row.draw_id) || !Array.isArray(row.results))continue;
+      for(const item of row.results){
+        const id=item?.card_id;
+        if(!Number.isInteger(id) || id<1 || id>100 || !tiers.includes(item.rarity))continue;
+        const name=window.mushiverseClassicCards?.[id-1]?.name;
+        if(name && tiers.indexOf(item.rarity)>tiers.indexOf(cards.get(name)))cards.set(name,item.rarity);
+      }
+    }
+    return cards;
+  };
+
   const heritageCopy={
     ja:['神話の継承者','マイページに展示する（自分だけ）'],
     en:['Heir of Myth','Show on My Page (only you)'],
@@ -455,7 +473,7 @@
     catch { storageFailed = true; message('未完了の抽選を読み込めません。アプリを開き直してください。'); }
     byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || usableBalance() < 50 || storageFailed || (!!pending && !canResubmit(pending,1));
     byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || usableBalance() < 450 || storageFailed || (!!pending && !canResubmit(pending,10));
-    if(!busy && pending && canResubmit(pending,pending.count))message(missingCopy[lang]);
+    if(!busy && statusKnown && pending && canResubmit(pending,pending.count))message(missingCopy[lang]);
     byID('mvPaidCoinRetry').hidden = !pending;
     byID('mvPaidCoinRetry').disabled = busy || storageFailed;
     byID('mvPaidCoinMore').hidden = !hasMore;
@@ -501,6 +519,7 @@
       message('');
     } catch(error) { if(isCurrent(user.id,epoch)){statusKnown=false;drawsEnabled=false;paidAvailable=false;message(error?.message || '残高情報を取得できませんでした。');} }
     finally { finishRequest(); }
+    if(isCurrent(user.id,epoch))window.dispatchEvent?.(new Event('mushiverse:duel-inventory'));
   }
 
   window.mushiverseRefreshAlbaStock=async()=>{
