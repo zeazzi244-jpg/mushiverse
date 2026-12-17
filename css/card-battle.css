@@ -50,8 +50,17 @@
 #mvDuel .duelBoard {margin:8px auto;border:1px solid #527667;border-radius:14px;padding:0 10px;background:#061d1b;color:#ffe49e;font-variant-numeric:tabular-nums}
 #mvDuel .duelBoard summary {padding:11px 0;cursor:pointer;font-weight:700}
 #mvDuel .duelBoard div {padding:5px 0;border-top:1px solid #244e44}
-#mvDuel .duelSkills button {min-width:32%;color:#ffecb3}
-#mvDuel .duelCard strong.duelPower {min-height:0;margin-top:3px;font-size:1.08em;color:#fff3b0}
+#mvDuel .duelModes,#mvDuel .duelSkills {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0;
+}
+#mvDuel .duelModes {grid-template-columns:repeat(2,minmax(0,1fr))}
+#mvDuel :is(.duelModes,.duelSkills) button {min-width:0;margin:0;padding:7px 3px;color:#ffecb3}
+#mvDuel .duelCard strong.duelPower {
+  min-height:0;order:-1;font-size:1.08em;color:#fff3b0;font-variant-numeric:tabular-nums;
+}
+#mvDuel .duelCard .duelArt {order:-2}
+#mvDuel h2[role=status] {color:#ffe7a0;font-variant-numeric:tabular-nums}
+#mvDuel h2[role=status] small {display:block;font-size:.8em}
 #mvDuel h2.duelVictory {isolation:isolate;overflow:hidden;position:relative;padding:14px;border:1px solid #f9df93;border-radius:18px;
   color:#fff6cd;letter-spacing:.04em;background:radial-gradient(ellipse at bottom,#81622c,#254d3d 65%,#0a2e26);text-shadow:0 2px 5px #332a05}
 #mvDuel .duelVictory div {font-size:.85em}

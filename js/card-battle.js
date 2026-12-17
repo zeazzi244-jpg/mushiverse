@@ -384,6 +384,24 @@
     function readLocal(suffix) {
       try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
     }
+    function selectDeck(size) {
+      deckSize=size;
+      list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true,deckSize);
+      team=restoreDeck(readLocal(deckKey()),list,deckSize);
+      if(!team.length)team=list.slice(0,deckSize);
+      page=0;
+      savedMessage='';
+    }
+    function openSavedDeck() {
+      const preferred=readLocal(':deckSize');
+      // Before the mode was stored, a five-only save was unambiguous.
+      const legacyFive=preferred===null && !readLocal(':deck') && readLocal(':deck5');
+      if(preferred===5 || (Array.isArray(legacyFive) && legacyFive.length===5)){
+        selectDeck(5);
+        if(team.length===5)return;
+      }
+      selectDeck(3);
+    }
     function storyPanel() {
       const panel=el('section',null,'duelDaily');
       const next=Math.min(2,cleared);
@@ -528,21 +546,24 @@
       const grid = el('div',null,'duelGrid');
       if (!game) {
         const actions = el('div',null,'duelRow');
-        const mode=button(deckSize===3?'5 vs 5':'3 vs 3',()=>{
-          deckSize=deckSize===3?5:3;
-          list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true,deckSize);
-          team=restoreDeck(readLocal(deckKey()),list,deckSize);
-          if(!team.length)team=list.slice(0,deckSize);
-          page=0;savedMessage='';
-        });
-        dialog.append(mode);
+        const modes=el('div',null,'duelModes');
+        for(const size of [3,5]){
+          const mode=button(size+' vs '+size,()=>{if(size!==deckSize)selectDeck(size)});
+          mode.setAttribute('aria-pressed',String(size===deckSize));
+          modes.append(mode);
+        }
+        dialog.append(modes);
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== deckSize;
         actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,deckSize)}),go);
         const count = el('h3',(deckSize===5?'5 vs 5':t[1])+' · '+team.length+'/'+deckSize);
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
-          try {localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));savedMessage=j[1];}
+          try {
+            localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));
+            localStorage.setItem(scoreKey()+':deckSize',String(deckSize));
+            savedMessage=j[1];
+          }
           catch {savedMessage=x[6];}
         },'duelSaveDeck');
         save.disabled=team.length!==deckSize;
@@ -578,7 +599,8 @@
         const round = roundLabels[languages.indexOf(locale())] || roundLabels[1];
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
         title.textContent = (reveal?i:i+1)+'/'+game.terrain.length+' · '+icons[area]+t[area+2];
-        dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
+        const finished=i===game.terrain.length;
+        if(!finished)dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
         if(chapter!==null) dialog.append(el('p',j[2]+' '+(chapter+1)+' · '+j[5+chapter]+(game.boss?' · '+game.boss:'')));
         if (dailyDate) dialog.append(el('small',(monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
         if (reveal) {
@@ -586,10 +608,7 @@
           const result = el('h3',round[0]+' '+i+'/'+game.terrain.length+' · '+outcome(r.a,r.b)+' · '+r.a+' vs '+r.b,'duelResult');
           grid.classList.add('duelPair');
           grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card));
-          dialog.append(result);
-          if (i<game.terrain.length) dialog.append(button(round[1],()=>{reveal=false},'duelGo'));
-          dialog.append(grid);
-          if (i===game.terrain.length) {
+          if (finished) {
             const final = el('h2',round[2]+' · '+outcome(...game.score)+' · '+game.score.join(' : '));
             final.setAttribute('role','status');
             const points = pointsFor(game);
@@ -601,9 +620,15 @@
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
             if (saveFailed && points===null) final.append(el('small',x[6]));
             if(earnedXp)final.append(el('small','+'+earnedXp+' XP','duelEarnedXp'));
-            dialog.append(final,dailyDate?dailyPanel():deckSize===3?board():el('div'),button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
+            // Keep the match verdict above the last round, even on a small phone.
+            dialog.append(final,button(t[13],start,'duelGo'),button(t[14],()=>{game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';sound?.stop()}));
             if(chapter!==null && chapter<2 && cleared>chapter) dialog.append(button(j[9],()=>{chapter++;start()},'duelNextChapter'));
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
+            dialog.append(result,grid);
+            if(dailyDate)dialog.append(dailyPanel());
+            else if(deckSize===3)dialog.append(board());
+          } else {
+            dialog.append(result,button(round[1],()=>{reveal=false},'duelGo'),grid);
           }
         } else {
           dialog.append(el('p',game.terrain.map((v,j)=>(j===i?'▶ ':'')+icons[v]+t[v+2]).join(' → ')));
@@ -653,18 +678,15 @@
     }
     entry.onclick=()=>{
       if (dialog.open) return;
-      dailyDate=null;deckSize=3;
+      dailyDate=null;
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
       catch { scores=[]; }
-      list=pool(species,readCards(),window.mushiverseHasDuelSeraph?.()===true);
-      monthly=false; chapter=null;savedMessage='';
+      monthly=false; chapter=null;
       xpByCard=owner?readLocal(progressKey):null;
       const progress=readLocal(':chapters');
       cleared=Number.isInteger(progress)&&progress>=0&&progress<=3?progress:0;
-      team=restoreDeck(readLocal(':deck'),list);
-      if(!team.length)team=list.slice(0,deckSize);
-      page=0;
+      openSavedDeck();
       game=null;
       render();
       dialog.showModal();

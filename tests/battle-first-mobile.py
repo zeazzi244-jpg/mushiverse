@@ -26,14 +26,33 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         dialog=page.locator("#mvDuel")
         dialog.get_by_role("button",name="5 vs 5",exact=True).tap()
         assert dialog.locator(".duelChip").count()==5
+        dialog.locator(".duelSaveDeck").tap()
+        dialog.locator("button").first.tap()
+        page.reload(wait_until="domcontentloaded")
+        battle.tap()
+        assert dialog.locator(".duelChip").count()==5
+        assert dialog.locator('.duelModes [aria-pressed="true"]').inner_text()=='5 vs 5'
         dialog.locator("button.duelGo").tap()
         for round_number in range(1,6):
             assert dialog.locator("#mvDuelTitle").inner_text().startswith(f"{round_number}/5")
             assert dialog.locator(".duelGrid button").count()==6-round_number
+            skills=dialog.locator(".duelSkills button")
+            if round_number==1:
+                assert skills.evaluate_all("buttons=>new Set(buttons.map(b=>b.getBoundingClientRect().top)).size===1")
+                skills.last.tap()
+                assert skills.last.get_attribute("aria-pressed")=="true"
+            else:
+                assert dialog.locator(".duelSkills button:disabled").count()==3
             dialog.locator(".duelGrid button").first.tap()
             assert dialog.locator(".duelResult").count()==1
             if round_number<5: dialog.locator("button.duelGo").tap()
         assert dialog.get_by_role("status").is_visible()
+        assert dialog.get_by_role("status").evaluate("""el=>{
+            const verdict=el.getBoundingClientRect(), modal=el.closest('dialog');
+            return verdict.top>=modal.getBoundingClientRect().top &&
+              verdict.bottom<=modal.querySelector('.duelResult').getBoundingClientRect().top &&
+              modal.querySelector('.duelGo').getBoundingClientRect().bottom<=modal.getBoundingClientRect().bottom;
+        }""")
         assert page.evaluate("localStorage.getItem('mv-duel-v2:guest:results')!==null")
         assert page.evaluate("localStorage.getItem('mv-duel-v2:guest:practice-xp-v1')===null")
         dialog.locator("button").first.tap()
@@ -43,6 +62,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             localStorage.setItem('mushiverse-v77-game:user:practice-owner', JSON.stringify({cards:names}));
         }""")
         battle.tap()
+        assert dialog.locator(".duelChip").count()==3
         dialog.get_by_role("button",name="5 vs 5",exact=True).tap()
         assert dialog.locator(".duelCardProgress").first.inner_text().endswith("0/100 XP")
         dialog.locator("button.duelGo").tap()

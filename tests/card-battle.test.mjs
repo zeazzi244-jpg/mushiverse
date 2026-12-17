@@ -198,9 +198,9 @@ test('Five-card loan decks remain free, distinct and independently restorable',(
  assert.equal(restoreDeck([names[0],...names.slice(0,4)],hand,5).length,0);
 });
 
-test('Battle entry plays five cards through final result and persists only versioned deck and scores',()=>{
+function battleScreen(data=new Map()){
   class Element {
-    constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.isConnected=true;}
+    constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.isConnected=true;this.dataset={};}
     append(...nodes){this.children.push(...nodes);}
     replaceChildren(...nodes){this.children=nodes;}
     after(node){this.parent.append(node);}
@@ -216,19 +216,68 @@ test('Battle entry plays five cards through final result and persists only versi
   anchor.parent=body;body.append(anchor);
   const document={body,createElement:tag=>new Element(tag),addEventListener(){},
     getElementById:id=>all(body,node=>node.id===id)[0]};
-  const previous='mv-duel-v2:guest';
-  const oldDeck=['種0','種1','種2'];
-  const data=new Map([[previous+':deck',JSON.stringify(oldDeck)],[previous,'[333]']]);
   const localStorage={getItem:key=>data.get(key)??null,setItem:(key,val)=>data.set(key,val)};
   const appWindow={mushiverseCardArt:()=>new Element('img')};
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{
     window:appWindow, document, localStorage, Option:class extends Element {constructor(){super('option');}}
   });
-  appWindow.mushiverseBattle.mount(anchor,species,()=>[] ,()=> 'ja');
-  document.getElementById('mvDuelOpen').onclick();
+  appWindow.mushiverseBattle.mount(anchor,species,()=>[],()=> 'ja');
+  const open=()=>document.getElementById('mvDuelOpen').onclick();
   const dialog=document.getElementById('mvDuel');
   const find=(klass)=>all(dialog,node=>node.className===klass)[0];
   const mode=(text)=>all(dialog,node=>node.tag==='button'&&node.textContent===text)[0];
+  return {dialog,find,mode,all,document,open,appWindow,localStorage,
+    lineup:()=>all(dialog,n=>n.className==='duelChip').map(n=>n.textContent.replace(/ ×$/,''))};
+}
+
+test('The last saved mode and deck order survive a restart without leaking into another profile',()=>{
+  const data=new Map(), first=battleScreen(data);
+  first.open();
+  first.mode('5 vs 5').onclick();
+  first.find('duelChip').onclick();
+  first.find('duelCard').onclick();
+  assert.deepEqual(first.lineup(),['種1','種2','種3','種4','種0']);
+  first.find('duelSaveDeck').onclick();
+  const next=battleScreen(data);
+  next.open();
+  assert.deepEqual(next.lineup(),first.lineup());
+  assert.equal(next.mode('5 vs 5')['aria-pressed'],'true');
+  next.dialog.close();
+  next.appWindow.user={id:'other'};
+  next.open();
+  assert.equal(next.lineup().length,3);
+  next.dialog.close();
+  next.appWindow.user=null;
+  next.open();
+  next.mode('3 vs 3').onclick();
+  next.find('duelSaveDeck').onclick();
+  next.dialog.close();
+  next.open();
+  assert.equal(next.lineup().length,3);
+  next.mode('5 vs 5').onclick();
+  assert.deepEqual(next.lineup(),first.lineup());
+});
+
+test('Legacy five-only saves reopen and an invalid preference never starts an invalid team',()=>{
+  const key='mv-duel-v2:guest:';
+  const data=new Map([[key+'deck5',JSON.stringify(['種4','種3','種2','種1','種0'])]]);
+  const screen=battleScreen(data);
+  screen.open();
+  assert.deepEqual(screen.lineup(),['種4','種3','種2','種1','種0']);
+  screen.dialog.close();
+  data.set(key+'deckSize','8');
+  data.set(key+'deck5','["bad"]');
+  screen.open();
+  assert.equal(screen.lineup().length,3);
+  assert.equal(screen.find('duelGo').disabled,false);
+});
+
+test('Battle entry plays five cards through final result and persists only versioned deck and scores',()=>{
+  const previous='mv-duel-v2:guest';
+  const oldDeck=['種0','種1','種2'];
+  const data=new Map([[previous+':deck',JSON.stringify(oldDeck)],[previous,'[333]']]);
+  const {dialog,find,mode,all,document,open}=battleScreen(data);
+  open();
   assert.ok(all(dialog,node=>node.textContent==='3種類を選ぼう · 3/3').length);
   assert.ok(find('duelDailyStart'));
   mode('5 vs 5').onclick();
@@ -242,6 +291,8 @@ test('Battle entry plays five cards through final result and persists only versi
   for(let i=1;i<=5;i++){
     assert.match(document.getElementById('mvDuelTitle').textContent,new RegExp('^'+i+'/5'));
     assert.equal(all(dialog,node=>node.tag==='button'&&node.className==='duelCard').length,6-i);
+    if(i===1)mode('固有技').onclick();
+    assert.equal(mode('固有技').disabled,i>1);
     all(dialog,node=>node.tag==='button'&&node.className==='duelCard')[0].onclick();
     assert.match(find('duelResult').textContent,new RegExp('^ラウンド '+i+'/5'));
     if(i<5) {
@@ -252,6 +303,10 @@ test('Battle entry plays five cards through final result and persists only versi
   }
   assert.equal(all(dialog,node=>node.role==='status').length,1);
   const result=JSON.parse(data.get(previous+':results'));
+  const final=all(dialog,node=>node.role==='status')[0];
+  const [,a,b]=result.recent[0];
+  assert.equal(final.textContent,'最終結果 · '+(a>b?'勝利':a<b?'敗北':'引き分け')+' · '+a+' : '+b);
+  assert.ok(dialog.children.indexOf(final)<dialog.children.indexOf(find('duelResult')));
   assert.equal(result.wins+result.losses+result.draws,1);
   assert.equal(data.get(previous),'[333]');
 });
