@@ -1416,3 +1416,30 @@ body[data-screen="collection"] #collection > .mvSectionIntro::before,
 body[data-screen="collection"] #collection > .mvSectionIntro::after {
   content: none;
 }
+
+
+/* V47: unified black / jewel-tone gacha-battle theme. Visual-only; no wallet, IAP or save-data changes. */
+:root { --mv-night:#0b0b0f; --mv-surface:#15151d; --mv-ink:#f6f7fc; --mv-accent:#36c789; --mv-edge:#36c789; color-scheme:dark; }
+body[data-screen="profile"],body[data-screen="home"] { --mv-accent:#36c789; --mv-edge:#36c789; }
+body[data-screen="battle"],body[data-screen="duel"] { --mv-accent:#ef5555; --mv-edge:#ef5555; }
+body[data-screen="gacha"] { --mv-accent:#e9b94c; --mv-edge:#e9b94c; }
+body[data-screen="collection"],body[data-screen="cards"] { --mv-accent:#8d79ff; --mv-edge:#8d79ff; }
+html,body,body .wrap { background-color:var(--mv-night); color:var(--mv-ink); }
+body :is(.panel,.card,.mvSectionIntro,.mv116Hud,.globalBar,dialog) { background-color:var(--mv-surface); color:var(--mv-ink); border-color:var(--mv-edge); }
+body :is(.panel,.card,.mvSectionIntro,.mv116Hud) { box-shadow:inset 0 1px 0 #ffffff18,0 5px 18px #0008; }
+body :is(button,.btn,[role="button"],input,select,textarea) { border-color:var(--mv-edge); }
+body :is(button,.btn,[role="button"]):not(:disabled) { box-shadow:inset 0 1px 0 #ffffff25,0 2px 10px #0008; }
+body :is(button,.btn,[role="button"]):focus-visible { outline:3px solid var(--mv-accent); outline-offset:3px; }
+body :is(input,select,textarea) { background-color:#1c1c25; color:#fff; }
+body :is(h1,h2,h3,p,label) { text-shadow:none; }
+body :is(.fineprint,small) { color:#c8cbd6; }
+body[data-screen="gacha"] #gacha :is(.panel,.card,button,.btn) { border-color:#e9b94c; }
+body[data-screen="collection"] #collection :is(.panel,.card,button,.btn) { border-color:#8d79ff; }
+body[data-screen="profile"] #profile :is(.panel,.card,button,.btn) { border-color:#36c789; }
+#mvDuel { --mv-accent:#ef5555; --mv-edge:#ef5555; background:radial-gradient(ellipse at top,#391719,transparent 24rem),#0b0b0f; border-color:#ef5555; }
+#mvDuel :is(button,.duelCard) { border-color:#ef5555; }
+#collection :is([data-rarity="N"],[data-rarity="n"]) { border-color:#aeb6c2; }
+#collection :is([data-rarity="SR"],[data-rarity="sr"]) { border-color:#49b9ff; box-shadow:inset 0 1px #ffffff55,0 0 10px #49b9ff55; }
+#collection :is([data-rarity="SSR"],[data-rarity="ssr"]) { border-color:#ffd45b; box-shadow:inset 0 1px #ffffff99,0 0 16px #ffd45b77; }
+#collection :is([data-rarity="LR"],[data-rarity="lr"]) { border-color:#e7d8ff; box-shadow:inset 0 1px #fff,0 0 22px #d9c6ffbb; }
+@media (prefers-reduced-motion:reduce) { body :is(.card,button,.btn) { animation:none !important; transition:none !important; } }
