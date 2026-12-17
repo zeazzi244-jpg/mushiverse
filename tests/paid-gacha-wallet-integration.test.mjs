@@ -111,6 +111,6 @@ test('a receipt during a refund hold or sales pause is read-only and scoped to t
   auth=false;
   assert.equal((await request({action:'receipt',draw_id:id}))[0],401);
   assert.deepEqual(calls,['gacha_paid_draws','gacha_coin_wallets','gacha_paid_draws']);
-  assert.match(ui,/retry && !drawsEnabled\s*\? \{action:'unified_receipt'/);
-  assert.match(ui,/if\(receipt.error==='draw_receipt_not_found'\)\s*\{[^}]+return;/);
+  assert.match(ui,/invoke\(retry\s*\? \{action:'unified_receipt'/);
+  assert.match(ui,/if\(retry && receipt.ok===false && receipt.error==='draw_receipt_not_found'\)\s*\{\s*missingReceipt=[^;]+;\s*return;/);
 });

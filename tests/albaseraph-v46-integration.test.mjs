@@ -7,7 +7,7 @@ const scripts=['alba-seraph-reveal','alba-seraph-stock','paid-gacha-wallet'];
 const receiptId='12345678-1234-4123-a456-426614174000';
 const idle=()=>new Promise(resolve=>setImmediate(resolve));
 
-function startApp({replay=false, loseFirst=false}={}) {
+function startApp({replay=false, loseFirst=false, dropBefore=false, startingBalance=50}={}) {
   class Events {
     listeners=new Map();
     addEventListener(type,callback,{once=false}={}) {
@@ -62,10 +62,10 @@ function startApp({replay=false, loseFirst=false}={}) {
 
   const window=new Events();
   const rows={alice:[],bob:[]};
-  const balances={alice:50,bob:0};
+  const balances={alice:startingBalance,bob:0};
   const requests=[];
   let pendingStock, statusUnavailable=false;
-  const requestIds=[];
+  const requestIds=[], counts=[];
   const allocation=()=>({enabled:true,cap:3,issued:rows.alice.length,remaining:3-rows.alice.length});
   Object.assign(window,{user:{id:'alice'},crypto:{randomUUID:()=>receiptId},
     setInterval:()=>1,clearInterval(){},mushiverseCardArt:()=>new Node('img'),
@@ -87,11 +87,18 @@ function startApp({replay=false, loseFirst=false}={}) {
         assert.equal(owner,'alice');
         assert.equal(body.draw_id,receiptId);
         requestIds.push(body.draw_id);
+        counts.push(body.count);
+        if(dropBefore && requestIds.length===1){
+          return {data:null,error:{message:'fixture request lost before settlement'}};
+        }
+        if(body.action==='unified_receipt' && !rows[owner].length){
+          return {data:{ok:false,error:'draw_receipt_not_found'}};
+        }
         if(loseFirst && rows[owner].length){
           statusUnavailable=false;
           return {data:{ok:true,replayed:true,draw_id:receiptId,balance:0,free_balance:0,paid_balance:0,results:rows[owner][0].results}};
         }
-        const results=[{card_id:101,rarity:'LR',edition:1}];
+        const results=[{card_id:101,rarity:'LR',edition:1},...Array(body.count-1).fill({card_id:5,rarity:'N'})];
         rows[owner]=[{draw_id:receiptId,created_at:'2026-12-18T00:00:00Z',results}];
         balances[owner]=0;
         if(loseFirst){
@@ -116,7 +123,9 @@ function startApp({replay=false, loseFirst=false}={}) {
   }
   document.dispatchEvent(new Event('DOMContentLoaded'));
   return {
-    window,profile,catalogue,requests,requestIds,state,count,
+    window,profile,catalogue,requests,requestIds,state,count,balances,counts,
+    button:id=>document.getElementById(id),
+    ten:()=>document.getElementById('mvPaidCoinTen').click(),
     holdStock(factory){pendingStock=factory;},
     switchTo(id){window.user={id};document.dispatchEvent(new Event('mushiverse:profile-account'));},
     draw:()=>document.getElementById('mvPaidCoinSingle').click(),
@@ -183,8 +192,45 @@ test('a lost response after settlement keeps the draw ID and recovers without re
   app.retry();
   await idle();
   assert.deepEqual(app.requestIds,[receiptId,receiptId]);
+  assert.equal(app.requests.filter(([,action])=>action==='unified_draw').length,1);
+  assert.equal(app.requests.filter(([,action])=>action==='unified_receipt').length,1);
   assert.equal(app.pending(),undefined);
   assert.equal(app.reveal(),null);
   assert.equal(app.certificate().children.filter(item=>item.tag==='button').length,1);
   assert.match(app.certificate().children[1].textContent,/001\/003/);
 });
+
+for(const count of [1,10]){
+  test('Checking a lost '+count+'-draw request never spends even when draws are enabled',async()=>{
+    const app=startApp({dropBefore:true,startingBalance:450});
+    const draw=count===10?app.ten:app.draw;
+    const other=count===10?app.draw:app.ten;
+    await idle();
+    draw();
+    await idle();
+    const pending=app.pending();
+    assert.equal(JSON.parse(pending).count,count);
+    assert.equal(app.button('mvPaidCoinSingle').disabled,true);
+    assert.equal(app.button('mvPaidCoinTen').disabled,true);
+    app.retry();
+    await idle();
+    app.retry();
+    await idle();
+    assert.deepEqual(app.requests.filter(([,action])=>!['unified_status','legendary_status'].includes(action)).map(row=>row[1]),
+      ['unified_draw','unified_receipt','unified_receipt']);
+    assert.equal(app.balances.alice,450);
+    assert.equal(app.pending(),pending);
+    assert.equal(app.reveal(),null);
+    assert.equal(app.button('mvPaidCoinSingle').disabled,count!==1);
+    assert.equal(app.button('mvPaidCoinTen').disabled,count!==10);
+    other();
+    await idle();
+    assert.equal(app.requestIds.length,3);
+    draw();
+    await idle();
+    assert.deepEqual(app.requestIds,Array(4).fill(receiptId));
+    assert.deepEqual(app.counts,Array(4).fill(count));
+    assert.equal(app.pending(),undefined);
+    assert.equal(app.requests.filter(([,action])=>action==='unified_draw').length,2);
+  });
+}

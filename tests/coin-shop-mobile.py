@@ -26,7 +26,13 @@ with sync_playwright() as pw:
    window.user={id:'fixture'};
    localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify({coins:1000000,cards:[]}));
    window.db={auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:'fixture'}}}})},
-    functions:{invoke:async(name,{body})=>{if(name!=='paid-gacha-wallet')return {error:'offline'};fixture.calls.push([name,body.action]);return {data:{ok:true,balance:fixture.amount,draws:[],draws_enabled:true}}}}};
+    functions:{invoke:async(name,{body})=>{
+      if(name!=='paid-gacha-wallet')return {error:'offline'};
+      fixture.calls.push([name,body.action]);
+      if(body.action==='legendary_status')return {data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:true}}};
+      if(body.action!=='unified_status')throw Error('Unexpected wallet action');
+      return {data:{ok:true,balance:fixture.amount,free_balance:0,paid_balance:fixture.amount,paid_draws_enabled:true,draws:[],draws_enabled:true}};
+    }}};
    document.dispatchEvent(new Event('mushiverse:profile-account'));
    window.dispatchEvent(new Event('pageshow'));
  }""")
@@ -51,7 +57,7 @@ with sync_playwright() as pw:
  click_shop('#mv77CoinsPlus',300)
  click_shop('#mvPaidCoinBalancePlus',400)
  assert page.evaluate('fixture.impacts')==2
- assert page.evaluate("fixture.calls.every(([service,action])=>service==='paid-gacha-wallet'&&action==='status')"),page.evaluate('fixture.calls')
+ assert page.evaluate("fixture.calls.every(([service,action])=>service==='paid-gacha-wallet'&&['unified_status','legendary_status'].includes(action))"),page.evaluate('fixture.calls')
  labels=set()
  for width in [320,375,390,430]:
   page.set_viewport_size({'width':width,'height':667})
@@ -69,19 +75,24 @@ with sync_playwright() as pw:
  assert len(labels)==8,labels
  print('32 viewport/language combinations, three entry points, no charge, return focus, haptics and paid refresh OK')
  page.set_viewport_size({'width':320,'height':568})
- assert page.locator('nav.nav button:visible').count()==4,page.locator('nav.nav button:visible').evaluate_all('(buttons)=>buttons.map(b=>[b.id,b.dataset.tab,b.textContent])')
+ assert page.locator('nav.nav button:visible').count()==5,page.locator('nav.nav button:visible').evaluate_all('(buttons)=>buttons.map(b=>[b.id,b.dataset.tab,b.textContent])')
+ page.locator('#mvWalletNav').tap()
+ assert page.locator('#mvPaidCoinPanel').is_visible()
+ assert page.locator('#mvPaidTitle').evaluate('el=>document.activeElement===el')
  for tab in ['profile','gacha','collection']:
   page.locator('nav [data-tab="'+tab+'"]').click()
   assert page.locator('#mv116CoinsPlus').is_visible(),tab
   assert page.locator('#mv116CoinsPlus').evaluate('b=>b.getBoundingClientRect().right<=innerWidth'),tab
- print('Unified four-button menu and three content tabs OK')
+ print('Signed-in wallet shortcut and three content tabs OK')
  page.evaluate("document.body.classList.add('mv128Kids')")
  assert not page.locator('.mvShopPlus:visible').count()
+ assert page.locator('#mvWalletNav').is_hidden()
  page.evaluate("document.body.classList.remove('mv128Kids');window.user=null;document.dispatchEvent(new Event('mushiverse:profile-account'))")
  page.locator('#mv116CoinsPlus').tap()
  page.wait_for_selector('#mvShopNotice:not(:empty)')
  assert page.evaluate('fixture.open')==3
  assert page.locator('#mv116Paid').is_hidden()
+ assert page.locator('nav.nav button:visible').count()==4
  print('Kids mode, sign-out and sign-in prompt OK')
  assert not failures,failures
  b.close()

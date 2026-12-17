@@ -13,8 +13,14 @@
   let legendaryDialog;
   let refreshAfterSwitch = false;
   let stockRequest;
+  // A missing receipt may be submitted again only via the matching priced
+  // button. Preserve the original ID in case the first request arrives late.
+  let missingReceipt=null;
+  const canResubmit=(pending,count)=>!!missingReceipt && missingReceipt.owner===account &&
+    pending?.id===missingReceipt.id && pending.count===count && count===missingReceipt.count;
   function resetAccountView() {
     stockRequest=null;
+    missingReceipt=null;
     try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
     account=''; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
     if(legendaryDialog?.open)legendaryDialog.close();
@@ -46,6 +52,7 @@
     return pending;
   }
   function pendingSave(value) {
+    missingReceipt=null;
     const key = pendingKey();
     if (value) localStorage.setItem(key, JSON.stringify({id:value.id, count:value.count}));
     else {
@@ -248,6 +255,16 @@
     return row;
   }
 
+  const missingCopy = {
+    ja:'確定した結果はありません。再確認ではコインを使いません。抽選する場合は同じ回数の「引く」を押してください。',
+    en:'No result yet. Checking costs no coins. To draw, press the draw button for the same number of cards.',
+    ko:'아직 확정된 결과가 없습니다. 확인은 무료입니다. 뽑으려면 같은 횟수의 뽑기 버튼을 누르세요.',
+    'zh-Hans':'暂无已确认的结果。查询不消耗金币。如需抽卡，请点击相同次数的抽卡按钮。',
+    'zh-Hant':'暫無已確認的結果。查詢不消耗金幣。如要抽卡，請點選相同次數的抽卡按鈕。',
+    es:'Aún no hay resultado. Comprobarlo no cuesta monedas. Para sacar cartas, pulsa el botón de la misma cantidad.',
+    fr:'Aucun résultat confirmé. La vérification est gratuite. Pour tirer, appuyez sur le bouton du même nombre de cartes.',
+    de:'Noch kein Ergebnis. Die Prüfung kostet keine Münzen. Zum Ziehen tippe auf die Taste für dieselbe Kartenanzahl.'
+  };
   const walletCopy = {
   "ja": [
     "共通ガチャ",
@@ -436,8 +453,9 @@
     let pending, storageFailed = false;
     try { pending = pendingRead(); }
     catch { storageFailed = true; message('未完了の抽選を読み込めません。アプリを開き直してください。'); }
-    byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || usableBalance() < 50 || storageFailed || !!pending;
-    byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || usableBalance() < 450 || storageFailed || !!pending;
+    byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || usableBalance() < 50 || storageFailed || (!!pending && !canResubmit(pending,1));
+    byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || usableBalance() < 450 || storageFailed || (!!pending && !canResubmit(pending,10));
+    if(!busy && pending && canResubmit(pending,pending.count))message(missingCopy[lang]);
     byID('mvPaidCoinRetry').hidden = !pending;
     byID('mvPaidCoinRetry').disabled = busy || storageFailed;
     byID('mvPaidCoinMore').hidden = !hasMore;
@@ -463,7 +481,7 @@
     if (busy || epoch!==accountEpoch) return;
     if(!user) { resetAccountView(); return; }
     if(!isCurrent(user.id,epoch)) return;
-    if(account !== user.id) { account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
+    if(account !== user.id) { missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
       const requestPage=reset?0:page+1;
@@ -529,7 +547,8 @@
     if(!user || user.id!==account || !isCurrent(user.id,epoch)) { resetAccountView();return; }
     let pending;
     try { pending=pendingRead(); } catch { message('未完了の抽選を確認できません。アプリを開き直してください。'); return; }
-    if(pending && !retry) { message('未確認のガチャがあります。再確認を押してください。');render();return; }
+    if(!retry && (!drawsEnabled || usableBalance() < (count===1?50:450)))return;
+    if(pending && !retry && !canResubmit(pending,count)) { message('未確認のガチャがあります。再確認を押してください。');render();return; }
     if(!pending && retry) { await refresh(); return; }
     if(!pending) {
       if(!window.crypto?.randomUUID) { message('安全な抽選IDを生成できませんでした。');return; }
@@ -537,17 +556,18 @@
       try { pendingSave(pending); } catch { message('抽選IDを保存できません。もう一度お試しください。'); return; }
     }
     if(![1,10].includes(pending.count) || typeof pending.id!=='string') { pendingSave(null);return; }
+    missingReceipt=null;
     busy=true;render();
     try {
-      const receipt=await invoke(retry && !drawsEnabled
+      const receipt=await invoke(retry
         ? {action:'unified_receipt',draw_id:pending.id,count:pending.count}
         : {action:'unified_draw',draw_id:pending.id,count:pending.count});
       if ((await sessionUser())?.id !== user.id || account !== user.id || !isCurrent(user.id,epoch)) return;
-      if(receipt.error==='draw_receipt_not_found') {
-        message('確定した抽選結果はまだありません。再確認は残高を消費しません。');
+      if(retry && receipt.ok===false && receipt.error==='draw_receipt_not_found') {
+        missingReceipt={owner:user.id,id:pending.id,count:pending.count};
         return;
       }
-      if(receipt.error==='insufficient_balance') {
+      if(!retry && receipt.error==='insufficient_balance') {
         pendingSave(null); message('利用可能なコインが不足しています。'); return;
       }
       if(!receipt.ok || receipt.draw_id!==pending.id || !Array.isArray(receipt.results) ||
