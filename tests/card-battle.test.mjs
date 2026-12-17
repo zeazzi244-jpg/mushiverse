@@ -132,6 +132,19 @@ test('Finished games track the streak and personal record across draws and losse
  for(const score of [[2,0],[2,1],[1,1],[0,1],[2,0]]) record=recordResult(record,score);
  assert.deepEqual({...record},{wins:3,losses:1,draws:1,streak:1,best:2});
 });
+test('Expert commits its special to the largest available matchup swing',()=>{
+ const game=tuneCPU(match(pool(species,[],false,5),()=>0.26),2);
+ function gain(i,skill){
+  const card=game.cpu[i], area=game.terrain[i];
+  return game.hand.reduce((sum,foe)=>{
+   const opposing=power(foe,card,area,false).total;
+   const before=power(card,foe,area,false).total-opposing, after=power(card,foe,area,skill).total-opposing;
+   return sum+20*(Math.sign(after)-Math.sign(before))+after-before;
+  },0);
+ }
+ assert.equal(gain(game.cpuBoost,game.cpuSkill),Math.max(...game.terrain.flatMap((_,i)=>
+  [true,'awaken','ability'].map(skill=>gain(i,skill)))));
+});
 test('Saved decks restore in order using only the current pool and fail atomically',()=>{
  const {restoreDeck}=window.mushiverseBattle;
  const hand=pool(species,[]);
@@ -248,7 +261,7 @@ test('The last saved mode and deck order survive a restart without leaking into 
   next.dialog.close();
   next.appWindow.user={id:'other'};
   next.open();
-  assert.equal(next.lineup().length,3);
+  assert.equal(next.lineup().length,5);
   next.dialog.close();
   next.appWindow.user=null;
   next.open();
@@ -269,13 +282,13 @@ test('Confirmed wallet cards are playable without minting local cards or grantin
   appWindow.mushiverseDuelCards=()=>new Map([['種100','SSR'],['unknown','SSR']]);
   open();
   const lr='創世の白蝶・アルバセラフ';
-  assert.deepEqual(lineup(),['種100',lr,'種0']);
+  assert.deepEqual(lineup(),['種100',lr,'種0','種1','種2']);
   assert.equal(all(dialog,node=>node.className==='duelCardProgress').length,2);
   assert.equal(all(dialog,node=>node.tag==='small' && node.textContent==='SSR').length,1);
   find('duelGo').onclick();
-  for(let i=0;i<3;i++){
+  for(let i=0;i<5;i++){
     find('duelCard').onclick();
-    if(i<2)find('duelGo').onclick();
+    if(i<4)find('duelGo').onclick();
   }
   const xp=JSON.parse(data.get('mv-duel-v2:user:player:practice-xp-v1'));
   assert.deepEqual(Object.keys(xp),['種100',lr]);
@@ -289,11 +302,11 @@ test('Late inventory does not undo manual edits or replace the hand during a mat
   appWindow.user={id:'player'};
   open();
   find('duelChip').onclick();
-  assert.deepEqual(lineup(),['種1','種2']);
+  assert.deepEqual(lineup(),['種1','種2','種3','種4']);
   dialog.scrollTop=125;
   appWindow.mushiverseDuelCards=()=>new Map([['種2','R']]);
   updateInventory();
-  assert.deepEqual(lineup(),['種1','種2']);
+  assert.deepEqual(lineup(),['種1','種2','種3','種4']);
   assert.equal(dialog.scrollTop,125);
   assert.equal(find('duelGo').disabled,true);
   screen.mode('おまかせ').onclick();
@@ -303,7 +316,7 @@ test('Late inventory does not undo manual edits or replace the hand during a mat
   updateInventory();
   assert.equal(find('duelCard'),first);
   first.onclick();
-  assert.match(find('duelResult').textContent,/^ラウンド 1\/3/);
+  assert.match(find('duelResult').textContent,/^ラウンド 1\/5/);
 });
 
 test('Legacy five-only saves reopen and an invalid preference never starts an invalid team',()=>{
@@ -316,24 +329,22 @@ test('Legacy five-only saves reopen and an invalid preference never starts an in
   data.set(key+'deckSize','8');
   data.set(key+'deck5','["bad"]');
   screen.open();
-  assert.equal(screen.lineup().length,3);
+  assert.equal(screen.lineup().length,5);
   assert.equal(screen.find('duelGo').disabled,false);
 });
 
 test('Battle entry plays five cards through final result and persists only versioned deck and scores',()=>{
   const previous='mv-duel-v2:guest';
-  const oldDeck=['種0','種1','種2'];
+  const oldDeck=['種2','種0','種1'];
   const data=new Map([[previous+':deck',JSON.stringify(oldDeck)],[previous,'[333]']]);
   const {dialog,find,mode,all,document,open}=battleScreen(data);
   open();
-  assert.ok(all(dialog,node=>node.textContent==='3種類を選ぼう · 3/3').length);
-  assert.ok(find('duelDailyStart'));
-  mode('5 vs 5').onclick();
+  assert.equal(mode('5 vs 5')['aria-pressed'],'true');
   assert.ok(all(dialog,node=>node.textContent==='5 vs 5 · 5/5').length);
-  assert.equal(find('duelDailyStart'),undefined);
+  assert.ok(find('duelDailyStart'));
   assert.equal(all(dialog,node=>node.className==='duelChip').length,5);
   find('duelSaveDeck').onclick();
-  assert.deepEqual(JSON.parse(data.get(previous+':deck5')),['種0','種1','種2','種3','種4']);
+  assert.deepEqual(JSON.parse(data.get(previous+':deck5')),[...oldDeck,'種3','種4']);
   assert.equal(data.get(previous+':deck'),JSON.stringify(oldDeck));
   find('duelGo').onclick();
   for(let i=1;i<=5;i++){
@@ -357,6 +368,33 @@ test('Battle entry plays five cards through final result and persists only versi
   assert.ok(dialog.children.indexOf(final)<dialog.children.indexOf(find('duelResult')));
   assert.equal(result.wins+result.losses+result.draws,1);
   assert.equal(data.get(previous),'[333]');
+});
+
+test('Five-card story boss lasts all five rounds; rotating challenges keep their shared three-card rules',()=>{
+ const key='mv-duel-v2:guest';
+ const screen=battleScreen(new Map([[key+':chapters','2']]));
+ screen.open();
+ screen.mode('森の遠征 3').onclick();
+ for(let i=1;i<=5;i++){
+   screen.find('duelCard').onclick();
+   assert.match(screen.find('duelResult').textContent,new RegExp('^ラウンド '+i+'/5'));
+   if(i<5)screen.find('duelGo').onclick();
+ }
+ screen.mode('編成に戻る').onclick();
+ screen.find('duelDailyStart').onclick();
+ assert.match(screen.document.getElementById('mvDuelTitle').textContent,/^1\/3/);
+});
+
+test('Three- and five-card personal bests use separate limits and preserve existing scores',()=>{
+ const {bests}=window.mushiverseBattle;
+ assert.deepEqual([...bests([340],535,5)],[535,340]);
+ assert.deepEqual([...bests([340],535)],[340]);
+ const key='mv-duel-v2:guest';
+ const screen=battleScreen(new Map([[key,'[300]'],[key+':best5','[510]']]));
+ screen.open();
+ assert.match(screen.find('duelBoard').children[0].textContent,/510$/);
+ screen.mode('3 vs 3').onclick();
+ assert.match(screen.find('duelBoard').children[0].textContent,/300$/);
 });
 
 test('Optimized master picks the same best 5-card strategy as exhaustive power scoring',()=>{

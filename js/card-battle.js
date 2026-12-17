@@ -91,10 +91,10 @@
     return next;
   }
   // Personal bests only. Never persist identity, cards, payment data or rewards.
-  function bests(history, points) {
+  function bests(history, points, size=3) {
     const scores = Array.isArray(history) ? history.slice(0,5) : [];
     scores.push(points);
-    return scores.filter(n=>Number.isInteger(n)&&n>=100&&n<=345).sort((a,b)=>b-a).slice(0,5);
+    return scores.filter(n=>Number.isInteger(n)&&n>=100&&n<=size*115).sort((a,b)=>b-a).slice(0,5);
   }
   function duelPoints(game) {
     return game.score[0]*100 + game.rounds.reduce((sum,r)=>sum+r.a,0);
@@ -195,8 +195,21 @@
     game.cpu=bestOrder.map(i=>original[i]);
     if(difficulty===3){game.cpuBoost=bestTurn;game.cpuSkill=bestSkill;}
     if(difficulty===2){
-      const gain=game.cpu.map((card,i)=>Math.max(3,Math.max(...card.stats)-card.stats[game.terrain[i]]));
-      game.cpuBoost=gain.indexOf(Math.max(...gain));
+      // Commit a single special where it can turn the most matchups into wins or draws.
+      let bestGain=-Infinity;
+      game.cpu.forEach((card,i)=>{
+        const area=game.terrain[i];
+        const matchups=game.hand.map(foe=>({
+          foe, baseline:power(card,foe,area,false).total, opposing:power(foe,card,area,false).total
+        }));
+        for(const skill of skills){
+          const gain=matchups.reduce((sum,{foe,baseline,opposing})=>{
+            const boosted=power(card,foe,area,skill).total;
+            return sum+20*(Math.sign(boosted-opposing)-Math.sign(baseline-opposing))+boosted-baseline;
+          },0);
+          if(gain>bestGain){bestGain=gain;game.cpuBoost=i;game.cpuSkill=skill;}
+        }
+      });
     }
     return game;
   }
@@ -242,14 +255,14 @@
   }
   const languages = ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
   const labels = [
-    '昆虫カード対戦|3種類を選ぼう|森|空|水辺|練習用|おまかせ|対戦開始|あなた|勝利|敗北|引き分け|次へ|再戦|編成に戻る|戻る|同じ3枚でCPUと勝負。各カードは1回だけ。場の数値が高い方が1勝。必殺技は各自1回。3戦の勝ち数で決着。カード・コインの消費なし。|前へ|手札から1枚選ぶ',
-    'Insect duel|Pick 3 species|Forest|Sky|Pond|Loan|Auto pick|Start|You|Win|Loss|Draw|Next|Rematch|Edit team|Back|The CPU has the same team. Use each card once. Higher habitat score wins a round. Each side gets one skill use. Most wins in 3 rounds wins. No cards or coins spent.|Previous|Play a card',
-    '곤충 카드 대전|3종 선택|숲|하늘|물가|대여|자동 선택|시작|나|승리|패배|무승부|다음|재대결|팀 편집|뒤로|CPU도 같은 팀입니다. 카드마다 한 번씩 사용하고 서식지 점수가 높으면 승리합니다. 각자 기술 한 번. 3판 중 더 많이 이기면 우승합니다. 카드와 코인은 소모되지 않습니다.|이전|카드 한 장 선택',
-    '昆虫卡牌对战|选择3种|森林|天空|水边|借用|自动选择|开始|你|胜利|失败|平局|下一步|再战|调整队伍|返回|双方使用相同的3张卡，每张限用一次。当前环境分数高者获胜，双方各可使用一次技能。3局后胜局多者赢。不消耗卡牌或金币。|上一步|打出一张卡',
-    '昆蟲卡牌對戰|選擇3種|森林|天空|水邊|借用|自動選擇|開始|你|勝利|失敗|平手|下一步|再戰|調整隊伍|返回|雙方使用相同的3張卡，每張限用一次。當前環境分數高者獲勝，雙方各可使用一次技能。3局後勝局多者贏。不消耗卡牌或金幣。|上一步|打出一張卡',
-    'Duelo de insectos|Elige 3 especies|Bosque|Cielo|Lago|Préstamo|Al azar|Empezar|Tú|Victoria|Derrota|Empate|Siguiente|Revancha|Editar equipo|Volver|La CPU tiene tu mismo equipo. Usa cada carta una vez. Gana el valor más alto del hábitat. Una habilidad por jugador. Gana quien más rondas gane de tres. No se gastan cartas ni monedas.|Anterior|Juega una carta',
-    'Duel d’insectes|Choisis 3 espèces|Forêt|Ciel|Lac|Prêt|Au hasard|Jouer|Toi|Victoire|Défaite|Égalité|Suite|Rejouer|Modifier l’équipe|Retour|Même équipe pour les deux camps. Chaque carte sert une fois. Le meilleur score par habitat gagne. Un pouvoir chacun. Le plus de victoires en trois manches gagne. Aucune carte ni pièce dépensée.|Précédent|Joue une carte',
-    'Insektenduell|Wähle 3 Arten|Wald|Luft|See|Leihkarte|Zufall|Start|Du|Sieg|Niederlage|Unentschieden|Weiter|Revanche|Team ändern|Zurück|Die CPU hat dasselbe Team. Jede Karte und die Spezialfähigkeit sind je einmal nutzbar. Der höhere Habitatwert gewinnt. Wer in drei Runden öfter gewinnt, siegt. Kein Verbrauch von Karten oder Münzen.|Zurück|Spiele eine Karte'
+    '昆虫カード対戦|3種類を選ぼう|森|空|水辺|練習用|おまかせ|対戦開始|あなた|勝利|敗北|引き分け|次へ|再戦|編成に戻る|戻る|同じ{n}枚でCPUと勝負。各カードは1回だけ。場の数値が高い方が1勝。必殺技は各自1回。{n}戦の勝ち数で決着。カード・コインの消費なし。|前へ|手札から1枚選ぶ',
+    'Insect duel|Pick 3 species|Forest|Sky|Pond|Loan|Auto pick|Start|You|Win|Loss|Draw|Next|Rematch|Edit team|Back|The CPU has the same team. Use each card once. Higher habitat score wins a round. Each side gets one skill use. Most wins in {n} rounds wins. No cards or coins spent.|Previous|Play a card',
+    '곤충 카드 대전|3종 선택|숲|하늘|물가|대여|자동 선택|시작|나|승리|패배|무승부|다음|재대결|팀 편집|뒤로|CPU도 같은 팀입니다. 카드마다 한 번씩 사용하고 서식지 점수가 높으면 승리합니다. 각자 기술 한 번. {n}판 중 더 많이 이기면 우승합니다. 카드와 코인은 소모되지 않습니다.|이전|카드 한 장 선택',
+    '昆虫卡牌对战|选择3种|森林|天空|水边|借用|自动选择|开始|你|胜利|失败|平局|下一步|再战|调整队伍|返回|双方使用相同的{n}张卡，每张限用一次。当前环境分数高者获胜，双方各可使用一次技能。{n}局后胜局多者赢。不消耗卡牌或金币。|上一步|打出一张卡',
+    '昆蟲卡牌對戰|選擇3種|森林|天空|水邊|借用|自動選擇|開始|你|勝利|失敗|平手|下一步|再戰|調整隊伍|返回|雙方使用相同的{n}張卡，每張限用一次。當前環境分數高者獲勝，雙方各可使用一次技能。{n}局後勝局多者贏。不消耗卡牌或金幣。|上一步|打出一張卡',
+    'Duelo de insectos|Elige 3 especies|Bosque|Cielo|Lago|Préstamo|Al azar|Empezar|Tú|Victoria|Derrota|Empate|Siguiente|Revancha|Editar equipo|Volver|La CPU tiene tu mismo equipo. Usa cada carta una vez. Gana el valor más alto del hábitat. Una habilidad por jugador. Se juegan {n} rondas. Gana quien sume más victorias. No se gastan cartas ni monedas.|Anterior|Juega una carta',
+    'Duel d’insectes|Choisis 3 espèces|Forêt|Ciel|Lac|Prêt|Au hasard|Jouer|Toi|Victoire|Défaite|Égalité|Suite|Rejouer|Modifier l’équipe|Retour|Même équipe pour les deux camps. Chaque carte sert une fois. Le meilleur score par habitat gagne. Un pouvoir chacun. Le plus de victoires en {n} manches gagne. Aucune carte ni pièce dépensée.|Précédent|Joue une carte',
+    'Insektenduell|Wähle 3 Arten|Wald|Luft|See|Leihkarte|Zufall|Start|Du|Sieg|Niederlage|Unentschieden|Weiter|Revanche|Team ändern|Zurück|Die CPU hat dasselbe Team. Jede Karte und die Spezialfähigkeit sind je einmal nutzbar. Der höhere Habitatwert gewinnt. Wer in {n} Runden öfter gewinnt, siegt. Kein Verbrauch von Karten oder Münzen.|Zurück|Spiele eine Karte'
   ].map(row => row.split('|'));
   const dailyLabels = [
     '今日のチャレンジ|本日の自己ベスト|毎日、日本時間0時に練習用の3枚と対戦順が替わります。',
@@ -283,14 +296,14 @@
   ].map(line=>line.split('|'));
   const abilityLabel=['固有技','Ability','고유기','专属技','專屬技','Habilidad','Capacité','Fähigkeit'];
   const extras = [
-    '覚醒|必殺技は1試合にどちらか1回。＋3か、覚醒で最高値を使う。|相性で有利なら＋2|端末内のベスト5|まだ勝利がありません|勝った試合のみ記録。ラウンド勝利数×100＋自分の3戦の合計値。|保存できませんでした|使用済み|属性|順位',
-    'Awaken|Once per match, choose +3 or use your highest stat with Awaken.|Type advantage +2|Local top 5|No wins yet|Winning matches only. 100 per round won plus your three power totals.|Could not save|Used|Type|Rank',
-    '각성|한 경기에서 +3 또는 각성으로 최고 수치 사용 중 하나만 한 번 선택하세요.|상성 우위 +2|기기 내 상위 5개|아직 승리가 없습니다|승리한 경기만 기록. 라운드 승수×100 + 세 라운드 점수 합계.|저장 실패|사용 완료|속성|순위',
-    '觉醒|每场限一次，选择 +3 或觉醒使用最高数值。|属性克制 +2|本机前五名|暂无胜利|只记录胜场。胜局数×100加三局总分。|无法保存|已使用|属性|排名',
-    '覺醒|每場限一次，選擇 +3 或覺醒使用最高數值。|屬性剋制 +2|本機前五名|暫無勝利|只記錄勝場。勝局數×100加三局總分。|無法儲存|已使用|屬性|排名',
-    'Despertar|Una vez por duelo, elige +3 o Despertar para usar tu mejor valor.|Ventaja de tipo +2|Top 5 local|Sin victorias|Solo victorias. 100 por ronda ganada más la suma de tus tres valores finales.|No se pudo guardar|Usado|Tipo|Puesto',
-    'Éveil|Une fois par duel, choisis +3 ou Éveil pour utiliser ta meilleure valeur.|Avantage de type +2|Top 5 local|Aucune victoire|Victoires uniquement. 100 par manche gagnée plus le total de tes trois scores.|Échec de sauvegarde|Utilisé|Type|Rang',
-    'Erwachen|Einmal pro Duell +3 oder mit Erwachen den höchsten Wert nutzen.|Typvorteil +2|Lokale Top 5|Noch kein Sieg|Nur Siege. 100 pro gewonnener Runde plus die Summe deiner drei Endwerte.|Speichern fehlgeschlagen|Verbraucht|Typ|Platz'
+    '覚醒|必殺技は1試合にどちらか1回。＋3か、覚醒で最高値を使う。|相性で有利なら＋2|端末内のベスト5|まだ勝利がありません|勝った試合のみ記録。ラウンド勝利数×100＋自分の全ラウンドの合計値。|保存できませんでした|使用済み|属性|順位',
+    'Awaken|Once per match, choose +3 or use your highest stat with Awaken.|Type advantage +2|Local top 5|No wins yet|Winning matches only. 100 per round won plus the sum of your power in every round.|Could not save|Used|Type|Rank',
+    '각성|한 경기에서 +3 또는 각성으로 최고 수치 사용 중 하나만 한 번 선택하세요.|상성 우위 +2|기기 내 상위 5개|아직 승리가 없습니다|승리한 경기만 기록. 라운드 승수×100 + 모든 라운드 점수의 합계.|저장 실패|사용 완료|속성|순위',
+    '觉醒|每场限一次，选择 +3 或觉醒使用最高数值。|属性克制 +2|本机前五名|暂无胜利|只记录胜场。胜局数×100加所有回合的总分。|无法保存|已使用|属性|排名',
+    '覺醒|每場限一次，選擇 +3 或覺醒使用最高數值。|屬性剋制 +2|本機前五名|暫無勝利|只記錄勝場。勝局數×100加所有回合的總分。|無法儲存|已使用|屬性|排名',
+    'Despertar|Una vez por duelo, elige +3 o Despertar para usar tu mejor valor.|Ventaja de tipo +2|Top 5 local|Sin victorias|Solo victorias. 100 por ronda ganada más la suma de tus puntos de todas las rondas.|No se pudo guardar|Usado|Tipo|Puesto',
+    'Éveil|Une fois par duel, choisis +3 ou Éveil pour utiliser ta meilleure valeur.|Avantage de type +2|Top 5 local|Aucune victoire|Victoires uniquement. 100 par manche gagnée plus le total de tes scores de chaque manche.|Échec de sauvegarde|Utilisé|Type|Rang',
+    'Erwachen|Einmal pro Duell +3 oder mit Erwachen den höchsten Wert nutzen.|Typvorteil +2|Lokale Top 5|Noch kein Sieg|Nur Siege. 100 pro gewonnener Runde plus die Summe deiner Werte aus allen Runden.|Speichern fehlgeschlagen|Verbraucht|Typ|Platz'
   ].map(row=>row.split('|'));
   function strongestStat(name,locale) {
     const stats=ratings(name);
@@ -387,8 +400,9 @@
       panel.append(history);
       return panel;
     }
-    let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=3;
+    let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=5;
     const deckKey=()=>deckSize===5?':deck5':':deck';
+    const boardKey=()=>scoreKey()+(deckSize===5?':best5':'');
     function readLocal(suffix) {
       try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
     }
@@ -402,12 +416,20 @@
       savedMessage='';
       team=next;
     }
+    function savedTeam(){
+      const saved=restoreDeck(readLocal(deckKey()),list,deckSize);
+      if(saved.length)return saved;
+      // Keep the order of a legacy trio while filling only the two new slots.
+      const trio=deckSize===5?restoreDeck(readLocal(':deck'),list,3):[];
+      return trio.concat(list.filter(card=>!trio.includes(card))).slice(0,deckSize);
+    }
     function selectDeck(size) {
       deckSize=size;
       editingTeam=false;
       list=currentPool();
-      team=restoreDeck(readLocal(deckKey()),list,deckSize);
-      if(!team.length)team=list.slice(0,deckSize);
+      team=savedTeam();
+      try {scores=bests(JSON.parse(localStorage.getItem(boardKey())),undefined,size);}
+      catch {scores=[];}
       page=0;
       savedMessage='';
     }
@@ -423,22 +445,15 @@
         const byName=new Map(list.map(c=>[c.name,c]));
         team=team.map(c=>byName.get(c.name)).filter(Boolean);
       }else{
-        team=restoreDeck(readLocal(deckKey()),list,deckSize);
-        if(!team.length)team=list.slice(0,deckSize);
+        team=savedTeam();
       }
       page=Math.min(page,Math.max(0,Math.ceil(list.length/9)-1));
       savedMessage='';
       return true;
     }
     function openSavedDeck() {
-      const preferred=readLocal(':deckSize');
-      // Before the mode was stored, a five-only save was unambiguous.
-      const legacyFive=preferred===null && !readLocal(':deck') && readLocal(':deck5');
-      if(preferred===5 || (Array.isArray(legacyFive) && legacyFive.length===5)){
-        selectDeck(5);
-        if(team.length===5)return;
-      }
-      selectDeck(3);
+      selectDeck(readLocal(':deckSize')===3?3:5);
+      if(deckSize===5 && team.length<5)selectDeck(3);
     }
     function storyPanel() {
       const panel=el('section',null,'duelDaily');
@@ -446,7 +461,7 @@
       panel.append(el('h3',j[2]+' · '+cleared+'/3'),el('p',cleared===3?j[8]:j[5+next]));
       for(let i=0;i<=next;i++){
         const enter=button(j[2]+' '+(i+1),()=>{chapter=i;start()},'duelChapter');
-        enter.disabled=team.length!==3;
+        enter.disabled=team.length!==deckSize;
         panel.append(enter);
       }
       return panel;
@@ -485,9 +500,9 @@
     function saveWin() {
       const points = pointsFor(game);
       if (points===null) return;
-      scores = bests(scores,points);
+      scores = bests(scores,points,deckSize);
       rank = scores.indexOf(points)+1;
-      try { localStorage.setItem(scoreKey(),JSON.stringify(scores)); }
+      try { localStorage.setItem(boardKey(),JSON.stringify(scores)); }
       catch { saveFailed=true; }
     }
     function board() {
@@ -565,11 +580,15 @@
         dailyBest=readDailyBest(dailyKey(),dailyDate);
         game=monthly?monthlyMatch(species,dailyDate):weekly?weeklyMatch(species,dailyDate):dailyMatch(species,dailyDate);
       } else if(chapter!==null){
-        game=tuneCPU(match(team),chapter);
+        game=match(team);
         if(chapter===2){
           const boss=weeklyMatch(species,'2026-01-05');
-          if(boss.boss){game.cpu=boss.cpu; game.boss=boss.boss;}
+          if(boss.boss){
+            game.cpu=game.terrain.map(()=>boss.cpu[0]);
+            game.boss=boss.boss;
+          }
         }
+        tuneCPU(game,chapter);
       } else game=tuneCPU(match(team),difficulty);
       if(music)sound?.start();
       charged = reveal = false;
@@ -585,7 +604,7 @@
       if (!game) {
         const actions = el('div',null,'duelRow');
         const modes=el('div',null,'duelModes');
-        for(const size of [3,5]){
+        for(const size of [5,3]){
           const mode=button(size+' vs '+size,()=>{if(size!==deckSize)selectDeck(size)});
           mode.setAttribute('aria-pressed',String(size===deckSize));
           modes.append(mode);
@@ -611,9 +630,9 @@
         if(savedMessage){const status=el('p',savedMessage);status.setAttribute('role','status');dialog.append(status);}
         dialog.append(settings());
         if(owner)dialog.append(el('small',localTrainingLabels[languages.indexOf(locale())]||localTrainingLabels[1]));
-        if(deckSize===3)dialog.append(storyPanel(),board(),dailyPanel());
+        dialog.append(storyPanel(),board(),dailyPanel());
         for (const card of team) dialog.append(button(card.name+' ×',()=>editTeam(team.filter(x=>x!==card)),'duelChip'));
-        if(deckSize===3)dialog.append(el('p',t[16]));
+        dialog.append(el('p',t[16].replaceAll('{n}',String(deckSize))));
         dialog.append(el('b',icons.map((v,i)=>v+t[i+2]).join('  ')));
         const pages = Math.ceil(list.length/9);
         if (pages>1) {
@@ -669,7 +688,7 @@
             if(chapter===2 && cleared===3)dialog.append(el('strong',j[8]));
             dialog.append(result,grid);
             if(dailyDate)dialog.append(dailyPanel());
-            else if(deckSize===3)dialog.append(board());
+            else dialog.append(board());
           } else {
             dialog.append(result,button(round[1],()=>{reveal=false},'duelGo'),grid);
           }
@@ -707,7 +726,7 @@
               }
               if(chapter!==null) storyWin();
               if (dailyDate) saveDaily();
-              else if(deckSize===3)saveWin();
+              else saveWin();
             }
             charged = false;
           },area,charged,foe));
@@ -721,8 +740,6 @@
       if (dialog.open) return;
       dailyDate=null;
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
-      try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
-      catch { scores=[]; }
       monthly=false; chapter=null;
       xpByCard=owner?readLocal(progressKey):null;
       const progress=readLocal(':chapters');
