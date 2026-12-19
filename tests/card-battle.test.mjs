@@ -451,3 +451,56 @@ test('training form thresholds depend only on local progress, including capped X
   assert.equal(cardProgress(xp).form,form);
  }
 });
+
+test('practice offers exactly one of three supports on one quarter of roll space',()=>{
+  const {offerPracticeSupport}=window.mushiverseBattle;
+  const team=pool(species,owned);
+  const counts={tarantula:0,riock:0,centipede:0,none:0};
+  for(let i=0;i<120;i++){
+    const g=offerPracticeSupport(match(team,()=>.4),()=>i/120);
+    counts[g.support?.id??'none']++;
+  }
+  assert.deepEqual(counts,{tarantula:10,riock:10,centipede:10,none:90});
+  assert.equal(match(team).support,undefined);
+  assert.equal(window.mushiverseBattle.dailyMatch(species,'2026-12-19').support,undefined);
+  assert.equal(window.mushiverseBattle.weeklyMatch(species,'2026-12-19').support,undefined);
+  assert.equal(window.mushiverseBattle.monthlyMatch(species,'2026-12-19').support,undefined);
+});
+
+test('all support effects are bounded and consume no extra card or special',()=>{
+  const {offerPracticeSupport,power,pointsFor}=window.mushiverseBattle;
+  const team=pool(species,owned);
+  for(const [roll,id] of [[.02,'tarantula'],[.11,'riock'],[.2,'centipede']]){
+    const g=offerPracticeSupport(match(team,()=>.4),()=>roll);
+    g.cpuBoost=0;
+    assert.equal(play(g,team[0],false,'not-offered'),false);
+    assert.equal(g.rounds.length,0);
+    assert.equal(g.support.used,false);
+    assert.equal(play(g,team[0],false,id),true);
+    const r=g.rounds[0],op=power(r.foe,r.card,r.area,r.enemyBoost);
+    const delta=id==='tarantula'?2:id==='riock'?Math.min(3,Math.max(1,op.extra)):1;
+    assert.equal(r.b,Math.max(0,op.total-delta));
+    assert.equal(r.support.id,id);
+    assert.equal(g.boost,true);
+    assert.equal(g.hand.length,2);
+    assert.equal(play(g,team[1],false,id),false);
+    assert.equal(play(g,team[1],false),true);
+    assert.equal(g.rounds[1].support?.reduction,id==='centipede'?1:undefined);
+    assert.equal(play(g,team[2],false),true);
+    assert.equal(g.rounds[2].support,undefined);
+    g.score=[3,0];
+    assert.equal(pointsFor(g),null);
+  }
+});
+
+test('passing on support leaves ordinary scoring and an unused effect intact',()=>{
+  const {offerPracticeSupport,pointsFor}=window.mushiverseBattle;
+  const team=pool(species,owned);
+  const original=match(team,()=>.4);
+  const offered=offerPracticeSupport(match(team,()=>.4),()=>.2);
+  for(const card of team){play(original,card,false);play(offered,card,false);}
+  assert.deepEqual(offered.rounds,original.rounds);
+  assert.deepEqual(offered.score,original.score);
+  assert.equal(pointsFor(offered),pointsFor(original));
+  assert.equal(offered.support.used,false);
+});

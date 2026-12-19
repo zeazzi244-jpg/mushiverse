@@ -100,6 +100,7 @@
     return game.score[0]*100 + game.rounds.reduce((sum,r)=>sum+r.a,0);
   }
   function pointsFor(game) {
+    if (game.support?.used) return null;
     if (game.rounds.length!==game.terrain.length || game.score[0]<=game.score[1]) return null;
     return duelPoints(game);
   }
@@ -239,21 +240,56 @@
     return {hand:team.slice(), cpu:shuffle(team,random), terrain:team.length===3?shuffle([0,1,2],random):shuffle([0,1,2,...shuffle([0,1,2],random).slice(0,2)],random),
       cpuBoost:Math.floor(random()*team.length), boost:true, rounds:[], score:[0,0]};
   }
-  function play(game, card, boost) {
+  // Optional, free CPU practice encounters only. No catalogue or wallet writes.
+  const supportIDs = ['tarantula','riock','centipede'];
+  function offerPracticeSupport(game,random=Math.random) {
+    const roll=random();
+    if (!game.rounds.length && roll>=0 && roll<.25) {
+      game.support={id:supportIDs[Math.floor(roll*12)],used:false,carry:false};
+    }
+    return game;
+  }
+
+  function play(game, card, boost, assist=false) {
     const i = game.rounds.length;
     if (i >= game.terrain.length || !game.hand.includes(card) || (boost && !game.boost)) return false;
+    const support=game.support;
+    if (assist && (!support || support.used || assist!==support.id || !supportIDs.includes(assist))) return false;
     const foe = game.cpu[i], area = game.terrain[i];
     const enemyBoost = game.cpuBoost===i &&
       (game.cpuSkill ?? (Math.max(...foe.stats)-foe.stats[area]>3 ? 'awaken' : true));
     const a = power(card,foe,area,boost).total;
-    const b = power(foe,card,area,enemyBoost).total;
+    const opposing=power(foe,card,area,enemyBoost);
+    const carried=support?.carry===true;
+    // Guard absorbs two power; disruption targets the skill bonus; venom
+    // applies now and once more next round, including if no special is used.
+    const penalty=assist==='tarantula'?2:assist==='riock'?Math.min(3,Math.max(1,opposing.extra)):
+      assist==='centipede'||carried?1:0;
+    const reduction=Math.min(opposing.total,penalty);
+    const b=opposing.total-reduction;
+    if(support){
+      if(assist) support.used=true;
+      support.carry=assist==='centipede' && i+1<game.terrain.length;
+    }
     if (a !== b) game.score[a > b ? 0 : 1]++;
     if (boost) game.boost = false;
     game.hand = game.hand.filter(c => c !== card);
-    game.rounds.push({card, foe, a, b, area, boost, enemyBoost});
+    const round={card,foe,a,b,area,boost,enemyBoost};
+    if(assist || carried) round.support={id:assist||'centipede',reduction};
+    game.rounds.push(round);
     return true;
   }
   const languages = ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
+  const supportCopy = [
+    ['助っ人（練習のみ）','使うとこの対戦は成績・ベスト・育成XPの対象外。各試合で1回だけ。','使う','選択中','毒が継続中：このラウンドのCPU −1','タランチュラ','防御：このラウンドのCPUパワー −2','リオック','妨害：CPUの必殺技加算を最大3減らす。必殺技がなければパワー −1','オオムカデ','毒：このラウンドと次のラウンドのCPUパワー −1ずつ'],
+    ['Support (practice only)','Using support excludes this match from results, best scores and training XP. Once per match.','Use','Selected','Poison: CPU −1 this round','Tarantula','Guard: CPU power −2 this round','Riock','Disrupt: reduce the CPU’s skill bonus by up to 3; otherwise CPU power −1','Giant centipede','Poison: CPU power −1 this round and next'],
+    ['지원 (연습 전용)','사용 시 전적, 최고 기록 및 육성 XP에 반영되지 않습니다. 경기당 1회.','사용','선택됨','독 지속: 이번 라운드 CPU −1','타란툴라','방어: 이번 라운드 CPU 파워 −2','리오크','방해: CPU 기술 보너스를 최대 3 감소. 기술이 없으면 파워 −1','대형 지네','독: 이번과 다음 라운드 CPU 파워 각각 −1'],
+    ['支援（仅练习）','使用后本场不计战绩、最高分和训练经验。每场一次。','使用','已选择','中毒持续：本回合 CPU −1','狼蛛','防御：本回合 CPU 战力 −2','里奥克','干扰：最多降低 CPU 技能加成 3 点；无技能时战力 −1','大蜈蚣','中毒：本回合和下一回合 CPU 战力各 −1'],
+    ['支援（僅練習）','使用後本場不計戰績、最高分和訓練經驗。每場一次。','使用','已選擇','中毒持續：本回合 CPU −1','狼蛛','防禦：本回合 CPU 戰力 −2','里奧克','干擾：最多降低 CPU 技能加成 3 點；無技能時戰力 −1','大蜈蚣','中毒：本回合和下一回合 CPU 戰力各 −1'],
+    ['Apoyo (solo práctica)','Usarlo excluye la partida de resultados, récords y experiencia. Una vez por partida.','Usar','Elegido','Veneno: CPU −1 esta ronda','Tarántula','Defensa: poder de CPU −2 esta ronda','Riock','Interferencia: resta hasta 3 al bono de habilidad de CPU; sin habilidad, resta 1','Ciempiés gigante','Veneno: poder de CPU −1 esta ronda y la siguiente'],
+    ['Soutien (entraînement)','L’utiliser exclut la partie des résultats, records et XP. Une fois par partie.','Utiliser','Sélectionné','Poison : CPU −1 à ce tour','Mygale','Défense : puissance CPU −2 à ce tour','Riock','Perturbation : bonus CPU réduit de 3 au maximum ; sans technique, puissance −1','Scolopendre géante','Poison : puissance CPU −1 à ce tour et au suivant'],
+    ['Hilfe (nur Training)','Mit Hilfe zählt das Spiel nicht für Ergebnisse, Bestwerte oder EP. Einmal pro Spiel.','Einsetzen','Ausgewählt','Gift: CPU −1 in dieser Runde','Vogelspinne','Abwehr: CPU-Kraft −2 in dieser Runde','Riock','Störung: CPU-Fähigkeitsbonus um bis zu 3 senken; ohne Fähigkeit Kraft −1','Riesenhundertfüßer','Gift: CPU-Kraft −1 in dieser und der nächsten Runde']
+  ];
   const labels = [
     '昆虫カード対戦|3種類を選ぼう|森|空|水辺|練習用|おまかせ|対戦開始|あなた|勝利|敗北|引き分け|次へ|再戦|編成に戻る|戻る|同じ{n}枚でCPUと勝負。各カードは1回だけ。場の数値が高い方が1勝。必殺技は各自1回。{n}戦の勝ち数で決着。カード・コインの消費なし。|前へ|手札から1枚選ぶ',
     'Insect duel|Pick 3 species|Forest|Sky|Pond|Loan|Auto pick|Start|You|Win|Loss|Draw|Next|Rematch|Edit team|Back|The CPU has the same team. Use each card once. Higher habitat score wins a round. Each side gets one skill use. Most wins in {n} rounds wins. No cards or coins spent.|Previous|Play a card',
@@ -353,7 +389,7 @@
     dialog.id = 'mvDuel';
     dialog.setAttribute('aria-labelledby','mvDuelTitle');
     document.body.append(dialog);
-    let t, list, team, game, page, reveal, charged, owner;
+    let t, list, team, game, page, reveal, charged, owner, selectedSupport=false;
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
     let xpByCard=null, earnedXp=0;
@@ -534,7 +570,7 @@
       };
       return node;
     }
-    function tile(c, action, area, bonus, rival, showProgress=false) {
+    function tile(c, action, area, bonus, rival, showProgress=false, reduction=0) {
       const node = action ? button('',action,'duelCard') : el('div',null,'duelCard');
       const art = window.mushiverseCardArt(c.name,c.rarity);
       art.setAttribute('aria-hidden','true');
@@ -567,7 +603,7 @@
       node.append(stats);
       if (rival) {
         const {base,edge,extra,total} = power(c,rival,area,bonus);
-        const summary = el('strong',base+(edge?' +2':'')+(bonus?' +'+extra:'')+' = '+total,'duelPower');
+        const summary = el('strong',base+(edge?' +2':'')+(bonus?' +'+extra:'')+(reduction?' −'+reduction:'')+' = '+(total-reduction),'duelPower');
         if (bonus) node.append(el('small',bonus==='ability'?advancedText[3+attr.trait]:bonus==='awaken'?x[0]:'+3'));
         node.append(summary);
       }
@@ -589,9 +625,9 @@
           }
         }
         tuneCPU(game,chapter);
-      } else game=tuneCPU(match(team),difficulty);
+      } else game=offerPracticeSupport(tuneCPU(match(team),difficulty));
       if(music)sound?.start();
-      charged = reveal = false;
+      selectedSupport=charged=reveal=false;
     }
     function render() {
       const title = el('h2',t[0]);
@@ -655,6 +691,7 @@
         const i = game.rounds.length;
         const area = game.terrain[reveal?i-1:i];
         const round = roundLabels[languages.indexOf(locale())] || roundLabels[1];
+        const help=supportCopy[languages.indexOf(locale())]||supportCopy[1];
         const outcome = (a,b)=>t[a>b?9:a<b?10:11];
         title.textContent = (reveal?i:i+1)+'/'+game.terrain.length+' · '+icons[area]+t[area+2];
         const finished=i===game.terrain.length;
@@ -665,7 +702,11 @@
           const r = game.rounds[i-1];
           const result = el('h3',round[0]+' '+i+'/'+game.terrain.length+' · '+outcome(r.a,r.b)+' · '+r.a+' vs '+r.b,'duelResult');
           grid.classList.add('duelPair');
-          grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card));
+          grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card,false,r.support?.reduction));
+          if(r.support){
+            const name=help[5+supportIDs.indexOf(r.support.id)*2];
+            result.append(el('small',name+' · CPU −'+r.support.reduction,'duelSupportResult'));
+          }
           if (finished) {
             const final = el('h2',round[2]+' · '+outcome(...game.score)+' · '+game.score.join(' : '));
             final.setAttribute('role','status');
@@ -676,6 +717,7 @@
               if (saveFailed) final.append(el('small',x[6]));
             }
             if (dailyDate && points===null) final.append(el('div',String(duelPoints(game))));
+            if (game.support?.used) final.append(el('small',help[1]));
             if (saveFailed && points===null) final.append(el('small',x[6]));
             if(earnedXp)final.append(el('small','+'+earnedXp+' XP','duelEarnedXp'));
             // Keep the match verdict above the last round, even on a small phone.
@@ -705,10 +747,24 @@
           dialog.append(el('b','CPU · '+x[8]+' '+icons[type]+t[type+2]),
             el('p',x[2]+'   ▲ → ◆ → ● → ▲'),
             el('p',game.boost?round[3]:x[7]),skills,el('p',t[18]),grid);
+          if (game.support && !game.support.used) {
+            const index=supportIDs.indexOf(game.support.id);
+            const support=el('section',null,'duelSupport');
+            const info=el('div');
+            const art=el('img');
+            art.src='assets/support/'+game.support.id+'.svg';art.alt='';
+            art.width=64;art.height=91;
+            const use=button(help[selectedSupport?3:2],()=>{selectedSupport=!selectedSupport},'duelSupportUse');
+            use.setAttribute('aria-pressed',String(selectedSupport));
+            use.setAttribute('aria-label',help[selectedSupport?3:2]+' · '+help[5+index*2]);
+            info.append(el('small',help[0]),el('strong',help[5+index*2]),el('p',help[6+index*2]),el('small',help[1]),use);
+            support.append(art,info);
+            dialog.insertBefore(support,grid);
+          } else if(game.support?.carry) dialog.insertBefore(el('p',help[4],'duelSupport'),grid);
           for (const c of game.hand) grid.append(tile(c,()=>{
-            reveal = play(game,c,charged);
+            reveal = play(game,c,charged,selectedSupport && game.support?.id);
             if(reveal && music)sound?.cue(game.rounds.length===game.terrain.length && game.score[0]>game.score[1],charged,game.rounds.length===game.terrain.length);
-            if (reveal && game.rounds.length===game.terrain.length) {
+            if (reveal && game.rounds.length===game.terrain.length && !game.support?.used) {
               const previousResult=readRecord();
               record=recordResult(previousResult,game.score);
               record.recent=[[game.terrain.length,...game.score],...recentMatches(previousResult)].slice(0,10);
@@ -728,7 +784,7 @@
               if (dailyDate) saveDaily();
               else saveWin();
             }
-            charged = false;
+            selectedSupport=charged=false;
           },area,charged,foe));
         }
       }
@@ -768,5 +824,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
 })();

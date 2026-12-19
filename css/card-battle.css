@@ -116,3 +116,22 @@
   background: #14372d; color: #ffe5a1; border: 1px solid #729483;
   font-variant-numeric: tabular-nums;
 }
+
+#mvDuel .duelSupport {
+  display:grid;
+  grid-template-columns:minmax(3rem,4.5rem) minmax(0,1fr);
+  gap:.65rem;
+  padding:.65rem;
+  margin:.6rem 0;
+  border:1px solid #846cbc;
+  border-radius:.8rem;
+  background:#211b2e;
+  color:#f5effe;
+}
+#mvDuel p.duelSupport {display:block}
+#mvDuel .duelSupport img {width:100%;height:auto;border-radius:.35rem}
+#mvDuel .duelSupport :is(strong,small) {display:block;color:#f5effe}
+#mvDuel .duelSupport p {margin:.2rem 0;color:#e9ddfa;line-height:1.4}
+#mvDuel .duelSupportUse {margin-top:.4rem;min-height:44px;background:#3e3262;color:#fff}
+#mvDuel .duelSupportUse[aria-pressed=true] {background:#e2d4fa;color:#21182f}
+#mvDuel .duelSupportResult {display:block;color:#f2e5ff}
