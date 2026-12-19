@@ -46,6 +46,28 @@ export function mountBattleV1Preview(){
       panels.append(panel);
     }
     body.append(panels);
+    // Original layered arena: perspective and depth without a heavy 3D runtime.
+    const arena=make('section',undefined,'mvBattleArena');
+    arena.setAttribute('aria-label','立体風の森の闘技場');
+    const backdrop=make('div',undefined,'mvBattleArenaBackdrop');
+    const platform=make('div',undefined,'mvBattleArenaPlatform');
+    const stage=make('div',undefined,'mvBattleArenaStage');
+    const left=make('div',undefined,'mvBattleArenaFighter mvBattleArenaAlly');
+    const right=make('div',undefined,'mvBattleArenaFighter mvBattleArenaEnemy');
+    const sprite=(fighter,side)=>{
+      const art=make('div',side==='ally'?'🪲':'🦋','mvBattleArenaSprite');
+      art.setAttribute('aria-hidden','true');
+      fighter.append(art,make('span',side==='ally'?'PLAYER':'CPU','mvBattleArenaSide'));
+      fighter.classList.toggle('mvBattleArenaFainted',!((side==='ally'?mine:enemy)));
+    };
+    sprite(left,'ally');sprite(right,'enemy');
+    stage.append(left,right);
+    const impact=make('div',undefined,'mvBattleArenaImpact');
+    impact.setAttribute('aria-hidden','true');
+    const lastEvent=game.history.at(-1);
+    if(lastEvent?.outcome)arena.dataset.hit=lastEvent.outcome===1?'enemy':'ally';
+    arena.append(backdrop,platform,stage,impact);
+    body.append(arena);
     const last=game.history.at(-1);
     if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'));
     if(game.winner){body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
