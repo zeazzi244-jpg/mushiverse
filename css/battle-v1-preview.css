@@ -35,3 +35,7 @@
 .mvBattleV1Announce{font-weight:800;color:#ffe3a5!important;text-align:center}
 @keyframes mvBattleV1Pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 @media(prefers-reduced-motion:reduce){.mvBattleV1Countdown{animation:none}}
+
+/* Hand selection has a 30-second deadline; reveal animation remains 2 seconds. */
+.mvBattleV1ChoiceTimer{margin:8px 0;padding:9px 14px;border:2px solid #cda15e;border-radius:12px;background:#17242a;color:#fff4d4!important;font-size:22px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.mvBattleV1ChoiceTimer.mvBattleV1TimeLow{border-color:#ff6b6b;color:#ffe4e4!important}
