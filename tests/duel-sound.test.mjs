@@ -22,3 +22,27 @@ test('Battle audio is opt-in, honors mute, and releases contexts and timers on b
  audio.start();assert.equal(opened,1);document.hidden=false;
  audio.start();hidePage();assert.deepEqual(focus,[true,false,true,false]);assert.equal(closed,2);
 });
+test('win and loss use distinct, terminating musical phrases',()=>{
+  let scheduled, interval, notes=[];
+  const window={addEventListener(){},AudioContext:class{
+    currentTime=0;
+    resume(){return Promise.resolve()}
+    close(){return Promise.resolve()}
+    createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+    createOscillator(){return {frequency:{},connect(){},start(){notes.push(this.frequency.value)},stop(){}}}
+  }};
+  const doc={hidden:false,addEventListener(){},dispatchEvent(){}};
+  runInNewContext(source,{window,document:doc,localStorage:{getItem:()=>null},
+    clearTimeout(){scheduled=null},setTimeout(fn){scheduled=fn;return 1},
+    setInterval(fn){interval=fn;return 1},clearInterval(){interval=null},CustomEvent:class{}});
+  const audio=window.mushiverseDuelSound;
+  audio.start();notes=[];
+  audio.cue(true,false,true);
+  assert.deepEqual(notes,[392,494,587,784]);
+  assert.equal(interval,null);
+  scheduled();
+  audio.start();notes=[];
+  audio.cue(false,false,true);
+  assert.deepEqual(notes,[349,294,233,175]);
+  assert.equal(interval,null);
+});

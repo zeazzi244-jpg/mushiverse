@@ -11,10 +11,20 @@
     'Combat animé|Entraînement · 3 contre 3|Vous|Rival|Attaque|Garde|Spéciale|Victoire !|Défaite|Rejouer|Équipe|Restants|Riposte|Relève|Plus d’insectes|Deux attaques chargent la spéciale. La garde réduit de moitié le prochain coup et renforce la riposte.',
     'Animierter KP-Kampf|Training · 3 gegen 3|Du|Gegner|Angriff|Block|Spezial|Sieg!|Niederlage|Revanche|Team|Übrig|Konter|Wechsel|Keine Insekten übrig|Zwei Angriffe laden Spezial. Block halbiert den nächsten Treffer und stärkt den Konter.'
   ].map(v=>v.split('|'));
-  function create({el,art,armor,rerender,valid,difficulty,language}) {
-    let state=null,busy=false,timer=null,activeVisual=null,history=[];
+  function create({el,art,armor,rerender,valid,difficulty,language,onResult,playCue,stopSound}) {
+    const xpStrings=[
+      ['獲得経験値','貸出カードは経験値なし','経験値を保存できませんでした'],
+      ['Experience earned','Loaned cards do not earn XP','Could not save XP'],
+      ['획득 경험치','대여 카드는 XP를 얻지 않습니다','경험치를 저장하지 못했습니다'],
+      ['获得经验值','借用卡不获得经验值','无法保存经验值'],
+      ['獲得經驗值','借用卡不獲得經驗值','無法儲存經驗值'],
+      ['Experiencia obtenida','Las cartas prestadas no ganan EXP','No se pudo guardar la EXP'],
+      ['Expérience gagnée','Les cartes prêtées ne gagnent pas d’XP','Impossible d’enregistrer l’XP'],
+      ['Erhaltene Erfahrung','Leihkarten erhalten keine EP','EP konnten nicht gespeichert werden']
+    ];
+    let state=null,busy=false,timer=null,activeVisual=null,history=[],xpResult=null;
     const labels=()=>strings[language()]||strings[1];
-    function stop(){clearTimeout(timer);timer=null;state=null;activeVisual=null;busy=false;history=[];}
+    function stop(){clearTimeout(timer);timer=null;if(state)stopSound?.();state=null;activeVisual=null;busy=false;history=[];xpResult=null;}
     function start(ally,enemy){stop();state=window.MUSHIVERSEHPBattle.createBattle(ally,enemy);}
     const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
       document.body.classList.contains('mvGachaEco') || document.body.classList.contains('forceReduce');
@@ -27,6 +37,7 @@
       if(!engine.act(state,side,move))return false;
       const row=state.log.at(-1);
       activeVisual={row,prev};history=[...history.slice(-3),row];
+      playCue?.(state.winner==='ally',move==='special',!!state.winner);
       return true;
     }
     function act(move) {
@@ -35,7 +46,7 @@
       if(!resolve('ally',move))return;
       busy=true;rerender();
       const dwell=()=>reduced()?125:480;
-      const end=()=>{busy=false;activeVisual=null;rerender();};
+      const end=()=>{busy=false;activeVisual=null;if(state.winner&&!xpResult)xpResult=onResult?.(state)||{awards:[],reason:0};rerender();};
       after(()=>{
         if(state.winner){end();return;}
         const enemy=window.MUSHIVERSEHPBattle.cpuMove(state,difficulty());
@@ -77,7 +88,14 @@
         (row.damage?' −'+row.damage:'')+(row.knockout?' · '+l[13]:'')).join('\n');
       arena.append(log);
       if(state.winner&&!busy){
-        arena.append(el('h3',state.winner==='ally'?l[7]:l[8],'duelResult'),button(l[9],reset,'duelGo'));
+        const xp=xpStrings[language()]||xpStrings[1];
+        const summary=el('section',null,'mvHpXp');
+        const awards=xpResult?.awards||[];
+        summary.append(el('strong',xp[0]+' · +'+awards.reduce((sum,row)=>sum+row.earned,0)+' XP'));
+        if(xpResult?.reason)summary.append(el('p',xp[2]));
+        else if(!awards.length)summary.append(el('p',xp[1]));
+        for(const row of awards)summary.append(el('p',row.name+' · +'+row.earned+' XP · Lv '+row.level+' · '+row.step+'/100'));
+        arena.append(el('h3',state.winner==='ally'?l[7]:l[8],'duelResult'),summary,button(l[9],reset,'duelGo'));
       }else{
         const own=state.ally[state.active[0]];
         const controls=el('div',null,'mvHpControls');
@@ -93,7 +111,7 @@
       arena.append(button(l[10],stop));
       return arena;
     }
-    return {start,stop,render,active:()=>!!state,label:()=>labels()[0]};
+    return {start,stop,render,active:()=>!!state,inMatch:()=>!!state&&!state.winner,label:()=>labels()[0]};
   }
   window.MUSHIVERSEHPStage=Object.freeze({create});
 })();

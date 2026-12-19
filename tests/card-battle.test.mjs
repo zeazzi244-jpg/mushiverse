@@ -211,7 +211,7 @@ test('Five-card loan decks remain free, distinct and independently restorable',(
  assert.equal(restoreDeck([names[0],...names.slice(0,4)],hand,5).length,0);
 });
 
-function battleScreen(data=new Map()){
+function battleScreen(data=new Map(),allowFive=true){
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.isConnected=true;this.dataset={};}
     append(...nodes){this.children.push(...nodes);}
@@ -237,7 +237,7 @@ function battleScreen(data=new Map()){
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{
     window:appWindow, document, localStorage, Option:class extends Element {constructor(){super('option');}}
   });
-  appWindow.mushiverseBattle.mount(anchor,species,()=>[],()=> 'ja');
+  appWindow.mushiverseBattle.mount(anchor,species,()=>[],()=> 'ja',{allowFive});
   const open=()=>document.getElementById('mvDuelOpen').onclick();
   const dialog=document.getElementById('mvDuel');
   const find=(klass)=>all(dialog,node=>node.className===klass)[0];
@@ -523,4 +523,34 @@ test('powered form visuals only follow activations, not carried poison or ordina
   assert.equal(play(g,g.hand[0],false),true);
   assert.equal(g.rounds[1].support.reduction,1);
   assert.deepEqual(forms(g.rounds[1]),[null,null]);
+});
+
+test('three-only production mode preserves previously saved five-card deck and score',()=>{
+  const data=new Map([['mv-duel-v2:guest:deckSize','5'],['mv-duel-v2:guest:deck5','["種0","種1","種2","種3","種4"]'],['mv-duel-v2:guest:best5','[15]']]);
+  const prior=new Map(data);
+  const screen=battleScreen(data,false);
+  screen.open();
+  assert.equal(screen.mode('5 vs 5'),undefined);
+  assert.equal(screen.lineup().length,3);
+  assert.deepEqual(data,prior);
+});
+test('duplicate boosts count same canonical name only, cap at +4 and ignore the limited LR',()=>{
+  const {duplicateLevels}=window.mushiverseBattle;
+  const names=['甲','乙','創世の白蝶・アルバセラフ'];
+  const entries=[{name:'甲',rarity:'N'},{name:'ア',rarity:'N'},{name:names[2],rarity:'LR'}];
+  const boosts=duplicateLevels(names,entries,new Map([['甲',1],['乙',30],[names[2],2]]));
+  assert.equal(boosts.get('甲'),1);
+  assert.equal(boosts.get('乙'),4);
+  assert.equal(boosts.has(names[2]),false);
+  assert.equal(boosts.has('ア'),false);
+});
+test('HP XP rewards only participating owned cards once and caps at Lv20',()=>{
+  const xp=window.mushiverseBattle.hpExperience({甲:90,乙:1895},['甲','甲','乙','貸出'],'ally',new Set(['甲','乙']));
+  assert.equal(xp.awards.length,2);
+  assert.equal(xp.next.甲,120);
+  assert.equal(xp.awards[0].level,2);
+  assert.equal(xp.awards[1].earned,5);
+  assert.equal(xp.next.貸出,undefined);
+  assert.equal(window.mushiverseBattle.hpExperience({},['甲'],'enemy',new Set(['甲'])).next.甲,10);
+  assert.equal(window.mushiverseBattle.hpExperience({},['甲'],null,new Set(['甲'])).awards.length,0);
 });

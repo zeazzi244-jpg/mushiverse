@@ -12,6 +12,7 @@
   let accountEpoch = 0;
   let gachaMode = 'shared';
   let legendaryDialog;
+  let starterOffer=null;
   let refreshAfterSwitch = false;
   let stockRequest;
   // A missing receipt may be submitted again only via the matching priced
@@ -22,6 +23,7 @@
   function resetAccountView() {
     gachaMode='shared';
     stockRequest=null;
+    starterOffer=null;
     missingReceipt=null;
     try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
     account=''; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
@@ -128,7 +130,8 @@
 
   // Only project the current account's loaded receipts into practice mode.
   // Neither the draw IDs nor any wallet state belong in the local deck.
-  const duelHistory=()=>account && statusKnown && isCurrent(account,accountEpoch) ? draws : [];
+  const historyWithStarter=()=>starterOffer?.draw?[starterOffer.draw,...draws]:draws;
+  const duelHistory=()=>account && statusKnown && isCurrent(account,accountEpoch) ? historyWithStarter() : [];
   window.mushiverseHasDuelSeraph=()=>catalogueCertificates(duelHistory()).length>0;
   window.mushiverseDuelCards=()=>{
     const cards=new Map(), tiers=['N','R','SR','SSR'];
@@ -144,6 +147,23 @@
     return cards;
   };
 
+  // Count each verified draw receipt once. Cards and coins are never consumed.
+  window.mushiverseDuelCardCounts=()=>{
+    const counts=new Map(), seen=new Set();
+    for(const row of duelHistory()){
+      if(typeof row?.draw_id!=='string'||!receiptId.test(row.draw_id)||!Array.isArray(row.results))continue;
+      const proof=row.draw_id.toLowerCase();
+      if(seen.has(proof))continue;
+      seen.add(proof);
+      for(const item of row.results){
+        const id=item?.card_id;
+        if(!Number.isInteger(id)||id<1||id>100||!['N','R','SR','SSR'].includes(item.rarity))continue;
+        const name=window.mushiverseClassicCards?.[id-1]?.name;
+        if(name)counts.set(name,(counts.get(name)||0)+1);
+      }
+    }
+    return counts;
+  };
   const heritageCopy={
     ja:['神話の継承者','マイページに展示する（自分だけ）'],
     en:['Heir of Myth','Show on My Page (only you)'],
@@ -427,6 +447,43 @@
     de:['Gacha-Modus','Gemeinsam (mit LR)','Original (alte Münzen)']
   };
 
+  const starterCopy={
+    ja:['初回限定・無料で3回引く','Nカード3枚・LR対象外・コイン不要','初回ガチャの3枚を受け取りました。'],
+    en:['Starter: 3 free draws','3 N cards · No LR · No coins needed','Your 3 starter cards are ready.'],
+    ko:['첫 접속 무료 3회','N 카드 3장 · LR 제외 · 코인 불필요','시작 카드 3장을 받았습니다.'],
+    'zh-Hans':['首次免费抽3次','3张N卡 · 无LR · 不用金币','已领取3张入门卡。'],
+    'zh-Hant':['首次免費抽3次','3張N卡 · 無LR · 不用金幣','已領取3張入門卡。'],
+    es:['Inicio: 3 tiradas gratis','3 cartas N · Sin LR ni monedas','Has recibido 3 cartas iniciales.'],
+    fr:['Départ : 3 tirages gratuits','3 cartes N · Sans LR ni pièces','Vous avez reçu 3 cartes de départ.'],
+    de:['Start: 3 Gratisziehungen','3 N-Karten · Kein LR · Keine Münzen','Du hast 3 Startkarten erhalten.']
+  };
+  const copyStarter=()=>starterCopy[typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja']||starterCopy.en;
+  function readStarter(value){
+    const draw=value?.draw;
+    if(value?.ok!==true)return null;
+    if(!draw)return value.eligible===true?{eligible:true,draw:null}:null;
+    if(typeof draw.draw_id!=='string'||!receiptId.test(draw.draw_id)||draw.draw_count!==3||draw.coins_spent!==0||
+       !Array.isArray(draw.results)||draw.results.length!==3||
+       !draw.results.every(c=>Number.isInteger(c?.card_id)&&c.card_id>=1&&c.card_id<=100&&c.rarity==='N')||
+       new Set(draw.results.map(c=>c.card_id)).size!==3)return null;
+    return {eligible:false,draw};
+  }
+  async function claimStarter(){
+    if(busy||!account||starterOffer?.eligible!==true)return;
+    const owner=account,epoch=accountEpoch;
+    if((await sessionUser())?.id!==owner||!isCurrent(owner,epoch)||busy)return;
+    busy=true;render();
+    try{
+      const result=await invoke({action:'starter_claim'});
+      if((await sessionUser())?.id!==owner||!isCurrent(owner,epoch))return;
+      const receipt=readStarter(result);
+      if(!receipt?.draw)throw Error('初回ガチャの結果を確認できません。');
+      starterOffer=receipt;
+      message(copyStarter()[2]);
+      window.dispatchEvent?.(new Event('mushiverse:duel-inventory'));
+    }catch(error){if(isCurrent(owner,epoch))message(error?.message||'通信を再確認してください。');}
+    finally{finishRequest();}
+  }
   function mountGachaMode(gacha, panel) {
     const picker=document.createElement('div');
     picker.id='mvGachaMode';picker.hidden=true;picker.setAttribute('role','group');
@@ -484,6 +541,9 @@
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
     renderGachaMode(panel,eligible,lang);
     if(!eligible) return;
+    const starterButton=byID('mvStarterGacha');
+    const starterInfo=byID('mvStarterGachaInfo');
+    if(starterButton){const c=copyStarter();starterButton.textContent=c[0];starterButton.hidden=starterOffer?.eligible!==true;starterButton.disabled=busy;starterInfo.textContent=c[1];starterInfo.hidden=starterButton.hidden;}
     const [title, intro, coins, held, paused, single, ten, retry, refreshLabel, more, empty, claimLabel, claimedLabel, legacyLabel] = walletCopy[lang];
     const legacyNotice=byID('mvUnifiedLegacyNotice');if(legacyNotice)legacyNotice.textContent=legacyLabel;
     const oldOdds=document.querySelector('.mvGachaOdds p');if(oldOdds)oldOdds.textContent=legacyLabel;
@@ -512,7 +572,7 @@
     const list = byID('mvPaidCoinHistory');
     list.replaceChildren();
     let count = 0;
-    for (const draw of draws) {
+    for (const draw of historyWithStarter()) {
       for (const result of Array.isArray(draw.results) ? draw.results : []) {
         if (++count > 300) break;
         list.append(cardElement(result,draw));
@@ -531,7 +591,7 @@
     if (busy || epoch!==accountEpoch) return;
     if(!user) { resetAccountView(); return; }
     if(!isCurrent(user.id,epoch)) return;
-    if(account !== user.id) { missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
+    if(account !== user.id) { starterOffer=null; missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
       const requestPage=reset?0:page+1;
@@ -545,6 +605,7 @@
       drawsEnabled=result.draws_enabled===true;
       refundHeld=result.refund_reconciliation_required===true;
       draws=reset?result.draws:[...draws,...result.draws];
+      if(reset)starterOffer=readStarter(result.starter)|| (starterOffer?.draw?starterOffer:null);
       page=requestPage; hasMore=result.has_more===true;
       const pending=pendingRead();
       if(pending && draws.some(row=>row.draw_id===pending.id)) pendingSave(null);
@@ -658,6 +719,9 @@
       const btn=document.createElement('button');btn.type='button';btn.id=id;btn.textContent=label;
       btn.addEventListener('click',handler);actions.append(btn);return btn;
     };
+    const starterButton=make('mvStarterGacha','初回限定・無料で3回引く',claimStarter);starterButton.hidden=true;
+    const starterInfo=document.createElement('p');starterInfo.id='mvStarterGachaInfo';starterInfo.hidden=true;
+    starterButton.setAttribute('aria-describedby',starterInfo.id);
     make('mvEarnedBonusClaim','今日の無料コインを受け取る',()=>claimEarnedBonus());
     make('mvPaidCoinSingle','1回引く · 50コイン',()=>draw(1));
     make('mvPaidCoinTen','10回引く · 450コイン',()=>draw(10));
@@ -667,7 +731,7 @@
     const status=document.createElement('p');status.id='mvPaidCoinMessage';status.setAttribute('role','status');
     const history=document.createElement('ul');history.id='mvPaidCoinHistory';
     const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
-    panel.append(heading,intro,odds,amount,actions,status,legacy,history);
+    panel.append(heading,intro,odds,amount,actions,starterInfo,status,legacy,history);
     mountGachaMode(gacha,panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');

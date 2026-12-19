@@ -114,3 +114,44 @@ test('a receipt during a refund hold or sales pause is read-only and scoped to t
   assert.match(ui,/invoke\(retry\s*\? \{action:'unified_receipt'/);
   assert.match(ui,/if\(retry && receipt.ok===false && receipt.error==='draw_receipt_not_found'\)\s*\{\s*missingReceipt=[^;]+;\s*return;/);
 });
+
+test('starter receipt proves three unique N cards at zero coin cost',()=>{
+  const fn=ui.slice(ui.indexOf('  function readStarter('),ui.indexOf('  async function claimStarter('));
+  const read=vm.runInNewContext('const receiptId=/^[0-9a-f-]{36}$/;'+fn+';readStarter');
+  const draw_id='12345678-1234-4123-a456-426614174000';
+  const items=[1,2,3].map(card_id=>({card_id,rarity:'N'}));
+  const draw={draw_id,draw_count:3,coins_spent:0,results:items};
+  assert.equal(read({ok:true,eligible:true}).eligible,true);
+  assert.equal(read({ok:true,draw}).draw,draw);
+  assert.equal(read({ok:true,draw:{...draw,results:[items[0],items[0],items[1]]}}),null);
+  assert.equal(read({ok:true,draw:{...draw,coins_spent:50}}),null);
+  assert.equal(read({ok:true,draw:{...draw,results:[items[0],items[1],{card_id:101,rarity:'LR'}]}}),null);
+});
+test('starter POST binds a newly verified account and rollout before any billing reads',async()=>{
+  const src=api.replace(/^import .*;\s*$/gm,'').replaceAll(': Record<string,unknown>','')
+    .replaceAll(':Record<string,unknown>','').replaceAll(': Request','')
+    .replaceAll(': Uint8Array[]','').replaceAll(' as Record<string,unknown>','')
+    .replaceAll(' as number','').replaceAll(':unknown','');
+  let handler, rollout='';
+  let user={id:'alice',created_at:'2026-12-20T00:00:00Z',email_confirmed_at:'2026-12-20T00:00:00Z'};
+  let args;
+  const Deno={serve(f){handler=f},env:{get:key=>key==='MUSHIVERSE_STARTER_OPEN_AT'?rollout:'test'}};
+  const client={auth:{getUser:async()=>({data:{user}})},from(){assert.fail('billing reads are out of scope')},
+    async rpc(name,p){assert.equal(name,'starter_gacha_v1');args=p;return {data:{ok:true}}}};
+  const date={parse:Date.parse,now:()=>Date.parse('2026-12-20T01:00:00Z')};
+  new Function('Deno','createClient','Date',src)(Deno,()=>client,date);
+  const req=async(extra={})=>(await handler(new Request('https://example.invalid',{
+    method:'POST',headers:{authorization:'Bearer mock'},body:JSON.stringify({action:'starter_claim',...extra})
+  }))).status;
+  assert.equal(await req(),200);
+  assert.equal(args.p_can_claim,false);
+  rollout='2026-12-19T00:00:00Z';
+  assert.equal(await req(),200);
+  assert.deepEqual(args,{p_user_id:'alice',p_can_claim:true,p_claim:true});
+  assert.equal(await req({user_id:'other'}),400);
+  user={...user,is_anonymous:true};
+  assert.equal(await req(),400);
+  user={...user,is_anonymous:false,created_at:'2026-12-18T00:00:00Z'};
+  assert.equal(await req(),200);
+  assert.equal(args.p_can_claim,false);
+});

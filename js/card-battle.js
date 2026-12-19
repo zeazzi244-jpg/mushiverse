@@ -72,6 +72,34 @@
     const level=1+Math.floor(xp/100);
     return {xp,level,step:level===20?100:xp%100,form:level>=20?2:level>=10?1:0};
   }
+  function duplicateLevels(names, entries, walletCounts=new Map()) {
+    const levels=new Map(), counts=new Map(), known=new Set(names);
+    for(const card of entries){
+      const name=card?.name;
+      if(known.has(name)&&card?.rarity!=='LR')counts.set(name,(counts.get(name)||0)+1);
+    }
+    for(const name of known){
+      const count=(counts.get(name)||0)+(walletCounts.get(name)||0);
+      if(name!==seraph&&count>=2)levels.set(name,Math.min(4,Math.floor(Math.log2(count))));
+    }
+    return levels;
+  }
+  function hpExperience(previous, participants, winner, owned, catalogue=owned) {
+    if(!['ally','enemy'].includes(winner))return {next:previous,awards:[]};
+    const next=Object.create(null), awards=[];
+    for(const name of catalogue){
+      const xp=Object.hasOwn(previous||{},name)?cardProgress(previous[name]).xp:0;
+      if(xp)next[name]=xp;
+    }
+    for(const name of new Set(participants)){
+      if(!owned.has(name)||!catalogue.has(name))continue;
+      const before=cardProgress(next[name]);
+      const after=cardProgress(before.xp+(winner==='ally'?30:10));
+      next[name]=after.xp;
+      awards.push({name,earned:after.xp-before.xp,...after});
+    }
+    return {next,awards};
+  }
   function addPracticeXp(previous,game,owned,catalogue=owned) {
     const next=Object.create(null);
     for(const name of catalogue) {
@@ -420,7 +448,7 @@
     panel.append(header,numbers,rule);
     return panel;
   }
-  function mount(anchor, species, readCards, locale) {
+  function mount(anchor, species, readCards, locale, {allowFive=false}={}) {
     if (!anchor || species.length < 3 || document.getElementById('mvDuelOpen')) return;
     const el = (tag, text, cls) => {
       const node = document.createElement(tag);
@@ -439,11 +467,11 @@
     let t, list, team, game, page, reveal, charged, owner, selectedSupport=false, lastMorphRound=0;
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
-    let xpByCard=null, earnedXp=0;
+    let xpByCard=null, earnedXp=0, duplicates=new Map();
     const trainingCatalogue=new Set([...species.map(([name])=>name),seraph]);
     const progressKey=':practice-xp-v1';
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
-    let difficulty=1, weekly=false, music=false, advancedText, guide=0, record;
+    let difficulty=1, weekly=false, music=true, advancedText, guide=0, record;
     const sound=window.mushiverseDuelSound;
     function readRecord() {
       try {return JSON.parse(localStorage.getItem(scoreKey()+':results'))||{};} catch {return {};}
@@ -452,7 +480,7 @@
       const toggle=button(advancedText[17],()=>{
         music=!music;
         if(!music)sound?.stop();
-        else if(game && game.rounds.length<game.terrain.length)sound?.start();
+        else if((game && game.rounds.length<game.terrain.length) || hpStage?.inMatch())sound?.start();
       });
       toggle.setAttribute('aria-pressed',String(music));
       return toggle;
@@ -519,7 +547,7 @@
     function syncTeam(){
       // An authenticated wallet response can arrive after the player opened
       // the editor. Never replace a live hand or undo an in-progress edit.
-      if(!owner || owner!==window.user?.id || game)return false;
+      if(!owner || owner!==window.user?.id || game || hpStage?.active())return false;
       const next=currentPool();
       if(next.length===list.length && next.every((c,i)=>c.name===list[i].name &&
           c.loan===list[i].loan && c.rarity===list[i].rarity))return false;
@@ -535,7 +563,7 @@
       return true;
     }
     function openSavedDeck() {
-      selectDeck(readLocal(':deckSize')===3?3:5);
+      selectDeck(!allowFive||readLocal(':deckSize')===3?3:5);
       if(deckSize===5 && team.length<5)selectDeck(3);
     }
     function storyPanel() {
@@ -633,6 +661,9 @@
           node.dataset.growthForm=String(form);
         }
         node.append(el('small',label+' '+level+' · '+step+'/100 XP','duelCardProgress'));
+        const duplicate=duplicates.get(c.name)||0;
+        const labelDuplicate=['重複強化','Duplicate boost','중복 강화','重复强化','重複強化','Mejora por copias','Bonus doublons','Duplikatbonus'][languages.indexOf(locale())]||'Duplicate boost';
+        if(duplicate)node.append(el('small',labelDuplicate+' +'+duplicate,'duelDuplicateBoost'));
       }
       const type = affinity(c);
       node.append(el('span',icons[type]+t[type+2],'habitat'+type));
@@ -691,19 +722,36 @@
       el,art:(name,rarity)=>window.mushiverseCardArt(name,rarity),
       armor:formArmor,rerender:()=>render(true),
       valid:()=>dialog.open&&owner===window.user?.id,
+      playCue:(win,skill,finished)=>{if(music)sound?.cue(win,skill,finished);},
+      stopSound:()=>sound?.stop(),
+      onResult:(state)=>{
+        if(!owner||owner!==window.user?.id)return {awards:[],reason:0};
+        const owned=new Set(currentPool().filter(c=>!c.loan).map(c=>c.name));
+        const used=state.log.filter(row=>row.side==='ally').map(row=>row.attacker);
+        const {awards,next}=hpExperience(readLocal(progressKey),used,state.winner,owned,trainingCatalogue);
+        if(!awards.some(row=>row.earned))return {awards,reason:0};
+        try {
+          localStorage.setItem(scoreKey()+progressKey,JSON.stringify(next));
+          xpByCard=next;
+          return {awards,reason:0};
+        } catch {return {awards:[],reason:1};}
+      },
       difficulty:()=>difficulty,language:()=>languages.indexOf(locale())
     });
     function startHp() {
       if(deckSize!==3 || team.length!==3 || list.length<3 || !window.MUSHIVERSEHPBattle)return;
+      duplicates=duplicateLevels(trainingCatalogue,owner?readCards():[],owner?(window.mushiverseDuelCardCounts?.()||new Map()):new Map());
       const fighter=(card,own)=>{
         const {attack,defense,speed,trait}=attributes(card);
         const xp=own&&owner&&!card.loan&&Object.hasOwn(xpByCard||{},card.name)?xpByCard[card.name]:0;
         const {level,form}=cardProgress(xp);
         const training=Math.floor((level-1)/6);
+        const duplicate=own&&!card.loan?(duplicates.get(card.name)||0):0;
         return {name:card.name,rarity:card.rarity,trait,growth:form,
-          stats:[attack+training,defense+form,speed+form]};
+          stats:[attack+training+duplicate,defense+form+Math.floor(duplicate/2),speed+form]};
       };
       hpStage.start(team.map(card=>fighter(card,true)),shuffle(list).slice(0,3).map(card=>fighter(card,false)));
+      if(music)sound?.start();
     }
     function render(hpTick=false) {
       const title = el('h2',t[0]);
@@ -715,10 +763,11 @@
       const grid = el('div',null,'duelGrid');
       if (hpStage?.active()) {
         dialog.append(hpStage.render(button,startHp));
+        if(hpStage.inMatch())dialog.append(musicButton());
       } else if (!game) {
         const actions = el('div',null,'duelRow');
         const modes=el('div',null,'duelModes');
-        for(const size of [5,3]){
+        for(const size of allowFive?[5,3]:[]){
           const mode=button(size+' vs '+size,()=>{if(size!==deckSize)selectDeck(size)});
           mode.setAttribute('aria-pressed',String(size===deckSize));
           modes.append(mode);
@@ -737,7 +786,7 @@
         const save=button(j[0],()=>{
           try {
             localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));
-            localStorage.setItem(scoreKey()+':deckSize',String(deckSize));
+            if(allowFive)localStorage.setItem(scoreKey()+':deckSize',String(deckSize));
             editingTeam=false;
             savedMessage=j[1];
           }
@@ -887,6 +936,7 @@
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
       monthly=false; chapter=null;
       xpByCard=owner?readLocal(progressKey):null;
+      duplicates=duplicateLevels(trainingCatalogue,owner?readCards():[],owner?(window.mushiverseDuelCardCounts?.()||new Map()):new Map());
       const progress=readLocal(':chapters');
       cleared=Number.isInteger(progress)&&progress>=0&&progress<=3?progress:0;
       openSavedDeck();
@@ -914,5 +964,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateLevels,hpExperience});
 })();

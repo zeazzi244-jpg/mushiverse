@@ -29,7 +29,6 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             page.goto(url,wait_until="domcontentloaded")
             page.locator("#mvBattleNav").tap()
             d=page.locator("#mvDuel")
-            d.get_by_role("button",name="3 vs 3",exact=True).tap()
             page.evaluate("(r)=>{Math.random=()=>r}",roll)
             d.locator(".duelGo").tap()
             if skill:

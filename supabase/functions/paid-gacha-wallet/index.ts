@@ -54,6 +54,26 @@ Deno.serve(async(request: Request)=>{
     const admin=createClient(url,service);
     if(user.is_anonymous===true && ["claim_earned_bonus","unified_status","unified_draw","unified_receipt"].includes(String(body.action)))
       return respond({error:"account_required"},403);
+    // Starter draws are deliberately separate from both coin ledgers and LR.
+    // With no rollout timestamp configured, nobody can receive a new grant.
+    const opens=Date.parse(Deno.env.get("MUSHIVERSE_STARTER_OPEN_AT")??"");
+    const canStart=Number.isFinite(opens)&&Date.now()>=opens&&
+      user.is_anonymous!==true&&!!user.email_confirmed_at&&Date.parse(user.created_at)>=opens;
+    const starter=async(claim=false)=>{
+      try {
+        const {data,error}=await admin.rpc("starter_gacha_v1",{
+          p_user_id:user.id,p_can_claim:canStart,p_claim:claim
+        });
+        return error||data?.ok!==true?null:data;
+      } catch {return null;}
+    };
+    if(body.action==="starter_claim"){
+      if(user.is_anonymous===true || Object.keys(body).some(key=>key!=="action"))
+        return respond({error:"invalid_request"},400);
+      const data=await starter(true);
+      if(!data)return respond({error:"starter_unavailable"},503);
+      return respond(data);
+    }
     // Authenticated read-only aggregate. Never look up wallet data for this action.
     if(body.action==="legendary_status"){
       if(Object.keys(body).some(key=>key!=="action"))
@@ -147,7 +167,8 @@ Deno.serve(async(request: Request)=>{
         return respond({error:"invalid_page"},400);
       const {data,error}=await admin.rpc("read_unified_gacha_v1",{p_user_id:user.id,p_page:page});
       if(error||data?.ok!==true||!Array.isArray(data.draws))return respond({error:"unavailable"},503);
-      return unifiedReply({...data,draws_enabled:true,paid_draws_enabled:paidAllowed,
+      const welcome=page===0&&user.is_anonymous!==true?await starter(false):null;
+      return unifiedReply({...data,starter:welcome,draws_enabled:true,paid_draws_enabled:paidAllowed,
         refund_reconciliation_required:refundHeld});
     }
     if(body.action==="unified_draw"){

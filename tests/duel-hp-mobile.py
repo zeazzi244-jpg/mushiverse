@@ -23,9 +23,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             p.locator("#mvBattleNav").tap()
             p.evaluate("Math.random=()=>0.41")
             d=p.locator("#mvDuel")
-            d.get_by_role("button",name="5 vs 5",exact=True).tap()
-            expect(d.locator(".duelHpOpen")).to_have_count(0)
-            d.get_by_role("button",name="3 vs 3",exact=True).tap()
+            expect(d.get_by_role("button",name="5 vs 5",exact=True)).to_have_count(0)
             old=p.evaluate("Object.entries(localStorage).filter(([k])=>k.startsWith('mv-duel-v2:'))")
             d.locator(".duelHpOpen").tap()
             ally=d.locator(".mvHpFighter[data-side=ally]")
@@ -62,6 +60,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
                 last=counts
             assert chosen and 0 in last and min(last)==0
             expect(d.locator(".duelResult")).to_be_visible()
+            expect(d.locator(".mvHpXp")).to_contain_text("獲得経験値 · +0 XP")
             assert old==p.evaluate("Object.entries(localStorage).filter(([k])=>k.startsWith('mv-duel-v2:'))")
             d.get_by_role("button",name="再戦",exact=True).tap()
             atk.tap()

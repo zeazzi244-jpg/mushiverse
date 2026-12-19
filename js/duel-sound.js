@@ -49,7 +49,7 @@
   }
   function cue(win,skill,finished) {
     if(!context)return;
-    const phrase=win?[392,494,587,784]:skill?[330,494,660]:[247,330];
+    const phrase=finished?(win?[392,494,587,784]:[349,294,233,175]):skill?[330,494,660]:[247,330];
     if(finished){clearInterval(timer);endTimer=setTimeout(stop,700);}
     phrase.forEach((hz,i)=>note(hz,0.18,i*0.10,0.07));
   }

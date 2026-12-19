@@ -220,3 +220,6 @@
 @keyframes mvHpGuard {0%,100%{transform:none} 40%{transform:scale(.94);filter:brightness(1.3)}}
 @keyframes mvHpHit {0%,100%{transform:none} 30%{transform:translateX(calc(-.48 * var(--strike))) rotate(3deg);filter:saturate(1.65)}}
 #mvDuel .mvHpVisual .duelMorphArmor {position:absolute;inset:0;z-index:2;pointer-events:none;filter:drop-shadow(0 0 6px #ffd17e)}
+#mvDuel .mvHpXp {padding:8px;margin:.35rem auto;background:#24182a;border:1px solid #946762;border-radius:12px;color:#ffe0a2}
+#mvDuel .mvHpXp p {margin:3px 0}
+#mvDuel .duelDuplicateBoost {color:#ffda8a}
