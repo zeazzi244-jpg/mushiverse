@@ -1521,3 +1521,92 @@ html body[data-game-mode="gacha-battle"] nav.nav > button:focus-visible {
   outline:2px solid #e9b94c;
   outline-offset:-3px;
 }
+
+/* Dark catalogue surfaces and compact controls. Do not change card art,
+   rarity colors, saved data, or the full GLOBAL READY panel on other tabs. */
+body[data-screen="collection"] .wrap > #mv116Hud {
+  padding-block-start:calc(.25rem + var(--safe-top, env(safe-area-inset-top, 0px)));
+}
+body[data-screen="collection"] .wrap > header #globalLanguage {
+  color-scheme:dark;
+  background:#20202b;
+  color:#f5f2fc;
+  border-color:#726493;
+}
+body[data-game-mode="gacha-battle"] #collection {
+  --mvCardBg:transparent;
+  --mvCardLine:transparent;
+  --mvCardShadow:none;
+  background:transparent!important;
+  color:#f5f2fc;
+  font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;
+}
+body[data-game-mode="gacha-battle"] #collection:lang(ja) {
+  font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+}
+body[data-game-mode="gacha-battle"] #collection:lang(ja) > .mvSectionIntro h1 {
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+  font-weight:700;
+  letter-spacing:.025em;
+}
+body[data-game-mode="gacha-battle"] #collection > #mv90Gacha {
+  color:inherit;
+  overflow:visible;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Stats {
+  color:#f5f2fc;
+  font-weight:650;
+  line-height:1.6;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Stats .mv90Milestone {
+  color:#d5cde5;
+  font-weight:500;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Tools {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  align-items:end;
+  margin-block:12px;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Field {
+  display:grid;
+  min-width:0;
+  gap:4px;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90FieldSearch {
+  grid-column:1/-1;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Field label {
+  color:#e3dcef;
+  font-size:.8rem;
+  font-weight:600;
+  line-height:1.35;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Field :is(input,select) {
+  width:100%;
+  min-width:0;
+  max-width:none;
+  min-height:44px;
+  padding:8px;
+  border:1px solid #726493;
+  border-radius:10px;
+  color:#f5f2fc;
+  background:#20202b;
+  color-scheme:dark;
+  font:inherit;
+  font-size:1rem;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Field input::placeholder {
+  color:#bdb2cf;
+  opacity:1;
+}
+body[data-game-mode="gacha-battle"] #collection .mv90Field :is(input,select):focus-visible {
+  outline:2px solid #b4a4ff;
+  outline-offset:2px;
+}
+@media (max-width:350px) {
+  body[data-game-mode="gacha-battle"] #collection .mv90Tools {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
