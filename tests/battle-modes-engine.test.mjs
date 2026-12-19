@@ -43,3 +43,26 @@ test('invalid input is rejected and nonfinite multiplier cannot corrupt HP',()=>
  const s=resolveTurn(createBattle(team(),team(),BATTLE_MODES.STRATEGY),'rock','scissors',{elementMultiplier:NaN});
  assert.ok(Number.isFinite(s.cpu[0].hp));
 });
+
+test('special attack requires full gauge and only works in strategy mode',()=>{
+ let s=createBattle(team(),team(),BATTLE_MODES.STRATEGY);
+ const before=resolveTurn(s,'rock','scissors',{playerSkill:true});
+ assert.equal(before.history[0].skillUsed,false);
+ for(let i=0;i<10;i++)s=resolveTurn(s,'rock','rock');
+ assert.equal(s.player[0].gauge,100);
+ const charged=resolveTurn(s,'rock','scissors',{playerSkill:true});
+ assert.equal(charged.history.at(-1).skillUsed,true);
+ assert.equal(charged.player[0].gauge,0);
+ assert.ok(charged.history.at(-1).damage<=Math.floor(charged.cpu[0].maxHp*BALANCE.maxDamageRatio));
+ const classic=createBattle(team(),team(),BATTLE_MODES.CLASSIC);
+ for(let i=0;i<10;i++)classic.player[0].gauge=100;
+ const noSpecial=resolveTurn(classic,'rock','scissors',{playerSkill:true});
+ assert.equal(noSpecial.history.at(-1).skillUsed,false);
+});
+test('a special never activates on a losing hand',()=>{
+ const s=createBattle(team(),team(),BATTLE_MODES.STRATEGY);
+ s.player[0].gauge=100;
+ const result=resolveTurn(s,'scissors','rock',{playerSkill:true});
+ assert.equal(result.history.at(-1).skillUsed,false);
+ assert.equal(result.player[0].gauge,100);
+});
