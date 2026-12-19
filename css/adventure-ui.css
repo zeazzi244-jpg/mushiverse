@@ -1443,3 +1443,81 @@ body[data-screen="profile"] #profile :is(.panel,.card,button,.btn) { border-colo
 #collection :is([data-rarity="SSR"],[data-rarity="ssr"]) { border-color:#ffd45b; box-shadow:inset 0 1px #ffffff99,0 0 16px #ffd45b77; }
 #collection :is([data-rarity="LR"],[data-rarity="lr"]) { border-color:#e7d8ff; box-shadow:inset 0 1px #fff,0 0 22px #d9c6ffbb; }
 @media (prefers-reduced-motion:reduce) { body :is(.card,button,.btn) { animation:none !important; transition:none !important; } }
+
+/* Keep GLOBAL READY unchanged. Flatten only the bright legacy surfaces around it
+   and the bottom tabs; do not change navigation, artwork, balances or actions. */
+body[data-game-mode="gacha-battle"] .wrap > header .topstats .stat {
+  background:transparent!important;
+  border:0!important;
+  border-radius:0;
+  box-shadow:none;
+}
+body[data-game-mode="gacha-battle"] .wrap > header .topstats .stat,
+body[data-game-mode="gacha-battle"] .wrap > header .topstats .stat :is(strong,small) {
+  color:#f2fff5!important;
+}
+body[data-game-mode="gacha-battle"] .wrap > header .topstats .stat + .stat {
+  border-inline-start:1px solid #d9f4e44d!important;
+}
+body[data-game-mode="gacha-battle"] #gacha {
+  --mvCardBg:transparent;
+  --mvCardLine:transparent;
+  --mvCardShadow:none;
+  background:transparent!important;
+  color:#eff8f0;
+}
+body[data-game-mode="gacha-battle"] #gacha > #mv86GachaMount > #mv101Machine {
+  background:#14251e!important;
+  border-color:#35483a!important;
+  color:#eff8f0;
+}
+body[data-game-mode="gacha-battle"] #gacha #mv101Machine :is(h2,.mvGachaPrice,.mvWoodBalance,#mvWoodStatus,#mv77DrawHint) {
+  color:#eff8f0!important;
+}
+body[data-game-mode="gacha-battle"] #gacha #mv101Machine :is(.mvGachaOdds,.mvWoodAudio) {
+  background:#192e24;
+  border-color:#476152;
+  color:#eff8f0;
+  color-scheme:dark;
+}
+body[data-game-mode="gacha-battle"] #gacha #mv101Machine :is(.mvGachaOdds,.mvWoodAudio) :is(h3,p,label,output,small),
+body[data-game-mode="gacha-battle"] #gacha #mv101Machine :is(.mvGachaOdds,.mvWoodAudio) > summary::after {
+  color:#e2f1e6;
+}
+body[data-game-mode="gacha-battle"] #gacha #mv101Machine .mvWoodAudio input[type=range] {
+  accent-color:#e9b94c;
+}
+body[data-game-mode="gacha-battle"] #gacha > .mvScreenAmbience {
+  color:#e2f1e6;
+  background:#14251e;
+  border-color:#476152;
+  box-shadow:none;
+}
+body[data-game-mode="gacha-battle"] #gacha > .mvScreenAmbience[aria-pressed="true"] {
+  color:#fff1be;
+  border-color:#a78845;
+}
+html body[data-game-mode="gacha-battle"] nav.nav {
+  background:#101713!important;
+  border-top-color:#2f4639!important;
+  box-shadow:none;
+}
+html body[data-game-mode="gacha-battle"] nav.nav > button {
+  background:transparent!important;
+  color:#d5e7dc!important;
+  border:0!important;
+  border-radius:0;
+  box-shadow:none;
+}
+html body[data-game-mode="gacha-battle"] nav.nav > button:is(.active,[aria-current="page"]) {
+  background:#20362a!important;
+  color:#e7ffed!important;
+  box-shadow:inset 0 3px var(--mv-accent,#36c789);
+}
+html body[data-game-mode="gacha-battle"] nav.nav > button .mv120Icon {
+  color:inherit;
+}
+html body[data-game-mode="gacha-battle"] nav.nav > button:focus-visible {
+  outline:2px solid #e9b94c;
+  outline-offset:-3px;
+}
