@@ -37,6 +37,7 @@ with sync_playwright() as pw:
    window.dispatchEvent(new Event('pageshow'));
  }""")
  page.wait_for_function("document.querySelector('#mv116Paid')?.textContent.includes('100')")
+ page.wait_for_function("document.querySelector('#mv116Coins')?.textContent==='1,000,000'")
  def click_shop(selector,amount):
   trigger=page.locator(selector)
   trigger.scroll_into_view_if_needed()
@@ -49,12 +50,20 @@ with sync_playwright() as pw:
   page.wait_for_function("amount=>document.querySelector('#mv116Paid').textContent.includes(String(amount))",arg=amount)
   assert page.evaluate('[document.body.dataset.screen,scrollY]')==previous[:2]
   assert trigger.evaluate('b=>document.activeElement===b')
-  assert page.locator('#mv116Coins').inner_text()=='1,000,000'
+  assert page.locator('#mv116Coins').text_content()=='1,000,000'
  click_shop('#mv116CoinsPlus',200)
  assert page.evaluate('fixture.impacts')==0
  page.emulate_media(reduced_motion='no-preference')
  page.locator('nav [data-tab="gacha"]').click()
+ shared=page.locator('#mvGachaModeShared')
+ legacy=page.locator('#mvGachaModeLegacy')
+ assert shared.get_attribute('aria-pressed')=='true'
+ assert page.locator('#mv86GachaMount').is_hidden()
+ legacy.tap()
+ assert legacy.get_attribute('aria-pressed')=='true'
+ assert page.locator('#mvPaidCoinPanel').is_hidden()
  click_shop('#mv77CoinsPlus',300)
+ shared.tap()
  click_shop('#mvPaidCoinBalancePlus',400)
  assert page.evaluate('fixture.impacts')==2
  assert page.evaluate("fixture.calls.every(([service,action])=>service==='paid-gacha-wallet'&&['unified_status','legendary_status'].includes(action))"),page.evaluate('fixture.calls')
@@ -63,11 +72,11 @@ with sync_playwright() as pw:
   page.set_viewport_size({'width':width,'height':667})
   for locale in ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']:
    page.evaluate("""lang=>{localStorage.setItem('mushiverse-language-v1',lang);document.dispatchEvent(new Event('mushiverse:language-changed'))}""",locale)
-   assert page.locator('.mvShopPlus:visible').count()==3
+   assert page.locator('.mvShopPlus:visible').count()==2
    labels.add(page.locator('#mv116CoinsPlus').get_attribute('aria-label'))
    errors=page.evaluate("""()=>[...document.querySelectorAll('.mvShopPlus')].flatMap(b=>{
      const r=b.getBoundingClientRect(),group=b.parentNode,amt=group.firstElementChild;
-     return r.left>=0&&r.right<=innerWidth&&r.width>=44&&r.height>=44&&
+     return b.getClientRects().length===0||r.left>=0&&r.right<=innerWidth&&r.width>=44&&r.height>=44&&
        amt.getBoundingClientRect().right<=r.left+.5&&group.scrollWidth<=group.clientWidth+1?
        []:[[b.id,r.x,r.width,r.height,group.scrollWidth,group.clientWidth]]
    })""")
@@ -75,23 +84,32 @@ with sync_playwright() as pw:
  assert len(labels)==8,labels
  print('32 viewport/language combinations, three entry points, no charge, return focus, haptics and paid refresh OK')
  page.set_viewport_size({'width':320,'height':568})
- assert page.locator('nav.nav button:visible').count()==5,page.locator('nav.nav button:visible').evaluate_all('(buttons)=>buttons.map(b=>[b.id,b.dataset.tab,b.textContent])')
- page.locator('#mvWalletNav').tap()
+ assert page.locator('nav.nav button:visible').count()==4,page.locator('nav.nav button:visible').evaluate_all('(buttons)=>buttons.map(b=>[b.id,b.dataset.tab,b.textContent])')
+ assert page.locator('#mvWalletNav').count()==0
  assert page.locator('#mvPaidCoinPanel').is_visible()
- assert page.locator('#mvPaidTitle').evaluate('el=>document.activeElement===el')
+ legacy.tap()
+ assert page.locator('#mv86GachaMount').is_visible()
+ shared.tap()
+ assert page.locator('#mvPaidCoinPanel').is_visible()
  for tab in ['profile','gacha','collection']:
   page.locator('nav [data-tab="'+tab+'"]').click()
   assert page.locator('#mv116CoinsPlus').is_visible(),tab
   assert page.locator('#mv116CoinsPlus').evaluate('b=>b.getBoundingClientRect().right<=innerWidth'),tab
- print('Signed-in wallet shortcut and three content tabs OK')
- page.evaluate("document.body.classList.add('mv128Kids')")
+ print('One signed-in gacha entry, both modes and three content tabs OK')
+ page.locator('nav [data-tab="gacha"]').tap()
+ page.evaluate("document.body.classList.add('mv128Kids');document.dispatchEvent(new Event('mushiverse:profile-account'))")
  assert not page.locator('.mvShopPlus:visible').count()
- assert page.locator('#mvWalletNav').is_hidden()
+ assert page.locator('#mvGachaMode').is_hidden()
+ assert page.locator('#mvPaidCoinPanel').is_hidden()
+ assert page.locator('#mv86GachaMount').is_visible()
  page.evaluate("document.body.classList.remove('mv128Kids');window.user=null;document.dispatchEvent(new Event('mushiverse:profile-account'))")
  page.locator('#mv116CoinsPlus').tap()
  page.wait_for_selector('#mvShopNotice:not(:empty)')
  assert page.evaluate('fixture.open')==3
  assert page.locator('#mv116Paid').is_hidden()
+ page.locator('nav [data-tab="gacha"]').tap()
+ assert page.locator('#mvGachaMode').is_hidden()
+ assert page.locator('#mv86GachaMount').is_visible()
  assert page.locator('nav.nav button:visible').count()==4
  print('Kids mode, sign-out and sign-in prompt OK')
  assert not failures,failures

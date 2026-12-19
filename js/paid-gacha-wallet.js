@@ -10,6 +10,7 @@
   let freeBalance=0, paidBalance=0, paidAvailable=false, statusKnown=false, bonusClaimed=false, bonusDay=0;
   const usableBalance=()=>Math.max(freeBalance,paidAvailable?paidBalance:0);
   let accountEpoch = 0;
+  let gachaMode = 'shared';
   let legendaryDialog;
   let refreshAfterSwitch = false;
   let stockRequest;
@@ -19,6 +20,7 @@
   const canResubmit=(pending,count)=>!!missingReceipt && missingReceipt.owner===account &&
     pending?.id===missingReceipt.id && pending.count===count && count===missingReceipt.count;
   function resetAccountView() {
+    gachaMode='shared';
     stockRequest=null;
     missingReceipt=null;
     try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
@@ -414,47 +416,77 @@
   ]
 };
 
-  function mountWalletShortcut() {
-    const nav = document.querySelector('nav.nav');
-    if (!nav || byID('mvWalletNav')) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'mvWalletNav';
-    button.hidden = true;
-    button.setAttribute('aria-controls','mvPaidCoinPanel');
-    const icon = document.createElement('b');
-    icon.textContent = '🪙';
-    icon.setAttribute('aria-hidden','true');
-    const label = document.createElement('span');
-    label.id = 'mvWalletNavLabel';
-    button.append(icon,label);
-    button.addEventListener('click',()=>{
-      const panel = byID('mvPaidCoinPanel');
-      if (kids() || !account || !isCurrent(account,accountEpoch) || !panel || panel.hidden) return;
-      nav.querySelector('[data-tab="gacha"]')?.click();
-      const heading = byID('mvPaidTitle');
-      heading.tabIndex = -1;
-      heading.focus({preventScroll:true});
-      heading.scrollIntoView({block:'center',behavior:'instant'});
-    });
-    nav.append(button);
+  const gachaModeCopy = {
+    ja:['ガチャの種類','共通（LR対象）','通常（旧端末）'],
+    en:['Gacha mode','Unified (LR eligible)','Original (legacy coins)'],
+    ko:['뽑기 종류','통합 (LR 대상)','일반 (기존 코인)'],
+    'zh-Hans':['扭蛋类型','统一（可获LR）','普通（旧设备金币）'],
+    'zh-Hant':['扭蛋類型','統一（可獲LR）','普通（舊裝置金幣）'],
+    es:['Tipo de gacha','Unificado (con LR)','Original (monedas antiguas)'],
+    fr:['Type de gacha','Unifié (avec LR)','Original (anciennes pièces)'],
+    de:['Gacha-Modus','Gemeinsam (mit LR)','Original (alte Münzen)']
+  };
+
+  function mountGachaMode(gacha, panel) {
+    const picker=document.createElement('div');
+    picker.id='mvGachaMode';picker.hidden=true;picker.setAttribute('role','group');
+    for(const [mode,id,controls] of [
+      ['shared','mvGachaModeShared','mvPaidCoinPanel'],
+      ['legacy','mvGachaModeLegacy','mv86GachaMount']
+    ]) {
+      const button=document.createElement('button');
+      button.type='button';button.id=id;
+      button.setAttribute('aria-controls',controls);
+      button.addEventListener('click',()=>{
+        if(!account || !isCurrent(account,accountEpoch))return;
+        gachaMode=mode;
+        render();
+      });
+      picker.append(button);
+    }
+    const intro=gacha.querySelector(':scope > .mvSectionIntro');
+    if(intro) intro.after(picker,panel);
+    else gacha.prepend(picker,panel);
+  }
+
+  function renderGachaMode(panel,eligible,lang) {
+    const picker=byID('mvGachaMode');
+    const legacy=byID('mv86GachaMount');
+    if(!picker || !legacy) {
+      panel.hidden=!eligible;
+      return;
+    }
+    const shared=eligible && gachaMode==='shared';
+    const focus=document.activeElement;
+    const restoreFocus=!eligible && (panel.contains(focus) || picker.contains(focus));
+    picker.hidden=!eligible;
+    panel.hidden=!shared;
+    legacy.hidden=shared;
+    const [label,sharedLabel,legacyLabel]=gachaModeCopy[lang];
+    picker.setAttribute('aria-label',label);
+    for(const [id,text,pressed] of [
+      ['mvGachaModeShared',sharedLabel,shared],['mvGachaModeLegacy',legacyLabel,!shared]
+    ]) {
+      const button=byID(id);
+      button.textContent=text;
+      button.setAttribute('aria-pressed',String(pressed));
+    }
+    if(restoreFocus) document.querySelector('nav [data-tab="gacha"]')?.focus({preventScroll:true});
   }
 
   function render() {
     renderCatalogueProofs();
     document.body.classList.toggle('mvUnifiedAuthenticated',!!window.user?.id&&!kids());
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
-    panel.hidden = !account || !isCurrent(account,accountEpoch);
-    window.mushiverseCoinLinks?.wallet(panel.hidden?null:account,balance,true);
-    const shortcut = byID('mvWalletNav');
-    if (shortcut) shortcut.hidden = panel.hidden || kids();
-    if (panel.hidden) return;
+    const eligible=!!account && isCurrent(account,accountEpoch);
+    window.mushiverseCoinLinks?.wallet(eligible?account:null,balance,true);
     const preferred = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
-    if (shortcut) byID('mvWalletNavLabel').textContent = walletCopy[lang][0];
+    renderGachaMode(panel,eligible,lang);
+    if(!eligible) return;
     const [title, intro, coins, held, paused, single, ten, retry, refreshLabel, more, empty, claimLabel, claimedLabel, legacyLabel] = walletCopy[lang];
     const legacyNotice=byID('mvUnifiedLegacyNotice');if(legacyNotice)legacyNotice.textContent=legacyLabel;
-    if(!panel.hidden){const oldOdds=document.querySelector('.mvGachaOdds p');if(oldOdds)oldOdds.textContent=legacyLabel;}
+    const oldOdds=document.querySelector('.mvGachaOdds p');if(oldOdds)oldOdds.textContent=legacyLabel;
     const claimButton=byID('mvEarnedBonusClaim');if(claimButton){claimButton.textContent=bonusClaimed?claimedLabel:claimLabel;claimButton.disabled=busy||!statusKnown||bonusClaimed;}
     panel.setAttribute('aria-label', title);
     const heading = byID('mvPaidTitle');
@@ -636,9 +668,7 @@
     const history=document.createElement('ul');history.id='mvPaidCoinHistory';
     const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
     panel.append(heading,intro,odds,amount,actions,status,legacy,history);
-    const shop=byID('mv134CoinStore');
-    if(shop?.parentElement===gacha) shop.insertAdjacentElement('afterend',panel);
-    else gacha.prepend(panel);
+    mountGachaMode(gacha,panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
@@ -646,7 +676,6 @@
     style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
     style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';
     document.head.append(style);
-    mountWalletShortcut();
     render();void refresh();
   }
 
