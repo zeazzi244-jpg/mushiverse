@@ -1,0 +1,57 @@
+"""Validate the actual mobile gacha viewport and compact battle preview."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from os import environ
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *_): pass
+
+with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as server:
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=f"http://127.0.0.1:{server.server_port}"
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=environ.get("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox"])
+        for width,height in [(320,568),(390,690),(428,812)]:
+            page=browser.new_page(viewport={"width":width,"height":height},is_mobile=True,has_touch=True,reduced_motion="reduce")
+            page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url+"/") else r.abort())
+            page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja')")
+            page.add_init_script("""window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
+                MushiverseCoins:{async openShop(){},async closeShop(){},async addListener(){}}}}""")
+            page.goto(url,wait_until='domcontentloaded')
+            page.evaluate("""()=>{
+                window.user={id:'size-fixture'};
+                localStorage.setItem('mushiverse-v77-game:user:size-fixture',JSON.stringify({coins:815902,cards:[]}));
+                window.db={auth:{getSession:async()=>({data:{session:{user:window.user,access_token:'mock'}}})},
+                  functions:{invoke:async(_, {body})=>({data:body.action==='unified_status'
+                    ?{ok:true,balance:24,free_balance:24,paid_balance:0,draws:[],draws_enabled:true}
+                    :{ok:true,legendary:null}})}};
+                document.dispatchEvent(new Event('mushiverse:profile-account'));
+                window.dispatchEvent(new Event('pageshow'));
+                document.documentElement.style.setProperty('--safe-top','47px');
+            }""")
+            page.locator('nav [data-tab="gacha"]').tap()
+            expect(page.locator('#mvPaidCoinSingle')).to_be_visible()
+            assert page.locator('#globalLanguage').bounding_box()['height'] <= 46
+            assert page.locator('nav.nav button:visible').count()==4
+            assert page.evaluate("""()=>document.documentElement.scrollWidth<=innerWidth &&
+              [...document.querySelectorAll('nav.nav button')].filter(n=>n.getClientRects().length).every(n=>n.getBoundingClientRect().right<=innerWidth+1) &&
+              document.querySelector('#mv116Hud .mvShopPlus').getBoundingClientRect().right<=innerWidth+1""")
+            page.locator('#mvBattleNav').tap()
+            page.locator('#mvBattleV1Preview').tap()
+            dialog=page.locator('.mvBattleV1Dialog')
+            dialog.get_by_role('button',name='王道じゃんけん',exact=True).tap()
+            dialog.get_by_role('button',name='5枚バトル開始',exact=True).tap()
+            expect(dialog.locator('progress')).to_have_count(2)
+            expect(dialog.locator('#mvBattleV1ChoiceTimer')).to_have_text('残り 30 秒')
+            hands=dialog.locator('.mvBattleV1Hands button')
+            assert hands.count()==3
+            boxes=[n.bounding_box() for n in hands.all()]
+            assert len({b['y'] for b in boxes})==1
+            assert all(b['y']+b['height']<=height and b['x']+b['width']<=width for b in boxes)
+            if environ.get('VISUAL_PREVIEW') and width==390:page.screenshot(path='/tmp/mv-fit-battle.png')
+            hands.first.tap()
+            expect(dialog.locator('.mvBattleV1Status')).to_contain_text('ターン 2')
+            page.close()
+print('320/390/428px: one horizontal language row, wallet fits, four nav tabs, HP/clock/three hands visible without scrolling.')

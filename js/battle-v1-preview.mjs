@@ -6,12 +6,8 @@ const sampleNames=['森の守護虫','紅蓮の甲虫','白銀の蝶','蒼雷の
 const demoTeam=()=>sampleNames.map((name,i)=>({name,rarity:i===4?'SSR':'N',stats:[4+i,8-i,6],element:['forest','storm','flame','forest','storm'][i]}));
 function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
 export function mountBattleV1Preview(){
-  if(document.getElementById('mvBattleV1Preview'))return;
-  const trigger=document.getElementById('mvBattleNav')||document.getElementById('mvDuelOpen');
-  if(!trigger)return;
-  const button=make('button','⚔️ 新バトル体験版','mvBattleV1Launch');
-  button.type='button';button.id='mvBattleV1Preview';
-  trigger.insertAdjacentElement('afterend',button);
+  if(typeof window.mushiverseOpenBattlePreview==='function')return;
+  if(!document.getElementById('mvBattleNav')&&!document.getElementById('mvDuelOpen'))return;
   const dialog=make('dialog',undefined,'mvBattleV1Dialog');
   dialog.setAttribute('aria-label','ムシバース新バトル体験版');
   const body=make('div',undefined,'mvBattleV1Body');
@@ -28,10 +24,12 @@ export function mountBattleV1Preview(){
   function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
   function draw(){
     body.replaceChildren();
+    body.classList.toggle('mvBattleV1Playing',Boolean(game));
     const top=make('div',undefined,'mvBattleV1Top');
-    top.append(make('h2','⚔️ ムシバース バトルV1'),action('閉じる ×',()=>dialog.close()));
-    body.append(top,make('p','5枚編成・じゃんけん対決｜体験版：所持カード・コインには影響しません'));
+    top.append(make('h2',game?'じゃんけん対戦':'新バトル体験版'),action('閉じる ×',()=>dialog.close()));
+    body.append(top);
     if(!game){
+      body.append(make('p','5枚編成・じゃんけん対決｜体験版：所持カード・コインには影響しません'));
       body.append(make('h3','モードを選ぼう'));
       for(const [value,name] of [[BATTLE_MODES.CLASSIC,'王道じゃんけん'],[BATTLE_MODES.STRATEGY,'戦略バトル']]){
         const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
@@ -43,14 +41,27 @@ export function mountBattleV1Preview(){
     const active=team=>team.find(c=>c.hp>0);
     const mine=active(game.player),enemy=active(game.cpu);
     const status=make('p',game.winner?'勝者：'+(game.winner==='player'?'あなた！':'CPU'):'ターン '+(game.turn+1)+' · '+(mode===BATTLE_MODES.CLASSIC?'王道':'戦略'),'mvBattleV1Status');
-    status.setAttribute('role','status');body.append(status);
+    status.setAttribute('role','status');
+    const topStatus=make('div',undefined,'mvBattleV1TopStatus');
+    topStatus.append(status);
+    if(!animating&&!game.winner){
+      const clock=make('p','残り '+Math.max(0,Math.ceil(((choiceDeadline||Date.now()+CHOICE_MS)-Date.now())/1000))+' 秒','mvBattleV1ChoiceTimer');
+      clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');topStatus.append(clock);
+    }
+    body.append(topStatus);
     const panels=make('div',undefined,'mvBattleV1Panels');
     for(const [title,team] of [['あなた',game.player],['CPU',game.cpu]]){
       const panel=make('section',undefined,'mvBattleV1Panel');
-      panel.append(make('h3',title+' · 残り'+team.filter(c=>c.hp>0).length+'/5'));
+      panel.append(make('h3',title+' · '+team.filter(c=>c.hp>0).length+'/5'));
       const card=active(team);
-      if(card){panel.append(make('strong',card.id),make('p','HP '+card.hp+' / '+card.maxHp+' · 攻撃 '+card.attack+(mode===BATTLE_MODES.STRATEGY?' · '+({forest:'🌿森',storm:'⚡雷',flame:'🔥炎'}[card.element]||'無属性'):'')),make('p','必殺ゲージ '+card.gauge+' / 100'));}
-      else panel.append(make('p','全カード戦闘不能'));
+      if(card){
+        const name=make('strong',card.id,'mvBattleV1CardName');name.title=card.id;
+        const hp=make('progress');hp.max=card.maxHp;hp.value=card.hp;
+        hp.setAttribute('aria-label',title+' HP');
+        const info='HP '+card.hp+'/'+card.maxHp+(mode===BATTLE_MODES.STRATEGY?
+          ' · '+({forest:'森',storm:'雷',flame:'炎'}[card.element]||'–')+' · 技'+card.gauge+'%':'');
+        panel.append(name,hp,make('p',info));
+      }else panel.append(make('p','全カード戦闘不能'));
       panels.append(panel);
     }
     body.append(panels);
@@ -77,10 +88,9 @@ export function mountBattleV1Preview(){
     arena.append(backdrop,platform,stage,impact);
     body.append(arena);
     const last=game.history.at(-1);
-    if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'+(last.skillUsed?' ✨必殺技！':'')));
+    if(last)body.append(make('p',labels[last.playerHand]+' / '+labels[last.cpuHand]+' · '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' · '+last.damage+'ダメージ'+(last.skillUsed?' ✨':''),'mvBattleV1Last'));
     if(animating){body.append(make('p','✊ じゃんけん勝負！','mvBattleV1Announce'));return;}
     if(game.winner){stopChoiceTimer();body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
-    const clock=make('p','残り '+Math.max(0,Math.ceil(((choiceDeadline||Date.now()+CHOICE_MS)-Date.now())/1000))+' 秒','mvBattleV1ChoiceTimer');clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');body.append(clock,make('small','30秒以内に手を選ぼう。時間切れなら自動で手を選びます。'));
     if(mode===BATTLE_MODES.STRATEGY){
       const ready=mine?.gauge>=100;
       const special=action(ready?'✨ 必殺技 '+(skillSelected?'ON':'OFF'):'✨ 必殺技（ゲージ100で使用）',()=>{
@@ -92,9 +102,9 @@ export function mountBattleV1Preview(){
     }
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of Object.keys(labels)){
-      hands.append(action(labels[hand],()=>submitHand(hand,false)));
+      const key=action(labels[hand],()=>submitHand(hand,false));key.dataset.hand=hand;hands.append(key);
     }
-    body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式な所持カード連携は開発中。'));
+    body.append(hands);
     beginChoiceTimer();
   }
   function submitHand(hand,automatic=false){
@@ -116,7 +126,7 @@ export function mountBattleV1Preview(){
       animationTimer=null;animating=false;game=next;draw();
     },ANIMATION_MS);
   }
-  button.addEventListener('click',()=>{cancelAnimation();game=null;skillSelected=false;draw();dialog.showModal()});
+  window.mushiverseOpenBattlePreview=()=>{if(dialog.open)return;cancelAnimation();game=null;skillSelected=false;draw();dialog.showModal();};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
 else mountBattleV1Preview();

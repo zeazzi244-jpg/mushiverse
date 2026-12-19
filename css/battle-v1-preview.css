@@ -39,3 +39,29 @@
 /* Hand selection has a 30-second deadline; reveal animation remains 2 seconds. */
 .mvBattleV1ChoiceTimer{margin:8px 0;padding:9px 14px;border:2px solid #cda15e;border-radius:12px;background:#17242a;color:#fff4d4!important;font-size:22px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
 .mvBattleV1ChoiceTimer.mvBattleV1TimeLow{border-color:#ff6b6b;color:#ffe4e4!important}
+
+/* Active match fits on a phone: HP and clock, two insects, then three hands. */
+.mvBattleV1Dialog {box-sizing:border-box;max-height:min(90dvh,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px))}
+.mvBattleV1Playing {padding:clamp(8px,2.8vw,15px);gap:6px}
+.mvBattleV1Playing .mvBattleV1Top h2 {font-size:1rem}
+.mvBattleV1Playing .mvBattleV1Top button {min-height:44px;padding:5px 9px}
+.mvBattleV1TopStatus {min-height:35px;display:flex;align-items:center;justify-content:space-between;gap:5px}
+.mvBattleV1TopStatus .mvBattleV1ChoiceTimer {margin:0;padding:3px 7px;font-size:clamp(.9rem,4vw,1.15rem);white-space:nowrap}
+.mvBattleV1Playing .mvBattleV1Panels {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mvBattleV1Playing .mvBattleV1Panel {display:grid;gap:3px;padding:6px;line-height:1.1}
+.mvBattleV1Playing .mvBattleV1Panel h3 {font-size:.78rem}
+.mvBattleV1CardName {font-size:.73rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mvBattleV1Playing .mvBattleV1Panel p {font-size:.75rem;overflow-wrap:anywhere}
+.mvBattleV1Playing .mvBattleV1Panel progress {width:100%;height:8px;accent-color:#86e8ae}
+.mvBattleV1Playing .mvBattleV1Panel:nth-child(2) progress {accent-color:#ffa26f}
+.mvBattleV1Playing .mvBattleArena {height:clamp(87px,23dvh,144px)}
+.mvBattleV1Playing .mvBattleArenaPlatform {height:46%;bottom:7px}
+.mvBattleV1Playing .mvBattleArenaSprite {font-size:clamp(32px,9dvh,54px)}
+.mvBattleV1Playing .mvBattleV1Hands {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.mvBattleV1Playing .mvBattleV1Hands button {min-height:48px;font-size:clamp(.83rem,4vw,1.12rem);white-space:normal;overflow-wrap:anywhere;padding:5px 2px}
+.mvBattleV1Playing .mvBattleV1Hands [data-hand="rock"] {background:#76232c}
+.mvBattleV1Playing .mvBattleV1Hands [data-hand="scissors"] {background:#664816}
+.mvBattleV1Playing .mvBattleV1Hands [data-hand="paper"] {background:#204e84}
+.mvBattleV1Playing .mvBattleV1Last {font-size:.75rem;line-height:1.15}
+.mvBattleV1Playing .mvBattleV1Reveal {padding:4px;gap:2px}
+@media(max-height:520px){.mvBattleV1Playing .mvBattleArena{height:76px}.mvBattleV1Playing .mvBattleArenaStage{inset:3px 10% 7px}}

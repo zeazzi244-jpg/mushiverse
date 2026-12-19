@@ -1711,3 +1711,29 @@ html body[data-screen="gacha"][data-game-mode="gacha-battle"] .mv116HudBottom {
 html body[data-screen="gacha"][data-game-mode="gacha-battle"] .wrap > #mv116Hud {
   margin-bottom:.45rem;
 }
+
+/* Fit the cabinet and wallet to the actual mobile viewport. A phone-only
+   legacy rule set globalBar to column, making flex-basis become its height. */
+html body[data-game-mode="gacha-battle"] .wrap {
+  box-sizing:border-box;min-width:0;max-inline-size:100%;
+}
+html body[data-screen="gacha"][data-game-mode="gacha-battle"] .wrap > header .globalBar {
+  box-sizing:border-box;min-width:0;max-inline-size:100%;
+  flex-flow:row nowrap;align-items:center;
+}
+html body[data-screen="gacha"][data-game-mode="gacha-battle"] .wrap > header #globalLanguage {
+  box-sizing:border-box;inline-size:clamp(6rem,44vw,11rem);max-inline-size:65%;
+  min-height:44px;block-size:44px;flex:0 1 auto;align-self:center;font-size:16px;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud {box-sizing:border-box;max-inline-size:100%;min-width:0}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin {
+  flex:0 1 auto;min-width:0;max-width:100%;box-sizing:border-box;
+}
+html body[data-game-mode="gacha-battle"] :is(#gacha,#mv86GachaMount,#mv101Machine,#mvPaidCoinPanel) {
+  min-width:0;box-sizing:border-box;max-width:100%;
+}
+html body[data-game-mode="gacha-battle"] nav.nav {
+  box-sizing:border-box;max-width:100%;min-width:0;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+}
+html body[data-game-mode="gacha-battle"] nav.nav > button {min-width:0;max-width:100%;overflow-wrap:anywhere}

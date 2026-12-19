@@ -773,6 +773,14 @@
           modes.append(mode);
         }
         dialog.append(modes);
+        if(typeof window.mushiverseOpenBattlePreview==='function'){
+          const preview=button('新バトル体験版（じゃんけん）',()=>{
+            dialog.close();
+            window.mushiverseOpenBattlePreview();
+          },'mvBattleV1Launch');
+          preview.id='mvBattleV1Preview';
+          dialog.append(preview);
+        }
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== deckSize;
         actions.append(button(t[6],()=>editTeam(shuffle(list).slice(0,deckSize))),go);
