@@ -26,3 +26,12 @@
 .mvBattleArenaEnemy .mvBattleArenaSprite{animation:none}
 .mvBattleV1Hands button{font-size:18px;min-height:58px;border:2px solid #e7be69;background:#42272b}
 .mvBattleV1Hands button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+/* Balanced 2-second janken reveal: clear choices first, restrained impact after. */
+.mvBattleV1Reveal{position:relative;display:grid;justify-items:center;gap:10px;padding:14px 10px;border:1px solid #e7be69;border-radius:14px;background:#251b21;color:#fff;text-align:center}
+.mvBattleV1Reveal strong{font-size:22px;letter-spacing:.06em}
+.mvBattleV1Countdown{font-size:30px;letter-spacing:.1em;animation:mvBattleV1Pulse .7s ease-in-out 2}
+.mvBattleV1Hands button:disabled{opacity:.5;cursor:wait}
+.mvBattleV1Announce{font-weight:800;color:#ffe3a5!important;text-align:center}
+@keyframes mvBattleV1Pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.mvBattleV1Countdown{animation:none}}
