@@ -215,6 +215,7 @@ function battleScreen(data=new Map()){
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.isConnected=true;this.dataset={};}
     append(...nodes){this.children.push(...nodes);}
+    insertBefore(node,other){const i=this.children.indexOf(other);if(i<0)throw Error("fixture: missing reference");this.children.splice(i,0,node);}
     replaceChildren(...nodes){this.children=nodes;}
     after(node){this.parent.append(node);}
     setAttribute(key,value){this[key]=value;}

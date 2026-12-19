@@ -687,7 +687,25 @@
       selectedSupport=charged=reveal=false;
       lastMorphRound=0;
     }
-    function render() {
+    const hpStage=window.MUSHIVERSEHPStage?.create({
+      el,art:(name,rarity)=>window.mushiverseCardArt(name,rarity),
+      armor:formArmor,rerender:()=>render(true),
+      valid:()=>dialog.open&&owner===window.user?.id,
+      difficulty:()=>difficulty,language:()=>languages.indexOf(locale())
+    });
+    function startHp() {
+      if(deckSize!==3 || team.length!==3 || list.length<3 || !window.MUSHIVERSEHPBattle)return;
+      const fighter=(card,own)=>{
+        const {attack,defense,speed,trait}=attributes(card);
+        const xp=own&&owner&&!card.loan&&Object.hasOwn(xpByCard||{},card.name)?xpByCard[card.name]:0;
+        const {level,form}=cardProgress(xp);
+        const training=Math.floor((level-1)/6);
+        return {name:card.name,rarity:card.rarity,trait,growth:form,
+          stats:[attack+training,defense+form,speed+form]};
+      };
+      hpStage.start(team.map(card=>fighter(card,true)),shuffle(list).slice(0,3).map(card=>fighter(card,false)));
+    }
+    function render(hpTick=false) {
       const title = el('h2',t[0]);
       title.id = 'mvDuelTitle';
       title.tabIndex = -1;
@@ -695,7 +713,9 @@
       header.append(title,button('‹ '+t[15],()=>dialog.close()));
       dialog.replaceChildren(header);
       const grid = el('div',null,'duelGrid');
-      if (!game) {
+      if (hpStage?.active()) {
+        dialog.append(hpStage.render(button,startHp));
+      } else if (!game) {
         const actions = el('div',null,'duelRow');
         const modes=el('div',null,'duelModes');
         for(const size of [5,3]){
@@ -707,6 +727,11 @@
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== deckSize;
         actions.append(button(t[6],()=>editTeam(shuffle(list).slice(0,deckSize))),go);
+        if(deckSize===3&&hpStage&&window.MUSHIVERSEHPBattle){
+          const hp=button(hpStage.label(),startHp,'duelHpOpen');
+          hp.disabled=team.length!==3;
+          actions.prepend(hp);
+        }
         const count = el('h3',(deckSize===5?'5 vs 5':t[1])+' · '+team.length+'/'+deckSize);
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
@@ -851,8 +876,10 @@
         }
       }
       if(game && game.rounds.length<game.terrain.length) dialog.append(musicButton());
-      dialog.scrollTop=0;
-      if (dialog.open) title.focus({preventScroll:true});
+      if(!hpTick){
+        dialog.scrollTop=0;
+        if (dialog.open) title.focus({preventScroll:true});
+      }
     }
     entry.onclick=()=>{
       if (dialog.open) return;
@@ -870,6 +897,7 @@
     dialog.onclose=()=>{
       if (dialog.open) return;
       sound?.stop();
+      hpStage?.stop();
       dialog.replaceChildren();
       list=team=game=owner=scores=xpByCard=null;
       entry.focus({preventScroll:true});
