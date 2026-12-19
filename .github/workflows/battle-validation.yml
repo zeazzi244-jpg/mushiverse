@@ -1,0 +1,38 @@
+name: Battle first validation
+on:
+  push:
+    branches: [dev/battle-first-navigation]
+  pull_request:
+    paths:
+      - 'js/battle-*.mjs'
+      - 'css/battle-v1-preview.css'
+      - 'tests/battle-*.test.mjs'
+      - 'index.html'
+      - '.github/workflows/battle-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  battle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check js/battle-modes-engine.mjs
+          node --check js/battle-modes-adapter.mjs
+          node --check js/battle-v1-preview.mjs
+      - name: Battle rules, adapter and seeded balance tests
+        run: node --test tests/battle-*.test.mjs
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Confirm battle preview assets are bundled
+        run: |
+          test -s www/js/battle-modes-engine.mjs
+          test -s www/js/battle-modes-adapter.mjs
+          test -s www/js/battle-v1-preview.mjs
+          test -s www/css/battle-v1-preview.css
