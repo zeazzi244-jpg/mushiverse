@@ -3,7 +3,7 @@ import { startFiveCardBattle, playFiveCardTurn } from './battle-modes-adapter.mj
 // Separate, opt-in battle preview: never touches coins, purchases or saved inventory.
 const labels={rock:'✊ グー',scissors:'✌️ チョキ',paper:'✋ パー'};
 const sampleNames=['森の守護虫','紅蓮の甲虫','白銀の蝶','蒼雷の羽虫','大地の戦虫'];
-const demoTeam=()=>sampleNames.map((name,i)=>({name,rarity:i===4?'SSR':'N',stats:[4+i,8-i,6]}));
+const demoTeam=()=>sampleNames.map((name,i)=>({name,rarity:i===4?'SSR':'N',stats:[4+i,8-i,6],element:['forest','storm','flame','forest','storm'][i]}));
 function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
 export function mountBattleV1Preview(){
   if(document.getElementById('mvBattleV1Preview'))return;
@@ -28,7 +28,7 @@ export function mountBattleV1Preview(){
       for(const [value,name] of [[BATTLE_MODES.CLASSIC,'王道じゃんけん'],[BATTLE_MODES.STRATEGY,'戦略バトル']]){
         const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
       }
-      body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性補正は最大±15%。相性を考えて勝負！'));
+      body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性：森 → 雷 → 炎 → 森。相性は最大±15%。'));
       body.append(action('5枚バトル開始',()=>{game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
       return;
     }
@@ -41,7 +41,7 @@ export function mountBattleV1Preview(){
       const panel=make('section',undefined,'mvBattleV1Panel');
       panel.append(make('h3',title+' · 残り'+team.filter(c=>c.hp>0).length+'/5'));
       const card=active(team);
-      if(card){panel.append(make('strong',card.id),make('p','HP '+card.hp+' / '+card.maxHp+' · 攻撃 '+card.attack),make('p','必殺ゲージ '+card.gauge+' / 100'));}
+      if(card){panel.append(make('strong',card.id),make('p','HP '+card.hp+' / '+card.maxHp+' · 攻撃 '+card.attack+(mode===BATTLE_MODES.STRATEGY?' · '+({forest:'🌿森',storm:'⚡雷',flame:'🔥炎'}[card.element]||'無属性'):'')),make('p','必殺ゲージ '+card.gauge+' / 100'));}
       else panel.append(make('p','全カード戦闘不能'));
       panels.append(panel);
     }
@@ -83,11 +83,11 @@ export function mountBattleV1Preview(){
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of Object.keys(labels)){
       hands.append(action(labels[hand],()=>{
-        game=playFiveCardTurn(game,hand,Math.random,{elementMultiplier:mode===BATTLE_MODES.STRATEGY?1.1:1,playerSkill:skillSelected});
+        game=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
         skillSelected=false;draw();
       }));
     }
-    body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式なカード連携・必殺技は開発中。'));
+    body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式な所持カード連携は開発中。'));
   }
   button.addEventListener('click',()=>{game=null;skillSelected=false;draw();dialog.showModal()});
 }
