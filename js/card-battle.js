@@ -574,8 +574,31 @@
           const r = game.rounds[i-1];
           const result = el('h3',r.a+' vs '+r.b+' · '+outcome(r.a,r.b),'duelResult');
           grid.classList.add('duelPair');
-          grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card));
+          const ally=tile(r.card,null,area,r.boost,r.foe);
+          const enemy=tile(r.foe,null,area,r.enemyBoost,r.card);
+          ally.classList.add('mvDuelFighter','mvDuelAlly');
+          enemy.classList.add('mvDuelFighter','mvDuelEnemy');
+          grid.append(ally,enemy);
           dialog.append(grid,result);
+          // Visual replay only: the authoritative round result was already calculated.
+          // Never mutate battle score, card inventory or coins from animation callbacks.
+          if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            requestAnimationFrame(() => {
+              if (!ally.isConnected || !enemy.isConnected || !dialog.open) return;
+              const motion=window.MUSHIVERSEBattleMotion;
+              if (motion?.animateStrike) {
+                void motion.animateStrike(ally,enemy,{damage:Math.max(0,r.a-r.b),special:Boolean(r.boost),direction:'right'})
+                  .then(() => {
+                    if (enemy.isConnected && ally.isConnected && dialog.open)
+                      return motion.animateStrike(enemy,ally,{damage:Math.max(0,r.b-r.a),special:Boolean(r.enemyBoost),direction:'left'});
+                  }).catch(() => {});
+              } else {
+                for (const [node,frames] of [[ally,[{transform:'translateX(0)'},{transform:'translateX(24px)'},{transform:'translateX(0)'}]],
+                  [enemy,[{transform:'translateX(0)'},{transform:'translateX(-14px)'},{transform:'translateX(0)'}]]])
+                  node.animate?.(frames,{duration:460,easing:'ease-in-out'});
+              }
+            });
+          }
           if (i===game.terrain.length) {
             const final = el('h2',outcome(...game.score)+' · '+game.score.join(' : '));
             final.setAttribute('role','status');
