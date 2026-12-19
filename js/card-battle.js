@@ -633,7 +633,8 @@
           dialog.append(grid,result);
           // Visual replay only: the authoritative round result was already calculated.
           // Never mutate battle score, card inventory or coins from animation callbacks.
-          if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+          if (typeof requestAnimationFrame === 'function' &&
+              !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             requestAnimationFrame(() => {
               if (!ally.isConnected || !enemy.isConnected || !dialog.open) return;
               const motion=window.MUSHIVERSEBattleMotion;
