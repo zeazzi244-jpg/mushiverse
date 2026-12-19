@@ -1,0 +1,64 @@
+import { BATTLE_MODES, BALANCE } from './battle-modes-engine.mjs';
+import { startFiveCardBattle, playFiveCardTurn } from './battle-modes-adapter.mjs';
+// Separate, opt-in battle preview: never touches coins, purchases or saved inventory.
+const labels={rock:'✊ グー',scissors:'✌️ チョキ',paper:'✋ パー'};
+const sampleNames=['森の守護虫','紅蓮の甲虫','白銀の蝶','蒼雷の羽虫','大地の戦虫'];
+const demoTeam=()=>sampleNames.map((name,i)=>({name,rarity:i===4?'SSR':'N',stats:[4+i,8-i,6]}));
+function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
+export function mountBattleV1Preview(){
+  if(document.getElementById('mvBattleV1Preview'))return;
+  const trigger=document.getElementById('mvBattleNav')||document.getElementById('mvDuelOpen');
+  if(!trigger)return;
+  const button=make('button','⚔️ 新バトル体験版','mvBattleV1Launch');
+  button.type='button';button.id='mvBattleV1Preview';
+  trigger.insertAdjacentElement('afterend',button);
+  const dialog=make('dialog',undefined,'mvBattleV1Dialog');
+  dialog.setAttribute('aria-label','ムシバース新バトル体験版');
+  const body=make('div',undefined,'mvBattleV1Body');
+  dialog.append(body);document.body.append(dialog);
+  let mode=BATTLE_MODES.CLASSIC,game=null;
+  function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
+  function draw(){
+    body.replaceChildren();
+    const top=make('div',undefined,'mvBattleV1Top');
+    top.append(make('h2','⚔️ ムシバース バトルV1'),action('閉じる ×',()=>dialog.close()));
+    body.append(top,make('p','5枚編成・じゃんけん対決｜体験版：所持カード・コインには影響しません'));
+    if(!game){
+      body.append(make('h3','モードを選ぼう'));
+      for(const [value,name] of [[BATTLE_MODES.CLASSIC,'王道じゃんけん'],[BATTLE_MODES.STRATEGY,'戦略バトル']]){
+        const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
+      }
+      body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性補正は最大±15%。相性を考えて勝負！'));
+      body.append(action('5枚バトル開始',()=>{game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
+      return;
+    }
+    const active=team=>team.find(c=>c.hp>0);
+    const mine=active(game.player),enemy=active(game.cpu);
+    const status=make('p',game.winner?'勝者：'+(game.winner==='player'?'あなた！':'CPU'):'ターン '+(game.turn+1)+' · '+(mode===BATTLE_MODES.CLASSIC?'王道':'戦略'),'mvBattleV1Status');
+    status.setAttribute('role','status');body.append(status);
+    const panels=make('div',undefined,'mvBattleV1Panels');
+    for(const [title,team] of [['あなた',game.player],['CPU',game.cpu]]){
+      const panel=make('section',undefined,'mvBattleV1Panel');
+      panel.append(make('h3',title+' · 残り'+team.filter(c=>c.hp>0).length+'/5'));
+      const card=active(team);
+      if(card){panel.append(make('strong',card.id),make('p','HP '+card.hp+' / '+card.maxHp+' · 攻撃 '+card.attack),make('p','必殺ゲージ '+card.gauge+' / 100'));}
+      else panel.append(make('p','全カード戦闘不能'));
+      panels.append(panel);
+    }
+    body.append(panels);
+    const last=game.history.at(-1);
+    if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'));
+    if(game.winner){body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
+    const hands=make('div',undefined,'mvBattleV1Hands');
+    for(const hand of Object.keys(labels)){
+      hands.append(action(labels[hand],()=>{
+        game=playFiveCardTurn(game,hand,Math.random,{elementMultiplier:mode===BATTLE_MODES.STRATEGY?1.1:1});
+        draw();
+      }));
+    }
+    body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式なカード連携・必殺技は開発中。'));
+  }
+  button.addEventListener('click',()=>{game=null;draw();dialog.showModal()});
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
+else mountBattleV1Preview();
