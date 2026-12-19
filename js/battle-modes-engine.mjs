@@ -40,18 +40,24 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
   const attacker = outcome === 1 ? player[p] : outcome === -1 ? cpu[c] : null;
   const defender = outcome === 1 ? cpu[c] : outcome === -1 ? player[p] : null;
   let damage = 0;
+  let skillUsed = false;
   if (attacker) {
     const rawMultiplier = Number(options.elementMultiplier ?? 1);
     const multiplier = state.mode === BATTLE_MODES.STRATEGY && Number.isFinite(rawMultiplier)
       ? clamp(rawMultiplier, BALANCE.elementMin, BALANCE.elementMax) : 1;
-    damage = clamp(Math.floor(attacker.attack * multiplier), BALANCE.minDamage, Math.max(1, Math.floor(defender.maxHp * BALANCE.maxDamageRatio)));
+    const skillRequested = state.mode === BATTLE_MODES.STRATEGY &&
+      (outcome === 1 ? options.playerSkill : options.cpuSkill) === true;
+    const skillReady = skillRequested && attacker.gauge >= 100;
+    const skillBonus = skillReady ? 1.2 : 1;
+    damage = clamp(Math.floor(attacker.attack * multiplier * skillBonus), BALANCE.minDamage, Math.max(1, Math.floor(defender.maxHp * BALANCE.maxDamageRatio)));
+    if (skillReady) { attacker.gauge = 0; skillUsed = true; }
     defender.hp = Math.max(0, defender.hp - damage);
-    attacker.gauge = clamp(attacker.gauge + 20, 0, 100);
+    attacker.gauge = clamp(attacker.gauge + (skillReady ? 0 : 20), 0, 100);
   } else {
     player[p].gauge = clamp(player[p].gauge + 10, 0, 100);
     cpu[c].gauge = clamp(cpu[c].gauge + 10, 0, 100);
   }
   const winner = activeIndex(cpu) === -1 ? 'player' : activeIndex(player) === -1 ? 'cpu' : null;
-  const event = { turn: state.turn + 1, playerHand, cpuHand, outcome, damage, winner };
+  const event = { turn: state.turn + 1, playerHand, cpuHand, outcome, damage, skillUsed, winner };
   return { ...state, player, cpu, turn: state.turn + 1, winner, history: [...state.history, event] };
 }
