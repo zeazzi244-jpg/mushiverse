@@ -18,7 +18,12 @@ export function mountBattleV1Preview(){
   dialog.append(body);document.body.append(dialog);
   let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false,animating=false,animationTimer=null,animationEpoch=0;
   const ANIMATION_MS=2000;
-  function cancelAnimation(){animationEpoch++;if(animationTimer!==null)clearTimeout(animationTimer);animationTimer=null;animating=false;}
+  const CHOICE_MS=30000;
+  let choiceDeadline=0,choiceTimer=null;
+  function stopChoiceTimer(){if(choiceTimer!==null)clearInterval(choiceTimer);choiceTimer=null;choiceDeadline=0;}
+  function beginChoiceTimer(){if(choiceDeadline||animating||!game||game.winner)return;choiceDeadline=Date.now()+CHOICE_MS;choiceTimer=setInterval(()=>{if(!dialog.open||!game||game.winner||animating){stopChoiceTimer();return;}const left=Math.max(0,Math.ceil((choiceDeadline-Date.now())/1000));const display=body.querySelector('#mvBattleV1ChoiceTimer');if(display){display.textContent='残り '+left+' 秒';display.classList.toggle('mvBattleV1TimeLow',left<=10);}if(left===0){const hand=['rock','scissors','paper'][Math.floor(Math.random()*3)];submitHand(hand,true);}},250);}
+
+  function cancelAnimation(){stopChoiceTimer();animationEpoch++;if(animationTimer!==null)clearTimeout(animationTimer);animationTimer=null;animating=false;}
   dialog.addEventListener('close',cancelAnimation);
   function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
   function draw(){
@@ -32,7 +37,7 @@ export function mountBattleV1Preview(){
         const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
       }
       body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性：森 → 雷 → 炎 → 森。相性は最大±15%。'));
-      body.append(action('5枚バトル開始',()=>{game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
+      body.append(action('5枚バトル開始',()=>{stopChoiceTimer();game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
       return;
     }
     const active=team=>team.find(c=>c.hp>0);
@@ -74,7 +79,8 @@ export function mountBattleV1Preview(){
     const last=game.history.at(-1);
     if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'+(last.skillUsed?' ✨必殺技！':'')));
     if(animating){body.append(make('p','✊ じゃんけん勝負！','mvBattleV1Announce'));return;}
-    if(game.winner){body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
+    if(game.winner){stopChoiceTimer();body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
+    const clock=make('p','残り '+Math.max(0,Math.ceil(((choiceDeadline||Date.now()+CHOICE_MS)-Date.now())/1000))+' 秒','mvBattleV1ChoiceTimer');clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');body.append(clock,make('small','30秒以内に手を選ぼう。時間切れなら自動で手を選びます。'));
     if(mode===BATTLE_MODES.STRATEGY){
       const ready=mine?.gauge>=100;
       const special=action(ready?'✨ 必殺技 '+(skillSelected?'ON':'OFF'):'✨ 必殺技（ゲージ100で使用）',()=>{
@@ -86,26 +92,29 @@ export function mountBattleV1Preview(){
     }
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of Object.keys(labels)){
-      hands.append(action(labels[hand],()=>{
-        if(animating)return;
-        const next=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
-        skillSelected=false;
-        if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){game=next;draw();return;}
-        animating=true;
-        const epoch=++animationEpoch;
-        const announcement=make('div',undefined,'mvBattleV1Reveal');
-        announcement.setAttribute('role','status');
-        announcement.setAttribute('aria-live','polite');
-        announcement.append(make('strong','じゃんけん！'),make('div','✊ ✌️ ✋','mvBattleV1Countdown'));
-        body.append(announcement);
-        for(const control of hands.querySelectorAll('button'))control.disabled=true;
-        animationTimer=setTimeout(()=>{
-          if(epoch!==animationEpoch||!dialog.open)return;
-          animationTimer=null;animating=false;game=next;draw();
-        },ANIMATION_MS);
-      }));
+      hands.append(action(labels[hand],()=>submitHand(hand,false)));
     }
     body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式な所持カード連携は開発中。'));
+    beginChoiceTimer();
+  }
+  function submitHand(hand,automatic=false){
+    if(!game||game.winner||animating||!dialog.open)return;
+    stopChoiceTimer();
+    const next=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
+    skillSelected=false;
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){game=next;draw();return;}
+    animating=true;
+    const epoch=++animationEpoch;
+    draw();
+    const announcement=make('div',undefined,'mvBattleV1Reveal');
+    announcement.setAttribute('role','status');
+    announcement.setAttribute('aria-live','polite');
+    announcement.append(make('strong',automatic?'時間切れ！ 自動でじゃんけん！':'じゃんけん！'),make('div','✊ ✌️ ✋','mvBattleV1Countdown'));
+    body.append(announcement);
+    animationTimer=setTimeout(()=>{
+      if(epoch!==animationEpoch||!dialog.open)return;
+      animationTimer=null;animating=false;game=next;draw();
+    },ANIMATION_MS);
   }
   button.addEventListener('click',()=>{cancelAnimation();game=null;skillSelected=false;draw();dialog.showModal()});
 }
