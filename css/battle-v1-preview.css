@@ -16,3 +16,13 @@
 @keyframes mvBattleArenaHover{0%,100%{translate:0 0}50%{translate:0 -7px}}
 @keyframes mvBattleArenaImpact{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(3)}}
 @media(prefers-reduced-motion:reduce){.mvBattleArenaSprite,.mvBattleArenaImpact{animation:none!important}}
+
+/* Janken-first presentation: keep depth subtle and hands visually dominant. */
+.mvBattleArena{height:150px;perspective:900px;background:radial-gradient(ellipse at 50% 70%,#274d3c 0%,#0e2525 60%,#08131c 100%)}
+.mvBattleArenaBackdrop{opacity:.4}
+.mvBattleArenaPlatform{height:70px;left:17%;right:17%;bottom:9px;transform:rotateX(72deg);border-width:3px;box-shadow:0 6px 0 #45392c,0 11px 12px #0008}
+.mvBattleArenaStage{inset:10px 12% 16px}
+.mvBattleArenaSprite{font-size:clamp(40px,12vw,58px);animation:none}
+.mvBattleArenaEnemy .mvBattleArenaSprite{animation:none}
+.mvBattleV1Hands button{font-size:18px;min-height:58px;border:2px solid #e7be69;background:#42272b}
+.mvBattleV1Hands button:focus-visible{outline:3px solid #fff;outline-offset:3px}
