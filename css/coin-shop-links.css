@@ -33,18 +33,6 @@ body .mvShopBalance > button.mvShopPlus[hidden],body.mv128Kids .mvShopPlus,#mv11
   body:not(.forceReduce):not(.mvGachaEco) .mvShopPlus:active {transform:scale(.91)}
 }
 
-/* A single bottom-nav entry, with clear coin sources inside the gacha. */
-#gacha > :is(#mvGachaMode,#mvPaidCoinPanel,#mv86GachaMount)[hidden],
-body.mv128Kids #gacha > #mvGachaMode {display:none!important}
+/* One gacha screen; the actions show the distinct source before drawing. */
+#gacha > :is(#mvPaidCoinPanel,#mv86GachaMount,#mvLegacyCoinLabel,#mvLegacyCoinHint)[hidden] {display:none!important}
 body.mv128Kids #gacha > #mv86GachaMount[hidden] {display:block!important}
-#gacha > #mvGachaMode {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px;
-}
-#gacha > #mvGachaMode button {
-  min-height:44px;min-width:0;padding:8px;border:1px solid #647767;border-radius:10px;
-  background:#192a22;color:#e9f5ee;font-weight:700;white-space:normal;overflow-wrap:anywhere;
-}
-#gacha > #mvGachaMode button[aria-pressed="true"] {
-  border-color:#e9b94c;background:#3a311b;color:#fff2c8;
-  box-shadow:inset 0 -3px #e9b94c;
-}

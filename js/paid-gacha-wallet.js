@@ -10,7 +10,6 @@
   let freeBalance=0, paidBalance=0, paidAvailable=false, statusKnown=false, bonusClaimed=false, bonusDay=0;
   const usableBalance=()=>Math.max(freeBalance,paidAvailable?paidBalance:0);
   let accountEpoch = 0;
-  let gachaMode = 'shared';
   let legendaryDialog;
   let starterOffer=null;
   let refreshAfterSwitch = false;
@@ -21,7 +20,6 @@
   const canResubmit=(pending,count)=>!!missingReceipt && missingReceipt.owner===account &&
     pending?.id===missingReceipt.id && pending.count===count && count===missingReceipt.count;
   function resetAccountView() {
-    gachaMode='shared';
     stockRequest=null;
     starterOffer=null;
     missingReceipt=null;
@@ -436,26 +434,25 @@
   ]
 };
 
-  const gachaModeCopy = {
-    ja:['ガチャの種類','共通（LR対象）','通常（旧端末）'],
-    en:['Gacha mode','Unified (LR eligible)','Original (legacy coins)'],
-    ko:['뽑기 종류','통합 (LR 대상)','일반 (기존 코인)'],
-    'zh-Hans':['扭蛋类型','统一（可获LR）','普通（旧设备金币）'],
-    'zh-Hant':['扭蛋類型','統一（可獲LR）','普通（舊裝置金幣）'],
-    es:['Tipo de gacha','Unificado (con LR)','Original (monedas antiguas)'],
-    fr:['Type de gacha','Unifié (avec LR)','Original (anciennes pièces)'],
-    de:['Gacha-Modus','Gemeinsam (mit LR)','Original (alte Münzen)']
+  const sourceCopy={
+    ja:['ガチャ','共通コイン（LR対象）','旧端末コイン（LR対象外）','共通コインで','旧端末コインを使う。アルバセラフは排出されません。'],
+    en:['Gacha','Shared coins (LR eligible)','Legacy coins (no LR)','Shared coins:','Uses legacy coins. ALBA SERAPH cannot drop.'],
+    ko:['뽑기','공용 코인 (LR 대상)','기존 코인 (LR 제외)','공용 코인:','기존 코인을 사용합니다. LR은 나오지 않습니다.'],
+    'zh-Hans':['扭蛋','通用金币（可获LR）','旧设备金币（无LR）','通用金币：','使用旧设备金币。不会抽到LR。'],
+    'zh-Hant':['扭蛋','通用金幣（可獲LR）','舊裝置金幣（無LR）','通用金幣：','使用舊裝置金幣。不會抽到LR。'],
+    es:['Gacha','Monedas comunes (con LR)','Monedas antiguas (sin LR)','Monedas comunes:','Usa monedas antiguas. ALBA SERAPH no puede salir.'],
+    fr:['Gacha','Pièces communes (avec LR)','Anciennes pièces (sans LR)','Pièces communes :','Utilise les anciennes pièces. ALBA SERAPH est exclu.'],
+    de:['Gacha','Gemeinsame Münzen (mit LR)','Alte Münzen (ohne LR)','Gemeinsame Münzen:','Verwendet alte Münzen. ALBA SERAPH ist ausgeschlossen.']
   };
-
   const starterCopy={
-    ja:['初回限定・無料で3回引く','Nカード3枚・LR対象外・コイン不要','初回ガチャの3枚を受け取りました。'],
-    en:['Starter: 3 free draws','3 N cards · No LR · No coins needed','Your 3 starter cards are ready.'],
-    ko:['첫 접속 무료 3회','N 카드 3장 · LR 제외 · 코인 불필요','시작 카드 3장을 받았습니다.'],
-    'zh-Hans':['首次免费抽3次','3张N卡 · 无LR · 不用金币','已领取3张入门卡。'],
-    'zh-Hant':['首次免費抽3次','3張N卡 · 無LR · 不用金幣','已領取3張入門卡。'],
-    es:['Inicio: 3 tiradas gratis','3 cartas N · Sin LR ni monedas','Has recibido 3 cartas iniciales.'],
-    fr:['Départ : 3 tirages gratuits','3 cartes N · Sans LR ni pièces','Vous avez reçu 3 cartes de départ.'],
-    de:['Start: 3 Gratisziehungen','3 N-Karten · Kein LR · Keine Münzen','Du hast 3 Startkarten erhalten.']
+    ja:['初回限定・無料で3回引く','Nカード3枚。排出中は1回0.01%でLRに変化。コイン不要。','初回ガチャの3枚を受け取りました。'],
+    en:['Starter: 3 free draws','3 N cards · 0.01% LR per draw while available · No coins needed','Your 3 starter cards are ready.'],
+    ko:['첫 접속 무료 3회','N 카드 3장 · LR 배출 중 회당 0.01% · 코인 불필요','시작 카드 3장을 받았습니다.'],
+    'zh-Hans':['首次免费抽3次','3张N卡 · LR开放时每次0.01% · 不用金币','已领取3张入门卡。'],
+    'zh-Hant':['首次免費抽3次','3張N卡 · LR開放時每次0.01% · 不用金幣','已領取3張入門卡。'],
+    es:['Inicio: 3 tiradas gratis','3 cartas N · 0,01% de LR por tirada cuando esté disponible · Sin monedas','Has recibido 3 cartas iniciales.'],
+    fr:['Départ : 3 tirages gratuits','3 cartes N · 0,01 % de LR par tirage si disponible · Sans pièces','Vous avez reçu 3 cartes de départ.'],
+    de:['Start: 3 Gratisziehungen','3 N-Karten · 0,01 % LR je Ziehung bei Verfügbarkeit · Keine Münzen','Du hast 3 Startkarten erhalten.']
   };
   const copyStarter=()=>starterCopy[typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja']||starterCopy.en;
   function readStarter(value){
@@ -464,8 +461,10 @@
     if(!draw)return value.eligible===true?{eligible:true,draw:null}:null;
     if(typeof draw.draw_id!=='string'||!receiptId.test(draw.draw_id)||draw.draw_count!==3||draw.coins_spent!==0||
        !Array.isArray(draw.results)||draw.results.length!==3||
-       !draw.results.every(c=>Number.isInteger(c?.card_id)&&c.card_id>=1&&c.card_id<=100&&c.rarity==='N')||
-       new Set(draw.results.map(c=>c.card_id)).size!==3)return null;
+       !draw.results.every(c=>Number.isInteger(c?.card_id)&&
+         ((c.card_id>=1&&c.card_id<=100&&c.rarity==='N'&&c.edition===undefined)||
+          (c.card_id===101&&c.rarity==='LR'&&Number.isInteger(c.edition)&&c.edition>=1&&c.edition<=3)))||
+       new Set(draw.results.map(c=>c.rarity==='LR'?'LR:'+c.edition:c.card_id)).size!==3)return null;
     return {eligible:false,draw};
   }
   async function claimStarter(){
@@ -479,56 +478,46 @@
       const receipt=readStarter(result);
       if(!receipt?.draw)throw Error('初回ガチャの結果を確認できません。');
       starterOffer=receipt;
+      try {window.mushiverseShowAlbaSeraph?.(receipt.draw,owner);} catch {/* Optional animation. */}
       message(copyStarter()[2]);
       window.dispatchEvent?.(new Event('mushiverse:duel-inventory'));
     }catch(error){if(isCurrent(owner,epoch))message(error?.message||'通信を再確認してください。');}
     finally{finishRequest();}
   }
-  function mountGachaMode(gacha, panel) {
-    const picker=document.createElement('div');
-    picker.id='mvGachaMode';picker.hidden=true;picker.setAttribute('role','group');
-    for(const [mode,id,controls] of [
-      ['shared','mvGachaModeShared','mvPaidCoinPanel'],
-      ['legacy','mvGachaModeLegacy','mv86GachaMount']
-    ]) {
-      const button=document.createElement('button');
-      button.type='button';button.id=id;
-      button.setAttribute('aria-controls',controls);
-      button.addEventListener('click',()=>{
-        if(!account || !isCurrent(account,accountEpoch))return;
-        gachaMode=mode;
-        render();
-      });
-      picker.append(button);
-    }
+  function mountGachaPanel(gacha,panel) {
     const intro=gacha.querySelector(':scope > .mvSectionIntro');
-    if(intro) intro.after(picker,panel);
-    else gacha.prepend(picker,panel);
+    if(intro)intro.after(panel);
+    else gacha.prepend(panel);
+    const section=byID('mv86GachaMount');
+    if(section){
+      const heading=document.createElement('h3');
+      heading.id='mvLegacyCoinLabel';
+      heading.hidden=true;
+      const hint=document.createElement('p');
+      hint.id='mvLegacyCoinHint';
+      hint.hidden=true;
+      section.before(heading,hint);
+      for(const id of ['mv77Draw','mv77Ten'])byID(id)?.setAttribute('aria-describedby',hint.id);
+    }
   }
 
-  function renderGachaMode(panel,eligible,lang) {
-    const picker=byID('mvGachaMode');
+  function renderGachaPanel(panel,eligible,lang){
+    const heading=byID('mvLegacyCoinLabel'), hint=byID('mvLegacyCoinHint');
     const legacy=byID('mv86GachaMount');
-    if(!picker || !legacy) {
-      panel.hidden=!eligible;
-      return;
+    const restoreFocus=!eligible&&panel.contains?.(document.activeElement);
+    panel.hidden=!eligible;
+    if(legacy)legacy.hidden=false;
+    const copy=sourceCopy[lang]||sourceCopy.en;
+    if(heading){heading.hidden=!eligible;heading.textContent=copy[2];}
+    if(hint){
+      hint.hidden=!eligible;hint.textContent=copy[4];
+      for(const id of ['mv77Draw','mv77Ten']) {
+        const button=byID(id);
+        if(eligible)button?.setAttribute('aria-describedby',hint.id);
+        else button?.removeAttribute('aria-describedby');
+      }
     }
-    const shared=eligible && gachaMode==='shared';
-    const focus=document.activeElement;
-    const restoreFocus=!eligible && (panel.contains(focus) || picker.contains(focus));
-    picker.hidden=!eligible;
-    panel.hidden=!shared;
-    legacy.hidden=shared;
-    const [label,sharedLabel,legacyLabel]=gachaModeCopy[lang];
-    picker.setAttribute('aria-label',label);
-    for(const [id,text,pressed] of [
-      ['mvGachaModeShared',sharedLabel,shared],['mvGachaModeLegacy',legacyLabel,!shared]
-    ]) {
-      const button=byID(id);
-      button.textContent=text;
-      button.setAttribute('aria-pressed',String(pressed));
-    }
-    if(restoreFocus) document.querySelector('nav [data-tab="gacha"]')?.focus({preventScroll:true});
+    if(restoreFocus)document.querySelector('nav [data-tab="gacha"]')?.focus({preventScroll:true});
   }
 
   function render() {
@@ -539,7 +528,7 @@
     window.mushiverseCoinLinks?.wallet(eligible?account:null,balance,true);
     const preferred = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
-    renderGachaMode(panel,eligible,lang);
+    renderGachaPanel(panel,eligible,lang);
     if(!eligible) return;
     const starterButton=byID('mvStarterGacha');
     const starterInfo=byID('mvStarterGachaInfo');
@@ -548,15 +537,15 @@
     const legacyNotice=byID('mvUnifiedLegacyNotice');if(legacyNotice)legacyNotice.textContent=legacyLabel;
     const oldOdds=document.querySelector('.mvGachaOdds p');if(oldOdds)oldOdds.textContent=legacyLabel;
     const claimButton=byID('mvEarnedBonusClaim');if(claimButton){claimButton.textContent=bonusClaimed?claimedLabel:claimLabel;claimButton.disabled=busy||!statusKnown||bonusClaimed;}
-    panel.setAttribute('aria-label', title);
+    panel.setAttribute('aria-label', sourceCopy[lang][1]);
     const heading = byID('mvPaidTitle');
-    if (heading) heading.textContent = title;
+    if (heading) heading.textContent = sourceCopy[lang][1];
     const description = byID('mvPaidIntro');
     if (description) description.textContent = intro;
     const state = !statusKnown ? paused : refundHeld ? held : '';
     byID('mvPaidCoinBalance').textContent = balance.toLocaleString(lang) + ' ' + coins + (state ? ' · ' + state : '');
-    byID('mvPaidCoinSingle').textContent = single + ' · 50';
-    byID('mvPaidCoinTen').textContent = ten + ' · 450';
+    byID('mvPaidCoinSingle').textContent = sourceCopy[lang][3]+' '+single + ' · 50';
+    byID('mvPaidCoinTen').textContent = sourceCopy[lang][3]+' '+ten + ' · 450';
     byID('mvPaidCoinRetry').textContent = retry;
     byID('mvPaidCoinRefresh').textContent = refreshLabel;
     byID('mvPaidCoinMore').textContent = more;
@@ -732,12 +721,13 @@
     const history=document.createElement('ul');history.id='mvPaidCoinHistory';
     const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
     panel.append(heading,intro,odds,amount,actions,starterInfo,status,legacy,history);
-    mountGachaMode(gacha,panel);
+    mountGachaPanel(gacha,panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
     style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
     style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
+    style.textContent+='#mvLegacyCoinLabel{margin:.8rem 0 .25rem;color:#ffe8aa}#mvLegacyCoinHint{margin:0 0 .5rem}#mvLegacyCoinHint[hidden],#mvLegacyCoinLabel[hidden]{display:none!important}';
     style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';
     document.head.append(style);
     render();void refresh();

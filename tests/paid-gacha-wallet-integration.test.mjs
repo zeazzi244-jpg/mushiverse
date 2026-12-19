@@ -115,7 +115,7 @@ test('a receipt during a refund hold or sales pause is read-only and scoped to t
   assert.match(ui,/if\(retry && receipt.ok===false && receipt.error==='draw_receipt_not_found'\)\s*\{\s*missingReceipt=[^;]+;\s*return;/);
 });
 
-test('starter receipt proves three unique N cards at zero coin cost',()=>{
+test('starter receipt accepts valid N cards or LR serials at zero coin cost',()=>{
   const fn=ui.slice(ui.indexOf('  function readStarter('),ui.indexOf('  async function claimStarter('));
   const read=vm.runInNewContext('const receiptId=/^[0-9a-f-]{36}$/;'+fn+';readStarter');
   const draw_id='12345678-1234-4123-a456-426614174000';
@@ -126,6 +126,10 @@ test('starter receipt proves three unique N cards at zero coin cost',()=>{
   assert.equal(read({ok:true,draw:{...draw,results:[items[0],items[0],items[1]]}}),null);
   assert.equal(read({ok:true,draw:{...draw,coins_spent:50}}),null);
   assert.equal(read({ok:true,draw:{...draw,results:[items[0],items[1],{card_id:101,rarity:'LR'}]}}),null);
+  const lr={card_id:101,rarity:'LR',edition:1};
+  assert.equal(read({ok:true,draw:{...draw,results:[items[0],items[1],lr]}}).draw.results[2],lr);
+  assert.equal(read({ok:true,draw:{...draw,results:[items[0],lr,lr]}}),null);
+  assert.equal(read({ok:true,draw:{...draw,results:[items[0],items[1],{...lr,edition:4}]}}),null);
 });
 test('starter POST binds a newly verified account and rollout before any billing reads',async()=>{
   const src=api.replace(/^import .*;\s*$/gm,'').replaceAll(': Record<string,unknown>','')
