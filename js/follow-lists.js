@@ -46,6 +46,8 @@
       b.className='mvFollowStat';b.setAttribute('aria-haspopup','dialog');
       b.append(...old.childNodes);old.replaceWith(b);return b;
     });
+    // Collection metrics first; the two interactive social counts form their own row.
+    host.append(...buttons.filter(Boolean));
     function localize(){
       for (const [i,b] of buttons.entries()) if(b?.lastElementChild)b.lastElementChild.textContent=copy()[i];
       close.textContent=copy()[2];next.textContent=copy()[6];prev.textContent=copy()[7];

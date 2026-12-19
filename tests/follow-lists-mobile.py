@@ -27,6 +27,35 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
           }};
           document.dispatchEvent(new Event('mushiverse:profile-account'));
         }""")
+        page.locator('nav [data-tab="profile"]').tap()
+        page.evaluate("""()=>{
+            const bio=document.querySelector('#mv86Bio');bio.hidden=false;
+            bio.textContent='全サーバー担当者';
+            document.querySelector('#mv86Posts').textContent='3,889';
+            document.querySelector('#mv86Species').textContent='375';
+            document.querySelector('#mv86CardRate').textContent='93%';
+        }""")
+        for width in (320,375,430):
+            page.set_viewport_size({"width":width,"height":640})
+            stats=page.evaluate("""()=>{
+              const body=document.querySelector('#mv86ProfileBody');
+              const grid=document.querySelector('#mv86Stats');
+              return {body:getComputedStyle(body).backgroundImage,
+                bio:getComputedStyle(document.querySelector('#mv86Bio')).color,
+                fields:[...grid.children].map(n=>({
+                  tag:n.tagName,y:n.getBoundingClientRect().top,right:n.getBoundingClientRect().right,
+                  height:n.getBoundingClientRect().height,bg:getComputedStyle(n).backgroundColor,
+                  label:getComputedStyle(n.querySelector('small')).color
+                }))};
+            }""")
+            assert 'rgb(23, 56, 44)' in stats['body']
+            assert stats['bio']=='rgb(240, 251, 239)'
+            items=stats['fields']
+            assert [x['tag'] for x in items]==['DIV']*3+['BUTTON']*2
+            assert len({x['y'] for x in items[:3]})==1 and items[3]['y']==items[4]['y']>items[0]['y']
+            assert all(x['right']<=width and x['height']>=44 and x['label']=='rgb(215, 238, 226)' for x in items)
+            assert all(x['bg']=='rgb(20, 45, 36)' for x in items[3:])
+        page.set_viewport_size({"width":320,"height":568})
         followers = page.locator("button:has(#mv109Followers)")
         following = page.locator("button:has(#mv86Following)")
         dialog = page.locator("#mvFollowDialog")
