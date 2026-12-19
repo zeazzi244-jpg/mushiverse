@@ -194,7 +194,7 @@ test('gacha presentation supports skip, reduced motion and transparent rewards',
 
 test('gacha avoids early rarity audio spoilers and cleans up replaced overlays', () => {
   const html = readFileSync('index.html', 'utf8');
-  const start = html.indexOf('function showGachaReveal(got){');
+  const start = html.indexOf('function showGachaReveal(');
   const end = html.indexOf('\nfunction start(){ensure();render();', start);
   assert.ok(start >= 0 && end > start, 'Gacha reveal implementation missing');
   const reveal = html.slice(start, end);
@@ -215,7 +215,7 @@ test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
 
 test('gacha does not expose rarity via initial overlay CSS', () => {
   const html = readFileSync('index.html', 'utf8');
-  const start = html.indexOf('function showGachaReveal(got){');
+  const start = html.indexOf('function showGachaReveal(');
   const end = html.indexOf('\nfunction start(){ensure();render();', start);
   assert.ok(start >= 0 && end > start);
   const reveal = html.slice(start, end);

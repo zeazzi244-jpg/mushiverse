@@ -36,7 +36,7 @@ test('presentation scripts do not duplicate reward or payment logic', () => {
     assert.doesNotMatch(text, /\b(?:state\.coins\s*[-+]?=|state\.cards\.push|state\.tickets\s*[-+]?=)\b/, file + ' mutates rewards');
     assert.doesNotMatch(text, /\b(?:StoreKit|purchaseProduct|createPayment|verifyTransaction)\s*\(/, file + ' contains purchase operations');
   }
-  assert.match(html, /function showGachaReveal\(got\)/);
+  assert.match(html, /function showGachaReveal\(got(?:,|\))/);
   assert.match(html, /function draw\(n\)/);
 });
 
