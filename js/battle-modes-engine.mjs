@@ -3,6 +3,16 @@ export const BATTLE_MODES = Object.freeze({ CLASSIC: 'classic', STRATEGY: 'strat
 export const HANDS = Object.freeze(['rock', 'scissors', 'paper']);
 const WINS = Object.freeze({ rock: 'scissors', scissors: 'paper', paper: 'rock' });
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+// Identical competitive stat budgets regardless of rarity. Rarity is visual/collectible.
+export const BALANCE = Object.freeze({ statBudget: 120, minAttack: 8, maxAttack: 24, minHp: 48, maxHp: 96, minDamage: 1, maxDamageRatio: 0.35, elementMin: 0.85, elementMax: 1.15 });
+export function balancedStats(card) {
+  if (!card || !Number.isFinite(card.attack) || !Number.isFinite(card.hp) || card.attack < 0 || card.hp <= 0) throw new Error('Invalid card stats');
+  const rawAttack = clamp(card.attack, BALANCE.minAttack, BALANCE.maxAttack);
+  const attack = Math.round(rawAttack);
+  // Both sides receive exactly the same budget; no rarity-based combat boost.
+  const hp = clamp(BALANCE.statBudget - attack * 3, BALANCE.minHp, BALANCE.maxHp);
+  return { attack, hp };
+}
 export function compareHands(a, b) {
   if (!HANDS.includes(a) || !HANDS.includes(b)) throw new Error('Invalid hand');
   return a === b ? 0 : WINS[a] === b ? 1 : -1;
@@ -11,7 +21,8 @@ function normalizeTeam(cards) {
   if (!Array.isArray(cards) || cards.length !== 5) throw new Error('Exactly five cards required');
   return cards.map((card, index) => {
     if (!card || !Number.isFinite(card.hp) || card.hp <= 0 || !Number.isFinite(card.attack) || card.attack < 0) throw new Error('Invalid card stats');
-    return { id: String(card.id ?? index), hp: Math.ceil(card.hp), maxHp: Math.ceil(card.hp), attack: card.attack, element: card.element ?? null, gauge: 0 };
+    const stats = balancedStats(card);
+    return { id: String(card.id ?? index), hp: stats.hp, maxHp: stats.hp, attack: stats.attack, element: card.element ?? null, gauge: 0 };
   });
 }
 export function createBattle(playerCards, cpuCards, mode = BATTLE_MODES.CLASSIC) {
@@ -30,8 +41,10 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
   const defender = outcome === 1 ? cpu[c] : outcome === -1 ? player[p] : null;
   let damage = 0;
   if (attacker) {
-    const multiplier = state.mode === BATTLE_MODES.STRATEGY ? clamp(Number(options.elementMultiplier ?? 1), 0.5, 1.5) : 1;
-    damage = Math.max(1, Math.floor(attacker.attack * multiplier));
+    const rawMultiplier = Number(options.elementMultiplier ?? 1);
+    const multiplier = state.mode === BATTLE_MODES.STRATEGY && Number.isFinite(rawMultiplier)
+      ? clamp(rawMultiplier, BALANCE.elementMin, BALANCE.elementMax) : 1;
+    damage = clamp(Math.floor(attacker.attack * multiplier), BALANCE.minDamage, Math.max(1, Math.floor(defender.maxHp * BALANCE.maxDamageRatio)));
     defender.hp = Math.max(0, defender.hp - damage);
     attacker.gauge = clamp(attacker.gauge + 20, 0, 100);
   } else {
