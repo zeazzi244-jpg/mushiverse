@@ -1,0 +1,35 @@
+name: Animated duel regression
+on:
+  push:
+    branches: [dev/animated-duel-stage]
+  pull_request:
+    paths:
+      - 'js/battle-motion.js'
+      - 'js/hp-battle-engine.js'
+      - 'js/card-battle.js'
+      - 'tests/battle-motion.test.mjs'
+      - 'tests/hp-battle-engine.test.mjs'
+      - 'index.html'
+      - '.github/workflows/animated-duel-tests.yml'
+jobs:
+  battle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: |
+          node --check js/battle-motion.js
+          node --check js/hp-battle-engine.js
+          node --check js/card-battle.js
+      - name: Battle regression
+        run: node --test tests/battle-motion.test.mjs tests/hp-battle-engine.test.mjs
+      - name: Asset wiring
+        run: |
+          grep -q 'js/battle-motion.js' index.html
+          grep -q 'js/hp-battle-engine.js' index.html
+          grep -q 'css/battle-motion.css' index.html
