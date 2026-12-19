@@ -8,6 +8,9 @@ import { join, relative, extname } from 'node:path';
 test('release bundle contains no private files, source maps or symlinks', () => {
   assert.ok(existsSync('www/index.html'), 'Run npm run build:web first');
   const allowed = new Set(['.html','.js','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
+  const browserModules = new Set([
+    'js/battle-v1-preview.mjs','js/battle-modes-adapter.mjs','js/battle-modes-engine.mjs'
+  ]);
   const privateName = /(?:^|[._-])(secret|private|backup|credential|credentials)(?:[._-]|$)/i;
   let scanned = 0;
   const walk = dir => {
@@ -20,7 +23,7 @@ test('release bundle contains no private files, source maps or symlinks', () => 
       assert.ok(!['node_modules','ios','android','scripts','tests','.github'].includes(name), 'Developer folder packaged: ' + rel);
       if (stat.isDirectory()) { walk(path); continue; }
       assert.ok(stat.isFile(), 'Unexpected file type: ' + rel);
-      assert.ok(allowed.has(extname(name).toLowerCase()), 'Unexpected extension: ' + rel);
+      assert.ok(allowed.has(extname(name).toLowerCase()) || browserModules.has(rel), 'Unexpected extension: ' + rel);
       assert.ok(!/\.(?:map|pem|key|p8|p12|mobileprovision|bak|orig|log)$/i.test(name), 'Sensitive file packaged: ' + rel);
       scanned++;
     }

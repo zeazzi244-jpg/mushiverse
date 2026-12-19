@@ -86,6 +86,68 @@ const CSS=`
  inline-size:min(48vw,26vh,11rem); aspect-ratio:1; pointer-events:none;
 
 }
+/* A separate wooden crank rotates around the real cabinet axle. Cosmetic only. */
+#mv88Reveal .mvWoodPrelude:not([hidden])::before {
+ content:"";position:absolute;inset:auto;left:55.5%;top:62.5%;width:22%;aspect-ratio:1;z-index:1;
+ border-radius:50%;clip-path:none;transform:translate(-50%,-50%);animation:none;
+ background:repeating-conic-gradient(from 20deg,#ffe2a917 0 5deg,#270e0918 8deg 12deg),
+ radial-gradient(circle at 45% 42%,#94511f 0 53%,#44220d 55%,#e0ad64 62%,#6c3814 71%);
+ border:1px solid #935c2a;box-shadow:0 2px 4px #1b0e05b8,inset 0 1px 3px #ffe3a9;
+}
+#mv88Reveal .mvWoodPrelude:not([hidden])::after {
+ content:"";position:absolute;left:55.5%;top:62.5%;width:26%;aspect-ratio:1;z-index:2;
+ background:url("assets/gacha/wood-crank.svg") center/contain no-repeat;
+ border-radius:0;box-shadow:none;transform:translate(-50%,-50%);transform-origin:center;
+ filter:drop-shadow(2px 3px 2px #241005c7);animation:mvWoodAxleSpin .78s cubic-bezier(.3,.72,.25,1) both;
+}
+@keyframes mvWoodAxleSpin {
+ 0%{transform:translate(-50%,-50%) rotate(0deg)}
+ 66%{transform:translate(-50%,-50%) rotate(338deg)}
+ 85%{transform:translate(-50%,-50%) rotate(369deg)}
+ 100%{transform:translate(-50%,-50%) rotate(360deg)}
+}
+#mv88Reveal .mvDeluxeDrop {
+ position:absolute;z-index:2;left:50%;top:74%;width:12%;aspect-ratio:1;border-radius:50%;
+ pointer-events:none;opacity:0;
+ background:radial-gradient(ellipse 20% 7% at 32% 22%,#fff,transparent),
+ radial-gradient(circle at 34% 30%,#edf8ed,#8fae96 54%,#25392c 92%);
+ box-shadow:inset 0 0 0 1px #f7ffe6b3,0 0 .45rem #e6ffba63;
+ animation:mvDeluxeShellDrop .36s .62s ease-out both;
+}
+@keyframes mvDeluxeShellDrop {
+ 0%{transform:translateY(-40%) scale(.55);opacity:0}
+ 54%{transform:translateY(22%) scale(1.06,.9);opacity:1}
+ 76%{transform:translateY(0) scale(.94,1.05);opacity:1}
+ 100%{transform:none;opacity:1}
+}
+#mv88Reveal .mv88CapsuleOrb {
+ border:1px solid #f0ffefbf;
+ background:
+  radial-gradient(ellipse 17% 6% at 28% 19%,#fff 0 19%,#ffffffd1 36%,transparent 92%),
+  radial-gradient(ellipse 4% 6% at 73% 24%,#fff9 0 26%,transparent 84%),
+  radial-gradient(ellipse 35% 25% at 38% 26%,#ffffff5e,transparent 89%),
+  radial-gradient(ellipse at 56% 20%,transparent 42%,#15233169 78%,#080f1bdd 100%),
+  linear-gradient(165deg,#f2fffd34 0 43%,#14222c3d 47% 54%,transparent 57%),
+  radial-gradient(circle at 40% 35%,var(--shell) 12%,var(--shellShade) 77%);
+ box-shadow:inset 2px 2px 5px #ffffffa1,inset -6px -7px 12px #071520ab,
+   0 .55rem 1.2rem -.3rem #060c19da,0 0 1rem var(--shellGlow);
+}
+#mv88Reveal .mv88CapsuleOrb::before {
+ inset:-17% -7% 46%;border-bottom:2px solid #102431b8;
+ background:linear-gradient(132deg,#effff93b,transparent 28% 59%,#f3fffc42 78%,transparent);
+ box-shadow:0 1px 0 #f1ffeecc,0 4px 5px #0b182297,inset 0 -2px 4px #ffffff75;
+}
+#mv88Reveal .mv88CapsuleOrb::after {
+ content:"";position:absolute;inset:8%;border-radius:50%;pointer-events:none;
+ background:radial-gradient(ellipse 24% 5% at 58% 87%,#e7fff369,transparent),
+ radial-gradient(circle 2px at 74% 62%,#fafcebaf,transparent),
+ radial-gradient(circle 1px at 80% 69%,#fafceba8,transparent);
+ box-shadow:inset -.18rem -.17rem .45rem #def5ff28;
+}
+body:is(.forceReduce,.mvGachaEco) #mv88Reveal :is(.mvWoodPrelude::after,.mvDeluxeDrop){animation:none!important}
+@media (prefers-reduced-motion:reduce) {
+ #mv88Reveal .mvWoodPrelude::after,#mv88Reveal .mvDeluxeDrop{animation:none!important}
+}
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="charge"] { --shell:#c7dada; --shellShade:#527174; --shellGlow:#eefdf9b0 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="N"] { --shell:#44bc83; --shellShade:#13553d; --shellGlow:#74efa8a6 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="R"] { --shell:#429fea; --shellShade:#163e84; --shellGlow:#5fb8ffbd }
@@ -131,6 +193,11 @@ function build(overlay){
  const title=overlay.querySelector('.mv88Title');
  if(!inner||!stage||!result||!title)return;
  overlay.dataset.deluxeReady='1';
+ const prelude=overlay.querySelector('.mvWoodPrelude');
+ if(prelude){
+  const drop=document.createElement('span');drop.className='mvDeluxeDrop';drop.setAttribute('aria-hidden','true');
+  prelude.append(drop);
+ }
  const backdrop=document.createElement('div');backdrop.className='mvDeluxeBackdrop';backdrop.setAttribute('aria-hidden','true');overlay.prepend(backdrop);
  const chapter=document.createElement('div');chapter.className='mvDeluxeChapter';chapter.setAttribute('aria-hidden','true');
  for(let i=0;i<3;i++){const dot=document.createElement('span');chapter.append(dot)}
