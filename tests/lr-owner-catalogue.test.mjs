@@ -17,7 +17,7 @@ function wallet(scenarios, stock) {
   const nodes={}, settings=new Map(), stockUpdates=[];
   let childMode=false;
   class Element {
-    constructor(tag) { this.tag=tag; this.children=[]; this.hidden=false; this.classList={contains:value=>childMode&&value==='mv128Kids',toggle(){}}; }
+    constructor(tag) { this.tag=tag; this.children=[]; this.hidden=false; this.dataset={}; this.classList={contains:value=>childMode&&value==='mv128Kids',toggle(){}}; }
     append(...children) { for(const child of children){child.parentElement=this;this.children.push(child);} }
     replaceChildren(...children) { this.children=[];this.append(...children); }
     setAttribute(name,value) { this[name]=value; }

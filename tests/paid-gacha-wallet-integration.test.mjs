@@ -159,3 +159,16 @@ test('starter POST binds a newly verified account and rollout before any billing
   assert.equal(await req(),200);
   assert.equal(args.p_can_claim,false);
 });
+
+test('single cabinet chooses an eligible shared wallet before explicit legacy display, and never switches a pending draw',()=>{
+  const fn=ui.slice(ui.indexOf('  function drawSource('),ui.indexOf('  function selectedSource('));
+  const route=vm.runInNewContext(fn+';drawSource');
+  const options={count:1,sharedAllowed:true,sharedBalance:50,legacyAllowed:true,pending:false,canResume:false};
+  assert.equal(route(options),'shared');
+  assert.equal(route({...options,sharedBalance:24}),'legacy');
+  assert.equal(route({...options,count:10}),'legacy');
+  assert.equal(route({...options,legacyAllowed:false,count:10}),'');
+  assert.equal(route({...options,pending:true}),'');
+  assert.equal(route({...options,sharedBalance:24,pending:true,canResume:true}),'');
+  assert.match(ui,/btn\?\.dataset\.drawSource!==source/);
+});

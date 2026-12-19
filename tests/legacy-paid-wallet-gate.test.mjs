@@ -33,8 +33,8 @@ test('both app panels respect billing pause and do not show duplicates', () => {
   assert.doesNotThrow(()=>new Function(legacyUI));
   assert.doesNotThrow(()=>new Function(modernUI));
   assert.match(legacyUI,/drawsEnabled=result\.draws_enabled===true/);
-  assert.match(legacyUI,/!drawsEnabled \|\| busy \|\| usableBalance\(\) < 50/);
-  assert.match(legacyUI,/!drawsEnabled \|\| busy \|\| usableBalance\(\) < 450/);
+  assert.match(legacyUI,/sharedAllowed:drawsEnabled&&statusKnown/);
+  assert.match(legacyUI,/count===1\?50:450/);
   assert.match(legacyUI,/Math\.max\(freeBalance,paidAvailable\?paidBalance:0\)/);
   assert.match(legacyUI,/paidAvailable=result\.paid_draws_enabled===true/);
   assert.match(modernUI,/\$\('mvPaidCoinPanel'\)/);

@@ -58,7 +58,21 @@ with sync_playwright() as pw:
  assert page.locator('#mvGachaMode').count()==0
  assert page.locator('#mv86GachaMount').is_visible()
  assert page.locator('#mvPaidCoinPanel').is_visible()
- assert page.locator('#mvLegacyCoinHint').is_visible()
+ assert page.locator('#mv101Machine').count()==1
+ assert page.locator('#gacha > .mvSectionIntro').is_hidden()
+ assert page.locator('header .topstats').is_hidden()
+ assert page.locator('header #globalLanguage').is_visible()
+ assert page.locator('#mv116GoGacha').is_hidden()
+ assert page.locator('#mvOneOddsSummary').is_visible()
+ assert page.locator('.mvAlbaPaidOdds').is_hidden()
+ assert 'LR' not in page.locator('#mvPaidCoinSingle').text_content()
+ assert 'LR' not in page.locator('#mvPaidCoinTen').text_content()
+ assert page.locator('#mv101Machine #mvPaidCoinSingle').is_visible()
+ assert page.locator('#mv101Machine #mvPaidCoinTen').is_visible()
+ assert page.locator('#mvPaidCoinSingle').get_attribute('data-draw-source')=='shared'
+ assert page.locator('#mvPaidCoinTen').get_attribute('data-draw-source')=='legacy'
+ assert page.locator('#mv77Draw').is_hidden()
+ assert page.locator('#mv77Ten').is_hidden()
  click_shop('#mv77CoinsPlus',300)
  click_shop('#mvPaidCoinBalancePlus',400)
  assert page.evaluate('fixture.impacts')==2
@@ -89,7 +103,7 @@ with sync_playwright() as pw:
   page.locator('nav [data-tab="'+tab+'"]').click()
   assert page.locator('#mv116CoinsPlus').is_visible(),tab
   assert page.locator('#mv116CoinsPlus').evaluate('b=>b.getBoundingClientRect().right<=innerWidth'),tab
- print('One signed-in gacha entry, both coin sources without mode switches and three content tabs OK')
+ print('One signed-in gacha entry, one cabinet, one pair of draw controls, correct funding source and three content tabs OK')
  page.locator('nav [data-tab="gacha"]').tap()
  page.evaluate("document.body.classList.add('mv128Kids');document.dispatchEvent(new Event('mushiverse:profile-account'))")
  assert not page.locator('.mvShopPlus:visible').count()

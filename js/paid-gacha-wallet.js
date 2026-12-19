@@ -444,6 +444,11 @@
     fr:['Gacha','Pièces communes (avec LR)','Anciennes pièces (sans LR)','Pièces communes :','Utilise les anciennes pièces. ALBA SERAPH est exclu.'],
     de:['Gacha','Gemeinsame Münzen (mit LR)','Alte Münzen (ohne LR)','Gemeinsame Münzen:','Verwendet alte Münzen. ALBA SERAPH ist ausgeschlossen.']
   };
+  const coinNames={ja:['共通','旧端末'],en:['Shared','Legacy'],ko:['공용','기존'],
+    'zh-Hans':['通用','旧设备'],'zh-Hant':['通用','舊裝置'],es:['Comunes','Antiguas'],
+    fr:['Communes','Anciennes'],de:['Gemeinsam','Alt']};
+  const oddsSummary={ja:'排出率を見る',en:'Drop rates',ko:'등장 확률','zh-Hans':'查看概率','zh-Hant':'查看機率',
+    es:'Probabilidades',fr:'Probabilités',de:'Ziehungsraten'};
   const starterCopy={
     ja:['初回限定・無料で3回引く','Nカード3枚。排出中は1回0.01%でLRに変化。コイン不要。','初回ガチャの3枚を受け取りました。'],
     en:['Starter: 3 free draws','3 N cards · 0.01% LR per draw while available · No coins needed','Your 3 starter cards are ready.'],
@@ -485,39 +490,68 @@
     finally{finishRequest();}
   }
   function mountGachaPanel(gacha,panel) {
-    const intro=gacha.querySelector(':scope > .mvSectionIntro');
-    if(intro)intro.after(panel);
-    else gacha.prepend(panel);
-    const section=byID('mv86GachaMount');
-    if(section){
-      const heading=document.createElement('h3');
-      heading.id='mvLegacyCoinLabel';
-      heading.hidden=true;
-      const hint=document.createElement('p');
-      hint.id='mvLegacyCoinHint';
-      hint.hidden=true;
-      section.before(heading,hint);
-      for(const id of ['mv77Draw','mv77Ten'])byID(id)?.setAttribute('aria-describedby',hint.id);
+    // Secondary balance, rates and history remain on the same screen, below
+    // the only cabinet. No tab or alternate paid/legacy cabinet is created.
+    const legacy=byID('mv86GachaMount');
+    if(legacy)legacy.after(panel);
+    else gacha.append(panel);
+  }
+  function drawSource({count,sharedAllowed,sharedBalance,legacyAllowed,pending,canResume}) {
+    const cost=count===1?50:450;
+    if(pending&&!canResume)return '';
+    if(sharedAllowed&&sharedBalance>=cost)return 'shared';
+    if(pending)return '';
+    return legacyAllowed?'legacy':'';
+  }
+  function selectedSource(count) {
+    if(!account||!isCurrent(account,accountEpoch)||busy||
+       byID('mv88Reveal'))return '';
+    const fallback=byID(count===1?'mv77Draw':'mv77Ten');
+    let pending;
+    try{pending=pendingRead();}catch{return '';}
+    return drawSource({count,sharedAllowed:drawsEnabled&&statusKnown,
+      sharedBalance:usableBalance(),legacyAllowed:!!fallback&&!fallback.disabled,
+      pending:!!pending,canResume:canResubmit(pending,count)});
+  }
+  function renderDrawButtons(lang) {
+    const controls=document.querySelector?.('#mv101Machine .mvWoodActions');
+    const a=byID('mvPaidCoinSingle'),b=byID('mvPaidCoinTen');
+    const eligible=!!account&&isCurrent(account,accountEpoch)&&!!a&&!!b;
+    document.body.classList.toggle('mvOneGacha',eligible&&!!controls);
+    if(!eligible)return;
+    if(controls)for(const node of [a,b])if(node.parentElement!==controls)controls.append(node);
+    const copy=walletCopy[lang]||walletCopy.en;
+    for(const [count,btn,word] of [[1,a,copy[5]],[10,b,copy[6]]]){
+      const source=selectedSource(count);
+      const cost=count===1?'50':'450';
+      btn.dataset.drawSource=source;
+      const sourceName=(coinNames[lang]||coinNames.en)[source==='shared'?0:1];
+      btn.textContent=word+' · '+cost+(source?' · '+sourceName:'');
+      btn.disabled=!source;
     }
   }
-
+  function requestCabinetDraw(count){
+    const btn=byID(count===1?'mvPaidCoinSingle':'mvPaidCoinTen');
+    const source=selectedSource(count);
+    // A balance change may need a new tap; never switch wallets after a tap.
+    if(!source||btn?.dataset.drawSource!==source){render();return;}
+    if(source==='shared')void draw(count);
+    else{
+      byID(count===1?'mv77Draw':'mv77Ten')?.click();
+      render();
+    }
+  }
   function renderGachaPanel(panel,eligible,lang){
-    const heading=byID('mvLegacyCoinLabel'), hint=byID('mvLegacyCoinHint');
     const legacy=byID('mv86GachaMount');
     const restoreFocus=!eligible&&panel.contains?.(document.activeElement);
     panel.hidden=!eligible;
     if(legacy)legacy.hidden=false;
-    const copy=sourceCopy[lang]||sourceCopy.en;
-    if(heading){heading.hidden=!eligible;heading.textContent=copy[2];}
-    if(hint){
-      hint.hidden=!eligible;hint.textContent=copy[4];
-      for(const id of ['mv77Draw','mv77Ten']) {
-        const button=byID(id);
-        if(eligible)button?.setAttribute('aria-describedby',hint.id);
-        else button?.removeAttribute('aria-describedby');
-      }
-    }
     if(restoreFocus)document.querySelector('nav [data-tab="gacha"]')?.focus({preventScroll:true});
+    // Keep original local controls for guests and child mode only.
+    for(const id of ['mvPaidCoinSingle','mvPaidCoinTen']){
+      const node=byID(id);if(node)node.hidden=!eligible;
+    }
+    if(!eligible)document.body.classList.toggle('mvOneGacha',false);
   }
 
   function render() {
@@ -539,21 +573,20 @@
     const claimButton=byID('mvEarnedBonusClaim');if(claimButton){claimButton.textContent=bonusClaimed?claimedLabel:claimLabel;claimButton.disabled=busy||!statusKnown||bonusClaimed;}
     panel.setAttribute('aria-label', sourceCopy[lang][1]);
     const heading = byID('mvPaidTitle');
-    if (heading) heading.textContent = sourceCopy[lang][1];
+    if (heading) heading.textContent = ['抽選の詳細','Draw details','추첨 정보','抽取详情','抽取詳情','Detalles','Détails','Ziehungsdetails'][['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'].indexOf(lang)]||'Draw details';
     const description = byID('mvPaidIntro');
     if (description) description.textContent = intro;
+    const oddsLabel=byID('mvOneOddsSummary');if(oddsLabel)oddsLabel.textContent=oddsSummary[lang]||oddsSummary.en;
     const state = !statusKnown ? paused : refundHeld ? held : '';
     byID('mvPaidCoinBalance').textContent = balance.toLocaleString(lang) + ' ' + coins + (state ? ' · ' + state : '');
-    byID('mvPaidCoinSingle').textContent = sourceCopy[lang][3]+' '+single + ' · 50';
-    byID('mvPaidCoinTen').textContent = sourceCopy[lang][3]+' '+ten + ' · 450';
+
     byID('mvPaidCoinRetry').textContent = retry;
     byID('mvPaidCoinRefresh').textContent = refreshLabel;
     byID('mvPaidCoinMore').textContent = more;
     let pending, storageFailed = false;
     try { pending = pendingRead(); }
     catch { storageFailed = true; message('未完了の抽選を読み込めません。アプリを開き直してください。'); }
-    byID('mvPaidCoinSingle').disabled = !drawsEnabled || busy || usableBalance() < 50 || storageFailed || (!!pending && !canResubmit(pending,1));
-    byID('mvPaidCoinTen').disabled = !drawsEnabled || busy || usableBalance() < 450 || storageFailed || (!!pending && !canResubmit(pending,10));
+    renderDrawButtons(lang);
     if(!busy && statusKnown && pending && canResubmit(pending,pending.count))message(missingCopy[lang]);
     byID('mvPaidCoinRetry').hidden = !pending;
     byID('mvPaidCoinRetry').disabled = busy || storageFailed;
@@ -712,25 +745,43 @@
     const starterInfo=document.createElement('p');starterInfo.id='mvStarterGachaInfo';starterInfo.hidden=true;
     starterButton.setAttribute('aria-describedby',starterInfo.id);
     make('mvEarnedBonusClaim','今日の無料コインを受け取る',()=>claimEarnedBonus());
-    make('mvPaidCoinSingle','1回引く · 50コイン',()=>draw(1));
-    make('mvPaidCoinTen','10回引く · 450コイン',()=>draw(10));
+    make('mvPaidCoinSingle','1回引く · 50コイン',()=>requestCabinetDraw(1)).hidden=true;
+    make('mvPaidCoinTen','10回引く · 450コイン',()=>requestCabinetDraw(10)).hidden=true;
     make('mvPaidCoinRetry','未完了の有料ガチャを再確認',()=>draw(1,true));
     make('mvPaidCoinRefresh','購入コイン残高を更新',()=>refresh());
     make('mvPaidCoinMore','過去の有料カードをもっと見る',()=>refresh(false));
     const status=document.createElement('p');status.id='mvPaidCoinMessage';status.setAttribute('role','status');
     const history=document.createElement('ul');history.id='mvPaidCoinHistory';
     const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
-    panel.append(heading,intro,odds,amount,actions,starterInfo,status,legacy,history);
+    const oddsMore=document.createElement('details');
+    const oddsLabel=document.createElement('summary');oddsLabel.id='mvOneOddsSummary';oddsLabel.textContent='排出率を見る';
+    oddsMore.append(oddsLabel,intro,odds,legacy);
+    panel.append(heading,amount,actions,starterInfo,status,oddsMore,history);
     mountGachaPanel(gacha,panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');
     style.textContent='#mvPaidCoinPanel{margin:18px 0;padding:16px;border:1px solid #71967b;border-radius:16px;background:#102b22;color:#f3f9ee}#mvPaidCoinPanel h2{margin:0 0 10px;font-size:19px;color:#fff}#mvPaidCoinPanel p{line-height:1.6}#mvPaidCoinPanel strong{display:block;margin:12px 0;font-size:18px}.mvPaidCoinActions{display:flex;gap:8px;flex-wrap:wrap}.mvPaidCoinActions button{min-height:44px;border-radius:10px;border:1px solid #eadca4;background:#e3d1a5;color:#172a21;padding:10px;font-weight:700}.mvPaidCoinActions button:disabled{background:#c3cec1;color:#475949}.mvPaidCoinActions button[hidden]{display:none}#mvPaidCoinHistory{list-style:none;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.mvPaidCoinCard{border:1px solid #537763;padding:8px;border-radius:12px;overflow-wrap:anywhere}.mvPaidCoinCard img{max-width:100%}body.mv128Kids #mvPaidCoinPanel{display:none!important}';
     style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
     style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
-    style.textContent+='#mvLegacyCoinLabel{margin:.8rem 0 .25rem;color:#ffe8aa}#mvLegacyCoinHint{margin:0 0 .5rem}#mvLegacyCoinHint[hidden],#mvLegacyCoinLabel[hidden]{display:none!important}';
+
+    style.textContent+='#gacha #mvPaidCoinPanel{margin-top:.65rem}body.mvOneGacha #mv101Machine :is(#mv77Draw,#mv77Ten,#mv77DrawHint,.mvWoodHandle,#mvWoodStatus,.mvGachaOdds,#mvImmersiveInstruction){display:none!important}#mv101Machine .mvWoodActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen){min-height:48px;white-space:normal;overflow-wrap:anywhere;background:#205744;color:#fff2d6;border-color:#d5b676}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen)[hidden]{display:none!important}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen):disabled{color:#d2e1d5;background:#293c34}';
+
     style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';
     document.head.append(style);
     render();void refresh();
+    // The cabinet and local eligibility can appear one DOM tick after the
+    // wallet. Watch only control presence/state, not animation updates.
+    const refreshControls=()=>{
+      const lang=typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja';
+      renderDrawButtons(lang);
+    };
+    if(typeof MutationObserver!=='function')return;
+    const controlsWatcher=new MutationObserver(entries=>{
+      if(entries.some(entry=>entry.type==='attributes'
+        ? ['mv77Draw','mv77Ten'].includes(entry.target.id)
+        : !document.body.classList.contains('mvOneGacha')&&Array.from(entry.addedNodes).some(n=>n.id==='mv101Machine')))refreshControls();
+    });
+    controlsWatcher.observe(gacha,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
   }
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
