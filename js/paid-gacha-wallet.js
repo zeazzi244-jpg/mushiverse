@@ -62,7 +62,11 @@
       localStorage.removeItem(key);
     }
   }
-  const message = text => { const node = byID('mvPaidCoinMessage'); if (node) node.textContent = text; };
+  const message = text => {
+    const node=byID('mvPaidCoinMessage'), nearby=byID('mvCabinetMessage');
+    if(node)node.textContent=text;
+    if(nearby){nearby.hidden=!text;nearby.textContent=text;}
+  };
 
   async function sessionUser() {
     if (!window.db?.auth?.getSession || kids()) return null;
@@ -519,7 +523,17 @@
     const eligible=!!account&&isCurrent(account,accountEpoch)&&!!a&&!!b;
     document.body.classList.toggle('mvOneGacha',eligible&&!!controls);
     if(!eligible)return;
-    if(controls)for(const node of [a,b])if(node.parentElement!==controls)controls.append(node);
+    if(controls){
+      for(const node of [a,b,byID('mvPaidCoinRetry')].filter(Boolean))if(node.parentElement!==controls)controls.append(node);
+      if(!byID('mvCabinetMessage')){
+        const note=document.createElement('p');
+        note.id='mvCabinetMessage';
+        note.setAttribute('role','status');
+        note.textContent=byID('mvPaidCoinMessage')?.textContent||'';
+        note.hidden=!note.textContent;
+        controls.after(note);
+      }
+    }
     const copy=walletCopy[lang]||walletCopy.en;
     for(const [count,btn,word] of [[1,a,copy[5]],[10,b,copy[6]]]){
       const source=selectedSource(count);
@@ -551,7 +565,7 @@
     for(const id of ['mvPaidCoinSingle','mvPaidCoinTen']){
       const node=byID(id);if(node)node.hidden=!eligible;
     }
-    if(!eligible)document.body.classList.toggle('mvOneGacha',false);
+    if(!eligible){document.body.classList.toggle('mvOneGacha',false);const note=byID('mvCabinetMessage');if(note){note.textContent='';note.hidden=true;}const retry=byID('mvPaidCoinRetry');if(retry)retry.hidden=true;}
   }
 
   function render() {
@@ -710,10 +724,20 @@
       // Always recover from the server ledger, never fabricate paid cards locally.
       pendingSave(null);
       balance=receipt.balance;freeBalance=receipt.free_balance;paidBalance=receipt.paid_balance;
-      if (!retry && receipt.replayed === false) {
-        try { window.mushiverseShowAlbaSeraph?.(receipt, user.id); }
-        catch { /* An optional animation must not affect a settled draw. */ }
-      }
+      try {
+        const hasLR=receipt.results.some(card=>card?.rarity==='LR');
+        if(hasLR){
+          if(!retry&&receipt.replayed===false)window.mushiverseShowAlbaSeraph?.(receipt,user.id);
+        }else{
+          const cards=receipt.results.map(card=>{
+            const id=card?.card_id;
+            const name=Number.isInteger(id)&&id>=1&&id<=100
+              ?window.mushiverseClassicCards?.[id-1]?.name:null;
+            return name&&['N','R','SR','SSR'].includes(card.rarity)?{name,rarity:card.rarity}:null;
+          });
+          if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards);
+        }
+      }catch{/* Presentation never changes a settled receipt. */}
       message('共通ガチャ '+pending.count+'回の結果を確認しました。');
     } catch(error) {
       if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
@@ -766,6 +790,7 @@
 
     style.textContent+='#gacha #mvPaidCoinPanel{margin-top:.65rem}body.mvOneGacha #mv101Machine :is(#mv77Draw,#mv77Ten,#mv77DrawHint,.mvWoodHandle,#mvWoodStatus,.mvGachaOdds,#mvImmersiveInstruction){display:none!important}#mv101Machine .mvWoodActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen){min-height:48px;white-space:normal;overflow-wrap:anywhere;background:#205744;color:#fff2d6;border-color:#d5b676}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen)[hidden]{display:none!important}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen):disabled{color:#d2e1d5;background:#293c34}';
 
+    style.textContent+='#mvCabinetMessage{margin:.65rem 0;color:#f6e1a1;overflow-wrap:anywhere}#mvCabinetMessage[hidden],#mv101Machine #mvPaidCoinRetry[hidden]{display:none!important}#mv101Machine #mvPaidCoinRetry{grid-column:1/-1;min-height:44px}';
     style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';
     document.head.append(style);
     render();void refresh();
@@ -802,5 +827,6 @@
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
   document.addEventListener('mushiverse:language-changed',render);
+  document.addEventListener('mushiverse:gacha-result-closed',render);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 })();
