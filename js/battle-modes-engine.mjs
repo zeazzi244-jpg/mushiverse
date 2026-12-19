@@ -13,6 +13,14 @@ export function balancedStats(card) {
   const hp = clamp(BALANCE.statBudget - attack * 3, BALANCE.minHp, BALANCE.maxHp);
   return { attack, hp };
 }
+// Cyclic elemental matchup: forest > storm > flame > forest.
+// Unknown or matching elements remain neutral; no rarity modifier.
+export const ELEMENTS = Object.freeze(['forest', 'storm', 'flame']);
+export function elementMultiplier(attackerElement, defenderElement) {
+  if (!ELEMENTS.includes(attackerElement) || !ELEMENTS.includes(defenderElement) || attackerElement === defenderElement) return 1;
+  const wins = { forest: 'storm', storm: 'flame', flame: 'forest' };
+  return wins[attackerElement] === defenderElement ? BALANCE.elementMax : BALANCE.elementMin;
+}
 export function compareHands(a, b) {
   if (!HANDS.includes(a) || !HANDS.includes(b)) throw new Error('Invalid hand');
   return a === b ? 0 : WINS[a] === b ? 1 : -1;
@@ -42,7 +50,9 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
   let damage = 0;
   let skillUsed = false;
   if (attacker) {
-    const rawMultiplier = Number(options.elementMultiplier ?? 1);
+    const rawMultiplier = options.elementMultiplier === undefined
+      ? elementMultiplier(attacker.element, defender.element)
+      : Number(options.elementMultiplier);
     const multiplier = state.mode === BATTLE_MODES.STRATEGY && Number.isFinite(rawMultiplier)
       ? clamp(rawMultiplier, BALANCE.elementMin, BALANCE.elementMax) : 1;
     const skillRequested = state.mode === BATTLE_MODES.STRATEGY &&
