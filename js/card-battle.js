@@ -325,7 +325,7 @@
     let t, list, team, game, page, reveal, charged, owner;
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
-    let xpByCard=null, earnedXp=0;
+    let xpByCard=null, earnedXp=0, hpGame=null;
     const trainingCatalogue=new Set([...species.map(([name])=>name),seraph]);
     const progressKey=':practice-xp-v1';
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
@@ -508,6 +508,54 @@
       if(music)sound?.start();
       charged = reveal = false;
     }
+    function startHpBattle() {
+      const engine=window.MUSHIVERSEHPBattle;
+      if(!engine || team.length!==3 || list.length<3)return;
+      const make=c=>({name:c.name,stats:[attributes(c).attack,attributes(c).defense,attributes(c).speed]});
+      const rivals=shuffle(list).slice(0,3);
+      hpGame=engine.createBattle(team.map(make),rivals.map(make));
+    }
+    function renderHpBattle() {
+      const arena=el('section',null,'mvHpArena');
+      arena.append(el('h3','昆虫バトル · 3対3'));
+      const sides=el('div',null,'mvHpSides');
+      for(const [side,idx] of [['ally',0],['enemy',1]]) {
+        const fighter=hpGame[side][hpGame.active[idx]];
+        const panel=el('div',null,'mvHpFighter '+(side==='ally'?'mvHpAlly':'mvHpEnemy'));
+        if(fighter){
+          panel.append(el('strong',fighter.name));
+          const meter=el('progress');
+          meter.max=fighter.maxHp;meter.value=fighter.hp;
+          meter.setAttribute('aria-label',fighter.name+' HP');
+          panel.append(meter,el('small','HP '+fighter.hp+' / '+fighter.maxHp));
+          const visual=el('div',side==='ally'?'🪲':'🪳','mvHpVisual');
+          panel.append(visual);
+        } else panel.append(el('strong','全滅'));
+        sides.append(panel);
+      }
+      arena.append(sides);
+      const last=hpGame.log.at(-1);
+      if(last)arena.append(el('p',last.attacker+' · '+last.move+' · '+last.damage+' ダメージ'));
+      if(hpGame.winner){
+        arena.append(el('h3',hpGame.winner==='ally'?'勝利！':'敗北','duelResult'));
+        arena.append(button('もう一度',()=>{startHpBattle()},'duelGo'));
+      }else{
+        const engine=window.MUSHIVERSEHPBattle;
+        const actions=el('div',null,'duelRow');
+        const takeTurn=move=>{
+          if(!engine.act(hpGame,'ally',move))return;
+          if(!hpGame.winner)engine.act(hpGame,'enemy',hpGame.enemy[hpGame.active[1]].energy>=2?'special':'attack');
+        };
+        const active=hpGame.ally[hpGame.active[0]];
+        actions.append(button('攻撃',()=>takeTurn('attack'),'duelGo'),
+          button('防御',()=>takeTurn('guard')),
+          button('必殺技',()=>takeTurn('special')));
+        actions.lastElementChild.disabled=active.energy<2;
+        arena.append(el('small','必殺技ゲージ '+active.energy+'/2'),actions);
+      }
+      arena.append(button('編成へ戻る',()=>{hpGame=null}));
+      return arena;
+    }
     function render() {
       const title = el('h2',t[0]);
       title.id = 'mvDuelTitle';
@@ -516,7 +564,9 @@
       header.append(title,button('‹ '+t[15],()=>dialog.close()));
       dialog.replaceChildren(header);
       const grid = el('div',null,'duelGrid');
-      if (!game) {
+      if (hpGame) {
+        dialog.append(renderHpBattle());
+      } else if (!game) {
         const actions = el('div',null,'duelRow');
         const mode=button(deckSize===3?'5 vs 5':'3 vs 3',()=>{
           deckSize=deckSize===3?5:3;
@@ -529,6 +579,7 @@
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== deckSize;
         actions.append(button(t[6],()=>{savedMessage='';team=shuffle(list).slice(0,deckSize)}),go);
+        if(deckSize===3 && window.MUSHIVERSEHPBattle){const hp=button('動くHPバトル（試作）',startHpBattle,'duelGo');hp.disabled=team.length!==3;actions.append(hp);}
         const count = el('h3',(deckSize===5?'5 vs 5':t[1])+' · '+team.length+'/'+deckSize);
         count.setAttribute('aria-live','polite');
         const save=button(j[0],()=>{
