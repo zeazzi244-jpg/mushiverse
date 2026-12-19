@@ -275,9 +275,56 @@
     if (boost) game.boost = false;
     game.hand = game.hand.filter(c => c !== card);
     const round={card,foe,a,b,area,boost,enemyBoost};
-    if(assist || carried) round.support={id:assist||'centipede',reduction};
+    if(assist || carried) round.support={id:assist||'centipede',reduction,activated:!!assist};
     game.rounds.push(round);
     return true;
+  }
+  function roundForms(round) {
+    const assist=round.support?.activated===true;
+    return {
+      player:assist?(round.boost?'fusion':'assist'):round.boost?'skill':null,
+      cpu:round.enemyBoost?'skill':null
+    };
+  }
+  const formLabels=[
+    ['必殺変身','助っ人変身','合体変身'],['Skill form','Support form','Fusion form'],
+    ['필살 변신','지원 변신','합체 변신'],['必杀变身','支援变身','合体变身'],
+    ['必殺變身','支援變身','合體變身'],['Forma especial','Forma de apoyo','Fusión'],
+    ['Forme spéciale','Forme de soutien','Fusion'],['Spezialform','Hilfeform','Fusionsform']
+  ];
+  const armorShapes=[
+    // Forest: plated jaws and branching shoulder shields.
+    ['M50 22 43 12 38 6 31 3 35 17 21 12 8 20 14 39 24 54 20 71 35 90 42 82 32 62 37 48 30 30 43 40Z',
+     'M15 21 25 25 33 43 27 55 30 74 36 79 M25 25 40 31 M11 38 21 44 M22 61 31 64'],
+    // Sky: swept wings, with the field card still visible through the center.
+    ['M50 41 40 25 31 14 12 8 3 15 9 38 20 49 8 53 15 70 33 81 44 73 39 62 47 53Z',
+     'M8 16 23 22 39 42 30 50 19 48 M12 56 31 57 39 67 34 76 M23 22 22 39 M31 57 25 72'],
+    // Water: layered fins rising around an opaque key art silhouette.
+    ['M50 18 43 8 40 17 24 20 17 10 6 14 12 35 24 47 12 61 19 77 38 90 47 80 35 67 40 53 38 37Z',
+     'M12 18 25 30 33 38 33 55 25 65 32 78 M18 29 16 35 M20 63 21 70 M26 48 34 45'],
+    // LR: layered gilded butterfly wings.
+    ['M50 41 42 19 29 8 12 5 4 13 8 32 20 48 6 52 13 73 28 88 44 82 47 66Z',
+     'M9 14 25 18 39 39 28 48 19 42 M11 56 29 56 39 66 40 77 29 82 M25 18 24 36 M29 56 25 75']
+  ];
+  function formArmor(trait) {
+    const svgNS='http://www.w3.org/2000/svg';
+    const armor=document.createElementNS(svgNS,'svg');
+    armor.setAttribute('class','duelMorphArmor');
+    armor.setAttribute('viewBox','0 0 100 100');
+    armor.setAttribute('aria-hidden','true');
+    const shape=armorShapes[trait]||armorShapes[0];
+    for(const mirrored of [false,true]){
+      const group=document.createElementNS(svgNS,'g');
+      if(mirrored)group.setAttribute('transform','translate(100 0) scale(-1 1)');
+      for(const [i,d] of shape.entries()){
+        const part=document.createElementNS(svgNS,'path');
+        part.setAttribute('class',i===0?'duelMorphPlate':'duelMorphInlay');
+        part.setAttribute('d',d);
+        group.append(part);
+      }
+      armor.append(group);
+    }
+    return armor;
   }
   const languages = ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
   const supportCopy = [
@@ -389,7 +436,7 @@
     dialog.id = 'mvDuel';
     dialog.setAttribute('aria-labelledby','mvDuelTitle');
     document.body.append(dialog);
-    let t, list, team, game, page, reveal, charged, owner, selectedSupport=false;
+    let t, list, team, game, page, reveal, charged, owner, selectedSupport=false, lastMorphRound=0;
     const icons = ['▲','◆','●'];
     let x, scores, rank, saveFailed;
     let xpByCard=null, earnedXp=0;
@@ -570,7 +617,7 @@
       };
       return node;
     }
-    function tile(c, action, area, bonus, rival, showProgress=false, reduction=0) {
+    function tile(c, action, area, bonus, rival, showProgress=false, reduction=0, form=null, animate=false) {
       const node = action ? button('',action,'duelCard') : el('div',null,'duelCard');
       const art = window.mushiverseCardArt(c.name,c.rarity);
       art.setAttribute('aria-hidden','true');
@@ -590,6 +637,16 @@
       const type = affinity(c);
       node.append(el('span',icons[type]+t[type+2],'habitat'+type));
       const attr=attributes(c);
+      if(form){
+        const forms=formLabels[languages.indexOf(locale())]||formLabels[1];
+        const label=forms[form==='fusion'?2:form==='assist'?1:0];
+        node.dataset.duelMorph=form;
+        node.dataset.morphTrait=String(attr.trait);
+        if(animate)node.classList.add('duelTransforming');
+        pic.append(formArmor(attr.trait));
+        const badge=el('span',label,'duelMorphBadge');
+        node.append(badge);
+      }
       const abilityInfo=el('small',advancedText[3+attr.trait]+' · '+advancedText[20+attr.trait]);
       node.append(el('small',[attr.attack,attr.defense,attr.speed].map((v,i)=>advancedText[i]+' '+v).join(' · ')),abilityInfo);
       if(!action && bonus) node.classList.add('duelBurst','burst'+c.rarity);
@@ -628,6 +685,7 @@
       } else game=offerPracticeSupport(tuneCPU(match(team),difficulty));
       if(music)sound?.start();
       selectedSupport=charged=reveal=false;
+      lastMorphRound=0;
     }
     function render() {
       const title = el('h2',t[0]);
@@ -702,7 +760,11 @@
           const r = game.rounds[i-1];
           const result = el('h3',round[0]+' '+i+'/'+game.terrain.length+' · '+outcome(r.a,r.b)+' · '+r.a+' vs '+r.b,'duelResult');
           grid.classList.add('duelPair');
-          grid.append(tile(r.card,null,area,r.boost,r.foe),tile(r.foe,null,area,r.enemyBoost,r.card,false,r.support?.reduction));
+          const forms=roundForms(r);
+          const animate=!!(forms.player||forms.cpu) && lastMorphRound!==i;
+          if(animate)lastMorphRound=i;
+          grid.append(tile(r.card,null,area,r.boost,r.foe,false,0,forms.player,animate),
+            tile(r.foe,null,area,r.enemyBoost,r.card,false,r.support?.reduction,forms.cpu,animate));
           if(r.support){
             const name=help[5+supportIDs.indexOf(r.support.id)*2];
             result.append(el('small',name+' · CPU −'+r.support.reduction,'duelSupportResult'));
@@ -824,5 +886,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp});
 })();

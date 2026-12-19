@@ -227,7 +227,7 @@ function battleScreen(data=new Map()){
   }
   const body=new Element('body'),anchor=new Element('div');
   anchor.parent=body;body.append(anchor);
-  const document={body,createElement:tag=>new Element(tag),addEventListener(){},
+  const document={body,createElement:tag=>new Element(tag),createElementNS:(_ns,tag)=>new Element(tag),addEventListener(){},
     getElementById:id=>all(body,node=>node.id===id)[0]};
   const localStorage={getItem:key=>data.get(key)??null,setItem:(key,val)=>data.set(key,val)};
   const events=new Map();
@@ -503,4 +503,23 @@ test('passing on support leaves ordinary scoring and an unused effect intact',()
   assert.deepEqual(offered.score,original.score);
   assert.equal(pointsFor(offered),pointsFor(original));
   assert.equal(offered.support.used,false);
+});
+
+test('powered form visuals only follow activations, not carried poison or ordinary turns',()=>{
+  const {roundForms,offerPracticeSupport,power}=window.mushiverseBattle;
+  const forms=r=>Object.values(roundForms(r));
+  assert.deepEqual(forms({}),[null,null]);
+  assert.deepEqual(forms({boost:'awaken',enemyBoost:'ability'}),['skill','skill']);
+  assert.deepEqual(forms({support:{activated:true}}),['assist',null]);
+  assert.deepEqual(forms({boost:true,support:{activated:true}}),['fusion',null]);
+  assert.deepEqual(forms({support:{id:'centipede',activated:false},enemyBoost:true}),[null,'skill']);
+  const team=pool(species,owned);
+  const g=offerPracticeSupport(match(team,()=>.2),()=>.2);
+  const first=g.hand[0];
+  assert.equal(play(g,first,true,'centipede'),true);
+  assert.equal(g.rounds[0].a,power(first,g.rounds[0].foe,g.rounds[0].area,true).total);
+  assert.deepEqual(forms(g.rounds[0]),['fusion','skill']);
+  assert.equal(play(g,g.hand[0],false),true);
+  assert.equal(g.rounds[1].support.reduction,1);
+  assert.deepEqual(forms(g.rounds[1]),[null,null]);
 });
