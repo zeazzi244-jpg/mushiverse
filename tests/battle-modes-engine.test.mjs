@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTLE_MODES, BALANCE, balancedStats, compareHands, createBattle, resolveTurn } from '../js/battle-modes-engine.mjs';
+import { BATTLE_MODES, BALANCE, balancedStats, elementMultiplier, compareHands, createBattle, resolveTurn } from '../js/battle-modes-engine.mjs';
 const team = () => Array.from({length:5}, (_,i)=>({id:i,hp:70,attack:16}));
 test('all nine rock paper scissors outcomes',()=>{
  const hands=['rock','scissors','paper'];
@@ -65,4 +65,20 @@ test('a special never activates on a losing hand',()=>{
  const result=resolveTurn(s,'scissors','rock',{playerSkill:true});
  assert.equal(result.history.at(-1).skillUsed,false);
  assert.equal(result.player[0].gauge,100);
+});
+
+test('elemental triangle is reciprocal and equal for both players',()=>{
+ const cycle=[['forest','storm'],['storm','flame'],['flame','forest']];
+ for(const [a,b] of cycle){
+   assert.equal(elementMultiplier(a,b),1.15);
+   assert.equal(elementMultiplier(b,a),0.85);
+ }
+ assert.equal(elementMultiplier('forest','forest'),1);
+ assert.equal(elementMultiplier(null,'forest'),1);
+ const a=team().map((c,i)=>({...c,element:i?'storm':'forest'}));
+ const b=team().map((c,i)=>({...c,element:i?'forest':'storm'}));
+ const player=resolveTurn(createBattle(a,b,BATTLE_MODES.STRATEGY),'rock','scissors');
+ const cpu=resolveTurn(createBattle(b,a,BATTLE_MODES.STRATEGY),'scissors','rock');
+ assert.equal(player.history[0].damage,cpu.history[0].damage);
+ assert.equal(player.history[0].damage,18);
 });
