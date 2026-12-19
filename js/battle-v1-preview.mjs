@@ -16,7 +16,7 @@ export function mountBattleV1Preview(){
   dialog.setAttribute('aria-label','ムシバース新バトル体験版');
   const body=make('div',undefined,'mvBattleV1Body');
   dialog.append(body);document.body.append(dialog);
-  let mode=BATTLE_MODES.CLASSIC,game=null;
+  let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false;
   function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
   function draw(){
     body.replaceChildren();
@@ -69,18 +69,27 @@ export function mountBattleV1Preview(){
     arena.append(backdrop,platform,stage,impact);
     body.append(arena);
     const last=game.history.at(-1);
-    if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'));
+    if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'+(last.skillUsed?' ✨必殺技！':'')));
     if(game.winner){body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
+    if(mode===BATTLE_MODES.STRATEGY){
+      const ready=mine?.gauge>=100;
+      const special=action(ready?'✨ 必殺技 '+(skillSelected?'ON':'OFF'):'✨ 必殺技（ゲージ100で使用）',()=>{
+        skillSelected=!skillSelected;draw();
+      });
+      special.disabled=!ready;
+      special.setAttribute('aria-pressed',String(ready&&skillSelected));
+      body.append(special);
+    }
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of Object.keys(labels)){
       hands.append(action(labels[hand],()=>{
-        game=playFiveCardTurn(game,hand,Math.random,{elementMultiplier:mode===BATTLE_MODES.STRATEGY?1.1:1});
-        draw();
+        game=playFiveCardTurn(game,hand,Math.random,{elementMultiplier:mode===BATTLE_MODES.STRATEGY?1.1:1,playerSkill:skillSelected});
+        skillSelected=false;draw();
       }));
     }
     body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式なカード連携・必殺技は開発中。'));
   }
-  button.addEventListener('click',()=>{game=null;draw();dialog.showModal()});
+  button.addEventListener('click',()=>{game=null;skillSelected=false;draw();dialog.showModal()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
 else mountBattleV1Preview();
