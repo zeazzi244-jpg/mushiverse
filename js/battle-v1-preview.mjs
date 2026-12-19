@@ -16,7 +16,10 @@ export function mountBattleV1Preview(){
   dialog.setAttribute('aria-label','ムシバース新バトル体験版');
   const body=make('div',undefined,'mvBattleV1Body');
   dialog.append(body);document.body.append(dialog);
-  let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false;
+  let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false,animating=false,animationTimer=null,animationEpoch=0;
+  const ANIMATION_MS=2000;
+  function cancelAnimation(){animationEpoch++;if(animationTimer!==null)clearTimeout(animationTimer);animationTimer=null;animating=false;}
+  dialog.addEventListener('close',cancelAnimation);
   function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
   function draw(){
     body.replaceChildren();
@@ -70,6 +73,7 @@ export function mountBattleV1Preview(){
     body.append(arena);
     const last=game.history.at(-1);
     if(last)body.append(make('p','前ターン：'+labels[last.playerHand]+' vs '+labels[last.cpuHand]+' ／ '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' ／ '+last.damage+'ダメージ'+(last.skillUsed?' ✨必殺技！':'')));
+    if(animating){body.append(make('p','✊ じゃんけん勝負！','mvBattleV1Announce'));return;}
     if(game.winner){body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
     if(mode===BATTLE_MODES.STRATEGY){
       const ready=mine?.gauge>=100;
@@ -83,13 +87,27 @@ export function mountBattleV1Preview(){
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of Object.keys(labels)){
       hands.append(action(labels[hand],()=>{
-        game=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
-        skillSelected=false;draw();
+        if(animating)return;
+        const next=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
+        skillSelected=false;
+        if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){game=next;draw();return;}
+        animating=true;
+        const epoch=++animationEpoch;
+        const announcement=make('div',undefined,'mvBattleV1Reveal');
+        announcement.setAttribute('role','status');
+        announcement.setAttribute('aria-live','polite');
+        announcement.append(make('strong','じゃんけん！'),make('div','✊ ✌️ ✋','mvBattleV1Countdown'));
+        body.append(announcement);
+        for(const control of hands.querySelectorAll('button'))control.disabled=true;
+        animationTimer=setTimeout(()=>{
+          if(epoch!==animationEpoch||!dialog.open)return;
+          animationTimer=null;animating=false;game=next;draw();
+        },ANIMATION_MS);
       }));
     }
     body.append(hands,make('small','体験版では専用サンプルデッキを使用。正式な所持カード連携は開発中。'));
   }
-  button.addEventListener('click',()=>{game=null;skillSelected=false;draw();dialog.showModal()});
+  button.addEventListener('click',()=>{cancelAnimation();game=null;skillSelected=false;draw();dialog.showModal()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
 else mountBattleV1Preview();
