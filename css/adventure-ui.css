@@ -1671,3 +1671,13 @@ html body[data-game-mode="gacha-battle"] #profile .mvProfileActions > button {
 html body[data-game-mode="gacha-battle"] #profile #mv86Cover {
   background-size:cover;background-position:center;
 }
+html body[data-game-mode="gacha-battle"] main > #profile {
+  background:#0c1814!important;
+  border-color:#203a2e!important;
+}
+html body[data-game-mode="gacha-battle"] #profile #mv86Cover {
+  min-height:14rem;padding-bottom:1.45rem;
+}
+html body[data-game-mode="gacha-battle"] #profile .mvProfileIdentity {
+  padding-inline:.15rem;margin-top:.65rem;
+}
