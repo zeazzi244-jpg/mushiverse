@@ -154,6 +154,12 @@ body:is(.forceReduce,.mvGachaEco) #mv88Reveal :is(.mvWoodPrelude::after,.mvDelux
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#b484e3; --shellShade:#543378; --shellGlow:#be73ffbf }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#f2c464; --shellShade:#8b510f; --shellGlow:#ffda6cbd }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-signal="confirmed"] { border-color:#fff1b9 }
+#mv88Reveal .mv88GoldScarab { position:absolute; z-index:8; inset:45% auto auto 50%; width:clamp(112px,40vw,188px); height:auto; transform:translate(-50%,-68%); filter:drop-shadow(0 5px 12px #ffe39688); pointer-events:none }
+#mv88Reveal .mv88GoldScarab[hidden]{display:none!important}
+#mv88Reveal .mv88GoldScarab:not([hidden]){animation:mv88ScarabEnter .48s ease-out both}
+@keyframes mv88ScarabEnter {from{opacity:0;transform:translate(-50%,-35%) scale(.75)}to{opacity:1;transform:translate(-50%,-68%) scale(1)}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88GoldScarab{animation:none!important}}
+
 body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpectacleSuspended):not(.mvSpectacleHidden) .mv88CapsuleOrb {
  animation:mvCapsuleColorPulse .57s ease-out both;
 }

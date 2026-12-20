@@ -4158,6 +4158,15 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  const variantIndex=Math.floor(Math.random()*variants.length);overlay.dataset.variant=String(variantIndex);
  // Reuse the visual scene choice and only signal rewards already awarded; no second draw.
  const ssrConfirmation=top==='SSR'&&variantIndex===0;
+ let confirmationMascot=null;
+ if(ssrConfirmation){
+  confirmationMascot=document.createElement('img');
+  confirmationMascot.src='assets/gacha/golden-scarab-mascot.svg';
+  confirmationMascot.alt='';
+  confirmationMascot.className='mv88GoldScarab';
+  confirmationMascot.hidden=true;
+  scene.append(confirmationMascot);
+ }
  title.textContent=gachaResultText(...variants[variantIndex])+' · '+(got.length===10?gachaResultText('tenDraws','10連'):gachaResultText('oneDraw','1回'));
  const phase=document.createElement('div');phase.className='mv88Phase';phase.setAttribute('aria-live','polite');phase.setAttribute('aria-atomic','true');
  const result=document.createElement('div');result.className='mv88Results';result.hidden=true;
@@ -4202,6 +4211,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  const updatePhase=()=>{
  const p=phases[phaseIndex], final=phaseIndex===2;
  const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced;
+ if(confirmationMascot)confirmationMascot.hidden=!confirmed||final;
  const label=confirmed&&!final?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText(p[0],p[1]);
  phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+label+(final?' · '+top:'');
  overlay.dataset.phase=String(phaseIndex+1);
