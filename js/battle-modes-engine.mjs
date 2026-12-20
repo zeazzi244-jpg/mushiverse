@@ -30,7 +30,12 @@ function normalizeTeam(cards, size=5) {
   return cards.map((card, index) => {
     if (!card || !Number.isFinite(card.hp) || card.hp <= 0 || !Number.isFinite(card.attack) || card.attack < 0) throw new Error('Invalid card stats');
     const stats = balancedStats(card);
-    return { id: String(card.id ?? index), hp: stats.hp, maxHp: stats.hp, attack: stats.attack, element: card.element ?? null, gauge: 0 };
+    const id=String(card.id ?? index);
+    return { id, hp:stats.hp, maxHp:stats.hp, attack:stats.attack,
+      defense:Number.isFinite(card.defense)?clamp(card.defense,0,24):0,
+      speed:Number.isFinite(card.speed)?clamp(card.speed,0,24):0,
+      trait:card.trait??0, rarity:card.rarity??'N', element:card.element??null,
+      gauge:0, turns:0 };
   });
 }
 export function createBattle(playerCards, cpuCards, mode = BATTLE_MODES.CLASSIC) {
@@ -54,10 +59,13 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
   const cpu = state.cpu.map(card => ({ ...card }));
   const p = activeIndex(player), c = activeIndex(cpu);
   if (p < 0 || c < 0) throw new Error('Invalid battle state');
+  player[p].turns++; cpu[c].turns++;
   const attacker = outcome === 1 ? player[p] : outcome === -1 ? cpu[c] : null;
   const defender = outcome === 1 ? cpu[c] : outcome === -1 ? player[p] : null;
   let damage = 0;
   let skillUsed = false;
+  let kind='tie';
+  const before=defender?.hp??0;
   if (attacker) {
     const rawMultiplier = options.elementMultiplier === undefined
       ? elementMultiplier(attacker.element, defender.element)
@@ -67,16 +75,31 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
     const skillRequested = state.mode === BATTLE_MODES.STRATEGY &&
       (outcome === 1 ? options.playerSkill : options.cpuSkill) === true;
     const skillReady = skillRequested && attacker.gauge >= 100;
-    const skillBonus = skillReady ? 1.2 : 1;
-    damage = clamp(Math.floor(attacker.attack * multiplier * skillBonus), BALANCE.minDamage, Math.max(1, Math.floor(defender.maxHp * BALANCE.maxDamageRatio)));
+    const hand=outcome===1?playerHand:cpuHand;
+    const strategy=state.mode===BATTLE_MODES.STRATEGY;
+    const guarded=strategy && defender.defense>attacker.attack && hand==='rock';
+    const critical=strategy && attacker.speed>defender.speed && hand==='scissors';
+    kind=skillReady?'special':guarded?'guard':critical?'critical':'attack';
+    const platinum=attacker.trait===3 && attacker.rarity==='LR';
+    const specialty=platinum?attacker.hp<=attacker.maxHp/2:hand===HANDS[attacker.trait];
+    const bonus=skillReady?(specialty?1.25:1.2):guarded?0.85:critical?1.12:1;
+    const cap=Math.min(before,Math.max(1,Math.floor(defender.maxHp*BALANCE.maxDamageRatio)));
+    damage=clamp(Math.floor(attacker.attack*multiplier*bonus),BALANCE.minDamage,cap);
     if (skillReady) { attacker.gauge = 0; skillUsed = true; }
     defender.hp = Math.max(0, defender.hp - damage);
     attacker.gauge = clamp(attacker.gauge + (skillReady ? 0 : 20), 0, 100);
+    defender.gauge=clamp(defender.gauge+10,0,100);
   } else {
     player[p].gauge = clamp(player[p].gauge + 10, 0, 100);
     cpu[c].gauge = clamp(cpu[c].gauge + 10, 0, 100);
   }
   const winner = activeIndex(cpu) === -1 ? 'player' : activeIndex(player) === -1 ? 'cpu' : null;
-  const event = { turn: state.turn + 1, playerHand, cpuHand, outcome, damage, skillUsed, winner };
-  return { ...state, player, cpu, turn: state.turn + 1, winner, history: [...state.history, event] };
+  const event = {turn:state.turn+1, playerHand,cpuHand, outcome,damage,skillUsed,kind,winner,
+    playerIndex:p,cpuIndex:c, before, after:defender?.hp??0, knockout:!!defender && defender.hp===0,
+    automatic:options.automatic===true};
+  return { ...state, player, cpu, turn:state.turn+1, winner, history:[...state.history.slice(-79),event] };
+}
+export function damageTotals(state) {
+  const lost=team=>team.reduce((sum,card)=>sum+card.maxHp-card.hp,0);
+  return {dealt:lost(state.cpu),taken:lost(state.player)};
 }

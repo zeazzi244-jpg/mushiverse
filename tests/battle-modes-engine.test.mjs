@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTLE_MODES, BALANCE, balancedStats, elementMultiplier, compareHands, createBattle, resolveTurn } from '../js/battle-modes-engine.mjs';
+import { BATTLE_MODES, BALANCE, balancedStats, elementMultiplier, compareHands, createBattle, resolveTurn, damageTotals } from '../js/battle-modes-engine.mjs';
 const team = () => Array.from({length:5}, (_,i)=>({id:i,hp:70,attack:16}));
 test('all nine rock paper scissors outcomes',()=>{
  const hands=['rock','scissors','paper'];
@@ -23,6 +23,30 @@ test('ties build gauges without damage',()=>{
  const s=resolveTurn(initial,'paper','paper');
  assert.equal(s.player[0].hp,initial.player[0].hp);assert.equal(s.cpu[0].hp,initial.cpu[0].hp);
  assert.equal(s.player[0].gauge,10);assert.equal(s.cpu[0].gauge,10);
+});
+
+test('A knockout reports only HP actually lost, on the outgoing card, for either side',()=>{
+ for(const side of ['player','cpu']){
+   const initial=createBattle(team(),team(),'strategy');
+   initial[side][0].hp=2;
+   const before=damageTotals(initial);
+   const next=resolveTurn(initial,side==='cpu'?'paper':'rock',side==='cpu'?'rock':'paper');
+   const event=next.history.at(-1), after=damageTotals(next);
+   assert.equal(event.damage,2);assert.equal(event.before-event.after,event.damage);
+   assert.ok(event.knockout);assert.equal(event.cpuIndex,0);assert.equal(event.playerIndex,0);
+   assert.equal(next[side][1].hp,initial[side][1].hp);
+   assert.equal(after.dealt+after.taken-before.dealt-before.taken,2);
+ }
+});
+test('Speed, defense and the special meter affect distinct attacks only in strategy mode',()=>{
+ const cards=team().map(c=>({...c,speed:10})),foes=team().map(c=>({...c,defense:20,speed:4}));
+ const battle=createBattle(cards,foes,'strategy');
+ assert.equal(resolveTurn(battle,'scissors','paper').history[0].kind,'critical');
+ assert.equal(resolveTurn(battle,'rock','scissors').history[0].kind,'guard');
+ battle.player[0].gauge=100;
+ const special=resolveTurn(battle,'rock','scissors',{playerSkill:true});
+ assert.equal(special.history[0].kind,'special');
+ assert.equal(resolveTurn(special,'rock','scissors',{playerSkill:true}).history[1].kind,'guard');
 });
 test('strategy multiplier does not affect classic mode',()=>{
  const classic=resolveTurn(createBattle(team(),team(),BATTLE_MODES.CLASSIC),'rock','scissors',{elementMultiplier:1.5});

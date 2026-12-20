@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BATTLE_MODES, createBattle, resolveTurn, BALANCE } from '../js/battle-modes-engine.mjs';
+import {startFiveCardBattle,playFiveCardTurn} from '../js/battle-modes-adapter.mjs';
 const hands=['rock','scissors','paper'];
 const team=(rarity)=>Array.from({length:5},(_,i)=>({id:rarity+i,rarity,hp:50+i*10,attack:8+i*4}));
 function run(seed, mode, reverse=false){
@@ -31,5 +32,29 @@ test('200 seeded matches terminate and do not favor a rarity label',()=>{
    }
    // Broad sanity range, not a statistical guarantee.
    assert.ok(playerWins>40 && cpuWins>40,mode+' suspicious imbalance');
+ }
+});
+
+test('2,000 five-card CPU matches conserve damage; both low-rarity and mixed teams can win',t=>{
+ for(const difficulty of [0,1,2,3]){
+  let wins=0,turns=0;
+  for(let seed=1;seed<=500;seed++){
+   let x=seed*7919;
+   const rand=()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
+   const cards=[[8,6,4],[3,9,6],[6,4,8],[4,6,8],[9,6,3]].map((stats,i)=>({name:'N'+i,rarity:'N',stats}));
+   const rivals=cards.map((c,i)=>({...c,name:i?'SSR'+i:'創世の白蝶・アルバセラフ',rarity:i?'SSR':'LR'}));
+   let game=startFiveCardBattle(cards,rivals,'strategy'),damage=0;
+   while(!game.winner&&game.turn<500){
+    game=playFiveCardTurn(game,hands[Math.floor(rand()*3)],rand,{difficulty,playerSkill:true});
+    const last=game.history.at(-1);
+    assert.equal(last.damage,last.before-last.after);
+    damage+=last.damage;
+   }
+   assert.ok(game.winner);
+   assert.equal(game.player.concat(game.cpu).reduce((sum,c)=>sum+c.maxHp-c.hp,0),damage);
+   turns+=game.turn;wins+=Number(game.winner==='player');
+  }
+  assert.ok(wins>175&&wins<325,'unexpectedly one-sided: '+wins);
+  t.diagnostic('CPU '+difficulty+' · low-rarity wins '+wins+'/500 · mean turns '+(turns/500).toFixed(1));
  }
 });

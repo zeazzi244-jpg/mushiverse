@@ -31,7 +31,8 @@ test('one-card practice applies bounded duplicate upgrades without boosting loan
  assert.deepEqual(base.cpu,boosted.cpu);
  assert.equal(playFiveCardTurn(boosted,'paper',()=>0).history[0].damage,base.player[0].attack+3);
  for(const flags of [{loan:true},{rarity:'LR'}]){
-  assert.deepEqual(startSingleCardBattle({...card,...flags,duplicateLevel:4},cpu).player,base.player);
+  const result=startSingleCardBattle({...card,...flags,duplicateLevel:4},cpu).player[0];
+  assert.deepEqual(result,{...base.player[0],rarity:flags.rarity??card.rarity});
  }
  assert.equal(startSingleCardBattle({...card,duplicateLevel:100},cpu).player[0].attack,base.player[0].attack+4);
 });
