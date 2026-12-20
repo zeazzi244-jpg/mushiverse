@@ -11,9 +11,11 @@
     "ios:check": "node scripts/check-ios-release.mjs",
     "ios:icon": "node scripts/apply-ios-icon.mjs",
     "ios:prepare": "node scripts/prepare-ios.mjs",
-    "test:release": "npm run build:web && node --test tests/*.test.mjs"
+    "test:release": "npm run build:web && node --test tests/*.test.mjs",
+    "android:preview": "node scripts/prepare-android-preview.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "8.5.3",
     "@capacitor/core": "8.5.3",
     "@capacitor/ios": "8.5.3"
   },

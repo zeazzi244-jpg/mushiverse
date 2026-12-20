@@ -1,0 +1,63 @@
+name: Android offline preview checks
+on:
+  push:
+    branches: [dev/android-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-preview:
+    if: github.ref == 'refs/heads/dev/android-preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run test:release
+      - name: Assemble isolated debug app
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          npm run android:preview
+          bash android/gradlew -p android --no-daemon assembleDebug
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.rikuto.mushiverse.androidpreview'"
+          "$AAPT" dump permissions "$APK" > "$RUNNER_TEMP/preview-permissions.txt"
+          ! grep -F 'android.permission.INTERNET' "$RUNNER_TEMP/preview-permissions.txt"
+          unzip -p "$APK" assets/public/index.html | grep -F "connect-src 'none'"
+      - name: Launch offline on Android emulator
+        shell: bash
+        run: |
+          sudo sh -c 'echo "KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"" > /etc/udev/rules.d/99-mushiverse-kvm.rules'
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdkmanager 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | avdmanager create avd --force -n mushiverse-preview -k 'system-images;android-35;google_apis;x86_64'
+          emulator -avd mushiverse-preview -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          timeout 120 adb wait-for-device
+          for i in {1..90}; do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell am start -W -n com.rikuto.mushiverse.androidpreview/com.rikuto.mushiverse.MainActivity
+          for i in {1..10}; do
+            adb shell uiautomator dump /sdcard/mushiverse-ui.xml || true
+            if adb shell cat /sdcard/mushiverse-ui.xml | grep -q 'オフライン専用'; then exit 0; fi
+            sleep 2
+          done
+          echo 'App process did not expose the offline preview screen'
+          adb logcat -d -s AndroidRuntime chromium | tail -100
+          exit 1

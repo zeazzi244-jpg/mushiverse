@@ -20,3 +20,6 @@ ios/Pods/
 ios/**/xcuserdata/
 ios/**/.build/
 ios/**/DerivedData/
+
+# Native Android preview is regenerated on demand
+android/
