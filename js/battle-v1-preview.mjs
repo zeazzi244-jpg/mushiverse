@@ -1,6 +1,21 @@
 import { BATTLE_MODES, BALANCE } from './battle-modes-engine.mjs';
 import { startFiveCardBattle, playFiveCardTurn } from './battle-modes-adapter.mjs';
-// Separate, opt-in battle preview: never touches coins, purchases or saved inventory.
+// This offline preview can only earn device-local coins, never shared or purchased coins.
+const WIN_COINS=3;
+const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
+function saveWinReward(key){
+  if(key!==walletKey())return false;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)??'{}');
+    if(!saved||typeof saved!=='object'||Array.isArray(saved))return false;
+    const balance=Number(saved.coins??0);
+    if(!Number.isSafeInteger(balance)||balance<0||balance>Number.MAX_SAFE_INTEGER-WIN_COINS)return false;
+    localStorage.setItem(key,JSON.stringify({...saved,coins:balance+WIN_COINS}));
+  }catch{return false;}
+  document.dispatchEvent(new Event('mushiverse:local-battle-coins'));
+  document.dispatchEvent(new Event('mushiverse:coin-reward'));
+  return true;
+}
 const labels={rock:'✊ グー',scissors:'✌️ チョキ',paper:'✋ パー'};
 const sampleNames=['森の守護虫','紅蓮の甲虫','白銀の蝶','蒼雷の羽虫','大地の戦虫'];
 const demoTeam=()=>sampleNames.map((name,i)=>({name,rarity:i===4?'SSR':'N',stats:[4+i,8-i,6],element:['forest','storm','flame','forest','storm'][i]}));
@@ -13,6 +28,7 @@ export function mountBattleV1Preview(){
   const body=make('div',undefined,'mvBattleV1Body');
   dialog.append(body);document.body.append(dialog);
   let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false,animating=false,animationTimer=null,animationEpoch=0;
+  let matchWallet=null,playedManually=false,winReward=null;
   const ANIMATION_MS=2000;
   const CHOICE_MS=30000;
   let choiceDeadline=0,choiceTimer=null;
@@ -21,6 +37,7 @@ export function mountBattleV1Preview(){
 
   function cancelAnimation(){stopChoiceTimer();animationEpoch++;if(animationTimer!==null)clearTimeout(animationTimer);animationTimer=null;animating=false;}
   dialog.addEventListener('close',cancelAnimation);
+  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&game&&matchWallet!==walletKey())dialog.close();});
   function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
   function draw(){
     body.replaceChildren();
@@ -29,13 +46,13 @@ export function mountBattleV1Preview(){
     top.append(make('h2',game?'じゃんけん対戦':'新バトル体験版'),action('閉じる ×',()=>dialog.close()));
     body.append(top);
     if(!game){
-      body.append(make('p','5枚編成・じゃんけん対決｜体験版：所持カード・コインには影響しません'));
+      body.append(make('p','CPUとの対戦に勝つと虫コイン＋3（この端末の無料残高）。'));
       body.append(make('h3','モードを選ぼう'));
       for(const [value,name] of [[BATTLE_MODES.CLASSIC,'王道じゃんけん'],[BATTLE_MODES.STRATEGY,'戦略バトル']]){
         const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
       }
       body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性：森 → 雷 → 炎 → 森。相性は最大±15%。'));
-      body.append(action('5枚バトル開始',()=>{stopChoiceTimer();game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
+      body.append(action('5枚バトル開始',()=>{stopChoiceTimer();matchWallet=walletKey();playedManually=false;winReward=null;game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
       return;
     }
     const active=team=>team.find(c=>c.hp>0);
@@ -90,7 +107,15 @@ export function mountBattleV1Preview(){
     const last=game.history.at(-1);
     if(last)body.append(make('p',labels[last.playerHand]+' / '+labels[last.cpuHand]+' · '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' · '+last.damage+'ダメージ'+(last.skillUsed?' ✨':''),'mvBattleV1Last'));
     if(animating){body.append(make('p','✊ じゃんけん勝負！','mvBattleV1Announce'));return;}
-    if(game.winner){stopChoiceTimer();body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;}
+    if(game.winner){
+      stopChoiceTimer();
+      if(game.winner==='player'){
+        const message=winReward==='saved'?'勝利報酬：虫コイン ＋3':
+          winReward==='failed'?'報酬を保存できませんでした。':'すべて自動で選んだ対戦は報酬なし';
+        body.append(make('p',message,'mvBattleV1Status'));
+      }
+      body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;
+    }
     if(mode===BATTLE_MODES.STRATEGY){
       const ready=mine?.gauge>=100;
       const special=action(ready?'✨ 必殺技 '+(skillSelected?'ON':'OFF'):'✨ 必殺技（ゲージ100で使用）',()=>{
@@ -111,6 +136,9 @@ export function mountBattleV1Preview(){
     if(!game||game.winner||animating||!dialog.open)return;
     stopChoiceTimer();
     const next=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
+    playedManually ||= !automatic;
+    // Only the first terminal transition can grant a reward; draw() never writes.
+    if(next.winner==='player'&&playedManually)winReward=saveWinReward(matchWallet)?'saved':'failed';
     skillSelected=false;
     if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){game=next;draw();return;}
     animating=true;

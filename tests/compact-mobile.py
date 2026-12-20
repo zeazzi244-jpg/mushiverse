@@ -51,7 +51,35 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert len({b['y'] for b in boxes})==1
             assert all(b['y']+b['height']<=height and b['x']+b['width']<=width for b in boxes)
             if environ.get('VISUAL_PREVIEW') and width==390:page.screenshot(path='/tmp/mv-fit-battle.png')
+            page.evaluate('Math.random=()=>0')  # CPU always picks rock in Classic.
             hands.first.tap()
             expect(dialog.locator('.mvBattleV1Status')).to_contain_text('ターン 2')
+            if width==390:
+                def saved():
+                    return page.evaluate("""()=>JSON.parse(localStorage.getItem(
+                       'mushiverse-v77-game:user:size-fixture'))""")
+                def play_all(hand):
+                    button=dialog.locator(f'[data-hand="{hand}"]')
+                    for _ in range(80):
+                        if button.count()==0: break
+                        button.tap()
+                    else: raise AssertionError('match did not end')
+                play_all('paper')
+                expect(dialog.get_by_text('勝利報酬：虫コイン ＋3')).to_be_visible()
+                assert saved()['coins']==815905 and saved()['cards']==[]
+                expect(page.locator('#mv77Coins')).to_contain_text('815,905')
+                dialog.get_by_role('button',name='もう一度遊ぶ').tap()
+                assert saved()['coins']==815905
+                dialog.get_by_role('button',name='5枚バトル開始').tap()
+                play_all('scissors')
+                expect(dialog.get_by_text('勝者：CPU')).to_be_visible()
+                assert saved()['coins']==815905
+                dialog.get_by_role('button',name='もう一度遊ぶ').tap()
+                dialog.get_by_role('button',name='5枚バトル開始').tap()
+                hands.first.tap()
+                dialog.get_by_role('button',name='閉じる ×').tap()
+                assert saved()['coins']==815905
+                page.reload(wait_until='domcontentloaded')
+                assert saved()['coins']==815905
             page.close()
 print('320/390/428px: one horizontal language row, wallet fits, four nav tabs, HP/clock/three hands visible without scrolling.')

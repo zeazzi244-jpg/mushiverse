@@ -4287,6 +4287,7 @@ function installGachaCrank(){
 }
 
 function start(){ensure();render();
+ document.addEventListener('mushiverse:local-battle-coins',()=>{state=null;render()});
  window.mushiversePresentSettledGacha=cards=>{if(!Array.isArray(cards)||![1,10].includes(cards.length)||document.getElementById('mv88Reveal'))return false;document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(cards,{allowLegacyRepeat:false});return true;};
  document.addEventListener('mushiverse:language-changed',()=>{if(state&&lastUserKey===userKey())renderBonusSchedule(state.lastClaim>=today())});
  installGachaCrank();
