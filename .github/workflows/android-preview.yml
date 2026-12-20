@@ -8,7 +8,7 @@ permissions:
 jobs:
   android-preview:
     if: github.ref == 'refs/heads/dev/android-preview'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +20,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Locate runner Android SDK tools
+        run: |
+          test -d "${ANDROID_HOME:?Android SDK is missing from the runner}"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+          test -x "$SDKMANAGER"
+          printf '%s\n' "$(dirname "$SDKMANAGER")" "$ANDROID_HOME/emulator" "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: npm ci
       - run: npm run test:release
       - name: Assemble isolated debug app
