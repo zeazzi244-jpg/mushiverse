@@ -32,7 +32,7 @@
       counter = own.counter;
       own.counter = false;
       const base = Math.max(7, Math.round(own.stats[0] * 3 - opponent.stats[1] + Math.trunc((own.stats[2] - opponent.stats[2])/4)));
-      damage = Math.max(1, Math.round(base * (move === 'special' ? 1.8 : 1) * (opponent.guard ? 0.5 : 1) * (counter ? 1.25 : 1)));
+      damage = clamp(Math.round(base * (move === 'special' ? 1.8 : 1) * (opponent.guard ? 0.5 : 1) * (counter ? 1.25 : 1)), 1, opponent.hp);
       opponent.hp = clamp(opponent.hp - damage, 0, opponent.maxHp);
       if (opponent.guard && opponent.hp) opponent.counter = true;
       opponent.guard = false;

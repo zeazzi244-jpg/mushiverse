@@ -48,6 +48,15 @@ test('a successful guard banks a 25% counter once',()=>{
   assert.equal(act(b,'ally','attack'),true);
   assert.equal(b.log.at(-1).counter,false);
 });
+test('a knockout logs exactly the HP lost and does not damage the entering reserve',()=>{
+  for(const [side,target,turn] of [['ally','enemy',0],['enemy','ally',1]]){
+    const b=createBattle(cards(),cards());
+    b.turn=turn;b[target][0].hp=2;
+    assert.ok(act(b,side,'attack'));
+    assert.equal(b.log.at(-1).damage,2);
+    assert.equal(b[target][1].hp,b[target][1].maxHp);
+  }
+});
 test('CPU guards charged threats, spends energy against exposed fighters, and stays active otherwise',()=>{
   const {cpuMove}=window.MUSHIVERSEHPBattle;
   const b=createBattle(cards(),cards());

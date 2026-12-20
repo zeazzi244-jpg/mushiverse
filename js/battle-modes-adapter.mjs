@@ -9,11 +9,15 @@ function adapt(card,index) {
     element:card.element??['forest','storm','flame'][affinity],rarity:card.rarity,loan:card.loan,trait:seraph?3:affinity};
 }
 export function toBattleCards(cards) {
-  if(!Array.isArray(cards)||cards.length!==5)throw new Error('Five-card deck required');
+  if(!Array.isArray(cards)||![3,5].includes(cards.length))throw new Error('Three- or five-card deck required');
   return cards.map(adapt);
 }
-export function startFiveCardBattle(playerCards,cpuCards,mode=BATTLE_MODES.CLASSIC) {
+export function startTeamBattle(playerCards,cpuCards,mode=BATTLE_MODES.CLASSIC) {
   return createBattle(toBattleCards(playerCards),toBattleCards(cpuCards),mode);
+}
+export function startFiveCardBattle(playerCards,cpuCards,mode=BATTLE_MODES.CLASSIC) {
+  if(playerCards?.length!==5 || cpuCards?.length!==5)throw new Error('Five-card deck required');
+  return startTeamBattle(playerCards,cpuCards,mode);
 }
 export function startSingleCardBattle(card,opponent,mode=BATTLE_MODES.CLASSIC) {
   return createSingleBattle(adapt(card,0),adapt(opponent,0),mode,card.duplicateLevel);
@@ -27,9 +31,10 @@ export function chooseCpuHand(state,random=Math.random,difficulty=1) {
   const likely=sample(HANDS.filter((_,i)=>counts[i]===Math.max(...counts)));
   return {rock:'paper',scissors:'rock',paper:'scissors'}[likely];
 }
-export function playFiveCardTurn(state,playerHand,random=Math.random,options={}) {
+export function playBattleTurn(state,playerHand,random=Math.random,options={}) {
   const cpuHand=chooseCpuHand(state,random,options.difficulty);
   const opponent=state.player.find(card=>card.hp>0), cpu=state.cpu.find(card=>card.hp>0);
   const cpuSkill=cpu?.gauge===100 && (options.difficulty!==0 || opponent?.hp>cpu.attack);
   return resolveTurn(state,playerHand,cpuHand,{...options,cpuSkill:options.cpuSkill??cpuSkill});
 }
+export {playBattleTurn as playFiveCardTurn};

@@ -25,8 +25,7 @@ export function compareHands(a, b) {
   if (!HANDS.includes(a) || !HANDS.includes(b)) throw new Error('Invalid hand');
   return a === b ? 0 : WINS[a] === b ? 1 : -1;
 }
-function normalizeTeam(cards, size=5) {
-  if (!Array.isArray(cards) || cards.length !== size) throw new Error('Exactly five cards required');
+function normalizeTeam(cards) {
   return cards.map((card, index) => {
     if (!card || !Number.isFinite(card.hp) || card.hp <= 0 || !Number.isFinite(card.attack) || card.attack < 0) throw new Error('Invalid card stats');
     const stats = balancedStats(card);
@@ -40,12 +39,16 @@ function normalizeTeam(cards, size=5) {
 }
 export function createBattle(playerCards, cpuCards, mode = BATTLE_MODES.CLASSIC) {
   if (!Object.values(BATTLE_MODES).includes(mode)) throw new Error('Invalid mode');
+  if (!Array.isArray(playerCards) || !Array.isArray(cpuCards) ||
+      ![3, 5].includes(playerCards.length) || cpuCards.length !== playerCards.length) {
+    throw new Error('Both teams must have three or five cards of equal size');
+  }
   return { mode, player: normalizeTeam(playerCards), cpu: normalizeTeam(cpuCards), turn: 0, winner: null, history: [] };
 }
-// One-card CPU practice is separate from the fixed-budget five-card rules.
+// Duplicate boosts apply only to single-card practice.
 export function createSingleBattle(playerCard, cpuCard, mode = BATTLE_MODES.CLASSIC, level=0) {
   if (!Object.values(BATTLE_MODES).includes(mode)) throw new Error('Invalid mode');
-  const player=normalizeTeam([playerCard],1), cpu=normalizeTeam([cpuCard],1);
+  const player=normalizeTeam([playerCard]), cpu=normalizeTeam([cpuCard]);
   const boost=playerCard.rarity==='LR'||playerCard.loan||!Number.isInteger(level)?0:clamp(level,0,4);
   player[0].attack=clamp(player[0].attack+boost,BALANCE.minAttack,BALANCE.maxAttack);
   player[0].hp=player[0].maxHp=clamp(player[0].hp+Math.floor(boost/2)*2,BALANCE.minHp,BALANCE.maxHp);
