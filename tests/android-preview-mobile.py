@@ -41,7 +41,14 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=path)) as se
         page.locator("#mvBattleV1Preview").tap()
         dialog = page.locator(".mvBattleV1Dialog")
         dialog.get_by_role("button", name="1対1バトル開始",exact=True).tap()
-        expect(dialog.get_by_role("button",name="✊ グー")).to_be_visible()
+        hand = dialog.locator('[data-hand="paper"]')
+        expect(hand).to_be_visible()
+        page.evaluate('Math.random=()=>0')  # CPU picks rock in Classic.
+        for _ in range(14):
+            if not hand.count(): break
+            hand.tap()
+        expect(dialog.get_by_text("勝利報酬：虫コイン ＋3")).to_be_visible()
+        assert snapshot()["coins"] == 103 and len(snapshot()["cards"]) == 1
         assert not external, external
         assert page.request.get(url+"/mushiverse_admin.html").status == 404
 print("Offline Android assets: isolated preview, local draw, persisted card, and janken started.")
