@@ -1737,3 +1737,8 @@ html body[data-game-mode="gacha-battle"] nav.nav {
   grid-template-columns:repeat(4,minmax(0,1fr))!important;
 }
 html body[data-game-mode="gacha-battle"] nav.nav > button {min-width:0;max-width:100%;overflow-wrap:anywhere}
+
+/* Keep the cabinet heading and local time on the same compact row. */
+#gacha #mv101Machine .mvWoodHeader{display:flex;justify-content:space-between;align-items:center;gap:.55rem;margin:0 0 .6rem;text-align:start}
+#gacha #mv101Machine .mvWoodHeader h2{min-width:0;margin:0;font-size:clamp(.9rem,4vw,1.08rem);overflow-wrap:anywhere}
+#gacha #mv101Machine .mvWoodClock{flex:none;border:1px solid #a98d4f;border-radius:.55rem;padding:.26rem .52rem;background:#102921;color:#fff4cf;font-size:.85rem;font-variant-numeric:tabular-nums;line-height:1.15}

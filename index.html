@@ -4151,6 +4151,14 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  const scene=document.createElement('div');scene.className='mv88CapsuleScene';scene.setAttribute('aria-hidden','true');
  scene.innerHTML='<div class="mv88MachinePaint"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt=""></div>';
  const capsule=document.createElement('span');capsule.className='mv88CapsuleOrb';scene.append(capsule);
+ const burst=document.createElement('div');burst.className='mv88RankBurst';burst.hidden=true;
+ for(let i=0;i<12;i++){
+  const spark=document.createElement('i');
+  spark.style.setProperty('--angle',String(i*30)+'deg');
+  spark.style.setProperty('--beat',String((i%4)*55)+'ms');
+  burst.append(spark);
+ }
+ scene.append(burst);
  const wait=document.createElement('div');wait.className='mv88Wait';wait.textContent=gachaResultText('wait','光が集まっている…');
  stage.append(scene,wait);
  // Rarity colors and sounds follow the award; no hint leaks during the opening wait.
@@ -4161,7 +4169,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  let confirmationMascot=null;
  if(ssrConfirmation){
   confirmationMascot=document.createElement('img');
-  confirmationMascot.src='assets/gacha/golden-scarab-mascot.svg';
+  confirmationMascot.src='assets/gacha/golden-scarab-metal.webp';
   confirmationMascot.alt='';
   confirmationMascot.className='mv88GoldScarab';
   confirmationMascot.hidden=true;
@@ -4212,6 +4220,8 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  const p=phases[phaseIndex], final=phaseIndex===2;
  const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced;
  if(confirmationMascot)confirmationMascot.hidden=!confirmed||final;
+ burst.hidden=reduced||phaseIndex===0;
+ burst.dataset.tier=final?top:(confirmed?'SSR':'charge');
  const label=confirmed&&!final?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText(p[0],p[1]);
  phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+label+(final?' · '+top:'');
  overlay.dataset.phase=String(phaseIndex+1);
@@ -4815,7 +4825,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 function init(){
  const mount=document.getElementById('mv86GachaMount');if(!mount||document.getElementById('mv101Machine'))return;
  const unit=document.createElement('section');unit.id='mv101Machine';unit.setAttribute('aria-label','ガシャポン筐体イラスト');
- unit.innerHTML='<h2>✦ 幻想昆虫ガチャ</h2><p class="mvWoodBalance" aria-label="所持コイン"></p><details class="mvGachaOdds"><summary>全レア度の排出率（1回あたり）</summary><dl><div><dt>SSR</dt><dd>0.1%</dd></div><div><dt>SR</dt><dd>1.9%</dd></div><div><dt>R</dt><dd>18%</dd></div><div><dt>N</dt><dd>80%</dd></div><div><dt>LR</dt><dd>0%</dd></div></dl><p>無料ガチャにはLRは含まれません。</p></details><div class="mvWoodMachine"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt="森の切り株に作られたガチャ筐体"><button type="button" class="mvWoodHandle" aria-label="ハンドルを回して1回引く" aria-describedby="mvWoodStatus"><span aria-hidden="true">↻</span></button></div><div class="mvWoodActions"></div><p id="mvWoodStatus" role="status">指でハンドルを弧を描くように回し、光ったら離すと1回引けます。</p><button type="button" class="mvWoodCollection">所持カード・図鑑を見る</button><details class="mvWoodAudio"><summary>ガチャの音量と演出</summary><label><span class="mvWoodVolumeText">効果音</span> <input type="range" class="mvWoodVolume" min="0" max="60" value="35"></label><label><input type="checkbox" class="mvWoodMute"> <span class="mvWoodMuteText">消音</span></label><label><input type="checkbox" class="mvGachaEcoToggle"> <span class="mvGachaEcoText">ガチャの省電力モード</span></label></details><div class="mvGachaRarityHint" aria-label="SSRの紹介"><span class="mvGachaMystery" aria-hidden="true">✦ ? ✦</span><span><strong>SSR · 幻の昆虫</strong><small>出現率 0.1% · 何が出るかはお楽しみ</small></span></div><p class="mvGachaPrice" style="margin:10px 0 0;font-size:13px">1回50コイン · 10連450コイン</p>';
+ unit.innerHTML='<div class="mvWoodHeader"><h2>✦ 幻想昆虫ガチャ</h2><time class="mvWoodClock" datetime="00:00"></time></div><p class="mvWoodBalance" aria-label="所持コイン"></p><details class="mvGachaOdds"><summary>全レア度の排出率（1回あたり）</summary><dl><div><dt>SSR</dt><dd>0.1%</dd></div><div><dt>SR</dt><dd>1.9%</dd></div><div><dt>R</dt><dd>18%</dd></div><div><dt>N</dt><dd>80%</dd></div><div><dt>LR</dt><dd>0%</dd></div></dl><p>無料ガチャにはLRは含まれません。</p></details><div class="mvWoodMachine"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt="森の切り株に作られたガチャ筐体"><button type="button" class="mvWoodHandle" aria-label="ハンドルを回して1回引く" aria-describedby="mvWoodStatus"><span aria-hidden="true">↻</span></button></div><div class="mvWoodActions"></div><p id="mvWoodStatus" role="status">指でハンドルを弧を描くように回し、光ったら離すと1回引けます。</p><button type="button" class="mvWoodCollection">所持カード・図鑑を見る</button><details class="mvWoodAudio"><summary>ガチャの音量と演出</summary><label><span class="mvWoodVolumeText">効果音</span> <input type="range" class="mvWoodVolume" min="0" max="60" value="35"></label><label><input type="checkbox" class="mvWoodMute"> <span class="mvWoodMuteText">消音</span></label><label><input type="checkbox" class="mvGachaEcoToggle"> <span class="mvGachaEcoText">ガチャの省電力モード</span></label></details><div class="mvGachaRarityHint" aria-label="SSRの紹介"><span class="mvGachaMystery" aria-hidden="true">✦ ? ✦</span><span><strong>SSR · 幻の昆虫</strong><small>出現率 0.1% · 何が出るかはお楽しみ</small></span></div><p class="mvGachaPrice" style="margin:10px 0 0;font-size:13px">1回50コイン · 10連450コイン</p>';
+ const clock=unit.querySelector('.mvWoodClock');
+ const updateClock=()=>{
+  const now=new Date();
+  const time=[now.getHours(),now.getMinutes()].map(part=>String(part).padStart(2,'0')).join(':');
+  clock.dateTime=time;
+  clock.textContent=time;
+ };
+ updateClock();
+ window.addEventListener('pageshow',updateClock);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateClock()});
+ setInterval(()=>{if(!document.hidden&&document.body.dataset.screen==='gacha')updateClock()},5000);
+ document.addEventListener('click',event=>{if(event.target.closest?.('[data-tab="gacha"], .mv116HudGacha'))updateClock()},true);
  const volume=unit.querySelector('.mvWoodVolume');
  const mute=unit.querySelector('.mvWoodMute');
  const volumeKey='mushiverse-gacha-volume';

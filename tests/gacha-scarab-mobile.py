@@ -2,6 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
+import re
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
@@ -18,9 +19,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             page=browser.new_page(viewport={"width":width,"height":690},is_mobile=True,has_touch=True)
             page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url+"/") else r.abort())
             page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja')")
+            page.clock.install()
             page.goto(url,wait_until="domcontentloaded")
             page.wait_for_function("typeof window.mushiversePresentSettledGacha==='function'")
-            page.clock.install()
+            page.locator('nav [data-tab="gacha"]').tap()
+            header=page.locator('#mv101Machine .mvWoodHeader')
+            expect(header.locator('time')).to_have_text(re.compile(r'^\d{2}:\d{2}$'))
+            h,t=(header.locator(name).bounding_box() for name in ('h2','time'))
+            assert h and t and h['x']+h['width']<=t['x'] and t['x']+t['width']<=width+1
+            stamp=header.locator('time').inner_text()
+            page.clock.fast_forward(65000)
+            assert header.locator('time').inner_text()!=stamp
             def show(rarity, scene=0, count=1):
                 assert page.evaluate("""([rarity,scene,count])=>{
                     Math.random=()=>scene;
@@ -42,15 +51,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             overlay.locator(".mv88Close").tap()
             expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)
             overlay.locator(".mv88Close").tap()
-            for rarity,scene in [('N',0),('SR',0),('SSR',.5)]:
+            for rarity,scene in [('N',0),('R',0),('SR',0),('SSR',.5)]:
                 show(rarity,scene)
-                page.clock.run_for(3900)
+                page.clock.run_for({'N':2350,'R':2350,'SR':5450,'SSR':6400}[rarity])
+                expect(overlay.locator('.mv88RankBurst')).to_have_attribute('data-tier',rarity)
+                expect(overlay.locator('.mv88RankBurst')).to_be_visible()
                 expect(art).to_have_count(0)
                 expect(overlay.get_by_text("SSR確定！")).to_have_count(0)
                 page.evaluate("window.mvCloseGachaReveal()")
             page.emulate_media(reduced_motion="reduce")
             show("SSR")
             expect(art).to_be_hidden()
+            expect(overlay.locator('.mv88RankBurst')).to_be_hidden()
             expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)
             page.close()
 print("320/430px: SSR-only mascot, loaded image, ten draws, result skip and reduced motion.")

@@ -89,3 +89,9 @@ body.forceReduce .mvAlbaRevealDialog *::after, body.mvGachaEco .mvAlbaRevealDial
   .mvAlbaRevealCapsule::after { opacity: 1; }
 }
 body.forceReduce .mvAlbaRevealCapsule::after, body.mvGachaEco .mvAlbaRevealCapsule::after { opacity: 1; }
+
+/* The verified LR reveal keeps its own platinum treatment; receipts are unchanged. */
+.mvAlbaRevealDialog[data-mode="cinema"] .mvAlbaRevealScene::after{content:"";position:absolute;inset:12%;border:2px dotted #fff4d2;border-radius:50%;box-shadow:0 0 1.2rem #f3e3b5aa,inset 0 0 1.2rem #ebddff77;animation:mvAlbaPlatinumOrbit 1.8s ease-out both}
+@keyframes mvAlbaPlatinumOrbit{from{opacity:0;transform:scale(.58) rotate(-14deg)}to{opacity:.8;transform:scale(1.06) rotate(16deg)}}
+@media(prefers-reduced-motion:reduce){.mvAlbaRevealDialog .mvAlbaRevealScene::after{animation:none!important}}
+body.forceReduce .mvAlbaRevealScene::after,body.mvGachaEco .mvAlbaRevealScene::after{animation:none!important}

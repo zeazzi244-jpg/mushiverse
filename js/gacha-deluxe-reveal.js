@@ -154,7 +154,28 @@ body:is(.forceReduce,.mvGachaEco) #mv88Reveal :is(.mvWoodPrelude::after,.mvDelux
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#b484e3; --shellShade:#543378; --shellGlow:#be73ffbf }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#f2c464; --shellShade:#8b510f; --shellGlow:#ffda6cbd }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-signal="confirmed"] { border-color:#fff1b9 }
-#mv88Reveal .mv88GoldScarab { position:absolute; z-index:8; inset:45% auto auto 50%; width:clamp(112px,40vw,188px); height:auto; transform:translate(-50%,-68%); filter:drop-shadow(0 5px 12px #ffe39688); pointer-events:none }
+/* One visual pass for every settled rarity. Only the final phase exposes rank,
+   except the existing, valid SSR confirmation. Nothing here controls a draw. */
+#mv88Reveal .mv88RankBurst{--spark:#e7ffef;--ring:#a6d5c178;--reach:clamp(60px,25vw,112px);position:absolute;inset:0;z-index:6;display:grid;place-items:center;isolation:isolate;pointer-events:none}
+#mv88Reveal .mv88RankBurst[hidden]{display:none!important}
+#mv88Reveal .mv88RankBurst[data-tier="N"]{--spark:#b4ffc4;--ring:#66e8ad8c}
+#mv88Reveal .mv88RankBurst[data-tier="R"]{--spark:#b2ecff;--ring:#3caafbba}
+#mv88Reveal .mv88RankBurst[data-tier="SR"]{--spark:#f3cdff;--ring:#c888ffcc;--reach:clamp(68px,26vw,125px)}
+#mv88Reveal .mv88RankBurst[data-tier="SSR"]{--spark:#fff4bd;--ring:#e9b642e6;--reach:clamp(74px,29vw,142px)}
+#mv88Reveal .mv88RankBurst::before,#mv88Reveal .mv88RankBurst::after{content:"";position:absolute;border:2px solid var(--ring);border-radius:50%;width:clamp(88px,35vw,160px);aspect-ratio:1;box-shadow:0 0 15px var(--ring),inset 0 0 12px var(--ring)}
+#mv88Reveal .mv88RankBurst::after{border-style:dotted;transform:scale(1.2)}
+#mv88Reveal .mv88RankBurst[data-tier="N"]::after,#mv88Reveal .mv88RankBurst[data-tier="charge"]::after{display:none}
+#mv88Reveal .mv88RankBurst i{position:absolute;z-index:1;width:8px;aspect-ratio:1;transform:rotate(var(--angle)) translateX(var(--reach)) rotate(45deg);background:var(--spark);border-radius:1px;box-shadow:0 0 10px var(--spark)}
+#mv88Reveal .mv88RankBurst[data-tier="N"] i:nth-child(even),#mv88Reveal .mv88RankBurst[data-tier="charge"] i:nth-child(even){display:none}
+#mv88Reveal[data-phase="2"] .mv88RankBurst:not([hidden])::before{animation:mv88PulseRing .85s ease-out both}
+#mv88Reveal[data-phase="3"] .mv88RankBurst:not([hidden])::before{animation:mv88ReleaseRing 1.05s ease-out both}
+#mv88Reveal[data-phase="3"] .mv88RankBurst i{animation:mv88LaunchSpark .75s var(--beat) ease-out both}
+@keyframes mv88PulseRing{from{transform:scale(.55);opacity:.2}to{transform:scale(1.08);opacity:.75}}
+@keyframes mv88ReleaseRing{from{transform:scale(.7);opacity:.2}to{transform:scale(1.34);opacity:.7}}
+@keyframes mv88LaunchSpark{from{opacity:0;transform:rotate(var(--angle)) translateX(22px) rotate(0deg) scale(.45)}to{opacity:.9;transform:rotate(var(--angle)) translateX(var(--reach)) rotate(45deg) scale(1)}}
+body.forceReduce #mv88Reveal .mv88RankBurst,body.mvGachaEco #mv88Reveal .mv88RankBurst,#mv88Reveal.mvSpectacleSuspended .mv88RankBurst,#mv88Reveal.mvSpectacleHidden .mv88RankBurst{display:none!important}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88RankBurst{display:none!important}}
+#mv88Reveal .mv88GoldScarab { position:absolute; z-index:8; inset:45% auto auto 50%; width:clamp(124px,47vw,202px); height:auto; transform:translate(-50%,-68%); filter:drop-shadow(0 5px 12px #ffe39688); pointer-events:none }
 #mv88Reveal .mv88GoldScarab[hidden]{display:none!important}
 #mv88Reveal .mv88GoldScarab:not([hidden]){animation:mv88ScarabEnter .48s ease-out both}
 @keyframes mv88ScarabEnter {from{opacity:0;transform:translate(-50%,-35%) scale(.75)}to{opacity:1;transform:translate(-50%,-68%) scale(1)}}
