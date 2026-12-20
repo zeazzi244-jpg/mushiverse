@@ -48,9 +48,19 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sdkmanager 'system-images;android-35;google_apis;x86_64'
           printf 'no\n' | avdmanager create avd --force -n mushiverse-preview -k 'system-images;android-35;google_apis;x86_64'
-          emulator -avd mushiverse-preview -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'adb emu kill || true' EXIT
-          timeout 120 adb wait-for-device
+          df -h "$ANDROID_HOME" "$HOME"
+          emulator -accel-check
+          test -w /dev/kvm
+          adb start-server
+          emulator -avd mushiverse-preview -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -partition-size 2048 -memory 2048 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMU_PID=$!
+          trap 'code=$?; if [ "$code" -ne 0 ]; then tail -120 "$RUNNER_TEMP/emulator.log"; fi; adb emu kill || true' EXIT
+          for i in {1..75}; do
+            kill -0 "$EMU_PID"
+            if [ "$(adb get-state 2>/dev/null || true)" = device ]; then break; fi
+            sleep 2
+          done
+          test "$(adb get-state)" = device
           for i in {1..90}; do
             if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
