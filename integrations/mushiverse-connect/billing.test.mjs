@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rpc} from './operations.mjs';
+const call=(key,paid)=>rpc({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'mushiverse_'+key}},'2025-11-25',{windows:{month:{}},paid:{draws:0,rarity:{},...paid},albaseraph:{cap:3}}).result.structuredContent;
+test('matched pending history is not an unresolved or failed payment',()=>{const paid={pendingClaimsUnknownEnvironment:0,pendingClaimsRawUnknownEnvironment:10,pendingClaimsSandboxLedgerMatched:10,creditedPurchases:1};const data=call('report',paid);assert.equal(data.billing.pendingClaimsUnknownEnvironment,0);assert.equal(data.billing.pendingClaimsRawUnknownEnvironment,10);assert.equal(data.billing.pendingClaimsSandboxLedgerMatched,10);assert.equal(data.billing.creditedPurchases,1);assert.equal(data.billing.failedPurchases,null);assert.equal(data.health.alerts.length,0);});
+test('unmatched pending remains an alert',()=>{const data=call('report',{pendingClaimsUnknownEnvironment:2,pendingClaimsRawUnknownEnvironment:12,pendingClaimsSandboxLedgerMatched:10});assert.equal(data.billing.pendingClaimsUnknownEnvironment,2);assert.equal(data.health.alerts.length,1);});
+test('old snapshots do not fabricate a zero breakdown',()=>{const data=call('billing',{pendingClaimsUnknownEnvironment:10});assert.equal(data.billing.pendingClaimsSandboxLedgerMatched,null);assert.equal(data.billing.pendingClaimsRawUnknownEnvironment,null);});

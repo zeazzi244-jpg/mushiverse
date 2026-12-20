@@ -24,7 +24,11 @@ function summarize(key,s,page){
   const members={registered,confirmed,monthlyObservationCountriesMin5Authors,
     definition:'削除済み・匿名を除外。投稿者はアクティブ人数とは別。国は投稿の観察地。5人未満は非表示。'};
   const billing={creditedPurchases:paid.creditedPurchases,revokedPurchases:paid.revokedPurchases,refundHolds:paid.refundHolds,
-    pendingClaimsUnknownEnvironment:paid.pendingClaimsUnknownEnvironment,failedPurchases:null,
+    pendingClaimsUnknownEnvironment:paid.pendingClaimsUnknownEnvironment,
+    pendingClaimsRawUnknownEnvironment:paid.pendingClaimsRawUnknownEnvironment??null,
+    pendingClaimsSandboxLedgerMatched:paid.pendingClaimsSandboxLedgerMatched??null,
+    pendingClaimsNote:'Sandbox台帳照合済みの保留履歴を環境未確定件数から除外。本番売上・失敗・資産に反映しない。nullは未取得。',
+    failedPurchases:null,
     targetJPY:1000000,monthlyGapJPY:null,
     next:'Apple売上レポートで通貨別の返金控除後売上を照合。価格表から売上を逆算しない。未確定申請は失敗に含めない。'};
   const gacha={albaseraph,paidDraws:paid.draws,rarity:paid.rarity,initialCredits:paid.initialCredits,

@@ -19,7 +19,9 @@ create table gacha_coin_purchase_credits(transaction_id text,user_id uuid,produc
 create table gacha_coin_wallets(balance int);
 create table gacha_paid_draws(created_at timestamptz,draw_count int,coins_spent int,results jsonb);
 create table apple_coin_refund_holds(transaction_id text);
-create table apple_purchase_claims(status text, environment text);
+create table apple_purchase_claims(status text, environment text, transaction_id text, original_transaction_id text, user_id uuid, product_id text);
+create table apple_sandbox_coin_credits(transaction_id text,user_id uuid,coins int);
+create table apple_coin_checkout_authorizations(transaction_id text);
 create function read_albaseraph_stock() returns jsonb language sql as $$select '{}'::jsonb$$;
 insert into auth.users(id) values(auth.uid());
 insert into moderator_accounts values(auth.uid());
@@ -30,6 +32,17 @@ insert into gacha_coin_wallets values(100);
 insert into gacha_paid_draws values(now(),2,100,'[{"rarity":"N"},{"rarity":"SSR"}]');
 insert into apple_iap_events values('1',auth.uid(),'test',now(),null,now(),'Sandbox');
 insert into gacha_coin_purchase_credits values('1',auth.uid(),'test',100,null);
+insert into apple_purchase_claims
+select 'pending',null,tx,case when tx='bad-original' then 'other' else tx end,auth.uid(),
+case when tx='bad-product' then 'other' else 'mushiverse.coins.100' end
+from unnest(array['matched','no-ledger','bad-owner','bad-coins','bad-product','bad-original','prod-event','prod-credit','prod-checkout']) tx;
+insert into apple_sandbox_coin_credits
+select tx,case when tx='bad-owner' then '00000000-0000-4000-8000-000000000999'::uuid else auth.uid() end,
+case when tx='bad-coins' then 99 else 100 end
+from unnest(array['matched','bad-owner','bad-coins','bad-product','bad-original','prod-event','prod-credit','prod-checkout']) tx;
+insert into apple_iap_events values('prod-event',auth.uid(),'mushiverse.coins.100',now(),null,now(),'Production');
+insert into gacha_coin_purchase_credits values('prod-credit',auth.uid(),'mushiverse.coins.100',100,100);
+insert into apple_coin_checkout_authorizations values('prod-checkout');
 `);
 await db.exec(execFileSync(process.execPath,['migration.mjs'],{encoding:'utf8'}));
 const value=async(q,p=[])=>(await db.query('select '+q+' as val',p)).rows[0].val;
@@ -51,6 +64,9 @@ const data=(await read()).snapshot;
 assert.equal(data.registered,1);
 assert.equal(data.paid.walletBalance,null);
 assert.equal(data.paid.creditedPurchases,0);
+assert.equal(data.paid.pendingClaimsRawUnknownEnvironment,9);
+assert.equal(data.paid.pendingClaimsSandboxLedgerMatched,1);
+assert.equal(data.paid.pendingClaimsUnknownEnvironment,8);
 assert.equal(data.paid.rarity.SSR,1);
 await db.exec("reset role;update mv_connect.grants set calls=60;set role service_role");
 assert.equal((await read()).limited,true);

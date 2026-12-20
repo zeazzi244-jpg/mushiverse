@@ -8,6 +8,21 @@ with periods as (
  select e.purchase_date,e.user_id,e.revocation_date,c.coins,c.initial_granted_coins
  from public.apple_iap_events e join public.gacha_coin_purchase_credits c using(transaction_id,user_id,product_id)
  where e.environment='Production' and e.verified_at is not null
+), pending_claims as (
+ -- The Sandbox ledger can retain a pending claim with a null environment.
+ -- Classify only exact isolated 100-coin matches, never client hints.
+ select exists (
+   select 1 from public.apple_sandbox_coin_credits s
+   where s.transaction_id=c.transaction_id and s.user_id=c.user_id and s.coins=100
+     and c.product_id='mushiverse.coins.100' and c.original_transaction_id=c.transaction_id
+ ) and not exists (
+   select 1 from public.apple_iap_events e where e.transaction_id=c.transaction_id and e.environment='Production'
+ ) and not exists (
+   select 1 from public.gacha_coin_purchase_credits g where g.transaction_id=c.transaction_id
+ ) and not exists (
+   select 1 from public.apple_coin_checkout_authorizations a where a.transaction_id=c.transaction_id
+ ) as sandbox_matched
+ from public.apple_purchase_claims c where c.status='pending' and c.environment is null
 ), windows as (
  select unit,jsonb_build_object(
    'since',since,
@@ -41,7 +56,9 @@ select jsonb_build_object(
    'creditedPurchases',(select count(*) from payments),
    'revokedPurchases',(select count(*) from payments where revocation_date is not null),
    'refundHolds',(select count(*) from public.apple_coin_refund_holds),
-   'pendingClaimsUnknownEnvironment',(select count(*) from public.apple_purchase_claims where status='pending' and environment is null),
+   'pendingClaimsUnknownEnvironment',(select count(*) from pending_claims where not sandbox_matched),
+   'pendingClaimsRawUnknownEnvironment',(select count(*) from pending_claims),
+   'pendingClaimsSandboxLedgerMatched',(select count(*) from pending_claims where sandbox_matched),
    'failedPurchases',null,
    'draws',(select coalesce(sum(draw_count),0) from public.gacha_paid_draws),
    'rarity',coalesce((select jsonb_object_agg(tier,n) from rarity),'{}'::jsonb)

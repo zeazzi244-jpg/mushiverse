@@ -28,3 +28,6 @@ Private connection settings
 - Issuer https://mushiverse-connect-consent.onrender.com
 - Use OAuth with operations.read only. Never paste a database key into ChatGPT.
 - After MFA, compare mushiverse_report with the database aggregates for the same JST window. A successful health response only means the handler is enabled.
+
+## Pending purchase claims
+Raw null-environment pending claims remain in the database. The unresolved count excludes only exact isolated Sandbox 100-coin ledger matches with no Production event, credit or checkout authorization. `pendingClaimsRawUnknownEnvironment` and `pendingClaimsSandboxLedgerMatched` preserve the audit breakdown. No claim, ledger, wallet, or release setting is updated. For existing installations replace only the private snapshot function with `node snapshot-update.mjs` after reviewing its SQL; do not rerun OAuth initialization. Deploy the matching Connect operations module after verifying the private snapshot and access controls.
