@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {cardStrengthMarkup,decorateCardList} from "../src/battle/card-strength-ui.mjs";import {EXPANSION_CARDS} from "../src/battle/card-expansion.mjs";
+test("every new card has strength on face",()=>{for(const card of EXPANSION_CARDS){const html=cardStrengthMarkup(card);assert.match(html,/つよさ/);assert.match(html,/mv-strength-score/);}});
+test("legacy cards get stable strength without mutation",()=>{const old={id:"old-1",name:"旧カード",rarity:"SR"};const a=decorateCardList([old]);assert.ok(a[0].strength>0);assert.equal(old.strength,undefined);assert.equal(a[0].strength,decorateCardList([old])[0].strength);});
+test("card names are escaped",()=>{const html=cardStrengthMarkup({id:"x",name:"<script>alert(1)</script>"});assert.doesNotMatch(html,/<script>/);});
