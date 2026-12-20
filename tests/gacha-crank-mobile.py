@@ -2,6 +2,7 @@ from playwright.sync_api import sync_playwright
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 from threading import Thread
+from math import cos, pi, sin
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args): pass
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory='www'))
@@ -49,10 +50,33 @@ with sync_playwright() as pw:
  page.locator('nav [data-tab="gacha"]').tap()
  single=page.locator('#mvPaidCoinSingle')
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='legacy'")
+ handle=page.locator('#mv101Machine .mvWoodHandle')
+ cdp=page.context.new_cdp_session(page)
+ def gesture(sweep, action='touchEnd'):
+  handle.scroll_into_view_if_needed()
+  bounds=handle.bounding_box()
+  assert bounds and handle.is_visible()
+  x,y=bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2
+  radius=bounds['width']*.36
+  def touch(kind,angle):
+   theta=angle*pi/180
+   points=[] if kind in ('touchEnd','touchCancel') else [{'x':x+radius*cos(theta),'y':y+radius*sin(theta)}]
+   cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
+  assert page.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.mvWoodHandle')",[x+radius,y])
+  touch('touchStart',0)
+  for angle in range(15,sweep+1,15):
+   touch('touchMove',angle)
+  if sweep:
+   assert handle.evaluate("e=>parseFloat(e.style.getPropertyValue('--crank-turn'))>0")
+  assert not pre.is_visible(), 'No draw before release'
+  touch(action,sweep)
  pre=page.locator('#mv88Reveal .mvWoodPrelude')
  orb=page.locator('#mv88Reveal .mv88CapsuleOrb')
+ gesture(0)
+ gesture(180,'touchCancel')
+ assert not pre.is_visible()
  with page.expect_response(lambda r: r.url.endswith('/assets/gacha/wood-crank.svg') and r.ok):
-  single.tap()
+  gesture(360)
  assert pre.is_visible()
  styles=pre.evaluate("""el=>{const s=getComputedStyle(el,'::after');return [s.animationName,s.backgroundImage,s.transform]}""")
  assert styles[0]=='mvWoodAxleSpin' and 'wood-crank.svg' in styles[1],styles
@@ -75,7 +99,7 @@ with sync_playwright() as pw:
  page.wait_for_selector('#mv88Reveal',state='detached')
  page.evaluate("fixture.amount=550;document.dispatchEvent(new Event('mushiverse:shop-closed'))")
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='shared'")
- single.tap()
+ gesture(360)
  pre.wait_for(state='visible')
  assert pre.evaluate("e=>getComputedStyle(e,'::after').animationName")=='mvWoodAxleSpin'
  page.locator('#mv88Reveal .mv88Close').tap()
@@ -89,4 +113,4 @@ with sync_playwright() as pw:
  assert not failures,failures
  b.close()
 server.shutdown()
-print('Wooden crank turns on a real tap, custom asset loads, polished shell renders, reduced motion skips the turn.')
+print('Direct touch rotates the handle, tap/cancel never draw, full turns use both priced routes, and reduced motion skips the reveal animation.')

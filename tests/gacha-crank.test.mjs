@@ -4,11 +4,16 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const crank = source.match(/function installGachaCrank\(\)\{[\s\S]*?\n\}/)[0];
+const crank = source.slice(source.indexOf('function gachaCrankChoice(){'), source.indexOf('\nfunction start(){ensure();render();'));
+const wallet = readFileSync(new URL('../js/paid-gacha-wallet.js', import.meta.url), 'utf8');
 
 function gesture(finishRoll = 0.5) {
   const listeners = new Map();
   const draws = [];
+  const local = {hidden:false,disabled:false,click:()=>draws.push(1)};
+  const unified = {hidden:false,disabled:false,dataset:{drawSource:'shared'},click:()=>draws.push('unified')};
+  const view = {unified:false, modal:false};
+  const window = {user:{id:'tester'}};
   const finishes = new Set();
   const machine = {classList: {
     remove(...names) { names.forEach(name => finishes.delete(name)); },
@@ -22,9 +27,9 @@ function gesture(finishRoll = 0.5) {
     classList: {toggle() {}, remove() {}},
   };
   runInNewContext(crank + '\ninstallGachaCrank();', {
-    document: {addEventListener: (type, callback) => listeners.set(type, callback)},
-    el: () => null,
-    draw: count => draws.push(count),
+    window,
+    document: {body:{classList:{contains:()=>view.unified}},addEventListener: (type, callback) => listeners.set(type, callback)},
+    el: id => ({mv77Draw:local,mvPaidCoinSingle:unified,mv88Reveal:view.modal})[id]??null,
     Math: Object.assign(Object.create(Math), { random: () => finishRoll }),
   });
   function send(type, degrees, radius = 26, pointerId = 1) {
@@ -36,7 +41,7 @@ function gesture(finishRoll = 0.5) {
       target: {closest: () => handle},
     });
   }
-  return {send, draws, finishes};
+  return {send, draws, finishes, window, view, unified, local};
 }
 
 test('one continuous turn in either direction draws once on release', () => {
@@ -100,5 +105,28 @@ test('rare cabinet finishes are cosmetic and never draw or spend coins on touch'
     assert.deepEqual(draws, []);
     send('pointercancel', 0);
     assert.deepEqual(draws, []);
+  }
+});
+
+test('the unified cabinet leaves its handle and instructions visible', () => {
+  const hide = wallet.match(/body\.mvOneGacha #mv101Machine :is\(([^)]+)\)\{display:none!important\}/)[1];
+  assert.ok(!hide.includes('.mvWoodHandle')&&!hide.includes('#mvWoodStatus'));
+});
+
+test('one full turn uses exactly the visible priced action, never a hidden fallback', () => {
+  for (const scenario of ['shared','legacy','disabled','wallet-changed','account-changed','closed','mode-changed']) {
+    const {send,draws,window,view,unified}=gesture();
+    view.unified=true;
+    if(scenario==='legacy')unified.dataset.drawSource='legacy';
+    if(scenario==='disabled')unified.disabled=true;
+    send('pointerdown',0);
+    for(let angle=30;angle<360;angle+=30)send('pointermove',angle);
+    if(scenario==='wallet-changed')unified.dataset.drawSource='legacy';
+    if(scenario==='account-changed')window.user.id='different';
+    if(scenario==='closed')view.modal=true;
+    if(scenario==='mode-changed')view.unified=false;
+    send('pointerup',360);
+    send('lostpointercapture',360);
+    assert.deepEqual(draws,['shared','legacy'].includes(scenario)?['unified']:[],scenario);
   }
 });

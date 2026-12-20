@@ -4246,6 +4246,20 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  btn.focus();
 }
 
+function gachaCrankChoice(){
+ const unified=document.body.classList.contains('mvOneGacha');
+ const button=el(unified?'mvPaidCoinSingle':'mv77Draw');
+ if(!button||button.hidden||button.disabled)return null;
+ return {button,account:window.user?.id??null,source:unified?button.dataset.drawSource:'legacy'};
+}
+
+function activateGachaCrank(choice){
+ const active=gachaCrankChoice();
+ if(!choice||!active||!choice.source||choice.button!==active.button||
+    choice.account!==active.account||choice.source!==active.source||el('mv88Reveal'))return;
+ active.button.click();
+}
+
 function installGachaCrank(){
  // Accept tiny pointer rounding error at the end of a full revolution.
  const turnRequired=Math.PI*2-0.035;
@@ -4261,9 +4275,11 @@ function installGachaCrank(){
   const handle=event.target.closest?.('.mvWoodHandle');
   if(!handle||handle.disabled||turn||event.isPrimary===false||event.button!==0||el('mv88Reveal'))return;
   const bounds=handle.getBoundingClientRect();
-  handle.setPointerCapture(event.pointerId);
+  // iOS can already capture touch pointers implicitly; keep tracking if explicit capture is unavailable.
+  try{handle.setPointerCapture?.(event.pointerId)}catch{}
+  const choice=gachaCrankChoice();
   turn={handle,id:event.pointerId,x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2,
-   minRadius:bounds.width*.18,lastAngle:null,rotation:0,ready:false};
+   minRadius:bounds.width*.16,lastAngle:null,rotation:0,ready:false,choice};
   // Cosmetic only: rare machine finishes never affect the draw or rarity RNG.
   const machine=handle.closest('.mvWoodMachine');
   if(machine){
@@ -4275,7 +4291,7 @@ function installGachaCrank(){
  turn.lastAngle=angle(event);
  });
 
- document.addEventListener('pointermove',event=>{
+ function move(event){
   if(!turn||event.pointerId!==turn.id||turn.ready)return;
   const current=angle(event);
   const previous=turn.lastAngle;
@@ -4290,15 +4306,17 @@ function installGachaCrank(){
   const degrees=Math.max(-360,Math.min(360,turn.rotation*180/Math.PI));
   turn.handle.style.setProperty('--crank-turn',degrees+'deg');
   turn.handle.classList.toggle('is-turned',turn.ready);
- });
+ }
+ document.addEventListener('pointermove',move);
 
  function finish(event){
   if(!turn||event.pointerId!==turn.id)return;
-  const {handle,ready}=turn;
+  if(event.type==='pointerup')move(event);
+  const {handle,ready,choice}=turn;
   turn=null;
   handle.style.removeProperty('--crank-turn');
   handle.classList.remove('is-turned');
-  if(event.type==='pointerup'&&ready)draw(1);
+  if(event.type==='pointerup'&&ready)activateGachaCrank(choice);
  }
 
  for(const name of ['pointerup','pointercancel','lostpointercapture']){
@@ -4315,7 +4333,10 @@ function start(){ensure();render();
   const control=event.target.closest?.('.mvWoodHandle,#mv77Draw,#mv77Ten');
   if(!control||control.disabled)return;
   // Keyboard and assistive activation can still press the crank as a button.
-  if(control.classList.contains('mvWoodHandle')&&event.detail!==0)return;
+  if(control.classList.contains('mvWoodHandle')){
+   if(event.detail===0&&!event.pointerType)activateGachaCrank(gachaCrankChoice());
+   return;
+  }
   draw(control.id==='mv77Ten'?10:1);
  });
  document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab="profile"]'))setTimeout(render,30)},true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});window.addEventListener('pageshow',render);setInterval(()=>{if(!document.hidden&&el('profile')&&!el('profile').classList.contains('hide'))render()},10000)}
