@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createBattle, resolveTurn, remainingSeconds, hpDisplay } from "../src/battle/three-card-battle.mjs";
+import { battleHudMarkup } from "../src/battle/battle-hud.mjs";
+const cards = () => Array.from({length:3}, (_,i) => ({name:"Beetle "+i,maxHp:100,attack:40}));
+test("three cards and 30-second countdown", () => {const b=createBattle(cards(),cards(),1000);assert.equal(remainingSeconds(b,1000),30);assert.equal(remainingSeconds(b,31000),0);assert.throws(()=>createBattle(cards().slice(1),cards()));});
+test("rock beats scissors and shows damage",()=>{const b=resolveTurn(createBattle(cards(),cards(),1000),"rock","scissors",2000);assert.equal(b.enemy[0].hp,60);assert.equal(b.events[0].amount,40);assert.equal(b.player[0].hp,100);});
+test("draw deals no damage",()=>{const b=resolveTurn(createBattle(cards(),cards(),1000),"paper","paper",2000);assert.equal(b.enemy[0].hp,100);});
+test("timeout gives enemy the attack",()=>{const b=resolveTurn(createBattle(cards(),cards(),1000),"rock","scissors",31000);assert.equal(b.player[0].hp,60);});
+test("automatic card replacement and end of battle",()=>{let b=createBattle(cards(),cards(),1000);b.enemy[0].hp=20;b=resolveTurn(b,"rock","scissors",2000);assert.equal(b.enemyActive,1);assert.equal(b.events.at(-1).type,"switch");b.enemy[1].hp=20;b=resolveTurn(b,"rock","scissors",3000);b.enemy[2].hp=20;b=resolveTurn(b,"rock","scissors",4000);assert.equal(b.winner,"player");assert.equal(b.phase,"finished");});
+test("HUD displays HP, damage, and three choices safely",()=>{const b=createBattle(cards(),cards(),1000);b.player[0].name='<img src=x>';const html=battleHudMarkup(b,1000);assert.match(html,/30/);assert.match(html,/100 \/ 100 HP/);assert.equal((html.match(/data-mv-choice=/g)||[]).length,3);assert.doesNotMatch(html,/<img src=x>/);assert.equal(hpDisplay({hp:20,maxHp:100}).color,"red");});
