@@ -41,6 +41,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.locator('#mvBattleNav').tap()
             page.locator('#mvBattleV1Preview').tap()
             dialog=page.locator('.mvBattleV1Dialog')
+            dialog.get_by_role('button',name='1対1',exact=True).tap()
             if width==428:
                 dialog.get_by_role('button',name='閉じる ×').tap()
                 page.evaluate('''()=>{
@@ -52,6 +53,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 }''')
                 page.locator('#mvBattleNav').tap()
                 page.locator('#mvBattleV1Preview').tap()
+                dialog.get_by_role('button',name='1対1',exact=True).tap()
                 expect(dialog.locator('.mvBattlePrep p').first).to_contain_text('ダブり強化＋2')
                 select=dialog.get_by_label('出す虫を選ぶ')
                 expect(select.locator('option')).to_have_count(2)
@@ -61,7 +63,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(dialog.locator('.mvBattlePrep p').first).to_contain_text('ダブり強化＋2')
             dialog.get_by_role('button',name='王道じゃんけん',exact=True).tap()
             dialog.get_by_role('button',name='1対1バトル開始',exact=True).tap()
-            expect(dialog.locator('progress')).to_have_count(2)
+            expect(dialog.get_by_role('meter')).to_have_count(2)
             expect(dialog.locator('#mvBattleV1ChoiceTimer')).to_have_text('残り 30 秒')
             hands=dialog.locator('.mvBattleV1Hands button')
             assert hands.count()==3
@@ -88,12 +90,10 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(page.locator('#mv77Coins')).to_contain_text('815,905')
                 dialog.get_by_role('button',name='もう一度遊ぶ').tap()
                 assert saved()['coins']==815905
-                dialog.get_by_role('button',name='1対1バトル開始').tap()
                 play_all('scissors')
-                expect(dialog.get_by_text('勝者：CPU')).to_be_visible()
+                expect(dialog.locator('.rpsResult[data-verdict=loss]')).to_be_visible()
                 assert saved()['coins']==815905
                 dialog.get_by_role('button',name='もう一度遊ぶ').tap()
-                dialog.get_by_role('button',name='1対1バトル開始').tap()
                 hands.first.tap()
                 dialog.get_by_role('button',name='閉じる ×').tap()
                 assert saved()['coins']==815905

@@ -1,6 +1,8 @@
-import { BATTLE_MODES } from './battle-modes-engine.mjs';
-import { startSingleCardBattle, playFiveCardTurn } from './battle-modes-adapter.mjs';
-// This offline preview can only earn device-local coins, never shared or purchased coins.
+import {BATTLE_MODES,HANDS,damageTotals} from './battle-modes-engine.mjs';
+import {startSingleCardBattle,startTeamBattle,playBattleTurn} from './battle-modes-adapter.mjs';
+import {battleCopy} from './battle-rps-copy.js';
+import {animateStrike,quietMotion} from './battle-motion.js';
+
 const WIN_COINS=3;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
 function saveWinReward(key){
@@ -16,167 +18,269 @@ function saveWinReward(key){
   document.dispatchEvent(new Event('mushiverse:coin-reward'));
   return true;
 }
-const labels={rock:'✊ グー',scissors:'✌️ チョキ',paper:'✋ パー'};
-const sampleNames=['森の守護虫','紅蓮の甲虫','白銀の蝶','蒼雷の羽虫','大地の戦虫'];
-const demoTeam=()=>sampleNames.map((name,i)=>({name,rarity:i===4?'SSR':'N',stats:[4+i,8-i,6],element:['forest','storm','flame','forest','storm'][i]}));
-function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
+
+const symbols={rock:'✊',scissors:'✌',paper:'✋'};
+const types=['charge','shell','dash','platinum'];
+const choiceMs=30000;
+function make(tag,text,cls){
+  const node=document.createElement(tag);
+  if(text!==undefined)node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
+}
+function button(text,click,cls){
+  const node=make('button',text,cls);node.type='button';
+  node.addEventListener('click',()=>{if(node.isConnected&&!node.disabled)click();});
+  return node;
+}
+function choice(label,active,fn){
+  const b=button(label,fn);b.setAttribute('aria-pressed',String(active));return b;
+}
+const alive=team=>team.findIndex(c=>c.hp>0);
+const remaining=team=>team.filter(c=>c.hp>0).length;
+function shuffled(cards){
+  const copy=cards.slice();
+  for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
+  return copy;
+}
 export function mountBattleV1Preview(){
-  if(typeof window.mushiverseOpenBattlePreview==='function')return;
-  if(!document.getElementById('mvBattleNav')&&!document.getElementById('mvDuelOpen'))return;
+  if(window.mushiverseOpenBattlePreview || !document.querySelector('#mvBattleNav,#mvDuelOpen'))return;
   const dialog=make('dialog',undefined,'mvBattleV1Dialog');
-  dialog.setAttribute('aria-label','ムシバース新バトル体験版');
   const body=make('div',undefined,'mvBattleV1Body');
   dialog.append(body);document.body.append(dialog);
-  let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false,animating=false,animationTimer=null,animationEpoch=0;
-  let matchWallet=null,playedManually=false,winReward=null;
-  let roster=[],selected=0,prepWallet=null;
-  const ANIMATION_MS=2000;
-  const CHOICE_MS=30000;
-  let choiceDeadline=0,choiceTimer=null;
-  function stopChoiceTimer(){if(choiceTimer!==null)clearInterval(choiceTimer);choiceTimer=null;choiceDeadline=0;}
-  function beginChoiceTimer(){if(choiceDeadline||animating||!game||game.winner)return;choiceDeadline=Date.now()+CHOICE_MS;choiceTimer=setInterval(()=>{if(!dialog.open||!game||game.winner||animating){stopChoiceTimer();return;}const left=Math.max(0,Math.ceil((choiceDeadline-Date.now())/1000));const display=body.querySelector('#mvBattleV1ChoiceTimer');if(display){display.textContent='残り '+left+' 秒';display.classList.toggle('mvBattleV1TimeLow',left<=10);}if(left===0){const hand=['rock','scissors','paper'][Math.floor(Math.random()*3)];submitHand(hand,true);}},250);}
-
-  function cancelAnimation(){stopChoiceTimer();animationEpoch++;if(animationTimer!==null)clearTimeout(animationTimer);animationTimer=null;animating=false;}
-  dialog.addEventListener('close',cancelAnimation);
-  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&prepWallet!==walletKey())dialog.close();});
-  function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
-  function draw(){
-    body.replaceChildren();
-    body.classList.toggle('mvBattleV1Playing',Boolean(game));
-    const top=make('div',undefined,'mvBattleV1Top');
-    top.append(make('h2',game?'じゃんけん対戦':'新バトル体験版'),action('閉じる ×',()=>dialog.close()));
-    body.append(top);
-    if(!game){
-      body.append(make('p','CPUとの対戦に勝つと虫コイン＋3（この端末の無料残高）。'));
-      body.append(make('h3','モードを選ぼう'));
-      for(const [value,name] of [[BATTLE_MODES.CLASSIC,'王道じゃんけん'],[BATTLE_MODES.STRATEGY,'戦略バトル']]){
-        const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
-      }
-      body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性：森 → 雷 → 炎 → 森。相性は最大±15%。'));
-      const candidates=roster.length?roster:demoTeam().map(card=>({...card,loan:true}));
-      const chosen=candidates[selected];
-      const prep=make('section',undefined,'mvBattlePrep');
-      const field=make('label',roster.length?'出す虫を選ぶ':'練習用の貸し出し虫を選ぶ');
-      const select=make('select');
-      for(const [index,card] of candidates.entries()){
-        const boost=card.duplicateLevel||0;
-        const option=make('option',card.name+(boost?' · 強化＋'+boost:''));
-        option.value=String(index);select.append(option);
-      }
+  let config={},roster=[],deck=[],selected=0,size=3,difficulty=1,mode=BATTLE_MODES.STRATEGY;
+  let game=null,impact=null,pendingSkill=false,played=false,reward=null,accountKey=null;
+  let deadline=0,secondsLeft=choiceMs,clock=null,animation=null,audio=false,haptics=false;
+  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
+  const words=()=>battleCopy[lang()]||battleCopy.en;
+  const valid=()=>dialog.open&&accountKey===walletKey();
+  const sound=()=>window.mushiverseDuelSound;
+  function stopClock(){clearTimeout(clock);clock=null;deadline=0;}
+  function cleanup(){
+    stopClock();clearTimeout(animation);animation=null;impact=null;game=null;
+    sound()?.stop();
+  }
+  dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
+  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
+  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
+  function updateClock(){
+    if(!valid()||document.hidden||!game||game.winner||impact){stopClock();return;}
+    const ms=Math.max(0,deadline-Date.now());
+    const text=body.querySelector('#mvBattleV1ChoiceTimer');
+    if(text){text.textContent=words().seconds.replace('{n}',Math.ceil(ms/1000));text.classList.toggle('mvBattleV1TimeLow',ms<=10000);}
+    if(ms===0){submit(null,true);return;}
+    clock=setTimeout(updateClock,(ms%1000)||1000);
+  }
+  function beginClock(){
+    if(deadline||document.hidden||!game||game.winner||impact||!valid())return;
+    deadline=Date.now()+secondsLeft;updateClock();
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!dialog.open)return;
+    if(document.hidden){
+      if(deadline)secondsLeft=Math.max(0,deadline-Date.now());
+      stopClock();
+      if(impact){clearTimeout(animation);animation=null;impact=null;}
+      sound()?.stop();
+    }else if(valid())render();
+  });
+  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
+  function exitToDeck(){const back=config.returnToDeck;dialog.close();back?.();}
+  function start(){
+    if(!valid()||!deck.length)return;
+    cleanup();reward=null;played=false;pendingSkill=false;secondsLeft=choiceMs;
+    game=size>1?startTeamBattle(deck,shuffled(deck),mode):
+      startSingleCardBattle((roster.length?roster:deck)[selected],deck[deck.length-1],mode);
+    if(audio)sound()?.start();
+    render();body.querySelector('[data-hand]')?.focus({preventScroll:true});
+  }
+  function prepare(w){
+    const formats=make('div',undefined,'rpsChoices');
+    for(const n of [deck.length,1])formats.append(choice(n>1?w.teamSize.replace('{n}',n):w.single,size===n,()=>{size=n;render();}));
+    body.append(formats);
+    const prep=make('section',undefined,'mvBattlePrep');
+    if(size>1){
+      prep.append(make('h3',w.deck));
+      const list=make('ol',undefined,'rpsLineup');
+      for(const card of deck)list.append(make('li',card.name+(card.loan?' · '+w.loan:'')));
+      prep.append(list,make('p',w.koRule.replace('{n}',size)),make('p',w.practiceReward));
+    }else{
+      const candidates=roster.length?roster:deck;
+      const label=make('label',w.lead),select=make('select');
+      candidates.forEach((c,i)=>{const option=make('option',c.name);option.value=String(i);select.append(option);});
       select.value=String(selected);
-      select.addEventListener('change',()=>{selected=Number(select.value);draw();body.querySelector('.mvBattlePrep select')?.focus()});
-      field.append(select);
-      const practiceOpponent=demoTeam().at(-1);
-      const build=()=>startSingleCardBattle(chosen,practiceOpponent,mode);
-      const stats=build().player[0];
-      const boost=chosen.duplicateLevel||0;
-      prep.append(field,make('p','攻撃 '+stats.attack+' · HP '+stats.hp+(boost?' · ダブり強化＋'+boost:'')),
-        make('p','同じ虫が2・4・8・16枚で自動強化。カードは消費しません。'));
-      body.append(prep,action('1対1バトル開始',()=>{if(prepWallet!==walletKey()){dialog.close();return;}stopChoiceTimer();matchWallet=prepWallet;playedManually=false;winReward=null;game=build();draw()}));
-      return;
+      select.onchange=()=>{selected=Number(select.value);render();body.querySelector('.mvBattlePrep select')?.focus();};
+      label.append(select);
+      const c=candidates[selected],stats=startSingleCardBattle(c,deck.at(-1),mode).player[0];
+      prep.append(label,make('p',w.attack+' '+stats.attack+' · HP '+stats.hp+(c.duplicateLevel?' · '+w.boost+'＋'+c.duplicateLevel:'')),
+        make('p',w.boostRule),make('p',w.singleReward));
     }
-    const active=team=>team.find(c=>c.hp>0);
-    const mine=active(game.player),enemy=active(game.cpu);
-    const status=make('p',game.winner?'勝者：'+(game.winner==='player'?'あなた！':'CPU'):'ターン '+(game.turn+1)+' · '+(mode===BATTLE_MODES.CLASSIC?'王道':'戦略'),'mvBattleV1Status');
-    status.setAttribute('role','status');
-    const topStatus=make('div',undefined,'mvBattleV1TopStatus');
-    topStatus.append(status);
-    if(!animating&&!game.winner){
-      const clock=make('p','残り '+Math.max(0,Math.ceil(((choiceDeadline||Date.now()+CHOICE_MS)-Date.now())/1000))+' 秒','mvBattleV1ChoiceTimer');
-      clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');topStatus.append(clock);
+    body.append(prep,button(size>1?w.startTeam.replace('{n}',size):w.start1,start,'rpsPrimary'));
+    const settings=make('div',undefined,'rpsChoices');
+    settings.append(choice(w.classic,mode===BATTLE_MODES.CLASSIC,()=>{mode=BATTLE_MODES.CLASSIC;render();}),
+      choice(w.strategy,mode===BATTLE_MODES.STRATEGY,()=>{mode=BATTLE_MODES.STRATEGY;render();}));
+    const cpu=make('label',w.difficulty+' '),select=make('select');
+    [w.easy,w.normal,w.hard,w.master].forEach((name,i)=>{const o=make('option',name);o.value=String(i);select.append(o);});
+    select.value=String(difficulty);select.onchange=()=>{difficulty=Number(select.value);};cpu.append(select);
+    const fx=make('div',undefined,'rpsChoices');
+    fx.append(choice(w.sound,audio,()=>{audio=!audio;render();}),choice(w.vibration,haptics,()=>{haptics=!haptics;render();}));
+    body.append(settings,make('p',w.modeHint),cpu,fx,button('‹ '+w.edit,exitToDeck));
+  }
+  function hud(team,idx,side,w,hit){
+    const card=team[idx],title=side==='player'?w.you:'CPU',panel=make('section',undefined,'mvBattleV1Panel');
+    panel.dataset.side=side;
+    panel.append(make('h3',title+' · '+remaining(team)+'/'+team.length),make('strong',card.id,'mvBattleV1CardName'));
+    const hp=make('div',undefined,'rpsHp');
+    hp.setAttribute('role','meter');hp.setAttribute('aria-label',title+' HP');
+    hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',card.maxHp);hp.setAttribute('aria-valuenow',card.hp);
+    const fill=make('span');const ratio=card.hp/card.maxHp;
+    fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.25?'low':ratio<=.5?'mid':'high';hp.append(fill);
+    if(hit&&!quietMotion())fill.animate?.([{transform:'scaleX('+hit.before/card.maxHp+')'},{transform:fill.style.transform}],{duration:360,easing:'ease-out'});
+    panel.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));
+    const gauge=make('div',undefined,'rpsGauge');
+    const label=make('span',w.special+' '+card.gauge+'%'),bar=make('span',undefined,'rpsGaugeFill');
+    bar.style.transform='scaleX('+card.gauge/100+')';gauge.append(bar,label);
+    if(mode===BATTLE_MODES.STRATEGY)panel.append(gauge);
+    if(team.length>1){
+      const bench=make('div',undefined,'rpsBench');
+      bench.setAttribute('aria-label',w.reserve+' '+team.slice(idx+1).map(c=>c.id).join(', '));
+      bench.append(make('span',w.reserve+' '+Math.max(0,team.length-idx-1)));
+      team.forEach((c,i)=>{const pip=make('i');pip.title=c.id;pip.dataset.state=c.hp===0?'out':idx===i?'active':'ready';bench.append(pip);});
+      panel.append(bench);
     }
-    body.append(topStatus);
-    const panels=make('div',undefined,'mvBattleV1Panels');
-    for(const [title,team] of [['あなた',game.player],['CPU',game.cpu]]){
-      const panel=make('section',undefined,'mvBattleV1Panel');
-      panel.append(make('h3',title+' · '+team.filter(c=>c.hp>0).length+'/'+team.length));
-      const card=active(team);
-      if(card){
-        const name=make('strong',card.id,'mvBattleV1CardName');name.title=card.id;
-        const hp=make('progress');hp.max=card.maxHp;hp.value=card.hp;
-        hp.setAttribute('aria-label',title+' HP');
-        const info='HP '+card.hp+'/'+card.maxHp+(mode===BATTLE_MODES.STRATEGY?
-          ' · '+({forest:'森',storm:'雷',flame:'炎'}[card.element]||'–')+' · 技'+card.gauge+'%':'');
-        panel.append(name,hp,make('p',info));
-      }else panel.append(make('p','全カード戦闘不能'));
-      panels.append(panel);
+    return panel;
+  }
+  function fighter(card,side,hit,entered,w){
+    const portrait=make('div',undefined,'rpsCard');
+    portrait.dataset.side=side;portrait.dataset.rarity=card.rarity;
+    if(entered)portrait.classList.add('rpsSwitch');
+    const picture=window.mushiverseCardArt?.(card.id,card.rarity);
+    if(picture){picture.setAttribute('aria-hidden','true');portrait.append(picture);}
+    portrait.append(make('span',card.rarity,'rpsRarity'));
+    if(hit)portrait.append(make('strong','−'+hit.damage,'rpsDamage'));
+    else if(entered)portrait.append(make('small',w.switch,'rpsTag'));
+    return portrait;
+  }
+  function describe(event,w){
+    const a=event.outcome===1?game.player[event.playerIndex]:game.cpu[event.cpuIndex];
+    const outcome=event.outcome===0?w.tie:event.outcome>0?w.win:w.loss;
+    const skill=event.skillUsed?' · '+a.id+' / '+w[types[a.trait]]:'';
+    return [w.turn+' '+event.turn,w.you+' '+w[event.playerHand]+' / CPU '+w[event.cpuHand],
+      outcome+(event.outcome?' · '+w[event.kind]+' −'+event.damage:'')+skill+(event.knockout?' · '+w.out:'')+(event.automatic?' · '+w.auto:'')].join(' · ');
+  }
+  function result(w){
+    const won=game.winner==='player',totals=damageTotals(game);
+    const box=make('section',undefined,'rpsResult');box.dataset.verdict=won?'win':'loss';box.setAttribute('role','status');
+    box.append(make('strong',won?'VICTORY':'DEFEAT'),make('h3',won?w.victory:w.defeat),make('p',won?w.reasonWin:w.reasonLoss),
+      make('p',w.dealt+' '+totals.dealt+' · '+w.taken+' '+totals.taken+' · '+w.turns+' '+game.turn));
+    if(reward?.failed)box.append(make('p',w.failed));
+    else if(!played)box.append(make('p',w.autoReward));
+    else if(size===1&&won)box.append(make('p',w.coins));
+    else if(size>1){
+      const awards=reward?.awards||[];
+      box.append(make('p',w.xp+' +'+awards.reduce((sum,row)=>sum+row.earned,0)+' XP'));
+      if(!awards.length)box.append(make('p',w.noXp));
+      for(const r of awards)box.append(make('p',r.name+' · +'+r.earned+' XP · Lv '+r.level+(r.form>r.previousForm?' · '+(r.form===2?w.awakened:w.evolved):'')));
     }
-    body.append(panels);
-    // Original layered arena: perspective and depth without a heavy 3D runtime.
-    const arena=make('section',undefined,'mvBattleArena');
-    arena.setAttribute('aria-label','立体風の森の闘技場');
-    const backdrop=make('div',undefined,'mvBattleArenaBackdrop');
-    const platform=make('div',undefined,'mvBattleArenaPlatform');
-    const stage=make('div',undefined,'mvBattleArenaStage');
-    const left=make('div',undefined,'mvBattleArenaFighter mvBattleArenaAlly');
-    const right=make('div',undefined,'mvBattleArenaFighter mvBattleArenaEnemy');
-    const sprite=(fighter,side)=>{
-      const art=make('div',side==='ally'?'🪲':'🦋','mvBattleArenaSprite');
-      art.setAttribute('aria-hidden','true');
-      fighter.append(art,make('span',side==='ally'?'PLAYER':'CPU','mvBattleArenaSide'));
-      fighter.classList.toggle('mvBattleArenaFainted',!((side==='ally'?mine:enemy)));
-    };
-    sprite(left,'ally');sprite(right,'enemy');
-    stage.append(left,right);
-    const impact=make('div',undefined,'mvBattleArenaImpact');
-    impact.setAttribute('aria-hidden','true');
-    const lastEvent=game.history.at(-1);
-    if(lastEvent?.outcome)arena.dataset.hit=lastEvent.outcome===1?'enemy':'ally';
-    arena.append(backdrop,platform,stage,impact);
-    body.append(arena);
-    const last=game.history.at(-1);
-    if(last)body.append(make('p',labels[last.playerHand]+' / '+labels[last.cpuHand]+' · '+(last.outcome===0?'あいこ':last.outcome===1?'勝ち':'負け')+' · '+last.damage+'ダメージ'+(last.skillUsed?' ✨':''),'mvBattleV1Last'));
-    if(animating){body.append(make('p','✊ じゃんけん勝負！','mvBattleV1Announce'));return;}
-    if(game.winner){
-      stopChoiceTimer();
-      if(game.winner==='player'){
-        const message=winReward==='saved'?'勝利報酬：虫コイン ＋3':
-          winReward==='failed'?'報酬を保存できませんでした。':'すべて自動で選んだ対戦は報酬なし';
-        body.append(make('p',message,'mvBattleV1Status'));
-      }
-      body.append(action('もう一度遊ぶ',()=>{game=null;draw()}));return;
+    const actions=make('div',undefined,'rpsChoices');
+    actions.append(button(w.again,start,'rpsPrimary'),button(w.edit,exitToDeck));
+    box.append(actions);return box;
+  }
+  function render(){
+    const w=words(),last=game?.history.at(-1);
+    const logOpen=body.querySelector('.rpsLog')?.open||false;
+    const focused=document.activeElement?.dataset?.hand;
+    dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
+    body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);
+    const header=make('div',undefined,'mvBattleV1Top');
+    header.append(make('h2',w.title),button(w.close,()=>dialog.close()));body.append(header);
+    if(!game){prepare(w);return;}
+    const status=make('div',undefined,'mvBattleV1TopStatus');
+    status.append(make('span',w.turn+' '+(game.winner||impact?game.turn:game.turn+1),'mvBattleV1Status'));
+    if(!game.winner&&!impact){
+      const timer=make('span',w.seconds.replace('{n}',Math.ceil((deadline?Math.max(0,deadline-Date.now()):secondsLeft)/1000)),'mvBattleV1ChoiceTimer');
+      timer.id='mvBattleV1ChoiceTimer';timer.setAttribute('role','timer');timer.title=w.timeout;status.append(timer);
     }
+    const lineup=[game.player,game.cpu];
+    const indices=lineup.map((team,i)=>impact?(i===0?impact.playerIndex:impact.cpuIndex):alive(team)<0?team.length-1:alive(team));
+    const sides=['player','cpu'],panels=make('div',undefined,'mvBattleV1Panels'),arena=make('div',undefined,'rpsArena');
+    const target=impact?.outcome===1?1:impact?.outcome===-1?0:-1;
+    const art=lineup.map((team,i)=>{
+      const card=team[indices[i]],hit=target===i?impact:null;
+      panels.append(hud(team,indices[i],sides[i],w,hit));
+      const entered=last?.knockout&&!impact&&indices[i]>(i===0?last.playerIndex:last.cpuIndex);
+      return fighter(card,sides[i],hit,entered,w);
+    });
+    arena.append(...art);
+    if(target!==-1){
+      arena.dataset.kind=impact.kind;arena.dataset.target=sides[target];arena.dataset.tier=lineup[1-target][indices[1-target]].rarity;
+      if(impact.skillUsed)arena.dataset.move=types[lineup[1-target][indices[1-target]].trait];
+      const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
+      animateStrike(art[1-target],art[target],target===1?1:-1,impact.skillUsed);
+    }
+    body.append(status,panels);
+    const middle=make('div',undefined,'rpsCenter');
+    if(game.winner&&!impact)middle.append(result(w));
+    middle.append(arena);
+    if(last?.damage && !impact){
+      const hit=make('div',undefined,'rpsHitSummary');
+      hit.setAttribute('aria-hidden','true');
+      hit.append(make('span',last.outcome===1?w.dealt:w.taken),make('strong','−'+last.damage));
+      middle.append(hit);
+    }
+    const line=make('p',last?describe(last,w):w.timeout,'mvBattleV1Last');line.setAttribute('role','status');middle.append(line);
+    if(last){
+      const log=make('details',undefined,'rpsLog');log.open=logOpen;
+      log.append(make('summary',w.log+' · '+game.turn));
+      const entries=make('ol');for(const event of [...game.history].reverse())entries.append(make('li',describe(event,w)));
+      log.append(entries);middle.append(log);
+    }
+    body.append(middle);
+    if(game.winner&&!impact)return;
+    const footer=make('div',undefined,'rpsControls');
+    const mine=game.player[indices[0]];
     if(mode===BATTLE_MODES.STRATEGY){
-      const ready=mine?.gauge>=100;
-      const special=action(ready?'✨ 必殺技 '+(skillSelected?'ON':'OFF'):'✨ 必殺技（ゲージ100で使用）',()=>{
-        skillSelected=!skillSelected;draw();
-      });
-      special.disabled=!ready;
-      special.setAttribute('aria-pressed',String(ready&&skillSelected));
-      body.append(special);
+      const skill=choice('✦ '+w[types[mine.trait]]+' · '+mine.gauge+'%',pendingSkill,()=>{pendingSkill=!pendingSkill;render();body.querySelector('.rpsSkill')?.focus({preventScroll:true});});
+      skill.className='rpsSkill';skill.disabled=!!impact||mine.gauge<100;
+      skill.setAttribute('aria-label',w.special+' · '+mine.id+' · '+w[types[mine.trait]]+' '+mine.gauge+'%');footer.append(skill);
     }
     const hands=make('div',undefined,'mvBattleV1Hands');
-    for(const hand of Object.keys(labels)){
-      const key=action(labels[hand],()=>submitHand(hand,false));key.dataset.hand=hand;hands.append(key);
+    for(const hand of HANDS){
+      const key=button(w[hand],()=>submit(hand));
+      key.prepend(make('span',symbols[hand],'rpsHandIcon'));key.dataset.hand=hand;key.disabled=!!impact;hands.append(key);
     }
-    body.append(hands);
-    beginChoiceTimer();
+    footer.append(hands);body.append(footer);beginClock();
+    if(focused&&!impact)body.querySelector('[data-hand="'+focused+'"]')?.focus({preventScroll:true});
   }
-  function submitHand(hand,automatic=false){
-    if(!game||game.winner||animating||!dialog.open)return;
-    stopChoiceTimer();
-    const next=playFiveCardTurn(game,hand,Math.random,{playerSkill:skillSelected});
-    playedManually ||= !automatic;
-    // Only the first terminal transition can grant a reward; draw() never writes.
-    if(next.winner==='player'&&playedManually)winReward=saveWinReward(matchWallet)?'saved':'failed';
-    skillSelected=false;
-    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){game=next;draw();return;}
-    animating=true;
-    const epoch=++animationEpoch;
-    draw();
-    const announcement=make('div',undefined,'mvBattleV1Reveal');
-    announcement.setAttribute('role','status');
-    announcement.setAttribute('aria-live','polite');
-    announcement.append(make('strong',automatic?'時間切れ！ 自動でじゃんけん！':'じゃんけん！'),make('div','✊ ✌️ ✋','mvBattleV1Countdown'));
-    body.append(announcement);
-    animationTimer=setTimeout(()=>{
-      if(epoch!==animationEpoch||!dialog.open)return;
-      animationTimer=null;animating=false;game=next;draw();
-    },ANIMATION_MS);
+  function submit(hand,automatic=false){
+    if(!valid()||document.hidden||!game||game.winner||impact)return;
+    automatic ||= !!deadline && Date.now()>=deadline;
+    if(automatic)hand=HANDS[Math.floor(Math.random()*HANDS.length)];
+    stopClock();secondsLeft=choiceMs;
+    game=playBattleTurn(game,hand,Math.random,{difficulty,playerSkill:pendingSkill&&!automatic,automatic});
+    played ||= !automatic;pendingSkill=false;
+    const event=game.history.at(-1);
+    if(game.winner&&played){
+      if(size>1)reward=config.finish?.(game.player.filter(c=>c.turns).map(c=>c.id),game.winner==='player'?'ally':'enemy');
+      else if(game.winner==='player')reward={failed:!saveWinReward(accountKey)};
+    }
+    if(audio){sound()?.start();sound()?.cue(game.winner==='player',event.skillUsed,!!game.winner,event.outcome===-1);}
+    if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
+    if(!quietMotion()){
+      impact=event;
+      animation=setTimeout(()=>{animation=null;impact=null;if(valid()&&!document.hidden)render();},event.skillUsed?720:480);
+    }
+    render();
   }
-  window.mushiverseOpenBattlePreview=(cards=[])=>{if(dialog.open)return;cancelAnimation();
-    roster=Array.isArray(cards)?cards.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name,'ja')):[];
-    selected=0;prepWallet=walletKey();game=null;skillSelected=false;draw();dialog.showModal();};
+  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
+    if(dialog.open)return;
+    const cards=options.deck;
+    if(!Array.isArray(cards)||![3,5].includes(cards.length)||new Set(cards.map(c=>c.name)).size!==cards.length)return;
+    cleanup();config=options;deck=cards.slice();
+    roster=owned.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name));
+    size=deck.length;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.STRATEGY;audio=!!options.music;haptics=false;
+    accountKey=walletKey();dialog.showModal();render();dialog.scrollTop=0;
+  };
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
 else mountBattleV1Preview();

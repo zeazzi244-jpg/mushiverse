@@ -47,9 +47,9 @@
       beat();timer=setInterval(beat,420);
     } catch {stop();}
   }
-  function cue(win,skill,finished) {
+  function cue(win,skill,finished,received=false) {
     if(!context)return;
-    const phrase=finished?(win?[392,494,587,784]:[349,294,233,175]):skill?[330,494,660]:[247,330];
+    const phrase=finished?(win?[392,494,587,784]:[349,294,233,175]):received?[196,131]:skill?[330,494,660]:[247,330];
     if(finished){clearInterval(timer);endTimer=setTimeout(stop,700);}
     phrase.forEach((hz,i)=>note(hz,0.18,i*0.10,0.07));
   }

@@ -262,7 +262,7 @@ test('The last saved mode and deck order survive a restart without leaking into 
   next.dialog.close();
   next.appWindow.user={id:'other'};
   next.open();
-  assert.equal(next.lineup().length,5);
+  assert.equal(next.lineup().length,3);
   next.dialog.close();
   next.appWindow.user=null;
   next.open();
@@ -283,13 +283,13 @@ test('Confirmed wallet cards are playable without minting local cards or grantin
   appWindow.mushiverseDuelCards=()=>new Map([['種100','SSR'],['unknown','SSR']]);
   open();
   const lr='創世の白蝶・アルバセラフ';
-  assert.deepEqual(lineup(),['種100',lr,'種0','種1','種2']);
+  assert.deepEqual(lineup(),['種100',lr,'種0']);
   assert.equal(all(dialog,node=>node.className==='duelCardProgress').length,2);
   assert.equal(all(dialog,node=>node.tag==='small' && node.textContent==='SSR').length,1);
   find('duelGo').onclick();
-  for(let i=0;i<5;i++){
+  for(let i=0;i<3;i++){
     find('duelCard').onclick();
-    if(i<4)find('duelGo').onclick();
+    if(i<2)find('duelGo').onclick();
   }
   const xp=JSON.parse(data.get('mv-duel-v2:user:player:practice-xp-v1'));
   assert.deepEqual(Object.keys(xp),['種100',lr]);
@@ -303,11 +303,11 @@ test('Late inventory does not undo manual edits or replace the hand during a mat
   appWindow.user={id:'player'};
   open();
   find('duelChip').onclick();
-  assert.deepEqual(lineup(),['種1','種2','種3','種4']);
+  assert.deepEqual(lineup(),['種1','種2']);
   dialog.scrollTop=125;
   appWindow.mushiverseDuelCards=()=>new Map([['種2','R']]);
   updateInventory();
-  assert.deepEqual(lineup(),['種1','種2','種3','種4']);
+  assert.deepEqual(lineup(),['種1','種2']);
   assert.equal(dialog.scrollTop,125);
   assert.equal(find('duelGo').disabled,true);
   screen.mode('おまかせ').onclick();
@@ -317,20 +317,25 @@ test('Late inventory does not undo manual edits or replace the hand during a mat
   updateInventory();
   assert.equal(find('duelCard'),first);
   first.onclick();
-  assert.match(find('duelResult').textContent,/^ラウンド 1\/5/);
+  assert.match(find('duelResult').textContent,/^ラウンド 1\/3/);
 });
 
-test('Legacy five-only saves reopen and an invalid preference never starts an invalid team',()=>{
+test('Returning five-card users start with three eligible cards and can still load the intact five-card deck',()=>{
   const key='mv-duel-v2:guest:';
   const data=new Map([[key+'deck5',JSON.stringify(['種4','種3','種2','種1','種0'])]]);
-  const screen=battleScreen(data);
+  data.set(key+'deckSize','5');
+  const prior=new Map(data),screen=battleScreen(data);
   screen.open();
+  assert.equal(screen.mode('3 vs 3')['aria-pressed'],'true');
+  assert.deepEqual(screen.lineup(),['種2','種1','種0']);
+  assert.deepEqual(data,prior);
+  screen.mode('5 vs 5').onclick();
   assert.deepEqual(screen.lineup(),['種4','種3','種2','種1','種0']);
   screen.dialog.close();
-  data.set(key+'deckSize','8');
+  data.set(key+'preferredTeamSize','8');
   data.set(key+'deck5','["bad"]');
   screen.open();
-  assert.equal(screen.lineup().length,5);
+  assert.equal(screen.lineup().length,3);
   assert.equal(screen.find('duelGo').disabled,false);
 });
 
@@ -340,7 +345,8 @@ test('Battle entry plays five cards through final result and persists only versi
   const data=new Map([[previous+':deck',JSON.stringify(oldDeck)],[previous,'[333]']]);
   const {dialog,find,mode,all,document,open}=battleScreen(data);
   open();
-  assert.equal(mode('5 vs 5')['aria-pressed'],'true');
+  assert.equal(mode('3 vs 3')['aria-pressed'],'true');
+  mode('5 vs 5').onclick();
   assert.ok(all(dialog,node=>node.textContent==='5 vs 5 · 5/5').length);
   assert.ok(find('duelDailyStart'));
   assert.equal(all(dialog,node=>node.className==='duelChip').length,5);
@@ -375,6 +381,7 @@ test('Five-card story boss lasts all five rounds; rotating challenges keep their
  const key='mv-duel-v2:guest';
  const screen=battleScreen(new Map([[key+':chapters','2']]));
  screen.open();
+ screen.mode('5 vs 5').onclick();
  screen.mode('森の遠征 3').onclick();
  for(let i=1;i<=5;i++){
    screen.find('duelCard').onclick();
@@ -393,6 +400,8 @@ test('Three- and five-card personal bests use separate limits and preserve exist
  const key='mv-duel-v2:guest';
  const screen=battleScreen(new Map([[key,'[300]'],[key+':best5','[510]']]));
  screen.open();
+ assert.match(screen.find('duelBoard').children[0].textContent,/300$/);
+ screen.mode('5 vs 5').onclick();
  assert.match(screen.find('duelBoard').children[0].textContent,/510$/);
  screen.mode('3 vs 3').onclick();
  assert.match(screen.find('duelBoard').children[0].textContent,/300$/);

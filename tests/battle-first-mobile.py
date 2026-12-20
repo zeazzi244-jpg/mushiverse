@@ -24,6 +24,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         assert battle.get_attribute("aria-label")=="Battle"
         battle.tap()
         dialog=page.locator("#mvDuel")
+        assert dialog.get_by_role("button", name="3 vs 3", exact=True).get_attribute("aria-pressed")=="true"
+        assert dialog.locator(".duelChip").count()==3
+        dialog.get_by_role("button", name="5 vs 5", exact=True).tap()
         assert dialog.get_by_role("button", name="5 vs 5", exact=True).get_attribute("aria-pressed")=="true"
         assert dialog.locator(".duelChip").count()==5
         dialog.locator(".duelSaveDeck").tap()
@@ -62,6 +65,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             localStorage.setItem('mushiverse-v77-game:user:practice-owner', JSON.stringify({cards:names}));
         }""")
         battle.tap()
+        assert dialog.get_by_role("button", name="3 vs 3", exact=True).get_attribute("aria-pressed")=="true"
+        dialog.get_by_role("button", name="5 vs 5", exact=True).tap()
         assert dialog.locator(".duelChip").count()==5
         assert dialog.get_by_role("button", name="5 vs 5", exact=True).get_attribute("aria-pressed")=="true"
         assert dialog.locator(".duelCardProgress").first.inner_text().endswith("0/100 XP")

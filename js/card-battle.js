@@ -448,7 +448,7 @@
     panel.append(header,numbers,rule);
     return panel;
   }
-  function mount(anchor, species, readCards, locale, {allowFive=false}={}) {
+  function mount(anchor, species, readCards, locale, {allowFive=true}={}) {
     if (!anchor || species.length < 3 || document.getElementById('mvDuelOpen')) return;
     const el = (tag, text, cls) => {
       const node = document.createElement(tag);
@@ -511,15 +511,15 @@
       panel.append(history);
       return panel;
     }
-    let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=5;
+    let monthly=false, chapter=null, cleared=0, savedMessage='', j, deckSize=3;
     const deckKey=()=>deckSize===5?':deck5':':deck';
     const boardKey=()=>scoreKey()+(deckSize===5?':best5':'');
     function readLocal(suffix) {
       try{return JSON.parse(localStorage.getItem(scoreKey()+suffix));}catch{return null;}
     }
-    function currentPool(){
-      return pool(species,readCards(),!!owner && window.mushiverseHasDuelSeraph?.()===true,
-        deckSize,owner?window.mushiverseDuelCards?.():undefined);
+    function currentPool(size=deckSize,account=owner){
+      return pool(species,readCards(),!!account && window.mushiverseHasDuelSeraph?.()===true,
+        size,account?window.mushiverseDuelCards?.():undefined);
     }
     let editingTeam=false;
     function editTeam(next){
@@ -530,9 +530,13 @@
     function savedTeam(){
       const saved=restoreDeck(readLocal(deckKey()),list,deckSize);
       if(saved.length)return saved;
-      // Keep the order of a legacy trio while filling only the two new slots.
-      const trio=deckSize===5?restoreDeck(readLocal(':deck'),list,3):[];
-      return trio.concat(list.filter(card=>!trio.includes(card))).slice(0,deckSize);
+      // Reuse eligible cards in their saved order without rewriting either deck.
+      const other=readLocal(deckSize===3?':deck5':':deck');
+      const otherSize=deckSize===3?5:3;
+      const byName=new Map(list.map(card=>[card.name,card]));
+      const reusable=Array.isArray(other)&&other.length===otherSize&&new Set(other).size===otherSize
+        ? other.map(name=>byName.get(name)).filter(Boolean) : [];
+      return reusable.concat(list.filter(card=>!reusable.includes(card))).slice(0,deckSize);
     }
     function selectDeck(size) {
       deckSize=size;
@@ -563,7 +567,8 @@
       return true;
     }
     function openSavedDeck() {
-      selectDeck(!allowFive||readLocal(':deckSize')===3?3:5);
+      // Previously saving a deck could implicitly persist the old five-card default.
+      selectDeck(allowFive && readLocal(':preferredTeamSize')===5 ? 5 : 3);
       if(deckSize===5 && team.length<5)selectDeck(3);
     }
     function storyPanel() {
@@ -767,25 +772,43 @@
       } else if (!game) {
         const actions = el('div',null,'duelRow');
         const modes=el('div',null,'duelModes');
-        for(const size of allowFive?[5,3]:[]){
+        for(const size of allowFive?[3,5]:[]){
           const mode=button(size+' vs '+size,()=>{if(size!==deckSize)selectDeck(size)});
           mode.setAttribute('aria-pressed',String(size===deckSize));
           modes.append(mode);
         }
-        dialog.append(modes);
         if(typeof window.mushiverseOpenBattlePreview==='function'){
-          const preview=button('新バトル体験版（じゃんけん）',()=>{
-            const owned=currentPool().filter(card=>!card.loan);
+          const rpsLabels=['じゃんけん対戦','Hand duel','가위바위보 대전','猜拳对战','猜拳對戰','Duelo de manos','Duel de signes','Duell der Zeichen'];
+          const preview=button(rpsLabels[languages.indexOf(locale())]||rpsLabels[1],()=>{
+            const account=owner, key=scoreKey()+progressKey;
+            const available=currentPool();
+            const owned=available.filter(card=>!card.loan);
             const levels=duplicateLevels(trainingCatalogue,readCards(),
               owner?(window.mushiverseDuelCardCounts?.()||new Map()):new Map());
-            const roster=owned.map(card=>({...card,duplicateLevel:levels.get(card.name)||0,
-              element:['forest','storm','flame'][affinity(card)]}));
+            const prepared=card=>({...card,duplicateLevel:levels.get(card.name)||0,
+              element:['forest','storm','flame'][affinity(card)]});
+            const deck=team.map(prepared);
+            const ownedAtStart=new Set(deck.filter(c=>!c.loan).map(c=>c.name));
+            const finish=(participants,winner)=>{
+              if(!account||account!==window.user?.id)return {awards:[]};
+              const currentOwned=new Set(currentPool(deck.length,account).filter(c=>!c.loan&&ownedAtStart.has(c.name)).map(c=>c.name));
+              try{
+                const previous=JSON.parse(localStorage.getItem(key))||{};
+                const {awards,next}=hpExperience(previous,participants,winner,currentOwned,trainingCatalogue);
+                if(awards.some(row=>row.earned))localStorage.setItem(key,JSON.stringify(next));
+                return {awards:awards.map(row=>({...row,previousForm:cardProgress(previous[row.name]).form}))};
+              }catch{return {awards:[],failed:true};}
+            };
             dialog.close();
-            window.mushiverseOpenBattlePreview(roster);
+            window.mushiverseOpenBattlePreview(owned.map(prepared),{
+              deck,locale,difficulty,music,finish,returnToDeck:()=>entry.click()
+            });
           },'mvBattleV1Launch');
           preview.id='mvBattleV1Preview';
+          preview.disabled=team.length!==deckSize;
           dialog.append(preview);
         }
+        dialog.append(modes);
         const go = button(t[7],start,'duelGo');
         go.disabled = team.length !== deckSize;
         actions.append(button(t[6],()=>editTeam(shuffle(list).slice(0,deckSize))),go);
@@ -799,7 +822,7 @@
         const save=button(j[0],()=>{
           try {
             localStorage.setItem(scoreKey()+deckKey(),JSON.stringify(team.map(c=>c.name)));
-            if(allowFive)localStorage.setItem(scoreKey()+':deckSize',String(deckSize));
+            if(allowFive)localStorage.setItem(scoreKey()+':preferredTeamSize',String(deckSize));
             editingTeam=false;
             savedMessage=j[1];
           }
