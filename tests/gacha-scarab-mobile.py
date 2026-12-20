@@ -40,9 +40,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             art=overlay.locator(".mv88GoldScarab")
             show("SSR", count=1 if width==320 else 10)
             expect(art).to_be_hidden()
+            assert not overlay.evaluate("e=>e.classList.contains('mv88GoldScene')")
             page.clock.run_for(3800)
             expect(art).to_be_visible()
             assert art.evaluate("e=>e.complete&&e.naturalWidth>0")
+            assert "sepia(1)" in art.evaluate("e=>getComputedStyle(e).filter")
+            expect(overlay).to_have_class(re.compile(r"\bmv88GoldScene\b"))
+            assert overlay.evaluate("e=>getComputedStyle(e).getPropertyValue('--deluxe').trim()")=="#d4af37"
             expect(overlay.locator(".mv88Phase")).to_contain_text("SSR確定！")
             bb=art.bounding_box()
             assert bb and bb["x"]>=0 and bb["x"]+bb["width"]<=width+1
@@ -50,12 +54,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
                 page.screenshot(path="/tmp/mv-ssr-mascot.png")
             overlay.locator(".mv88Close").tap()
             expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)
+            title=overlay.locator('.mv88Title')
+            assert title.evaluate("e=>getComputedStyle(e).backgroundImage")=="none"
+            backdrop=overlay.evaluate("e=>getComputedStyle(e).backgroundImage")
+            assert "rgb(79, 55, 19)" in backdrop and "rgb(101, 66, 156)" not in backdrop
             overlay.locator(".mv88Close").tap()
             for rarity,scene in [('N',0),('R',0),('SR',0),('SSR',.5)]:
                 show(rarity,scene)
                 page.clock.run_for({'N':2350,'R':2350,'SR':5450,'SSR':6400}[rarity])
                 expect(overlay.locator('.mv88RankBurst')).to_have_attribute('data-tier',rarity)
                 expect(overlay.locator('.mv88RankBurst')).to_be_visible()
+                assert overlay.evaluate("e=>e.classList.contains('mv88GoldScene')")==(rarity=="SSR")
                 expect(art).to_have_count(0)
                 expect(overlay.get_by_text("SSR確定！")).to_have_count(0)
                 page.evaluate("window.mvCloseGachaReveal()")

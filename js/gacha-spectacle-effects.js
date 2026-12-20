@@ -10,9 +10,9 @@ const style=document.createElement('style');style.id='mvGachaSpectacleStyle';sty
 #mv88Reveal[data-phase="3"]{--mvSpectacleColor:#efc97b}
 #mv88Reveal.mv88-R{--mvSpectacleColor:#7dc5ff}
 #mv88Reveal.mv88-SR{--mvSpectacleColor:#d0a2ff}
-#mv88Reveal.mv88-SSR{--mvSpectacleColor:#ffe17d}
+#mv88Reveal:is(.mv88-SSR,.mv88GoldScene){--mvSpectacleColor:#f1c85c;--mvSpectacleOrbitTint:#d4af3733}
 #mv88Reveal .mv88Stage{perspective:850px;isolation:isolate}
-#mv88Reveal .mv88Stage:before{content:"";position:absolute;inset:12% 8%;border:2px solid var(--mvSpectacleColor);opacity:.45;border-radius:50%;box-shadow:0 0 36px var(--mvSpectacleColor),inset 0 0 45px #8afbd633;animation:mvSpectacleOrbit 4.8s linear infinite;transform:rotateX(66deg)}
+#mv88Reveal .mv88Stage:before{content:"";position:absolute;inset:12% 8%;border:2px solid var(--mvSpectacleColor);opacity:.45;border-radius:50%;box-shadow:0 0 36px var(--mvSpectacleColor),inset 0 0 45px var(--mvSpectacleOrbitTint,#8afbd633);animation:mvSpectacleOrbit 4.8s linear infinite;transform:rotateX(66deg)}
 #mv88Reveal .mv88Stage:after{content:"";position:absolute;bottom:9%;left:17%;right:17%;height:18px;border-radius:50%;background:var(--mvSpectacleColor);filter:blur(23px);opacity:.55;animation:mvSpectacleGlow 1.4s ease-in-out infinite alternate}
 #mv88Reveal .mv88Capsule{font-size:clamp(95px,24vw,145px);z-index:2;transform-style:preserve-3d;text-shadow:0 0 32px var(--mvSpectacleColor);filter:drop-shadow(0 0 15px var(--mvSpectacleColor))}
 #mv88Reveal[data-phase="2"] .mv88Capsule{animation:mvSpectacleCharge .8s ease-in-out infinite alternate}

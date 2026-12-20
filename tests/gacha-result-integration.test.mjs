@@ -12,7 +12,7 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   let motionMode='forceReduce';
   const create=tag=>({
    tag,dataset:{},children:[],style:{setProperty(){}},
-   classList:{add(){},contains:k=>k===motionMode},setAttribute(){},focus(){focused=this;},
+   classList:{add(){},toggle(){},contains:k=>k===motionMode},setAttribute(){},focus(){focused=this;},
    append(...v){this.children.push(...v);for(const el of v)if(el.id)elements.set(el.id,el)},
    before(){},replaceChildren(...nodes){this.children=nodes},remove(){elements.delete(this.id)},
    querySelector(){return create('span')},querySelectorAll(){return this.fields??[]},addEventListener(){},
@@ -96,7 +96,7 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   let visualChoices=0;
   const elements=new Map(),timeouts=[],intervals=[],art=[];
   const node=()=>({
-   style:{setProperty(){}},dataset:{},children:[],classList:{add(){},contains(){return false}},
+   style:{setProperty(){}},dataset:{},children:[],classList:{add(){},toggle(name,enabled){if(name==='mv88GoldScene')this.gold=enabled},contains(){return false}},
    setAttribute(){},focus(){},before(){},addEventListener(){},
    append(...v){this.children.push(...v);v.forEach(el=>el.id&&elements.set(el.id,el));},
    querySelector(){return node();},replaceChildren(...v){this.children=v;}
@@ -111,6 +111,7 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
    state:{coins:500,tickets:0},COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
    setInterval:fn=>intervals.push(fn),clearInterval(){}});
   const overlay=elements.get('mv88Reveal');
+  assert.equal(overlay.classList.gold,undefined,'the intro must not disclose the rarity');
   const stage=overlay.children[0].children.find(x=>x.className==='mv88Stage');
   const cabinet=stage.children.find(x=>x.className==='mv88CapsuleScene');
   const capsule=cabinet.children.find(x=>x.className==='mv88CapsuleOrb');
@@ -118,14 +119,17 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   assert.equal(capsule.dataset.capsuleTone,undefined);
   timeouts.shift()();
   assert.equal(capsule.dataset.capsuleTone,'neutral');
+  assert.equal(overlay.classList.gold,false);
   assert.equal(capsule.dataset.capsuleSignal,'normal');
   assert.equal(visualChoices,1);
   const label=overlay.children[0].children.find(x=>x.className==='mv88Phase');
   assert.doesNotMatch(label.textContent,/SSR確定/);
   intervals[0]();assert.equal(capsule.dataset.capsuleTone,shouldConfirm?'SSR':'charge');
+  assert.equal(overlay.classList.gold,shouldConfirm);
   assert.equal(capsule.dataset.capsuleSignal,shouldConfirm?'confirmed':'normal');
   assert.equal(label.textContent.includes('SSR確定！'),shouldConfirm);
   intervals[0]();assert.equal(capsule.dataset.capsuleTone,top);
+  assert.equal(overlay.classList.gold,top==='SSR');
   assert.equal(cabinet.dataset.capsuleTone,undefined);
   assert.equal(stage.dataset.capsuleTone,undefined);
   assert.equal(art.length,0);

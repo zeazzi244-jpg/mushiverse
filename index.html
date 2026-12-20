@@ -592,12 +592,11 @@ header .topstats .stat small{opacity:1!important;font-weight:700!important}
 #mv88Reveal .mv88Title{font-weight:900;letter-spacing:.06em;text-shadow:0 3px 10px rgba(0,0,0,.65)}
 #mv88Reveal .mv88Card{border:1.5px solid #e2c575;border-radius:16px;box-shadow:0 8px 22px rgba(0,0,0,.22);overflow:hidden}
 #mv88Reveal .mv88Card-SR{border-color:#bf85f5;box-shadow:0 0 18px #ae64ef66}
-#mv88Reveal .mv88Card-SSR{border:2px solid #ffe9a0;background:linear-gradient(135deg,#fff8d0,#e8d9ff 48%,#c7faff);box-shadow:0 0 25px #fff0a0aa}
+#mv88Reveal .mv88Card-SSR{border:2px solid #ffe9a0;background:linear-gradient(135deg,#fff0b3,#d4af37 48%,#91631e);box-shadow:0 0 25px #fff0a0aa}
 #mv88Reveal .mv88Close{min-height:48px;border-radius:14px;font-weight:900}
-#mv88Reveal.mv88-SSR .mv88Title{background:linear-gradient(90deg,#ffe47a,#fff,#cbafff,#8cf4e2,#ffe47a);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:mv122Shine 2s linear infinite}
+#mv88Reveal:is(.mv88-SSR,.mv88GoldScene) .mv88Title{color:#f1c85c;text-shadow:0 0 16px #d4af3766}
 #mv88Reveal.mv88-SR .mv88Title{color:#f1ceff}
 #mv88Reveal .mv88Capsule{filter:drop-shadow(0 8px 24px rgba(255,220,126,.5))}
-@keyframes mv122Shine{to{background-position:300% 0}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal.mv88-SSR .mv88Title{animation:none;color:#ffe59a;background:none}}
 </style><style id="mv123CardRarity">
 #mvDailyGame .mv123Tier-N{--tier:#799b80;--tier-bg:#edf5ec;--tier-shine:#d8e7d5}
@@ -4227,6 +4226,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  overlay.dataset.phase=String(phaseIndex+1);
  capsule.dataset.capsuleTone=final?top:(confirmed?'SSR':phaseIndex===1?'charge':'neutral');
  capsule.dataset.capsuleSignal=confirmed?'confirmed':'normal';
+ overlay.classList.toggle('mv88GoldScene',capsule.dataset.capsuleTone==='SSR');
  if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));
  if(awakening&&final)window.mushiverseGachaHaptic?.('light');
  };
@@ -4983,8 +4983,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 <style id="mv103-rarity-style">
 .mv88Reveal.mv103Rare .mv88Title{animation:mv103Title .75s ease-in-out infinite alternate}
-.mv88Reveal.mv88-SSR{background:radial-gradient(circle at 50% 45%,#65429c,#141126 65%,#06040e)}
-.mv88Reveal.mv88-SSR .mv88Halo{background:conic-gradient(#ff5353,#ffcc22,#36ec91,#60b7ff,#c576ef,#ff5353);filter:blur(16px);opacity:.9}
+.mv88Reveal:is(.mv88-SSR,.mv88GoldScene){background:radial-gradient(circle at 50% 45%,#4f3713,#211708 65%,#0d0905)}
+.mv88Reveal:is(.mv88-SSR,.mv88GoldScene) .mv88Halo{background:radial-gradient(circle,#f7da85,#d4af3780 34%,transparent 70%);filter:blur(16px);opacity:.9}
 .mv88Reveal.mv88-SSR .mv88Wait{color:#fff2ad;text-shadow:0 0 22px #ffe19b}
 .mv88Reveal.mv88-SR .mv88Wait{color:#eac7ff;text-shadow:0 0 18px #aa55e9}
 @keyframes mv103Title{from{transform:scale(1);opacity:.8}to{transform:scale(1.08);opacity:1}}

@@ -59,7 +59,7 @@ const CSS=`
 #mv88Reveal[data-variant="3"]{--deluxe:#c3b5ff}
 #mv88Reveal.mv88-R{--deluxe:#73c6ff}
 #mv88Reveal.mv88-SR{--deluxe:#e4a6ff}
-#mv88Reveal.mv88-SSR{--deluxe:#ffe58b}
+#mv88Reveal:is(.mv88-SSR,.mv88GoldScene){--deluxe:#d4af37}
 #mv88Reveal .mvDeluxeBackdrop{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse 70% 50% at 50% 56%,color-mix(in srgb,var(--deluxe) 21%,transparent),transparent 70%)}
 #mv88Reveal .mvDeluxeBackdrop::before,#mv88Reveal .mvDeluxeBackdrop::after{content:"";position:absolute;inset:-80%;background:repeating-conic-gradient(from 0deg,transparent 0 16deg,color-mix(in srgb,var(--deluxe) 20%,transparent) 17deg 19deg,transparent 21deg 36deg);animation:mvDeluxeSpin 35s linear infinite}
 #mv88Reveal .mvDeluxeBackdrop::after{animation-direction:reverse;animation-duration:22s;opacity:.35;filter:blur(18px)}
@@ -67,6 +67,7 @@ const CSS=`
 #mv88Reveal .mvDeluxeChapter span{width:22px;height:5px;display:block;border-radius:10px;background:#ffffff40;transition:width .35s ease,background .35s ease;box-shadow:0 0 0 transparent}
 #mv88Reveal .mvDeluxeChapter span.mvDeluxeActive{width:64px;background:var(--deluxe);box-shadow:0 0 15px var(--deluxe)}
 #mv88Reveal .mvDeluxeChapter span.mvDeluxeDone{background:#dafbdf}
+#mv88Reveal:is(.mv88-SSR,.mv88GoldScene) .mvDeluxeChapter span.mvDeluxeDone{background:#a47b2f}
 #mv88Reveal .mvDeluxeSceneLabel{font-weight:900;font-size:clamp(13px,3.4vw,17px);letter-spacing:.12em;color:var(--deluxe);text-shadow:0 0 18px var(--deluxe);text-align:center;min-height:1.7em;margin:0 auto 12px}
 #mv88Reveal .mvDeluxePortal{position:absolute;inset:10% 2%;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 85px color-mix(in srgb,var(--deluxe) 20%,transparent);background:repeating-conic-gradient(from 0deg,transparent 0deg 25deg,color-mix(in srgb,var(--deluxe) 24%,transparent) 26deg 27deg,transparent 28deg 44deg);-webkit-mask-image:radial-gradient(ellipse,transparent 20%,black 48%,transparent 71%);mask-image:radial-gradient(ellipse,transparent 20%,black 48%,transparent 71%);animation:mvDeluxeSpin 14s linear infinite;z-index:0}
 #mv88Reveal .mvDeluxeGlyphs{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -175,7 +176,7 @@ body:is(.forceReduce,.mvGachaEco) #mv88Reveal :is(.mvWoodPrelude::after,.mvDelux
 @keyframes mv88LaunchSpark{from{opacity:0;transform:rotate(var(--angle)) translateX(22px) rotate(0deg) scale(.45)}to{opacity:.9;transform:rotate(var(--angle)) translateX(var(--reach)) rotate(45deg) scale(1)}}
 body.forceReduce #mv88Reveal .mv88RankBurst,body.mvGachaEco #mv88Reveal .mv88RankBurst,#mv88Reveal.mvSpectacleSuspended .mv88RankBurst,#mv88Reveal.mvSpectacleHidden .mv88RankBurst{display:none!important}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mv88RankBurst{display:none!important}}
-#mv88Reveal .mv88GoldScarab { position:absolute; z-index:8; inset:45% auto auto 50%; width:clamp(124px,47vw,202px); height:auto; transform:translate(-50%,-68%); filter:drop-shadow(0 5px 12px #ffe39688); pointer-events:none }
+#mv88Reveal .mv88GoldScarab { position:absolute; z-index:8; inset:45% auto auto 50%; width:clamp(124px,47vw,202px); height:auto; transform:translate(-50%,-68%); filter:grayscale(1) sepia(1) saturate(1.85) drop-shadow(0 5px 12px #d4af3788); pointer-events:none }
 #mv88Reveal .mv88GoldScarab[hidden]{display:none!important}
 #mv88Reveal .mv88GoldScarab:not([hidden]){animation:mv88ScarabEnter .48s ease-out both}
 @keyframes mv88ScarabEnter {from{opacity:0;transform:translate(-50%,-35%) scale(.75)}to{opacity:1;transform:translate(-50%,-68%) scale(1)}}
@@ -189,7 +190,7 @@ body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpect
 @media(max-height:680px) { #mv88Reveal .mv88Stage {height:auto;min-height:13rem} }
 #mv88Reveal.mv103Rare .mvDeluxeBackdrop{filter:saturate(1.6)}
 #mv88Reveal .mvDeluxeFinal{font-weight:1000;letter-spacing:.1em;font-size:clamp(16px,5vw,27px);margin:10px auto;color:#fff1c0;text-shadow:0 0 22px var(--deluxe);text-align:center;animation:mvDeluxeFinal .55s ease-out both}
-#mv88Reveal.mv88-SSR .mvDeluxeFinal{background:linear-gradient(115deg,#fff7c4,#f7c04c,#fff,#e3ae47);background-clip:text;-webkit-background-clip:text;color:transparent}
+#mv88Reveal.mv88-SSR .mvDeluxeFinal{color:#f1c85c}
 #mv88Reveal .mvDeluxeResultCount{font-weight:750;color:#d3ede2;letter-spacing:.08em;font-size:13px;margin:5px 0 10px}
 #mv88Reveal .mvDeluxeSpotlight{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#ffffffdb 0%,color-mix(in srgb,var(--deluxe) 45%,transparent) 25%,transparent 65%);pointer-events:none;z-index:10;animation:mvDeluxeFlash .85s ease-out forwards}
 #mv88Reveal .mv88Results .mv88Card{transform-origin:50% 90%;backface-visibility:hidden}
