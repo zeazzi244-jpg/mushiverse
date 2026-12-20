@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toBattleCards, startFiveCardBattle, chooseCpuHand, playFiveCardTurn } from '../js/battle-modes-adapter.mjs';
+import { toBattleCards, startFiveCardBattle, startSingleCardBattle, chooseCpuHand, playFiveCardTurn } from '../js/battle-modes-adapter.mjs';
 const team=()=>Array.from({length:5},(_,i)=>({name:'虫'+i,rarity:i?'N':'LR',stats:[6,6,6]}));
 test('legacy five-card deck maps without rarity bonus',()=>{
  const cards=toBattleCards(team());assert.equal(cards.length,5);
@@ -20,3 +20,18 @@ test('CPU does not read player current hand',()=>{
  assert.equal(next.history[0].outcome,1);
 });
 test('bad legacy deck fails safely',()=>assert.throws(()=>toBattleCards(team().slice(1))));
+test('one-card practice applies bounded duplicate upgrades without boosting loans or LR',()=>{
+ const card=team()[1], cpu=team()[2];
+ const base=startSingleCardBattle(card,cpu);
+ const boosted=startSingleCardBattle({...card,duplicateLevel:3},cpu);
+ assert.equal(boosted.player.length,1);
+ assert.equal(boosted.cpu.length,1);
+ assert.equal(boosted.player[0].attack,base.player[0].attack+3);
+ assert.equal(boosted.player[0].hp,base.player[0].hp+2);
+ assert.deepEqual(base.cpu,boosted.cpu);
+ assert.equal(playFiveCardTurn(boosted,'paper',()=>0).history[0].damage,base.player[0].attack+3);
+ for(const flags of [{loan:true},{rarity:'LR'}]){
+  assert.deepEqual(startSingleCardBattle({...card,...flags,duplicateLevel:4},cpu).player,base.player);
+ }
+ assert.equal(startSingleCardBattle({...card,duplicateLevel:100},cpu).player[0].attack,base.player[0].attack+4);
+});

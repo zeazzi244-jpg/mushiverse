@@ -1,5 +1,5 @@
-import { BATTLE_MODES, BALANCE } from './battle-modes-engine.mjs';
-import { startFiveCardBattle, playFiveCardTurn } from './battle-modes-adapter.mjs';
+import { BATTLE_MODES } from './battle-modes-engine.mjs';
+import { startSingleCardBattle, playFiveCardTurn } from './battle-modes-adapter.mjs';
 // This offline preview can only earn device-local coins, never shared or purchased coins.
 const WIN_COINS=3;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -29,6 +29,7 @@ export function mountBattleV1Preview(){
   dialog.append(body);document.body.append(dialog);
   let mode=BATTLE_MODES.CLASSIC,game=null,skillSelected=false,animating=false,animationTimer=null,animationEpoch=0;
   let matchWallet=null,playedManually=false,winReward=null;
+  let roster=[],selected=0,prepWallet=null;
   const ANIMATION_MS=2000;
   const CHOICE_MS=30000;
   let choiceDeadline=0,choiceTimer=null;
@@ -37,7 +38,7 @@ export function mountBattleV1Preview(){
 
   function cancelAnimation(){stopChoiceTimer();animationEpoch++;if(animationTimer!==null)clearTimeout(animationTimer);animationTimer=null;animating=false;}
   dialog.addEventListener('close',cancelAnimation);
-  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&game&&matchWallet!==walletKey())dialog.close();});
+  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&prepWallet!==walletKey())dialog.close();});
   function action(text,fn){const b=make('button',text);b.type='button';b.addEventListener('click',fn);return b;}
   function draw(){
     body.replaceChildren();
@@ -52,7 +53,26 @@ export function mountBattleV1Preview(){
         const b=action(name,()=>{mode=value;draw()});b.setAttribute('aria-pressed',String(mode===value));body.append(b);
       }
       body.append(make('p',mode===BATTLE_MODES.CLASSIC?'属性補正なし。じゃんけんの読み合いで勝負！':'属性：森 → 雷 → 炎 → 森。相性は最大±15%。'));
-      body.append(action('5枚バトル開始',()=>{stopChoiceTimer();matchWallet=walletKey();playedManually=false;winReward=null;game=startFiveCardBattle(demoTeam(),demoTeam().slice().reverse(),mode);draw()}));
+      const candidates=roster.length?roster:demoTeam().map(card=>({...card,loan:true}));
+      const chosen=candidates[selected];
+      const prep=make('section',undefined,'mvBattlePrep');
+      const field=make('label',roster.length?'出す虫を選ぶ':'練習用の貸し出し虫を選ぶ');
+      const select=make('select');
+      for(const [index,card] of candidates.entries()){
+        const boost=card.duplicateLevel||0;
+        const option=make('option',card.name+(boost?' · 強化＋'+boost:''));
+        option.value=String(index);select.append(option);
+      }
+      select.value=String(selected);
+      select.addEventListener('change',()=>{selected=Number(select.value);draw();body.querySelector('.mvBattlePrep select')?.focus()});
+      field.append(select);
+      const practiceOpponent=demoTeam().at(-1);
+      const build=()=>startSingleCardBattle(chosen,practiceOpponent,mode);
+      const stats=build().player[0];
+      const boost=chosen.duplicateLevel||0;
+      prep.append(field,make('p','攻撃 '+stats.attack+' · HP '+stats.hp+(boost?' · ダブり強化＋'+boost:'')),
+        make('p','同じ虫が2・4・8・16枚で自動強化。カードは消費しません。'));
+      body.append(prep,action('1対1バトル開始',()=>{if(prepWallet!==walletKey()){dialog.close();return;}stopChoiceTimer();matchWallet=prepWallet;playedManually=false;winReward=null;game=build();draw()}));
       return;
     }
     const active=team=>team.find(c=>c.hp>0);
@@ -69,7 +89,7 @@ export function mountBattleV1Preview(){
     const panels=make('div',undefined,'mvBattleV1Panels');
     for(const [title,team] of [['あなた',game.player],['CPU',game.cpu]]){
       const panel=make('section',undefined,'mvBattleV1Panel');
-      panel.append(make('h3',title+' · '+team.filter(c=>c.hp>0).length+'/5'));
+      panel.append(make('h3',title+' · '+team.filter(c=>c.hp>0).length+'/'+team.length));
       const card=active(team);
       if(card){
         const name=make('strong',card.id,'mvBattleV1CardName');name.title=card.id;
@@ -154,7 +174,9 @@ export function mountBattleV1Preview(){
       animationTimer=null;animating=false;game=next;draw();
     },ANIMATION_MS);
   }
-  window.mushiverseOpenBattlePreview=()=>{if(dialog.open)return;cancelAnimation();game=null;skillSelected=false;draw();dialog.showModal();};
+  window.mushiverseOpenBattlePreview=(cards=[])=>{if(dialog.open)return;cancelAnimation();
+    roster=Array.isArray(cards)?cards.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name,'ja')):[];
+    selected=0;prepWallet=walletKey();game=null;skillSelected=false;draw();dialog.showModal();};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
 else mountBattleV1Preview();

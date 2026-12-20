@@ -775,8 +775,13 @@
         dialog.append(modes);
         if(typeof window.mushiverseOpenBattlePreview==='function'){
           const preview=button('新バトル体験版（じゃんけん）',()=>{
+            const owned=currentPool().filter(card=>!card.loan);
+            const levels=duplicateLevels(trainingCatalogue,readCards(),
+              owner?(window.mushiverseDuelCardCounts?.()||new Map()):new Map());
+            const roster=owned.map(card=>({...card,duplicateLevel:levels.get(card.name)||0,
+              element:['forest','storm','flame'][affinity(card)]}));
             dialog.close();
-            window.mushiverseOpenBattlePreview();
+            window.mushiverseOpenBattlePreview(roster);
           },'mvBattleV1Launch');
           preview.id='mvBattleV1Preview';
           dialog.append(preview);

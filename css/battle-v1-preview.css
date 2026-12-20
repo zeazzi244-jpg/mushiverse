@@ -65,3 +65,8 @@
 .mvBattleV1Playing .mvBattleV1Last {font-size:.75rem;line-height:1.15}
 .mvBattleV1Playing .mvBattleV1Reveal {padding:4px;gap:2px}
 @media(max-height:520px){.mvBattleV1Playing .mvBattleArena{height:76px}.mvBattleV1Playing .mvBattleArenaStage{inset:3px 10% 7px}}
+
+.mvBattlePrep{display:grid;gap:6px;padding:10px;border:1px solid #bc9a63;border-radius:12px;background:#182722}
+.mvBattlePrep label{display:grid;gap:4px;min-width:0;color:#fff3cf;font-weight:800}
+.mvBattlePrep select{box-sizing:border-box;width:100%;min-height:44px;padding:6px 8px;border:1px solid #927a50;border-radius:9px;background:#111e1c;color:#fff5d9;font-size:16px}
+.mvBattlePrep p{margin:0;font-size:.83rem;color:#f7ecd0;line-height:1.4}

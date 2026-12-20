@@ -1,4 +1,4 @@
-import { BATTLE_MODES, createBattle, resolveTurn } from './battle-modes-engine.mjs';
+import { BATTLE_MODES, createBattle, createSingleBattle, resolveTurn } from './battle-modes-engine.mjs';
 // Adapt the existing card-battle's {name, rarity, stats:[attack,defense,speed]}
 // without changing ownership, IAP, or inventory. CPU uses only public history.
 export function toBattleCards(cards) {
@@ -11,6 +11,13 @@ export function toBattleCards(cards) {
 }
 export function startFiveCardBattle(playerCards, cpuCards, mode = BATTLE_MODES.CLASSIC) {
   return createBattle(toBattleCards(playerCards), toBattleCards(cpuCards), mode);
+}
+export function startSingleCardBattle(card, opponent, mode = BATTLE_MODES.CLASSIC) {
+  const adapt=(unit)=>{
+    const [attack, defense]=unit.stats;
+    return {id:unit.name,hp:60+defense*2,attack:8+attack,element:unit.element,rarity:unit.rarity,loan:unit.loan};
+  };
+  return createSingleBattle(adapt(card),adapt(opponent),mode,card.duplicateLevel);
 }
 export function chooseCpuHand(state, random = Math.random) {
   const hands = ['rock', 'scissors', 'paper'];
