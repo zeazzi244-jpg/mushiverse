@@ -251,13 +251,17 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 @media(prefers-reduced-motion:no-preference){
  body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special] .rpsSpecialBanner{
   animation:rpsMoveBanner .65s ease-out both}
- body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=rhino] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=rhino][data-attacker=player] .rpsCard[data-side=player] .rpsInsectModel,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=rhino][data-attacker=cpu] .rpsCard[data-side=cpu] .rpsInsectModel{
   animation:rpsHornUppercut .65s cubic-bezier(.25,.7,.2,1) both}
- body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=stag] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=stag][data-attacker=player] .rpsCard[data-side=player] .rpsInsectModel,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=stag][data-attacker=cpu] .rpsCard[data-side=cpu] .rpsInsectModel{
   animation:rpsMandibleClamp .65s ease-in-out both}
- body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=wing] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=wing][data-attacker=player] .rpsCard[data-side=player] .rpsInsectModel,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=wing][data-attacker=cpu] .rpsCard[data-side=cpu] .rpsInsectModel{
   animation:rpsWingDive .65s ease-in-out both}
- body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=mantis] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=mantis][data-attacker=player] .rpsCard[data-side=player] .rpsInsectModel,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=mantis][data-attacker=cpu] .rpsCard[data-side=cpu] .rpsInsectModel{
   animation:rpsMantisSlash .65s ease-in-out both}
  @keyframes rpsMoveBanner{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}
   22%,75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px)}}
