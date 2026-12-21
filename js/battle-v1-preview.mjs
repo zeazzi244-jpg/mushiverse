@@ -171,7 +171,9 @@ export function mountBattleV1Preview(){
         const row=make('div',undefined,'rpsTeamHpRow');
         row.dataset.state=fighter.hp<=0?'out':i===idx?'active':'ready';
         const name=make('span',(i+1)+'. '+fighter.id,'rpsTeamHpName');
-        name.title=fighter.id;
+        const fighterMove=specialMoveFor(fighter);
+        name.title=fighter.id+' · '+(lang().startsWith('ja')?fighterMove.name:fighterMove.en);
+        name.setAttribute('aria-label',name.title);
         const track=make('div',undefined,'rpsTeamHpTrack');
         track.setAttribute('role','meter');
         track.setAttribute('aria-label',title+' · '+fighter.id+' HP');
