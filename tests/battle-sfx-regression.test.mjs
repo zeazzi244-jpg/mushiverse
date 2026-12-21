@@ -27,6 +27,7 @@ test('battle SFX schedules delayed KO and victory tones and suspends on close',a
     assert.equal(stops.length,6);
     stopBattleSfx();
     assert.equal(fake.state,'suspended');
+    assert.equal(stops.length,12,'all six queued oscillator voices should be cancelled on mute');
   }finally{
     if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
     if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
