@@ -76,3 +76,28 @@ test('eight languages show achievements; index refreshes presentation on confirm
   assert.match(head,/showcase\.catalogueLabel\(showcase\.summarize\(species,cards,favorites\),lang\)/);
   assert.match(head,/for\(const event of \['mushiverse:gacha-drawn','mushiverse:profile-account'\]\)/);
 });
+
+
+test('quarter badges require unique ownership and round thresholds up without granting cards',()=>{
+  const {api}=fixture();
+  const milestones=(n,t)=>Array.from(api.quarterMilestones(n,t),x=>[x.percent,x.target,x.earned]);
+  assert.deepEqual(milestones(99,400),[[25,100,false],[50,200,false],[75,300,false],[100,400,false]]);
+  assert.deepEqual(milestones(300,400),[[25,100,true],[50,200,true],[75,300,true],[100,400,false]]);
+  assert.deepEqual(milestones(3,5),[[25,2,true],[50,3,true],[75,4,false],[100,5,false]]);
+  assert.deepEqual(milestones(0,0),[]);
+  assert.deepEqual(milestones(401,400),[]);
+});
+test('four quarter badges render across locales and show earned states',()=>{
+  const {api,host,storage}=fixture();
+  const catalogue=Array.from({length:400},(_,i)=>['card'+i,'N']);
+  const cards=catalogue.slice(0,100).map(([name])=>({name}));
+  const data=api.summarize(catalogue,cards.concat(cards),new Set());
+  for(const lang of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']){
+    api.renderProfile(host,data,lang,storage,'a');
+    const badgePanel=host.children[0].children.find(x=>x.className==='mvCollectorMilestones');
+    assert.ok(badgePanel);
+    const rows=badgePanel.children[1].children;
+    assert.deepEqual(Array.from(rows,x=>x.dataset.earned),['true','false','false','false']);
+    assert.equal(storage.getItem('mushiverse-show-favorites:user:a'),undefined);
+  }
+});
