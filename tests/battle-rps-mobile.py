@@ -20,6 +20,16 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             if lang=="ja": page.clock.install()
             page.set_default_timeout(7000)
             page.goto(origin,wait_until="domcontentloaded")
+            if lang=="ja":
+                assert page.evaluate("""()=>{
+                  const cards=window.mushiverseGachaCatalogue;
+                  return new Set(cards.map(([name])=>name)).size===400 && cards.every(([name,tier])=>{
+                    const stats=window.mushiverseBattle.ratings(name);
+                    const detail=window.mushiverseBattle.scoutingPanel(name,tier,'ja');
+                    return detail.querySelector('summary').textContent.includes('強さ（最大能力） '+Math.max(...stats))
+                      && stats.every(Number.isFinite);
+                  });
+                }""")
             page.locator("#mvBattleNav").tap()
             expect(page.locator('#mvDuel .duelChip')).to_have_count(3)
             page.locator("#mvBattleV1Preview").tap()

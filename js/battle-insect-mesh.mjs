@@ -2,8 +2,10 @@
 // the fight's short compositor animations move the finished portrait.
 const cache = new Map();
 const rings = 8, slices = 16;
-export function insectMesh(card) {
-  const butterfly = /蝶|アゲハ|セラフ|蛾/.test(card.id);
+export function insectMesh(card, species='') {
+  const butterfly = /swallowtail|butterfly|moth/.test(species) || /蝶|アゲハ|セラフ|蛾/.test(card.id);
+  const dragonfly = /dragonfly|トンボ|蜻蛉/.test(species+card.id);
+  const mantis = /mantis|カマキリ|蟷螂/.test(species+card.id);
   const hue = card.trait === 3 ? 44 : [...card.id].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
   const triangles = [];
   function shell(center, radii, angle, color, metal=1) {
@@ -29,6 +31,9 @@ export function insectMesh(card) {
   for(const s of [-1,1]){
     for(let i=0;i<3;i++){
       const y=-.28+i*.26, knee=s*(.62+i*.025);
+      if(mantis && i===2){
+        limb(s*.14,.26,s*.51,.73,.068,.05);limb(s*.51,.73,s*.38,.45,.032,.08);continue;
+      }
       limb(s*.17,y,knee,y+.16,.046,-.1);
       limb(knee,y+.16,s*(.82-i*.04),y-.18+i*.16,.03,-.12);
     }
@@ -37,11 +42,15 @@ export function insectMesh(card) {
       shell([s*.46,.22,.08],[.34,.63,.045],-s*.67,hue,.85);
       shell([s*.4,-.24,.05],[.29,.39,.05],s*.7,(hue+24)%360,.8);
       if(card.trait===3)shell([s*.36,-.45,.045],[.16,.38,.04],-s*.46,hue,.94);
-    } else {
+    } else if(dragonfly){
+      for(const y of [.08,.3])shell([s*.48,y,.13],[.48,.09,.022],s*.12,175,.8);
+    } else if(!mantis){
       shell([s*.14,-.24,.075],[.17,.48,.19],s*.025,hue);
-      if(/クワ|顎|アゴ/.test(card.id))limb(s*.1,.73,s*.22,1,.064,.12);
+      if(/stag|クワ|顎|アゴ/.test(species+card.id))limb(s*.1,.73,s*.22,1,.064,.12);
     }
   }
+  if(dragonfly || mantis)shell([0,-.27,.07],[mantis?.12:.07,.56,.09],0,hue,.7);
+  if(/rhinoceros|カブト/.test(species+card.id))limb(0,.58,.04,1.01,.054,.22);
   if(butterfly)shell([0,-.23,.13],[.085,.48,.1],0,31,.45);
   shell([0,.23,.11],[butterfly?.15:.28,.25,.21],0,hue,.8);
   shell([0,.54,.11],[.17,.19,.15],0,31,.42);
@@ -62,7 +71,8 @@ export function insectPortrait(card, side) {
       const u=(x*.82+y*.57)*dir, v=-x*.57+y*.82;
       return [120+u*91,111-(v*.57+z*.82)*95,v*(-.82)+z*.57];
     }
-    const facets=insectMesh(card).map(([a,b,c,h,m])=>{
+    const species=window.mushiverseOriginalCard?.(card.id)?.slug || '';
+    const facets=insectMesh(card,species).map(([a,b,c,h,m])=>{
       const p=project(a),q=project(b),r=project(c);
       const u=q.map((v,i)=>v-p[i]),v=r.map((n,i)=>n-p[i]);
       const nx=(u[1]*v[2]-u[2]*v[1])*95,ny=(u[2]*v[0]-u[0]*v[2])*91,nz=u[0]*v[1]-u[1]*v[0];

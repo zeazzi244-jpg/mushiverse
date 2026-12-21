@@ -57,8 +57,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             for _ in range(55):
                 if d.locator(".duelResult").is_visible(): break
                 if special.is_enabled():
-                    special.tap(); chosen=True
-                    expect(ally).to_have_attribute("data-pose","special")
+                    pose=special.evaluate("el=>{el.click();return document.querySelector('.mvHpFighter[data-side=ally]').dataset.pose}")
+                    assert pose=="special"
+                    chosen=True
                 else: atk.tap()
                 expect(d.locator("[data-hp-move=attack]:not(:disabled), .duelResult")).to_be_visible(timeout=3000)
                 counts=[int(panel.locator("small").first.inner_text().split(" ")[-1][0]) for panel in [ally,enemy]]
