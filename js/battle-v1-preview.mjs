@@ -187,6 +187,7 @@ export function mountBattleV1Preview(){
     const portrait=make('div',undefined,'rpsCard');
     portrait.dataset.side=side;portrait.dataset.rarity=card.rarity;
     if(entered)portrait.classList.add('rpsSwitch');
+    if(hit?.knockout && hit.outcome!==0)portrait.classList.add('rpsKnockout');
     const picture=window.mushiverseCardArt?.(card.id,card.rarity);
     if(picture){picture.setAttribute('aria-hidden','true');portrait.append(picture);}
     const model=insectPortrait(card,side);
@@ -255,6 +256,7 @@ export function mountBattleV1Preview(){
     });
     arena.append(...art);
     if(target!==-1){
+      if(impact.knockout)arena.dataset.knockout='true';
       arena.dataset.kind=impact.kind;arena.dataset.target=sides[target];arena.dataset.tier=lineup[1-target][indices[1-target]].rarity;
       if(impact.skillUsed)arena.dataset.move=types[lineup[1-target][indices[1-target]].trait];
       const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
@@ -317,9 +319,10 @@ export function mountBattleV1Preview(){
       else if(game.winner==='player')reward={failed:!saveWinReward(accountKey)};
     }
     if(audio){
+      // Keep the audible impact tied to the visual hit, and play the verdict after it.
+      battleSfx(event.outcome===0?'tie':event.skillUsed?'special':'hit');
+      if(event.knockout)battleSfx('ko');
       if(game.winner)battleSfx(game.winner==='player'?'win':'loss');
-      else if(event.knockout)battleSfx('ko');
-      else battleSfx(event.outcome===0?'tie':event.skillUsed?'special':'hit');
     }
     if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
     if(!quietMotion()){
