@@ -25,7 +25,11 @@ function saveWinReward(key){
 const symbols={rock:'✊',scissors:'✌',paper:'✋'};
 const types=['charge','shell','dash','platinum'];
 const choiceMs=20000;
-const insectMove=card=>specialMoveFor({...card,species:card?.species||window.mushiverseOriginalCard?.(card?.id)?.slug||''});
+const insectMove=card=>{
+  let species=card?.species||'';
+  if(!species){try{species=window.mushiverseOriginalCard?.(card?.id)?.slug||'';}catch{/* Optional catalog lookup must not interrupt a battle. */}}
+  return specialMoveFor({...card,species});
+};
 function make(tag,text,cls){
   const node=document.createElement(tag);
   if(text!==undefined)node.textContent=text;
@@ -153,7 +157,7 @@ export function mountBattleV1Preview(){
     if(hit&&!quietMotion()&&Number.isFinite(hit.before)&&card.maxHp>0){
       // HUD is rebuilt each round; animate explicitly from the pre-hit HP.
       // CSS transitions alone cannot animate a newly inserted element.
-      fill.animate?.([{transform:'scaleX('+Math.max(0,Math.min(1,hit.before/card.maxHp))+')'},{transform:fill.style.transform}],{duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});
+      try{fill.animate?.([{transform:'scaleX('+Math.max(0,Math.min(1,hit.before/card.maxHp))+')'},{transform:fill.style.transform}],{duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});}catch{/* Keep static HP visible. */}
     }
     panel.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));
     const move=insectMove(card);
@@ -186,8 +190,8 @@ export function mountBattleV1Preview(){
         const bar=make('span');bar.style.transform='scaleX('+percent+')';track.append(bar);
         if(hit&&i===idx&&!quietMotion()&&Number.isFinite(hit.before)&&fighter.maxHp>0){
           const previous=Math.max(0,Math.min(1,hit.before/fighter.maxHp));
-          bar.animate?.([{transform:'scaleX('+previous+')'},{transform:bar.style.transform}],
-            {duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});
+          try{bar.animate?.([{transform:'scaleX('+previous+')'},{transform:bar.style.transform}],
+            {duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});}catch{/* Keep static reserve HP visible. */}
         }
         const value=make('span',fighter.hp+'/'+fighter.maxHp,'rpsTeamHpValue');
         row.append(name,track,value);rosterHp.append(row);
