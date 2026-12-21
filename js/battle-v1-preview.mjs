@@ -321,8 +321,8 @@ export function mountBattleV1Preview(){
     if(audio){
       // Keep the audible impact tied to the visual hit, and play the verdict after it.
       battleSfx(event.outcome===0?'tie':event.skillUsed?'special':'hit');
-      if(event.knockout)battleSfx('ko');
-      if(game.winner)battleSfx(game.winner==='player'?'win':'loss');
+      if(event.knockout)battleSfx('ko',.17);
+      if(game.winner)battleSfx(game.winner==='player'?'win':'loss',.42);
     }
     if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
     if(!quietMotion()){
