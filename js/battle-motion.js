@@ -4,6 +4,13 @@ export const quietMotion=()=>document.hidden || document.body.classList.contains
 
 export const IMPACT_MS=480;
 export const SPECIAL_IMPACT_MS=720;
+export function battleCueTiming(event){
+  const duration=(event?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)/1000;
+  return Object.freeze({
+    knockout:Math.max(.12,duration-.34),
+    verdict:duration+.05
+  });
+}
 export function strikeFrames(direction=1,special=false){
   const sign=direction<0?-1:1;
   const distance=sign*(special?24:16);
