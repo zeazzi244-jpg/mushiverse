@@ -34,6 +34,7 @@ function normalizeTeam(cards) {
       defense:Number.isFinite(card.defense)?clamp(card.defense,0,24):0,
       speed:Number.isFinite(card.speed)?clamp(card.speed,0,24):0,
       trait:card.trait??0, rarity:card.rarity??'N', element:card.element??null,
+      species:typeof card.species==='string'?card.species:'',
       gauge:0, turns:0 };
   });
 }
