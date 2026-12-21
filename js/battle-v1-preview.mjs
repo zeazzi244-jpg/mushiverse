@@ -22,7 +22,7 @@ function saveWinReward(key){
 
 const symbols={rock:'✊',scissors:'✌',paper:'✋'};
 const types=['charge','shell','dash','platinum'];
-const choiceMs=30000;
+const choiceMs=20000;
 function make(tag,text,cls){
   const node=document.createElement(tag);
   if(text!==undefined)node.textContent=text;
@@ -104,7 +104,7 @@ export function mountBattleV1Preview(){
       prep.append(make('h3',w.deck));
       const list=make('ol',undefined,'rpsLineup');
       for(const card of deck)list.append(make('li',card.name+(card.loan?' · '+w.loan:'')));
-      prep.append(list,make('p',w.koRule.replace('{n}',size)),make('p',w.practiceReward));
+      prep.append(list,make('p',w.koRule.replace('{n}',size===3?2:size)),make('p',w.practiceReward));
     }else{
       const candidates=roster.length?roster:deck;
       const label=make('label',w.lead),select=make('select');
