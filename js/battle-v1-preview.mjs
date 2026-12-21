@@ -147,11 +147,27 @@ export function mountBattleV1Preview(){
     bar.style.transform='scaleX('+card.gauge/100+')';gauge.append(bar,label);
     if(mode===BATTLE_MODES.STRATEGY)panel.append(gauge);
     if(team.length>1){
-      const bench=make('div',undefined,'rpsBench');
-      bench.setAttribute('aria-label',w.reserve+' '+team.slice(idx+1).map(c=>c.id).join(', '));
-      bench.append(make('span',w.reserve+' '+Math.max(0,team.length-idx-1)));
-      team.forEach((c,i)=>{const pip=make('i');pip.title=c.id;pip.dataset.state=c.hp===0?'out':idx===i?'active':'ready';bench.append(pip);});
-      panel.append(bench);
+      // Always show HP for all three insects, including the two reserves.
+      const rosterHp=make('div',undefined,'rpsTeamHp');
+      rosterHp.setAttribute('aria-label',title+' · '+w.reserve+' HP');
+      team.forEach((fighter,i)=>{
+        const row=make('div',undefined,'rpsTeamHpRow');
+        row.dataset.state=fighter.hp<=0?'out':i===idx?'active':'ready';
+        const name=make('span',(i+1)+'. '+fighter.id,'rpsTeamHpName');
+        name.title=fighter.id;
+        const track=make('div',undefined,'rpsTeamHpTrack');
+        track.setAttribute('role','meter');
+        track.setAttribute('aria-label',title+' · '+fighter.id+' HP');
+        track.setAttribute('aria-valuemin','0');
+        track.setAttribute('aria-valuemax',String(fighter.maxHp));
+        track.setAttribute('aria-valuenow',String(fighter.hp));
+        const percent=fighter.maxHp>0?Math.max(0,Math.min(1,fighter.hp/fighter.maxHp)):0;
+        track.dataset.condition=percent<=.25?'low':percent<=.5?'mid':'high';
+        const bar=make('span');bar.style.transform='scaleX('+percent+')';track.append(bar);
+        const value=make('span',fighter.hp+'/'+fighter.maxHp,'rpsTeamHpValue');
+        row.append(name,track,value);rosterHp.append(row);
+      });
+      panel.append(rosterHp);
     }
     return panel;
   }
