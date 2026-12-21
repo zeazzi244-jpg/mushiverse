@@ -77,7 +77,9 @@ export function insectMesh(card, species='') {
 }
 
 export function insectPortrait(card, side) {
-  const key=JSON.stringify([card.id,card.trait,side]);
+  let species=typeof card?.species==='string'?card.species:'';
+  if(!species){try{species=window.mushiverseOriginalCard?.(card.id)?.slug||'';}catch{/* Fall back to the card name. */}}
+  const key=JSON.stringify([card.id,card.trait,side,species]);
   let stamp=cache.get(key);
   const canvas=document.createElement('canvas');
   canvas.width=240;canvas.height=210;
@@ -89,7 +91,6 @@ export function insectPortrait(card, side) {
       const u=(x*.82+y*.57)*dir, v=-x*.57+y*.82;
       return [120+u*91,111-(v*.57+z*.82)*95,v*(-.82)+z*.57];
     }
-    const species=window.mushiverseOriginalCard?.(card.id)?.slug || '';
     const facets=insectMesh(card,species).map(([a,b,c,h,m])=>{
       const p=project(a),q=project(b),r=project(c);
       const u=q.map((v,i)=>v-p[i]),v=r.map((n,i)=>n-p[i]);
