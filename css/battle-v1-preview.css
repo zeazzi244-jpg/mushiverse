@@ -241,3 +241,32 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
   color:#ffe1a2;font-size:.72rem;font-weight:800;letter-spacing:.015em;text-shadow:0 1px 2px #000}
 .rpsSkill{max-width:100%;overflow-wrap:anywhere;line-height:1.25}
 @media(max-height:530px){.rpsSpecialName{font-size:.64rem}}
+
+/* Species-specific special attacks use cached 3D portraits; transform-only motion
+   avoids a continuous WebGL loop and stays disabled in low-motion/eco modes. */
+.rpsSpecialBanner{position:absolute;z-index:6;left:50%;top:8%;transform:translateX(-50%);
+ max-width:90%;padding:5px 12px;border:1px solid #ffe7a9;border-radius:8px;
+ background:#14180eea;color:#fff3bb;font-size:clamp(.75rem,2.5vw,1.05rem);
+ text-align:center;text-shadow:0 1px 5px #d89838;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special] .rpsSpecialBanner{
+  animation:rpsMoveBanner .65s ease-out both}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=rhino] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+  animation:rpsHornUppercut .65s cubic-bezier(.25,.7,.2,1) both}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=stag] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+  animation:rpsMandibleClamp .65s ease-in-out both}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=wing] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+  animation:rpsWingDive .65s ease-in-out both}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=mantis] .rpsCard:not(.rpsKnockout) .rpsInsectModel{
+  animation:rpsMantisSlash .65s ease-in-out both}
+ @keyframes rpsMoveBanner{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}
+  22%,75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px)}}
+ @keyframes rpsHornUppercut{0%,100%{transform:none}28%{transform:translateY(9%) rotate(-8deg)}
+  62%{transform:translateY(-17%) rotate(9deg) scale(1.14)}}
+ @keyframes rpsMandibleClamp{0%,100%{transform:none}25%{transform:scale(.92) rotate(-7deg)}
+  54%{transform:scale(1.17) rotate(6deg)}}
+ @keyframes rpsWingDive{0%,100%{transform:none}27%{transform:translateY(-20%) scale(.93)}
+  58%{transform:translateY(12%) scale(1.15)}}
+ @keyframes rpsMantisSlash{0%,100%{transform:none}24%{transform:rotate(-17deg) scale(.95)}
+  56%{transform:rotate(18deg) scale(1.1)}}
+}
