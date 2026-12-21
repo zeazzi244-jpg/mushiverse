@@ -131,6 +131,17 @@ export function mountBattleV1Preview(){
     const card=team[idx],title=side==='player'?w.you:'CPU',panel=make('section',undefined,'mvBattleV1Panel');
     panel.dataset.side=side;
     panel.append(make('h3',title+' · '+remaining(team)+'/'+team.length),make('strong',card.id,'mvBattleV1CardName'));
+    if(team.length===3){
+      const knockedOut=team.filter(fighter=>fighter.hp<=0).length;
+      const tally=make('div',undefined,'rpsKoTally');
+      tally.setAttribute('aria-label',title+' · KO '+knockedOut+' / 2');
+      tally.append(make('span','KO '+knockedOut+'/2','rpsKoLabel'));
+      for(let n=0;n<2;n++){
+        const mark=make('i');mark.dataset.filled=String(n<knockedOut);
+        mark.setAttribute('aria-hidden','true');tally.append(mark);
+      }
+      panel.append(tally);
+    }
     const hp=make('div',undefined,'rpsHp');
     hp.setAttribute('role','meter');hp.setAttribute('aria-label',title+' HP');
     hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',card.maxHp);hp.setAttribute('aria-valuenow',card.hp);
