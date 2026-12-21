@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {strikeFrames,IMPACT_MS,SPECIAL_IMPACT_MS,animateStrike} from '../js/battle-motion.js';
+import {strikeFrames,IMPACT_MS,SPECIAL_IMPACT_MS,animateStrike,battleCueTiming} from '../js/battle-motion.js';
 
 test('hit animation always finishes before the battle advances',()=>{
   assert.equal(IMPACT_MS,480);
@@ -38,5 +38,16 @@ test('missing Web Animations support never interrupts battle',()=>{
   }finally{
     if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;
     if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;
+  }
+});
+
+test('KO cue precedes verdict and both align to visual animation length',()=>{
+  for(const skillUsed of [false,true]){
+    const cues=battleCueTiming({skillUsed});
+    const visualEnd=(skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)/1000;
+    assert.ok(cues.knockout>=.12);
+    assert.ok(cues.knockout<visualEnd);
+    assert.ok(cues.verdict>=visualEnd);
+    assert.ok(cues.verdict>cues.knockout);
   }
 });
