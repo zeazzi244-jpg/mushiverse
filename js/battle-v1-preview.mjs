@@ -268,7 +268,15 @@ export function mountBattleV1Preview(){
     if(target!==-1){
       if(impact.knockout)arena.dataset.knockout='true';
       arena.dataset.kind=impact.kind;arena.dataset.target=sides[target];arena.dataset.tier=lineup[1-target][indices[1-target]].rarity;
-      if(impact.skillUsed)arena.dataset.move=types[lineup[1-target][indices[1-target]].trait];
+      if(impact.skillUsed){
+        const attacker=lineup[1-target][indices[1-target]];
+        const move=specialMoveFor(attacker);
+        arena.dataset.move=types[attacker.trait];
+        arena.dataset.species=move.species;
+        arena.dataset.signature=String(move.signature);
+        const banner=make('strong',lang().startsWith('ja')?move.name:move.en,'rpsSpecialBanner');
+        banner.setAttribute('aria-hidden','true');arena.append(banner);
+      }
       const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
       animateStrike(art[1-target],art[target],target===1?1:-1,impact.skillUsed);
     }
