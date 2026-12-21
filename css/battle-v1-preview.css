@@ -178,3 +178,37 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .rpsTeamHpRow[data-state=out] .rpsTeamHpTrack>span {transform:scaleX(0)}
 .rpsTeamHpValue {font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 @media(max-height:530px){.rpsTeamHp {gap:2px}.rpsTeamHpRow {font-size:.6rem}.rpsTeamHpTrack {height:6px}}
+
+/* Original forest battle stage: layered ground, perspective and collision camera. */
+.rpsArena {
+  perspective:700px;
+  background:
+    radial-gradient(ellipse 80% 18% at 50% 93%,#7c6546a6 0 42%,transparent 88%),
+    radial-gradient(ellipse 70% 45% at 50% 102%,#3d4c2c 0 35%,transparent 86%),
+    repeating-linear-gradient(105deg,transparent 0 28px,#28433328 29px 31px,transparent 32px 58px),
+    radial-gradient(ellipse at 50% 20%,#3b5841,#172e26 53%,#081411 95%);
+}
+.rpsArena::before {
+  content:"";position:absolute;pointer-events:none;inset:48% 0 0;
+  background:linear-gradient(0deg,#19170e88,transparent 58%);
+  border-top:1px solid #b1b98926;
+}
+.rpsArena .rpsCard {transform-style:preserve-3d;z-index:1}
+.rpsArena .rpsCard[data-side=player] {transform:rotateY(-7deg)}
+.rpsArena .rpsCard[data-side=cpu] {transform:rotateY(7deg)}
+.rpsArena[data-kind] .rpsCard {transform:none}
+.rpsArena[data-kind=special] {box-shadow:inset 0 0 26px #e2ba6970,0 0 0 1px #bba76a}
+.rpsArena[data-kind=critical] {box-shadow:inset 0 0 18px #f3a35c55}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special] {
+   animation:rpsCameraImpact .68s cubic-bezier(.2,.7,.2,1) both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=critical] {
+   animation:rpsCameraImpact .36s ease-out both;
+ }
+ @keyframes rpsCameraImpact {
+   0%,100%{filter:brightness(1)}
+   25%{filter:brightness(1.18)}
+   45%{filter:brightness(1.38)}
+ }
+}
