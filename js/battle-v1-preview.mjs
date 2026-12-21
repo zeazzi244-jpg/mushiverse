@@ -125,7 +125,7 @@ export function mountBattleV1Preview(){
     [w.easy,w.normal,w.hard,w.master].forEach((name,i)=>{const o=make('option',name);o.value=String(i);select.append(o);});
     select.value=String(difficulty);select.onchange=()=>{difficulty=Number(select.value);};cpu.append(select);
     const fx=make('div',undefined,'rpsChoices');
-    fx.append(choice(w.sound,audio,()=>{audio=!audio;render();}),choice(w.vibration,haptics,()=>{haptics=!haptics;render();}));
+    fx.append(choice(w.sound,audio,()=>{audio=!audio;if(audio)battleSfx('select');else stopBattleSfx();render();}),choice(w.vibration,haptics,()=>{haptics=!haptics;render();}));
     body.append(settings,make('p',w.modeHint),cpu,fx,button('‹ '+w.edit,exitToDeck));
   }
   function hud(team,idx,side,w,hit){
@@ -305,7 +305,7 @@ export function mountBattleV1Preview(){
     }
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of HANDS){
-      const key=button(w[hand],()=>submit(hand));
+      const key=button(w[hand],()=>{if(audio)battleSfx('select');submit(hand);});
       key.prepend(make('span',symbols[hand],'rpsHandIcon'));key.dataset.hand=hand;key.disabled=!!impact;hands.append(key);
     }
     footer.append(hands);body.append(footer);beginClock();
