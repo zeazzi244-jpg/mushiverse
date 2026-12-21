@@ -6,7 +6,6 @@ function getContext(){
   if(!Constructor||document.hidden)return null;
   try{
     if(!context)context=new Constructor();
-    if(context.state==='suspended')context.resume().catch(()=>{});
     return context;
   }catch{return null;}
 }
@@ -22,7 +21,15 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
 export function battleSfx(kind){
-  const ctx=getContext();if(!ctx||ctx.state!=='running')return;
+  const ctx=getContext();if(!ctx)return;
+  if(ctx.state==='suspended'){
+    ctx.resume().then(()=>{if(!document.hidden)playSound(ctx,kind);}).catch(()=>{});
+    return;
+  }
+  playSound(ctx,kind);
+}
+function playSound(ctx,kind){
+  if(ctx.state!=='running'||document.hidden)return;
   try{
     if(kind==='select')tone(ctx,{frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='tie')tone(ctx,{frequency:300,end:290,duration:.14,volume:.035});
