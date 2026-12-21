@@ -30,7 +30,7 @@ export function battleSfx(kind,offset=0){
 }
 function playSound(ctx,kind,offset=0){
   if(ctx.state!=='running'||document.hidden)return;
-  const play=options=>play({...options,delay:(options.delay||0)+Math.max(0,offset)});
+  const play=options=>tone(ctx,{...options,delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='tie')play({frequency:300,end:290,duration:.14,volume:.035});
