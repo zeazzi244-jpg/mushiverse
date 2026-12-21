@@ -778,9 +778,10 @@
           mode.setAttribute('aria-pressed',String(size===deckSize));
           modes.append(mode);
         }
+        let startStandard=start;
         if(typeof window.mushiverseOpenBattlePreview==='function'){
           const rpsLabels=['じゃんけん対戦','Hand duel','가위바위보 대전','猜拳对战','猜拳對戰','Duelo de manos','Duel de signes','Duell der Zeichen'];
-          const preview=button(rpsLabels[languages.indexOf(locale())]||rpsLabels[1],()=>{
+          const launchRps=(quickStart=false)=>{
             const account=owner, key=scoreKey()+progressKey;
             const available=currentPool();
             const owned=available.filter(card=>!card.loan);
@@ -811,15 +812,23 @@
             };
             dialog.close();
             window.mushiverseOpenBattlePreview(owned.map(prepared),{
-              deck,locale,difficulty,music,finish,returnToDeck
+              deck,locale,difficulty,music,finish,returnToDeck,quickStart
             });
-          },'mvBattleV1Launch');
+          };
+          const preview=button(rpsLabels[languages.indexOf(locale())]||rpsLabels[1],()=>launchRps(),'mvBattleV1Launch');
+          if(deckSize===3){
+            startStandard=()=>launchRps(true);
+            const tactical=['能力値対戦','Stat duel','능력치 대전','属性值对战','能力值對戰','Duelo de atributos','Duel de caractéristiques','Werteduell'];
+            const legacy=button(tactical[languages.indexOf(locale())]||tactical[1],start);
+            legacy.disabled=team.length!==3;
+            modes.append(legacy);
+          }
           preview.id='mvBattleV1Preview';
           preview.disabled=team.length!==deckSize;
           dialog.append(preview);
         }
         dialog.append(modes);
-        const go = button(t[7],start,'duelGo');
+        const go = button(t[7],startStandard,'duelGo');
         go.disabled = team.length !== deckSize;
         actions.append(button(t[6],()=>editTeam(shuffle(list).slice(0,deckSize))),go);
         if(deckSize===3&&hpStage&&window.MUSHIVERSEHPBattle){

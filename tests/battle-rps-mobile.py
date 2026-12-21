@@ -19,6 +19,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.add_init_script("localStorage.setItem('mushiverse-language-v1','"+lang+"')")
             if lang=="ja": page.clock.install()
             page.set_default_timeout(7000)
+            page.set_default_navigation_timeout(30000)
             page.goto(origin,wait_until="domcontentloaded")
             if lang=="ja":
                 assert page.evaluate("""()=>{
@@ -32,11 +33,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 }""")
             page.locator("#mvBattleNav").tap()
             expect(page.locator('#mvDuel .duelChip')).to_have_count(3)
-            page.locator("#mvBattleV1Preview").tap()
+            if lang=="ja": page.locator("#mvDuel .duelGo").tap()
+            else: page.locator("#mvBattleV1Preview").tap()
             d=page.locator(".mvBattleV1Dialog")
             expect(d).to_have_attribute('lang',lang)
-            expect(d.locator('.rpsLineup li')).to_have_count(3)
-            d.locator('.rpsPrimary').tap()
+            if lang!='ja':
+                expect(d.locator('.rpsLineup li')).to_have_count(3)
+                d.locator('.rpsPrimary').tap()
             expect(d.get_by_role('meter')).to_have_count(2)
             expect(d.locator('.rpsGauge')).to_have_count(2)
             expect(d.locator('.rpsCard img')).to_have_count(2)
@@ -60,6 +63,11 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 end=int(meter.get_attribute('aria-valuenow'))
                 expect(d.locator('.rpsCard[data-side=cpu] .rpsRevealedHand')).to_have_attribute('data-hand-shown','paper')
                 expect(d.locator('.mvBattleV1Last')).to_contain_text('−'+str(start-end))
+                expect(d.locator('.rpsRoundReadout')).to_contain_text('あなた · 勝ち')
+                expect(d.locator('.rpsRoundReadout b')).to_contain_text('HP '+str(end)+'/')
+                assert d.locator('.rpsRoundReadout, [role=meter], [data-hand]').evaluate_all(
+                    "els=>els.every(el=>{const r=el.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight+1})")
+
                 expect(d.locator('.rpsHitSummary strong')).to_have_text('−'+str(start-end))
                 d.locator('.rpsLog summary').tap()
                 expect(d.locator('.rpsLog li')).to_have_count(1)
@@ -95,6 +103,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 page.locator('#mvBattleNav').tap()
                 page.locator('#mvBattleV1Preview').tap()
                 d.locator('.rpsPrimary').tap()
+                page.evaluate('Math.random=()=>0.99')
+                d.locator('[data-hand=rock]').tap()
+                expect(d.locator('.rpsRoundReadout strong')).to_have_text('CPU · 勝ち')
+                expect(d.locator('.rpsCard[data-side=player] .rpsDamage')).to_be_visible()
+                d.locator('[data-hand=paper]').tap()
+                expect(d.locator('.rpsRoundReadout strong')).to_have_text('あいこ')
+                expect(d.locator('.rpsRoundReadout b')).to_have_count(0)
                 # Charge by tying; a fully charged special still needs a winning hand.
                 for _ in range(10): d.locator('[data-hand=paper]').evaluate('el=>el.click()')
                 expect(d.locator('.rpsSkill')).to_be_enabled()

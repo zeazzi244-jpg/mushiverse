@@ -112,3 +112,6 @@
   @keyframes rpsZoom{0%,100%{transform:scale(1)}28%,63%{transform:scale(1.12)}}
   @keyframes rpsJolt{30%{transform:translateX(-2px)}65%{transform:translateX(2px)}}
 }
+
+.rpsRoundReadout {grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:4px 8px;border-radius:7px;background:#141c1e;color:#fff;font-size:.79rem;line-height:1.2}
+.rpsRoundReadout strong {color:#ffe6a5}.rpsRoundReadout b {flex-basis:100%;font-variant-numeric:tabular-nums}

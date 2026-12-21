@@ -212,7 +212,8 @@ export function mountBattleV1Preview(){
       const card=team[indices[i]],hit=target===i?impact:null;
       panels.append(hud(team,indices[i],sides[i],w,hit));
       const entered=last?.knockout&&!impact&&indices[i]>(i===0?last.playerIndex:last.cpuIndex);
-      const portrait=fighter(card,sides[i],hit,entered,w);
+      const sameDefender=last?.damage && (last.outcome===1?1:0)===i && indices[i]===(i===0?last.playerIndex:last.cpuIndex);
+      const portrait=fighter(card,sides[i],hit||(sameDefender?last:null),entered,w);
       if(last && indices[i]===(i===0?last.playerIndex:last.cpuIndex)){
         const hand=i===0?last.playerHand:last.cpuHand;
         const reveal=make('span',symbols[hand],'rpsRevealedHand');
@@ -226,6 +227,16 @@ export function mountBattleV1Preview(){
       if(impact.skillUsed)arena.dataset.move=types[lineup[1-target][indices[1-target]].trait];
       const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
       animateStrike(art[1-target],art[target],target===1?1:-1,impact.skillUsed);
+    }
+    if(last){
+      const strip=make('section',undefined,'rpsRoundReadout');
+      const victor=last.outcome===0?w.tie:(last.outcome===1?w.you:'CPU')+' · '+w.win;
+      strip.append(make('strong',victor),make('span',w.turn+' '+last.turn+' · '+w.you+' '+w[last.playerHand]+' ／ CPU '+w[last.cpuHand]));
+      if(last.outcome){
+        const victim=last.outcome===1?game.cpu[last.cpuIndex]:game.player[last.playerIndex];
+        strip.append(make('b',victim.id+'  −'+last.damage+'  ·  HP '+last.after+'/'+victim.maxHp));
+      }
+      panels.append(strip);
     }
     body.append(status,panels);
     const middle=make('div',undefined,'rpsCenter');
@@ -288,7 +299,7 @@ export function mountBattleV1Preview(){
     cleanup();config=options;deck=cards.slice();
     roster=owned.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name));
     size=deck.length;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.STRATEGY;audio=!!options.music;haptics=false;
-    accountKey=walletKey();dialog.showModal();render();dialog.scrollTop=0;
+    accountKey=walletKey();dialog.showModal();if(options.quickStart)start();else render();dialog.scrollTop=0;
   };
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
