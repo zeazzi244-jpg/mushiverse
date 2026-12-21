@@ -3,6 +3,7 @@ import {startSingleCardBattle,startTeamBattle,playBattleTurn} from './battle-mod
 import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion} from './battle-motion.js';
+import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
 
 const WIN_COINS=3;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -59,7 +60,7 @@ export function mountBattleV1Preview(){
   function stopClock(){clearTimeout(clock);clock=null;deadline=0;}
   function cleanup(){
     stopClock();clearTimeout(animation);animation=null;impact=null;game=null;
-    sound()?.stop();
+    sound()?.stop();stopBattleSfx();
   }
   dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
   document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
@@ -82,7 +83,7 @@ export function mountBattleV1Preview(){
       if(deadline)secondsLeft=Math.max(0,deadline-Date.now());
       stopClock();
       if(impact){clearTimeout(animation);animation=null;impact=null;}
-      sound()?.stop();
+      sound()?.stop();stopBattleSfx();
     }else if(valid())render();
   });
   document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
@@ -315,7 +316,11 @@ export function mountBattleV1Preview(){
       if(size>1)reward=config.finish?.(game.player.filter(c=>c.turns).map(c=>c.id),game.winner==='player'?'ally':'enemy');
       else if(game.winner==='player')reward={failed:!saveWinReward(accountKey)};
     }
-    if(audio){sound()?.start();sound()?.cue(game.winner==='player',event.skillUsed,!!game.winner,event.outcome===-1);}
+    if(audio){
+      if(game.winner)battleSfx(game.winner==='player'?'win':'loss');
+      else if(event.knockout)battleSfx('ko');
+      else battleSfx(event.outcome===0?'tie':event.skillUsed?'special':'hit');
+    }
     if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
     if(!quietMotion()){
       impact=event;
