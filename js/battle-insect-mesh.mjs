@@ -3,12 +3,12 @@
 const cache = new Map();
 const rings = 8, slices = 16;
 export function insectMesh(card, species='') {
-  const butterfly = /swallowtail|butterfly|moth/.test(species) || /蝶|アゲハ|セラフ|蛾/.test(card.id);
-  const dragonfly = /dragonfly|トンボ|蜻蛉/.test(species+card.id);
-  const mantis = /mantis|カマキリ|蟷螂/.test(species+card.id);
-  const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/.test(species+card.id);
-  const stag = /stag|クワ|顎|アゴ|鍬形/.test(species+card.id);
-  const rhino = /rhinoceros|カブト|兜/.test(species+card.id);
+  const butterfly = /swallowtail|butterfly|moth/i.test(species) || /蝶|アゲハ|セラフ|蛾/.test(card.id);
+  const dragonfly = /dragonfly|トンボ|蜻蛉/i.test(species+card.id);
+  const mantis = /mantis|カマキリ|蟷螂/i.test(species+card.id);
+  const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/i.test(species+card.id);
+  const stag = /stag|クワ|顎|アゴ|鍬形/i.test(species+card.id);
+  const rhino = /rhinoceros|カブト|兜/i.test(species+card.id);
   const hue = card.trait === 3 ? 44 : [...card.id].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
   const triangles = [];
   function shell(center, radii, angle, color, metal=1) {
