@@ -360,7 +360,10 @@ export function mountBattleV1Preview(){
       if(event.knockout)battleSfx('ko',cues.knockout);
       if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
     }
-    if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
+    if(haptics&&event.outcome&&!quietMotion()){
+      try{window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');}
+      catch{/* Optional haptics must never block battle resolution. */}
+    }
     if(!quietMotion()){
       impact=event;
       animation=setTimeout(()=>{animation=null;impact=null;if(valid()&&!document.hidden)render();},event.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS);
