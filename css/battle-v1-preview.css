@@ -212,3 +212,10 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
    45%{filter:brightness(1.38)}
  }
 }
+
+/* Clear two-knockout score, readable even on narrow phones. */
+.rpsKoTally {display:flex;align-items:center;gap:5px;min-width:0;color:#e8e5d5;font-size:.7rem;font-weight:800;font-variant-numeric:tabular-nums}
+.rpsKoLabel {margin-right:2px}
+.rpsKoTally i {width:13px;height:9px;border:1px solid #9caaa0;border-radius:3px;background:#27342e;transform:skew(-12deg)}
+.rpsKoTally i[data-filled=true] {background:#f26b5b;border-color:#ffc2a5;box-shadow:0 0 5px #f26b5b88}
+@media(max-height:530px){.rpsKoTally {font-size:.64rem}.rpsKoTally i {width:11px;height:8px}}
