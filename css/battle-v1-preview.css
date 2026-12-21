@@ -219,3 +219,19 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .rpsKoTally i {width:13px;height:9px;border:1px solid #9caaa0;border-radius:3px;background:#27342e;transform:skew(-12deg)}
 .rpsKoTally i[data-filled=true] {background:#f26b5b;border-color:#ffc2a5;box-shadow:0 0 5px #f26b5b88}
 @media(max-height:530px){.rpsKoTally {font-size:.64rem}.rpsKoTally i {width:11px;height:8px}}
+
+/* Defeated insect: brief knockback and collapse before reserve swaps in. */
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-knockout=true] .rpsKnockout .rpsInsectModel {
+   animation:rpsInsectCollapse .46s cubic-bezier(.2,.6,.4,1) both !important;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-knockout=true] .rpsKnockout {
+   animation:rpsKoShake .4s ease-out both;
+ }
+ @keyframes rpsInsectCollapse {
+   0%{transform:translateY(0) rotate(0) scale(1);opacity:1}
+   48%{transform:translateY(-8%) rotate(10deg) scale(1.07);opacity:1}
+   100%{transform:translateY(22%) rotate(22deg) scale(.75);opacity:.35}
+ }
+ @keyframes rpsKoShake {0%,100%{filter:brightness(1)}40%{filter:brightness(1.6)}}
+}
