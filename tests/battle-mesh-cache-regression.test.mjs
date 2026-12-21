@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {insectPortrait} from '../js/battle-insect-mesh.mjs';
+import {insectPortrait,insectMesh} from '../js/battle-insect-mesh.mjs';
 
 function canvas(){
  const operations=[];
@@ -36,4 +36,10 @@ test('catalog errors do not prevent the insect model from rendering',()=>{
   if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;
   if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;
  }
+});
+
+test('mixed-case species slugs render the same mesh geometry',()=>{
+ const a=insectMesh({id:'架空昆虫・大小文字',trait:1},'StAg-BeEtLe');
+ const b=insectMesh({id:'架空昆虫・大小文字',trait:1},'stag-beetle');
+ assert.deepEqual(a,b);
 });
