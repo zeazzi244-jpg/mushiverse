@@ -6,6 +6,9 @@ export function insectMesh(card, species='') {
   const butterfly = /swallowtail|butterfly|moth/.test(species) || /蝶|アゲハ|セラフ|蛾/.test(card.id);
   const dragonfly = /dragonfly|トンボ|蜻蛉/.test(species+card.id);
   const mantis = /mantis|カマキリ|蟷螂/.test(species+card.id);
+  const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/.test(species+card.id);
+  const stag = /stag|クワ|顎|アゴ|鍬形/.test(species+card.id);
+  const rhino = /rhinoceros|カブト|兜/.test(species+card.id);
   const hue = card.trait === 3 ? 44 : [...card.id].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
   const triangles = [];
   function shell(center, radii, angle, color, metal=1) {
@@ -46,11 +49,26 @@ export function insectMesh(card, species='') {
       for(const y of [.08,.3])shell([s*.48,y,.13],[.48,.09,.022],s*.12,175,.8);
     } else if(!mantis){
       shell([s*.14,-.24,.075],[.17,.48,.19],s*.025,hue);
-      if(/stag|クワ|顎|アゴ/.test(species+card.id))limb(s*.1,.73,s*.22,1,.064,.12);
+      if(stag){
+        // Paired, outward-curving mandibles distinguish stag beetles from rhinoceros beetles.
+        limb(s*.12,.67,s*.34,.94,.055,.16);
+        limb(s*.34,.94,s*.19,1.13,.035,.2);
+        limb(s*.34,.94,s*.26,.85,.026,.19);
+      }
     }
   }
   if(dragonfly || mantis)shell([0,-.27,.07],[mantis?.12:.07,.56,.09],0,hue,.7);
-  if(/rhinoceros|カブト/.test(species+card.id))limb(0,.58,.04,1.01,.054,.22);
+  if(rhino){
+    // Raised, forked thoracic horn silhouette.
+    limb(0,.56,.02,1.02,.065,.2);
+    limb(.02,1.02,-.14,1.16,.033,.22);
+    limb(.02,1.02,.14,1.16,.033,.22);
+  }
+  if(beetle && !butterfly && !dragonfly && !mantis){
+    // Distinct armored abdomen and central wing-case seam.
+    shell([0,-.23,.15],[.36,.49,.24],0,hue,.95);
+    shell([0,-.24,.37],[.018,.4,.013],0,26,.2);
+  }
   if(butterfly)shell([0,-.23,.13],[.085,.48,.1],0,31,.45);
   shell([0,.23,.11],[butterfly?.15:.28,.25,.21],0,hue,.8);
   shell([0,.54,.11],[.17,.19,.15],0,31,.42);
