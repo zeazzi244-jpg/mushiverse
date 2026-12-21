@@ -33,3 +33,31 @@ test('battle SFX schedules delayed KO and victory tones and suspends on close',a
     if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
   }
 });
+
+test('mute cancels a pending AudioContext resume before any note starts',async()=>{
+  const previousWindow=globalThis.window,previousDocument=globalThis.document;
+  const starts=[];
+  let completeResume;
+  const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const fake={
+    state:'suspended',currentTime:0,destination:{},
+    createOscillator(){return {frequency:param(),connect(){},disconnect(){},start(t){starts.push(t);},stop(){}};},
+    createGain(){return {gain:param(),connect(){},disconnect(){}};},
+    resume(){return new Promise(resolve=>{completeResume=()=>{this.state='running';resolve();};});},
+    suspend(){this.state='suspended';return Promise.resolve();}
+  };
+  try{
+    globalThis.window={AudioContext:class{constructor(){return fake;}}};
+    globalThis.document={hidden:false};
+    const {battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?resume-cancel-test');
+    battleSfx('special');
+    assert.equal(typeof completeResume,'function');
+    stopBattleSfx();
+    completeResume();
+    await Promise.resolve();
+    assert.equal(starts.length,0,'a stale resume must not play a muted special');
+  }finally{
+    if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
+    if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
+  }
+});
