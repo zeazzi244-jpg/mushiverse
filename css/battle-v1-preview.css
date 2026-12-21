@@ -263,6 +263,11 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=mantis][data-attacker=player] .rpsCard[data-side=player] .rpsInsectModel,
  body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=mantis][data-attacker=cpu] .rpsCard[data-side=cpu] .rpsInsectModel{
   animation:rpsMantisSlash .65s ease-in-out both}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=charge][data-attacker=player] .rpsCard[data-side=player] .rpsInsectModel,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special][data-species=charge][data-attacker=cpu] .rpsCard[data-side=cpu] .rpsInsectModel{
+  animation:rpsChargeBurst .65s ease-in-out both}
+ @keyframes rpsChargeBurst{0%,100%{transform:none}25%{transform:translateY(6%) scale(.93)}
+  58%{transform:translateY(-9%) scale(1.17)}}
  @keyframes rpsMoveBanner{0%{opacity:0;transform:translate(-50%,10px) scale(.9)}
   22%,75%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-8px)}}
  @keyframes rpsHornUppercut{0%,100%{transform:none}28%{transform:translateY(9%) rotate(-8deg)}
