@@ -175,12 +175,18 @@
     monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
     return monday.toISOString().slice(0,10);
   }
-  function weeklyMatch(species,date) {
-    const monday=weekStart(date), game=dailyMatch(species,monday);
+  function weeklyChallenge(species,date) {
+    const monday=weekStart(date);
+    const sunday=new Date(Date.parse(monday)+6*86400000).toISOString().slice(0,10);
     const bosses=Array.from(new Map(species)).filter(([,r])=>r==='SSR').sort(([a],[b])=>a<b?-1:a>b?1:0);
-    if(!bosses.length) return game;
-    const index=Math.floor(Date.parse(monday)/604800000)%bosses.length;
-    const [name,rarity]=bosses[index];
+    const week=Math.floor(Date.parse(monday)/604800000);
+    const boss=bosses.length?bosses[((week%bosses.length)+bosses.length)%bosses.length]:null;
+    return {start:monday,end:sunday,boss};
+  }
+  function weeklyMatch(species,date) {
+    const challenge=weeklyChallenge(species,date), game=dailyMatch(species,challenge.start);
+    if(!challenge.boss)return game;
+    const [name,rarity]=challenge.boss;
     // The same boss returns in each habitat. Both sides have one special.
     game.cpu=game.terrain.map(()=>({name,rarity,stats:ratings(name)}));
     game.boss=name;
@@ -600,7 +606,17 @@
         panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
           monthly=false;weekly=false;dailyDate=period();
           start();
-        },'duelDailyStart'),button(advancedText[10],()=>{monthly=false;weekly=true;dailyDate=period();start()},'duelBossStart'),button(j[3],()=>{weekly=false;monthly=true;dailyDate=period();start()},'duelMonthStart'));
+        },'duelDailyStart'),button(j[3],()=>{weekly=false;monthly=true;dailyDate=period();start()},'duelMonthStart'));
+        const week=weeklyChallenge(species,challengeDate());
+        const weekPanel=el('section',null,'duelWeeklyPreview');
+        weekPanel.append(el('h3',advancedText[10]+' · '+week.start+' – '+week.end));
+        if(week.boss)weekPanel.append(el('p',week.boss[0]+' · '+week.boss[1]));
+        const best=readDailyBest(scoreKey()+':weekly',week.start);
+        weekPanel.append(el('p',advancedText[19]+' · '+(best??'—')));
+        const enter=button(advancedText[10],()=>{monthly=false;weekly=true;dailyDate=period();start()},'duelBossStart');
+        enter.disabled=!week.boss;
+        weekPanel.append(enter);
+        panel.append(weekPanel);
       }
       return panel;
     }
@@ -1000,5 +1016,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateLevels,hpExperience});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,weeklyChallenge,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateLevels,hpExperience});
 })();
