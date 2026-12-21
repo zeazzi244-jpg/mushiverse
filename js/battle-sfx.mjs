@@ -1,6 +1,8 @@
 // Original, synthesized battle sound effects. No external audio files or network use.
 // Sound is opt-in and only starts after the player interacts with the battle UI.
 let context=null;
+let generation=0;
+const voices=new Set();
 function getContext(){
   const Constructor=window.AudioContext||window.webkitAudioContext;
   if(!Constructor||document.hidden)return null;
@@ -17,13 +19,15 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+.012);
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
   osc.connect(gain);gain.connect(ctx.destination);
+  voices.add(osc);
   osc.start(start);osc.stop(start+duration+.02);
-  osc.onended=()=>{osc.disconnect();gain.disconnect();};
+  osc.onended=()=>{voices.delete(osc);osc.disconnect();gain.disconnect();};
 }
 export function battleSfx(kind,offset=0){
   const ctx=getContext();if(!ctx)return;
+  const requestedGeneration=generation;
   if(ctx.state==='suspended'){
-    ctx.resume().then(()=>{if(!document.hidden)playSound(ctx,kind,offset);}).catch(()=>{});
+    ctx.resume().then(()=>{if(requestedGeneration===generation&&!document.hidden)playSound(ctx,kind,offset);}).catch(()=>{});
     return;
   }
   playSound(ctx,kind,offset);
@@ -42,5 +46,10 @@ function playSound(ctx,kind,offset=0){
   }catch{/* Audio is optional: never interrupt a battle. */}
 }
 export function stopBattleSfx(){
+  generation++;
+  // Cancel pending scheduled notes before suspending: muted sounds must not
+  // unexpectedly replay when the next battle resumes the AudioContext.
+  for(const osc of voices){try{osc.stop();}catch{/* already stopped */}}
+  voices.clear();
   if(context&&context.state==='running')context.suspend().catch(()=>{});
 }
