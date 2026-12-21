@@ -136,7 +136,11 @@ export function mountBattleV1Preview(){
     hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',card.maxHp);hp.setAttribute('aria-valuenow',card.hp);
     const fill=make('span');const ratio=card.hp/card.maxHp;
     fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.25?'low':ratio<=.5?'mid':'high';hp.append(fill);
-    if(hit&&!quietMotion())fill.animate?.([{transform:'scaleX('+hit.before/card.maxHp+')'},{transform:fill.style.transform}],{duration:360,easing:'ease-out'});
+    if(hit&&!quietMotion()&&Number.isFinite(hit.before)&&card.maxHp>0){
+      // HUD is rebuilt each round; animate explicitly from the pre-hit HP.
+      // CSS transitions alone cannot animate a newly inserted element.
+      fill.animate?.([{transform:'scaleX('+Math.max(0,Math.min(1,hit.before/card.maxHp))+')'},{transform:fill.style.transform}],{duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});
+    }
     panel.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));
     const gauge=make('div',undefined,'rpsGauge');
     const label=make('span',w.special+' '+card.gauge+'%'),bar=make('span',undefined,'rpsGaugeFill');
