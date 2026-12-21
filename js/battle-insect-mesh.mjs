@@ -1,0 +1,83 @@
+// Closed ellipsoids and tapered limbs in model space. Paint once per pose;
+// the fight's short compositor animations move the finished portrait.
+const cache = new Map();
+const rings = 8, slices = 16;
+export function insectMesh(card) {
+  const butterfly = /蝶|アゲハ|セラフ|蛾/.test(card.id);
+  const hue = card.trait === 3 ? 44 : [...card.id].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
+  const triangles = [];
+  function shell(center, radii, angle, color, metal=1) {
+    const vertices = [];
+    for (let j=0;j<=rings;j++) {
+      const lat=Math.PI*j/rings;
+      for(let i=0;i<slices;i++) {
+        const lon=2*Math.PI*i/slices;
+        const x=radii[0]*Math.sin(lat)*Math.cos(lon), y=radii[1]*Math.cos(lat);
+        vertices.push([center[0]+x*Math.cos(angle)-y*Math.sin(angle),
+          center[1]+x*Math.sin(angle)+y*Math.cos(angle),center[2]+radii[2]*Math.sin(lat)*Math.sin(lon)]);
+      }
+    }
+    for(let j=0;j<rings;j++)for(let i=0;i<slices;i++){
+      const a=j*slices+i,b=j*slices+(i+1)%slices;
+      if(j)triangles.push([vertices[a],vertices[b],vertices[a+slices],color,metal]);
+      if(j<rings-1)triangles.push([vertices[b],vertices[b+slices],vertices[a+slices],color,metal]);
+    }
+  }
+  function limb(x,y,tx,ty,r,z) {
+    shell([(x+tx)/2,(y+ty)/2,z],[Math.hypot(tx-x,ty-y)/2+r,r,r],Math.atan2(ty-y,tx-x),28,.4);
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<3;i++){
+      const y=-.28+i*.26, knee=s*(.62+i*.025);
+      limb(s*.17,y,knee,y+.16,.046,-.1);
+      limb(knee,y+.16,s*(.82-i*.04),y-.18+i*.16,.03,-.12);
+    }
+    limb(s*.11,.69,s*.34,.98,.024,.09);
+    if(butterfly){
+      shell([s*.46,.22,.08],[.34,.63,.045],-s*.67,hue,.85);
+      shell([s*.4,-.24,.05],[.29,.39,.05],s*.7,(hue+24)%360,.8);
+      if(card.trait===3)shell([s*.36,-.45,.045],[.16,.38,.04],-s*.46,hue,.94);
+    } else {
+      shell([s*.14,-.24,.075],[.17,.48,.19],s*.025,hue);
+      if(/クワ|顎|アゴ/.test(card.id))limb(s*.1,.73,s*.22,1,.064,.12);
+    }
+  }
+  if(butterfly)shell([0,-.23,.13],[.085,.48,.1],0,31,.45);
+  shell([0,.23,.11],[butterfly?.15:.28,.25,.21],0,hue,.8);
+  shell([0,.54,.11],[.17,.19,.15],0,31,.42);
+  for(const s of [-1,1])shell([s*.14,.58,.18],[.062,.077,.067],0,10,.25);
+  return triangles;
+}
+
+export function insectPortrait(card, side) {
+  const key=JSON.stringify([card.id,card.trait,side]);
+  let stamp=cache.get(key);
+  const canvas=document.createElement('canvas');
+  canvas.width=240;canvas.height=210;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return null;
+  if(!stamp){
+    const dir=side==='player'?1:-1;
+    function project([x,y,z]){
+      const u=(x*.82+y*.57)*dir, v=-x*.57+y*.82;
+      return [120+u*91,111-(v*.57+z*.82)*95,v*(-.82)+z*.57];
+    }
+    const facets=insectMesh(card).map(([a,b,c,h,m])=>{
+      const p=project(a),q=project(b),r=project(c);
+      const u=q.map((v,i)=>v-p[i]),v=r.map((n,i)=>n-p[i]);
+      const nx=(u[1]*v[2]-u[2]*v[1])*95,ny=(u[2]*v[0]-u[0]*v[2])*91,nz=u[0]*v[1]-u[1]*v[0];
+      const length=Math.hypot(nx,ny,nz)||1;
+      const light=Math.max(0,(-nx*.35-ny*.48+nz*.8)*Math.sign(nz)/length);
+      const tone=10+light*32+Math.pow(light,9)*38*m;
+      return {p,q,r,depth:p[2]+q[2]+r[2],paint:'hsl('+h+' '+(card.trait===3?17:42)+'% '+tone+'%)'};
+    }).sort((a,b)=>a.depth-b.depth);
+    for(const {p,q,r,paint} of facets){
+      ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.lineTo(r[0],r[1]);ctx.closePath();
+      ctx.fillStyle=ctx.strokeStyle=paint;ctx.lineWidth=.45;ctx.fill();ctx.stroke();
+    }
+    stamp=canvas;
+    if(cache.size>=10)cache.delete(cache.keys().next().value);
+    cache.set(key,stamp);
+  } else ctx.drawImage(stamp,0,0);
+  canvas.className='rpsInsectModel';canvas.setAttribute('aria-hidden','true');return canvas;
+}

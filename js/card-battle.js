@@ -440,7 +440,8 @@
     const panel=document.createElement('details');
     panel.open=true;
     const header=document.createElement('summary');
-    header.textContent=base[0]+' · '+words[3+trait];
+    const strength=['強さ（最大能力）','Strength (peak stat)','강함 (최고 능력치)','强度（最高属性）','強度（最高屬性）','Fuerza (mejor atributo)','Force (meilleur attribut)','Stärke (höchster Wert)'];
+    header.textContent=(strength[index]||strength[1])+' '+Math.max(attack,defense,speed)+' · '+words[3+trait];
     const numbers=document.createElement('p');
     numbers.textContent=[attack,defense,speed].map((v,i)=>words[i]+' '+v).join(' · ');
     const rule=document.createElement('p');
@@ -799,9 +800,18 @@
                 return {awards:awards.map(row=>({...row,previousForm:cardProgress(previous[row.name]).form}))};
               }catch{return {awards:[],failed:true};}
             };
+            const returnToDeck=()=>{
+              if(account!==window.user?.id)return;
+              entry.click();
+              if(!dialog.open)return;
+              selectDeck(deck.length);
+              const previous=restoreDeck(deck.map(c=>c.name),list,deck.length);
+              if(previous.length)editTeam(previous);
+              render();
+            };
             dialog.close();
             window.mushiverseOpenBattlePreview(owned.map(prepared),{
-              deck,locale,difficulty,music,finish,returnToDeck:()=>entry.click()
+              deck,locale,difficulty,music,finish,returnToDeck
             });
           },'mvBattleV1Launch');
           preview.id='mvBattleV1Preview';

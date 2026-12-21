@@ -23,7 +23,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             p.locator("#mvBattleNav").tap()
             p.evaluate("Math.random=()=>0.41")
             d=p.locator("#mvDuel")
-            expect(d.get_by_role("button",name="5 vs 5",exact=True)).to_have_count(0)
+            expect(d.get_by_role("button",name="3 vs 3",exact=True)).to_have_attribute("aria-pressed","true")
             old=p.evaluate("Object.entries(localStorage).filter(([k])=>k.startsWith('mv-duel-v2:'))")
             d.locator(".duelHpOpen").tap()
             ally=d.locator(".mvHpFighter[data-side=ally]")
@@ -35,11 +35,17 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
                 expect(panel.locator(".mvHpVisual img")).to_have_count(1)
                 assert panel.locator(".mvHpVisual img").evaluate("e=>e.complete && e.naturalWidth>0")
             expect(special).to_be_disabled()
-            guard.tap()
-            expect(ally).to_have_attribute("data-pose","guard")
+            # The reduced-motion lock lasts only 125 ms per action. Observe the
+            # immediate state in the same event loop turn even on a slow runner.
+            pose,animation,locked=guard.evaluate("""el=>{
+                el.click();
+                const panel=document.querySelector('.mvHpFighter[data-side=ally]');
+                return [panel.dataset.pose,getComputedStyle(panel.querySelector('.mvHpVisual')).animationName,
+                  document.querySelector('[data-hp-move=attack]').disabled];
+            }""")
+            assert pose=="guard" and locked
             expected="mvHpGuard" if mode=="no-preference" else "none"
-            assert ally.locator(".mvHpVisual").evaluate("e=>getComputedStyle(e).animationName")==expected
-            expect(atk).to_be_disabled()
+            assert animation==expected
             expect(atk).to_be_enabled(timeout=3000)
             hp=int(enemy.locator("progress").get_attribute("value"))
             p.evaluate("()=>{const n=document.querySelector('[data-hp-move=attack]');n.click();n.click()}")

@@ -1,5 +1,6 @@
 import {BATTLE_MODES,HANDS,damageTotals} from './battle-modes-engine.mjs';
 import {startSingleCardBattle,startTeamBattle,playBattleTurn} from './battle-modes-adapter.mjs';
+import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion} from './battle-motion.js';
 
@@ -156,6 +157,8 @@ export function mountBattleV1Preview(){
     if(entered)portrait.classList.add('rpsSwitch');
     const picture=window.mushiverseCardArt?.(card.id,card.rarity);
     if(picture){picture.setAttribute('aria-hidden','true');portrait.append(picture);}
+    const model=insectPortrait(card,side);
+    if(model)portrait.append(model);
     portrait.append(make('span',card.rarity,'rpsRarity'));
     if(hit)portrait.append(make('strong','−'+hit.damage,'rpsDamage'));
     else if(entered)portrait.append(make('small',w.switch,'rpsTag'));
@@ -209,7 +212,13 @@ export function mountBattleV1Preview(){
       const card=team[indices[i]],hit=target===i?impact:null;
       panels.append(hud(team,indices[i],sides[i],w,hit));
       const entered=last?.knockout&&!impact&&indices[i]>(i===0?last.playerIndex:last.cpuIndex);
-      return fighter(card,sides[i],hit,entered,w);
+      const portrait=fighter(card,sides[i],hit,entered,w);
+      if(last && indices[i]===(i===0?last.playerIndex:last.cpuIndex)){
+        const hand=i===0?last.playerHand:last.cpuHand;
+        const reveal=make('span',symbols[hand],'rpsRevealedHand');
+        reveal.dataset.handShown=hand;reveal.setAttribute('aria-hidden','true');portrait.append(reveal);
+      }
+      return portrait;
     });
     arena.append(...art);
     if(target!==-1){
@@ -225,7 +234,7 @@ export function mountBattleV1Preview(){
     if(last?.damage && !impact){
       const hit=make('div',undefined,'rpsHitSummary');
       hit.setAttribute('aria-hidden','true');
-      hit.append(make('span',last.outcome===1?w.dealt:w.taken),make('strong','−'+last.damage));
+      hit.append(make('span',(last.outcome===1?'CPU':w.you)+' · HP'),make('strong','−'+last.damage));
       middle.append(hit);
     }
     const line=make('p',last?describe(last,w):w.timeout,'mvBattleV1Last');line.setAttribute('role','status');middle.append(line);

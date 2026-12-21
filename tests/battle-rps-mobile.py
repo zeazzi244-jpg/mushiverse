@@ -34,6 +34,9 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             for side in ['player','cpu']:
                 expect(d.locator('.mvBattleV1Panel[data-side='+side+'] h3')).to_contain_text('3/3')
                 expect(d.locator('.mvBattleV1Panel[data-side='+side+'] .rpsBench [data-state=ready]')).to_have_count(2)
+            models=d.locator('canvas.rpsInsectModel')
+            expect(models).to_have_count(2)
+            assert models.evaluate_all("items=>items.every(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v===255))")
             hands=d.locator('[data-hand]')
             assert hands.count()==3
             assert hands.evaluate_all("""els=>els.every(el=>{const r=el.getBoundingClientRect();
@@ -45,6 +48,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 start=int(meter.get_attribute('aria-valuenow'))
                 d.locator('[data-hand=scissors]').tap()
                 end=int(meter.get_attribute('aria-valuenow'))
+                expect(d.locator('.rpsCard[data-side=cpu] .rpsRevealedHand')).to_have_attribute('data-hand-shown','paper')
                 expect(d.locator('.mvBattleV1Last')).to_contain_text('−'+str(start-end))
                 expect(d.locator('.rpsHitSummary strong')).to_have_text('−'+str(start-end))
                 d.locator('.rpsLog summary').tap()
@@ -70,6 +74,47 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 page.clock.fast_forward(31000)
                 expect(d.locator('.rpsLog li')).to_have_count(2)
                 expect(d.locator('.mvBattleV1Last')).to_contain_text('自動選択')
+                # Switch profiles during a live game. Match, timers and guest XP cannot cross accounts.
+                page.evaluate("""() => {
+                    window.user={id:'rps-fixture'};
+                    const cards=window.mushiverseClassicCards.slice(0,3).map(({name,rarity})=>({name,rarity}));
+                    localStorage.setItem('mushiverse-v77-game:user:rps-fixture',JSON.stringify({coins:70,cards}));
+                    document.dispatchEvent(new Event('mushiverse:profile-account'));
+                }""")
+                expect(d).not_to_be_visible()
+                page.locator('#mvBattleNav').tap()
+                page.locator('#mvBattleV1Preview').tap()
+                d.locator('.rpsPrimary').tap()
+                # Charge by tying; a fully charged special still needs a winning hand.
+                for _ in range(10): d.locator('[data-hand=paper]').evaluate('el=>el.click()')
+                expect(d.locator('.rpsSkill')).to_be_enabled()
+                d.locator('.rpsSkill').tap()
+                d.locator('[data-hand=scissors]').tap()
+                expect(d.locator('.mvBattleV1Last')).to_contain_text('必殺技')
+                expect(d.locator('.rpsSkill')).to_be_disabled()
+                for _ in range(90):
+                    if d.locator('.rpsResult').count(): break
+                    d.locator('[data-hand=scissors]').evaluate('el=>el.click()')
+                expect(d.locator('.rpsResult')).to_have_attribute('data-verdict','win')
+                xp_key='mv-duel-v2:user:rps-fixture:practice-xp-v1'
+                awarded=page.evaluate("key=>JSON.parse(localStorage.getItem(key))",xp_key)
+                assert len(awarded)==1 and all(n>0 for n in awarded.values()),awarded
+                expect(d.locator('.rpsResult')).to_contain_text('+'+str(sum(awarded.values()))+' XP')
+                d.locator('.rpsResult .rpsPrimary').tap()
+                d.locator('.mvBattleV1Top button').tap()
+                assert page.evaluate("key=>JSON.parse(localStorage.getItem(key))",xp_key)==awarded
+                assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:rps-fixture')).coins")==70
+                assert page.evaluate("localStorage.getItem('mv-duel-v2:guest:practice-xp-v1')") is None
+            if lang=="en":
+                # Motion-on impact shows the actual attacker and damage before any reserve replaces the card.
+                page.emulate_media(reduced_motion="no-preference")
+                page.evaluate('Math.random=()=>0.99')
+                hit=d.locator('[data-hand=scissors]').evaluate("""el=>{
+                    el.click();const stage=document.querySelector('.rpsArena');
+                    return [stage.dataset.target,stage.querySelector('[data-side=cpu] .rpsDamage')?.textContent,
+                            document.querySelector('[data-hand=scissors]').disabled];
+                }""")
+                assert hit[0]=='cpu' and int(hit[1][1:])>0 and hit[2],hit
             page.close()
         browser.close()
 print('Three-card RPS, two reserves per side, HP, actual art, controls and eight locales passed at 320px; knockouts, rematch, pause and timeout passed.')
