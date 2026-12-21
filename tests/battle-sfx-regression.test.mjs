@@ -56,6 +56,7 @@ test('mute cancels a pending AudioContext resume before any note starts',async()
     completeResume();
     await Promise.resolve();
     assert.equal(starts.length,0,'a stale resume must not play a muted special');
+    assert.equal(fake.state,'suspended','a stale resume must release the audio engine');
   }finally{
     if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
     if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
