@@ -176,6 +176,11 @@ export function mountBattleV1Preview(){
         const percent=fighter.maxHp>0?Math.max(0,Math.min(1,fighter.hp/fighter.maxHp)):0;
         track.dataset.condition=percent<=.25?'low':percent<=.5?'mid':'high';
         const bar=make('span');bar.style.transform='scaleX('+percent+')';track.append(bar);
+        if(hit&&i===idx&&!quietMotion()&&Number.isFinite(hit.before)&&fighter.maxHp>0){
+          const previous=Math.max(0,Math.min(1,hit.before/fighter.maxHp));
+          bar.animate?.([{transform:'scaleX('+previous+')'},{transform:bar.style.transform}],
+            {duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});
+        }
         const value=make('span',fighter.hp+'/'+fighter.maxHp,'rpsTeamHpValue');
         row.append(name,track,value);rosterHp.append(row);
       });
