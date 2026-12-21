@@ -211,7 +211,7 @@ test('Five-card loan decks remain free, distinct and independently restorable',(
  assert.equal(restoreDeck([names[0],...names.slice(0,4)],hand,5).length,0);
 });
 
-function battleScreen(data=new Map(),allowFive=true){
+function battleScreen(data=new Map(),allowFive=true,roster=species,now=null){
   class Element {
     constructor(tag){this.tag=tag;this.children=[];this.classList={add(){}};this.isConnected=true;this.dataset={};}
     append(...nodes){this.children.push(...nodes);}
@@ -235,9 +235,10 @@ function battleScreen(data=new Map(),allowFive=true){
   const appWindow={mushiverseCardArt:()=>new Element('img'),
     addEventListener(name,handler){events.set(name,handler);}};
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{
-    window:appWindow, document, localStorage, Option:class extends Element {constructor(){super('option');}}
+    window:appWindow, document, localStorage, Option:class extends Element {constructor(){super('option');}},
+    ...(now===null?{}:{Date:class extends Date{static now(){return typeof now==='function'?now():now;}}})
   });
-  appWindow.mushiverseBattle.mount(anchor,species,()=>[],()=> 'ja',{allowFive});
+  appWindow.mushiverseBattle.mount(anchor,roster,()=>[],()=> 'ja',{allowFive});
   const open=()=>document.getElementById('mvDuelOpen').onclick();
   const dialog=document.getElementById('mvDuel');
   const find=(klass)=>all(dialog,node=>node.className===klass)[0];
@@ -562,4 +563,61 @@ test('HP XP rewards only participating owned cards once and caps at Lv20',()=>{
   assert.equal(xp.next.貸出,undefined);
   assert.equal(window.mushiverseBattle.hpExperience({},['甲'],'enemy',new Set(['甲'])).next.甲,10);
   assert.equal(window.mushiverseBattle.hpExperience({},['甲'],null,new Set(['甲'])).awards.length,0);
+});
+
+const frostRoster=[...species,['霜玻璃グラディス','N'],['霜玻璃アルケロン','N'],['霜玻璃セクティラ','N']];
+test('Winter festival has a recurring JST season with unique original enemies and no LR',()=>{
+  const {winterChallenge,winterMatch}=window.mushiverseBattle;
+  for(const date of ['2026-12-20','2027-01-11','2027-06-01','2027-02-30','bad']){
+    assert.equal(winterChallenge(frostRoster,date),null);
+    assert.equal(winterMatch(frostRoster,date),null);
+  }
+  const event=winterChallenge(frostRoster,'2027-01-01');
+  assert.equal(event.start,'2026-12-21');
+  assert.equal(event.end,'2027-01-10');
+  assert.equal(winterChallenge(frostRoster,'2027-01-10').start,event.start);
+  assert.equal(winterChallenge(frostRoster,'2027-12-21').start,'2027-12-21');
+  assert.equal(winterChallenge(species,'2026-12-21'),null);
+  const game=winterMatch(frostRoster,'2026-12-21');
+  assert.equal(game.hand.length,3);
+  assert.equal(new Set(game.cpu.map(x=>x.name)).size,3);
+  assert.ok(game.cpu.every(x=>x.name.startsWith('霜玻璃')&&x.rarity!=='LR'));
+  assert.deepEqual(game,winterMatch(frostRoster.slice().reverse(),'2027-01-10'));
+});
+test('Winter play is free and persists only an account-local seasonal score; no cards, coins or XP',()=>{
+  const data=new Map();
+  const screen=battleScreen(data,false,frostRoster,Date.parse('2026-12-20T15:00:00Z'));
+  screen.appWindow.user={id:'winter-player'};
+  screen.open();
+  const button=screen.find('duelWinterStart');
+  assert.ok(button);
+  assert.ok(screen.all(screen.dialog,n=>n.textContent?.includes('カード・コイン報酬はありません。')).length);
+  button.onclick();
+  for(let i=0;i<3;i++){
+    screen.find('duelCard').onclick();
+    if(i<2)screen.find('duelGo').onclick();
+  }
+  const key='mv-duel-v2:user:winter-player:winter';
+  assert.equal(JSON.parse(data.get(key)).date,'2026-12-21');
+  assert.deepEqual([...data.keys()],[key]);
+  screen.dialog.close();
+  screen.appWindow.user={id:'new-player'};
+  screen.open();
+  assert.ok(screen.find('duelWinterStart'));
+  assert.equal([...data.keys()].length,1);
+});
+test('Expired winter season cannot start a new match or save a late score',()=>{
+  let now=Date.parse('2027-01-10T14:59:50Z');
+  const data=new Map(),screen=battleScreen(data,false,frostRoster,()=>now);
+  screen.open();
+  screen.find('duelWinterStart').onclick();
+  now=Date.parse('2027-01-10T15:00:01Z');
+  for(let i=0;i<3;i++){
+    screen.find('duelCard').onclick();
+    if(i<2)screen.find('duelGo').onclick();
+  }
+  assert.equal(data.size,0);
+  screen.find('duelGo').onclick();
+  assert.equal(screen.find('duelWinterStart'),undefined);
+  assert.ok(screen.find('duelDailyStart'));
 });
