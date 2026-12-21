@@ -36,3 +36,12 @@ test('all known insect silhouettes have an animation, including generic insects'
     assert.equal(move.choreography,expected,id);
   }
 });
+
+test('species metadata selects motion even for original fantasy insect names',()=>{
+  const examples=[['stag-beetle','stag'],['rhinoceros-beetle','rhino'],
+    ['swallowtail-butterfly','wing'],['dragonfly','wing'],['mantis','mantis']];
+  for(const [species,expected] of examples){
+    const move=specialMoveFor({id:'架空昆虫・ゼロ',species,trait:1,rarity:'SR'});
+    assert.equal(move.choreography,expected,species);
+  }
+});
