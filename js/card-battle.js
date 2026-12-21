@@ -192,6 +192,41 @@
     game.boss=name;
     return game;
   }
+  // Winter event is a free, device-local three-card challenge. The date is
+  // the same JST calendar used by the daily and weekly challenges.
+  const winterOpponents=['霜玻璃グラディス','霜玻璃アルケロン','霜玻璃セクティラ'];
+  function winterChallenge(species,date) {
+    if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+    const instant=new Date(date+'T00:00:00Z');
+    if(!Number.isFinite(instant.getTime())||instant.toISOString().slice(0,10)!==date)return null;
+    const year=Number(date.slice(0,4));
+    const seasonYear=date.slice(5)>='12-21'?year:date.slice(5)<='01-10'?year-1:null;
+    if(seasonYear===null||seasonYear<1||seasonYear>=9999)return null;
+    const start=String(seasonYear).padStart(4,'0')+'-12-21';
+    const end=String(seasonYear+1).padStart(4,'0')+'-01-10';
+    const catalogue=new Map(species);
+    const opponents=winterOpponents.map(name=>[name,catalogue.get(name)]);
+    if(opponents.some(([,r])=>!['N','R','SR','SSR'].includes(r)))return null;
+    if([...catalogue.values()].filter(r=>r==='N').length<3)return null;
+    return {start,end,opponents};
+  }
+  function winterMatch(species,date) {
+    const event=winterChallenge(species,date);
+    if(!event)return null;
+    const game=dailyMatch(species,event.start);
+    game.cpu=event.opponents.map(([name,rarity])=>({name,rarity,stats:ratings(name)}));
+    return tuneCPU(game,2);
+  }
+  const winterCopy={
+    ja:['氷晶昆虫祭','冬季限定・無料の3枚対戦。自己ベストは端末内のみ。カード・コイン報酬はありません。','氷晶昆虫祭に挑戦','自己ベスト'],
+    en:['Frost Insect Festival','Free seasonal 3-card challenge. Personal best stays on this device. No card or coin rewards.','Enter the Frost Festival','Personal best'],
+    ko:['빙정 곤충제','무료 시즌 3장 대전입니다. 개인 최고 기록은 이 기기에만 저장됩니다. 카드·코인 보상은 없습니다.','빙정 곤충제 도전','개인 최고 기록'],
+    'zh-Hans':['冰晶昆虫祭','免费季节限定3卡对战。个人最佳仅保存在此设备。无卡片或金币奖励。','挑战冰晶昆虫祭','个人最佳'],
+    'zh-Hant':['冰晶昆蟲祭','免費季節限定3卡對戰。個人最佳僅儲存在此裝置。無卡片或金幣獎勵。','挑戰冰晶昆蟲祭','個人最佳'],
+    es:['Festival de insectos de escarcha','Desafío gratuito de 3 cartas. El récord queda en este dispositivo. Sin premios en cartas o monedas.','Participar en el festival','Récord personal'],
+    fr:['Festival des insectes de givre','Défi saisonnier gratuit à 3 cartes. Record sur cet appareil uniquement. Aucune récompense en cartes ou pièces.','Participer au festival','Record personnel'],
+    de:['Frost-Insektenfest','Kostenlose saisonale 3-Karten-Herausforderung. Bestwert nur auf diesem Gerät. Keine Karten- oder Münzbelohnungen.','Am Frostfest teilnehmen','Persönlicher Bestwert']
+  };
   function tuneCPU(game,difficulty) {
     if(difficulty===1) return game;
     const original=game.cpu;
@@ -477,7 +512,7 @@
     const trainingCatalogue=new Set([...species.map(([name])=>name),seraph]);
     const progressKey=':practice-xp-v1';
     const scoreKey = ()=>'mv-duel-v2:'+(owner?'user:'+owner:'guest');
-    let difficulty=1, weekly=false, music=true, advancedText, guide=0, record;
+    let difficulty=1, weekly=false, winter=false, music=true, advancedText, guide=0, record;
     const sound=window.mushiverseDuelSound;
     function readRecord() {
       try {return JSON.parse(localStorage.getItem(scoreKey()+':results'))||{};} catch {return {};}
@@ -595,28 +630,43 @@
     }
     let reopenGuide=false;
     let dailyDate, dailyBest, dailyText;
-    const dailyKey = ()=>scoreKey()+(monthly?':monthly':weekly?':weekly':':daily');
-    const period=()=>monthly?monthStart(challengeDate()):weekly?weekStart(challengeDate()):challengeDate();
+    const winterText=()=>winterCopy[locale()]||winterCopy.en;
+    const dailyKey = ()=>scoreKey()+(winter?':winter':monthly?':monthly':weekly?':weekly':':daily');
+    const period=()=>winter?(winterChallenge(species,challengeDate())?.start??null):monthly?monthStart(challengeDate()):weekly?weekStart(challengeDate()):challengeDate();
     function dailyPanel() {
       const day=dailyDate || challengeDate();
       const best=day===dailyDate ? dailyBest : readDailyBest(dailyKey(),day);
       const panel=el('section',null,'duelDaily');
-      panel.append(el('h3',(monthly?j[3]:weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(monthly?j[4]:weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
+      panel.append(el('h3',(winter?winterText()[0]:monthly?j[3]:weekly?advancedText[10]:dailyText[0])+' · '+day),el('p',(winter?winterText()[3]:monthly?j[4]:weekly?advancedText[19]:dailyText[1])+' · '+(best??'—')));
       if (!game) {
         panel.append(el('p',dailyText[2]),button(dailyText[0],()=>{
-          monthly=false;weekly=false;dailyDate=period();
+          winter=false;monthly=false;weekly=false;dailyDate=period();
           start();
-        },'duelDailyStart'),button(j[3],()=>{weekly=false;monthly=true;dailyDate=period();start()},'duelMonthStart'));
+        },'duelDailyStart'),button(j[3],()=>{winter=false;weekly=false;monthly=true;dailyDate=period();start()},'duelMonthStart'));
         const week=weeklyChallenge(species,challengeDate());
         const weekPanel=el('section',null,'duelWeeklyPreview');
         weekPanel.append(el('h3',advancedText[10]+' · '+week.start+' – '+week.end));
         if(week.boss)weekPanel.append(el('p',week.boss[0]+' · '+week.boss[1]));
         const best=readDailyBest(scoreKey()+':weekly',week.start);
         weekPanel.append(el('p',advancedText[19]+' · '+(best??'—')));
-        const enter=button(advancedText[10],()=>{monthly=false;weekly=true;dailyDate=period();start()},'duelBossStart');
+        const enter=button(advancedText[10],()=>{winter=false;monthly=false;weekly=true;dailyDate=period();start()},'duelBossStart');
         enter.disabled=!week.boss;
         weekPanel.append(enter);
         panel.append(weekPanel);
+        const event=winterChallenge(species,challengeDate());
+        if(event){
+          const [name,description,action,bestLabel]=winterText();
+          const eventPanel=el('section',null,'duelWinterFestival');
+          eventPanel.append(el('h3','❄ '+name),el('p',event.start+' – '+event.end),
+            el('p',description),el('p',event.opponents.map(([n])=>n).join(' / ')),
+            el('p',bestLabel+' · '+(readDailyBest(scoreKey()+':winter',event.start)??'—')));
+          eventPanel.append(button(action,()=>{
+            const current=winterChallenge(species,challengeDate());
+            if(!current)return;
+            winter=true;monthly=false;weekly=false;dailyDate=current.start;start();
+          },'duelWinterStart'));
+          panel.append(eventPanel);
+        }
       }
       return panel;
     }
@@ -721,9 +771,16 @@
     function start() {
       rank=0; earnedXp=0; saveFailed=false;
       if (dailyDate) {
-        dailyDate=period();
+        if(winter){
+          const current=winterChallenge(species,challengeDate());
+          if(!current){game=null;dailyDate=null;winter=false;sound?.stop();return;}
+          dailyDate=current.start;
+          game=winterMatch(species,dailyDate);
+        }else{
+          dailyDate=period();
+          game=monthly?monthlyMatch(species,dailyDate):weekly?weeklyMatch(species,dailyDate):dailyMatch(species,dailyDate);
+        }
         dailyBest=readDailyBest(dailyKey(),dailyDate);
-        game=monthly?monthlyMatch(species,dailyDate):weekly?weeklyMatch(species,dailyDate):dailyMatch(species,dailyDate);
       } else if(chapter!==null){
         game=match(team);
         if(chapter===2){
@@ -881,7 +938,7 @@
         const finished=i===game.terrain.length;
         if(!finished)dialog.append(el('h3',t[8]+'  '+game.score.join('  :  ')+'  CPU'));
         if(chapter!==null) dialog.append(el('p',j[2]+' '+(chapter+1)+' · '+j[5+chapter]+(game.boss?' · '+game.boss:'')));
-        if (dailyDate) dialog.append(el('small',(monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
+        if (dailyDate) dialog.append(el('small',(winter?winterText()[0]:monthly?j[3]:weekly?advancedText[10]+' · '+game.boss:dailyText[0])+' · '+dailyDate));
         if (reveal) {
           const r = game.rounds[i-1];
           const result = el('h3',round[0]+' '+i+'/'+game.terrain.length+' · '+outcome(r.a,r.b)+' · '+r.a+' vs '+r.b,'duelResult');
@@ -910,7 +967,7 @@
             if(earnedXp)final.append(el('small','+'+earnedXp+' XP','duelEarnedXp'));
             // Keep the match verdict above the last round, even on a small phone.
             dialog.append(final,button(t[13],start,'duelGo'),button(t[14],()=>{
-              game=null;dailyDate=null;weekly=false;monthly=false;chapter=null;savedMessage='';
+              game=null;dailyDate=null;weekly=false;winter=false;monthly=false;chapter=null;savedMessage='';
               sound?.stop();
               syncTeam();
             }));
@@ -953,10 +1010,12 @@
             reveal = play(game,c,charged,selectedSupport && game.support?.id);
             if(reveal && music)sound?.cue(game.rounds.length===game.terrain.length && game.score[0]>game.score[1],charged,game.rounds.length===game.terrain.length);
             if (reveal && game.rounds.length===game.terrain.length && !game.support?.used) {
-              const previousResult=readRecord();
-              record=recordResult(previousResult,game.score);
-              record.recent=[[game.terrain.length,...game.score],...recentMatches(previousResult)].slice(0,10);
-              try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
+              if(!winter){
+                const previousResult=readRecord();
+                record=recordResult(previousResult,game.score);
+                record.recent=[[game.terrain.length,...game.score],...recentMatches(previousResult)].slice(0,10);
+                try {localStorage.setItem(scoreKey()+':results',JSON.stringify(record));} catch {saveFailed=true;}
+              }
               if(owner && !dailyDate && chapter===null){
                 const owned=new Set(currentPool().filter(c=>!c.loan).map(c=>c.name));
                 const previous=readLocal(progressKey);
@@ -985,7 +1044,7 @@
     entry.onclick=()=>{
       if (dialog.open) return;
       dailyDate=null;
-      owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
+      owner=window.user?.id; weekly=false;winter=false;guide=0;reopenGuide=false;record=readRecord();
       monthly=false; chapter=null;
       xpByCard=owner?readLocal(progressKey):null;
       duplicates=duplicateLevels(trainingCatalogue,owner?readCards():[],owner?(window.mushiverseDuelCardCounts?.()||new Map()):new Map());
@@ -1016,5 +1075,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,weeklyChallenge,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateLevels,hpExperience});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,weeklyChallenge,winterChallenge,winterMatch,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateLevels,hpExperience});
 })();
