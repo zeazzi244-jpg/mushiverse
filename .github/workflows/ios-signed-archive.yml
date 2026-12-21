@@ -52,6 +52,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify the owner-only internal audience before signing
+        if: inputs.battle_internal
+        run: node scripts/check-owner-testflight.mjs
       - name: Allocate and validate signed build identity
         run: node scripts/set-signed-build-number.mjs
       - name: Guard signing configuration
@@ -146,6 +149,9 @@ jobs:
           archive_plist="$RUNNER_TEMP/Mushiverse.xcarchive/Products/Applications/App.app/Info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$archive_plist")" = "$SIGNED_MARKETING_VERSION"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$archive_plist")" = "$SIGNED_BUILD_NUMBER"
+      - name: Recheck internal distribution immediately before upload
+        if: inputs.battle_internal
+        run: node scripts/check-owner-testflight.mjs
       - name: Export signed IPA for App Store distribution
         shell: bash
         run: |
@@ -206,6 +212,9 @@ jobs:
           echo 'IPA submitted to App Store Connect; Apple processing and TestFlight acceptance are pending.' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify TestFlight processing
         run: node scripts/check-testflight-processing.mjs
+      - name: Confirm the processed build is assigned only to the owner
+        if: inputs.battle_internal
+        run: node scripts/check-owner-testflight.mjs --assign
       - name: Remove upload API key
         if: always()
         shell: bash
