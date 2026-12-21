@@ -15,7 +15,8 @@ export function specialMoveFor(card){
   const trait=card?.trait===3?3:Math.max(0,Math.min(2,Number.isInteger(card?.trait)?card.trait:0));
   const hash=Array.from(id).reduce((n,c)=>(Math.imul(n,33)+c.codePointAt(0))>>>0,5381);
   const variant=VARIANTS[hash%VARIANTS.length];
-  const species=/クワ|鍬形|stag/i.test(id)?'stag':/カブト|兜|rhinoceros/i.test(id)?'rhino':/蝶|蛾|butterfly|moth|セラフ/i.test(id)?'wing':/カマキリ|mantis/i.test(id)?'mantis':/トンボ|dragonfly/i.test(id)?'wing':'insect';
+  const identity=String(card?.species??'')+' '+id;
+  const species=/クワ|鍬形|stag/i.test(identity)?'stag':/カブト|兜|rhinoceros/i.test(identity)?'rhino':/蝶|蛾|butterfly|moth|セラフ/i.test(identity)?'wing':/カマキリ|mantis/i.test(identity)?'mantis':/トンボ|dragonfly/i.test(identity)?'wing':'insect';
   const [base,description,english]=MOVES[trait];
   const isSeraph=trait===3&&card?.rarity==='LR';
   const choreography=species==='insect'?'charge':species;
