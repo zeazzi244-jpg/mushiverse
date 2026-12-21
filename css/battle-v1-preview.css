@@ -279,3 +279,9 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  @keyframes rpsMantisSlash{0%,100%{transform:none}24%{transform:rotate(-17deg) scale(.95)}
   56%{transform:rotate(18deg) scale(1.1)}}
 }
+
+/* One-thumb mute control remains reachable during active combat. */
+.rpsAudioToggle{min-width:42px;min-height:42px;padding:6px;border:1px solid #a3bda8;
+ border-radius:10px;background:#1a3027;color:#f5fff1;font-size:1.1rem;touch-action:manipulation}
+.rpsAudioToggle[aria-pressed=true]{border-color:#eac878;background:#3b3520}
+.rpsAudioToggle:focus-visible{outline:3px solid #fbe8a4;outline-offset:2px}
