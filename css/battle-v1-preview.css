@@ -133,3 +133,34 @@
  .rpsHp>span {transition:none}
 }
 body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
+
+/* Strike and special effects: transform/opacity only, no permanent GPU layers. */
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind] .rpsCard[data-side=player] .rpsInsectModel,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind] .rpsCard[data-side=cpu] .rpsInsectModel {
+   backface-visibility:hidden;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-target=cpu] .rpsCard[data-side=player] .rpsInsectModel {
+   animation:rpsLungeRight .48s cubic-bezier(.18,.75,.24,1) both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-target=player] .rpsCard[data-side=cpu] .rpsInsectModel {
+   animation:rpsLungeLeft .48s cubic-bezier(.18,.75,.24,1) both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-target=cpu] .rpsCard[data-side=cpu] .rpsInsectModel {
+   animation:rpsRecoilRight .48s ease-out both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-target=player] .rpsCard[data-side=player] .rpsInsectModel {
+   animation:rpsRecoilLeft .48s ease-out both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind=special] .rpsImpact {
+   animation:rpsWave .7s ease-out both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsSwitch .rpsInsectModel {
+   animation:rpsSwapIn .32s ease-out both;
+ }
+ @keyframes rpsLungeRight {0%,100%{transform:translateX(0) scale(1)}40%{transform:translateX(14%) scale(1.1)}}
+ @keyframes rpsLungeLeft {0%,100%{transform:translateX(0) scale(1)}40%{transform:translateX(-14%) scale(1.1)}}
+ @keyframes rpsRecoilRight {0%,100%{transform:translateX(0)}45%{transform:translateX(9%)}}
+ @keyframes rpsRecoilLeft {0%,100%{transform:translateX(0)}45%{transform:translateX(-9%)}}
+ @keyframes rpsSwapIn {from{opacity:.25;transform:translateY(14%) scale(.85)}to{opacity:1;transform:none}}
+}
