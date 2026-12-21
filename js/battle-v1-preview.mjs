@@ -25,6 +25,7 @@ function saveWinReward(key){
 const symbols={rock:'✊',scissors:'✌',paper:'✋'};
 const types=['charge','shell','dash','platinum'];
 const choiceMs=20000;
+const insectMove=card=>specialMoveFor({...card,species:card?.species||window.mushiverseOriginalCard?.(card?.id)?.slug||''});
 function make(tag,text,cls){
   const node=document.createElement(tag);
   if(text!==undefined)node.textContent=text;
@@ -155,7 +156,7 @@ export function mountBattleV1Preview(){
       fill.animate?.([{transform:'scaleX('+Math.max(0,Math.min(1,hit.before/card.maxHp))+')'},{transform:fill.style.transform}],{duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});
     }
     panel.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));
-    const move=specialMoveFor(card);
+    const move=insectMove(card);
     const moveName=make('span',lang().startsWith('ja')?move.name:move.en,'rpsSpecialName');
     moveName.title=move.description;
     panel.append(moveName);
@@ -171,7 +172,7 @@ export function mountBattleV1Preview(){
         const row=make('div',undefined,'rpsTeamHpRow');
         row.dataset.state=fighter.hp<=0?'out':i===idx?'active':'ready';
         const name=make('span',(i+1)+'. '+fighter.id,'rpsTeamHpName');
-        const fighterMove=specialMoveFor(fighter);
+        const fighterMove=insectMove(fighter);
         name.title=fighter.id+' · '+(lang().startsWith('ja')?fighterMove.name:fighterMove.en);
         name.setAttribute('aria-label',name.title);
         const track=make('div',undefined,'rpsTeamHpTrack');
@@ -212,7 +213,7 @@ export function mountBattleV1Preview(){
   function describe(event,w){
     const a=event.outcome===1?game.player[event.playerIndex]:game.cpu[event.cpuIndex];
     const outcome=event.outcome===0?w.tie:event.outcome>0?w.win:w.loss;
-    const skill=event.skillUsed?' · '+a.id+' / '+(lang().startsWith('ja')?specialMoveFor(a).name:specialMoveFor(a).en):'';
+    const skill=event.skillUsed?' · '+a.id+' / '+(lang().startsWith('ja')?insectMove(a).name:insectMove(a).en):'';
     return [w.turn+' '+event.turn,w.you+' '+w[event.playerHand]+' / CPU '+w[event.cpuHand],
       outcome+(event.outcome?' · '+w[event.kind]+' −'+event.damage:'')+skill+(event.knockout?' · '+w.out:'')+(event.automatic?' · '+w.auto:'')].join(' · ');
   }
@@ -284,7 +285,7 @@ export function mountBattleV1Preview(){
       arena.dataset.kind=impact.kind;arena.dataset.target=sides[target];arena.dataset.tier=lineup[1-target][indices[1-target]].rarity;
       if(impact.skillUsed){
         const attacker=lineup[1-target][indices[1-target]];
-        const move=specialMoveFor(attacker);
+        const move=insectMove(attacker);
         arena.dataset.move=types[attacker.trait];
         arena.dataset.species=move.choreography;
         arena.dataset.attacker=sides[1-target];
@@ -327,7 +328,7 @@ export function mountBattleV1Preview(){
     const footer=make('div',undefined,'rpsControls');
     const mine=game.player[indices[0]];
     if(mode===BATTLE_MODES.STRATEGY){
-      const move=specialMoveFor(mine);
+      const move=insectMove(mine);
       const moveLabel=lang().startsWith('ja')?move.name:move.en;
       const skill=choice('✦ '+moveLabel+' · '+mine.gauge+'%',pendingSkill,()=>{pendingSkill=!pendingSkill;render();body.querySelector('.rpsSkill')?.focus({preventScroll:true});});
       skill.className='rpsSkill';skill.disabled=!!impact||mine.gauge<100;
