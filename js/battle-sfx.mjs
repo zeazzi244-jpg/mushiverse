@@ -27,7 +27,12 @@ export function battleSfx(kind,offset=0){
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation;
   if(ctx.state==='suspended'){
-    ctx.resume().then(()=>{if(requestedGeneration===generation&&!document.hidden)playSound(ctx,kind,offset);}).catch(()=>{});
+    ctx.resume().then(()=>{
+      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset);return;}
+      // A mute or background event may happen while resume() is pending.
+      // Do not leave the audio engine running silently and wasting battery.
+      if(requestedGeneration!==generation&&ctx.state==='running')ctx.suspend().catch(()=>{});
+    }).catch(()=>{});
     return;
   }
   playSound(ctx,kind,offset);
