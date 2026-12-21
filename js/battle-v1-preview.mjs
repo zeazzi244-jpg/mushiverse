@@ -178,7 +178,7 @@ export function mountBattleV1Preview(){
   function result(w){
     const won=game.winner==='player',totals=damageTotals(game);
     const box=make('section',undefined,'rpsResult');box.dataset.verdict=won?'win':'loss';box.setAttribute('role','status');
-    box.append(make('strong',won?'VICTORY':'DEFEAT'),make('h3',won?w.victory:w.defeat),make('p',won?w.reasonWin:w.reasonLoss),
+    box.append(make('strong',won?'VICTORY':'DEFEAT'),make('h3',won?w.victory:w.defeat),make('p',size===1?(won?w.win:w.loss):(won?w.reasonWin:w.reasonLoss)),
       make('p',w.dealt+' '+totals.dealt+' · '+w.taken+' '+totals.taken+' · '+w.turns+' '+game.turn));
     if(reward?.failed)box.append(make('p',w.failed));
     else if(!played)box.append(make('p',w.autoReward));
