@@ -2,7 +2,7 @@ import {BATTLE_MODES,HANDS,damageTotals} from './battle-modes-engine.mjs';
 import {startSingleCardBattle,startTeamBattle,playBattleTurn} from './battle-modes-adapter.mjs';
 import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
-import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS} from './battle-motion.js';
+import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
 import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
 import {specialMoveFor} from './battle-special-moves.mjs';
 
@@ -355,10 +355,10 @@ export function mountBattleV1Preview(){
     }
     if(audio){
       // Match the sound sequence to the on-screen hit and final verdict.
-      const impactSeconds=(event.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)/1000;
+      const cues=battleCueTiming(event);
       battleSfx(event.outcome===0?'tie':event.skillUsed?'special':'hit');
-      if(event.knockout)battleSfx('ko',Math.max(.12,impactSeconds-.34));
-      if(game.winner)battleSfx(game.winner==='player'?'win':'loss',impactSeconds+.05);
+      if(event.knockout)battleSfx('ko',cues.knockout);
+      if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
     }
     if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
     if(!quietMotion()){
