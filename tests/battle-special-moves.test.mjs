@@ -24,3 +24,15 @@ test('special move identity does not mutate a card or affect stats',()=>{
   assert.equal(card.attack,20);
   assert.equal(card.hp,60);
 });
+
+test('all known insect silhouettes have an animation, including generic insects',()=>{
+  const examples=[
+    ['オオクワガタ','stag'],['ヘラクレスカブト','rhino'],
+    ['白い蝶','wing'],['オニヤンマトンボ','wing'],
+    ['ハナカマキリ','mantis'],['オリジナル昆虫X','charge']
+  ];
+  for(const [id,expected] of examples){
+    const move=specialMoveFor({id,trait:0,rarity:'N'});
+    assert.equal(move.choreography,expected,id);
+  }
+});
