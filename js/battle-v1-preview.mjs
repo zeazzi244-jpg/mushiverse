@@ -2,7 +2,7 @@ import {BATTLE_MODES,HANDS,damageTotals} from './battle-modes-engine.mjs';
 import {startSingleCardBattle,startTeamBattle,playBattleTurn} from './battle-modes-adapter.mjs';
 import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
-import {animateStrike,quietMotion} from './battle-motion.js';
+import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS} from './battle-motion.js';
 import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
 import {specialMoveFor} from './battle-special-moves.mjs';
 
@@ -348,7 +348,7 @@ export function mountBattleV1Preview(){
     if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
     if(!quietMotion()){
       impact=event;
-      animation=setTimeout(()=>{animation=null;impact=null;if(valid()&&!document.hidden)render();},event.skillUsed?720:480);
+      animation=setTimeout(()=>{animation=null;impact=null;if(valid()&&!document.hidden)render();},event.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS);
     }
     render();
   }
