@@ -6,7 +6,8 @@ function adapt(card,index) {
   const affinity=card.stats.indexOf(Math.max(...card.stats));
   const seraph=card.name==='創世の白蝶・アルバセラフ' && card.rarity==='LR';
   return {id:card.name??String(index),hp:60+defense*2,attack:8+attack,defense:8+defense,speed,
-    element:card.element??['forest','storm','flame'][affinity],rarity:card.rarity,loan:card.loan,trait:seraph?3:affinity};
+    element:card.element??['forest','storm','flame'][affinity],rarity:card.rarity,loan:card.loan,trait:seraph?3:affinity,
+    species:typeof card.species==='string'?card.species:typeof card.slug==='string'?card.slug:''};
 }
 export function toBattleCards(cards) {
   if(!Array.isArray(cards)||![3,5].includes(cards.length))throw new Error('Three- or five-card deck required');
