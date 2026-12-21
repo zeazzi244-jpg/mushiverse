@@ -18,6 +18,7 @@ export function specialMoveFor(card){
   const species=/クワ|鍬形|stag/i.test(id)?'stag':/カブト|兜|rhinoceros/i.test(id)?'rhino':/蝶|蛾|butterfly|moth|セラフ/i.test(id)?'wing':/カマキリ|mantis/i.test(id)?'mantis':/トンボ|dragonfly/i.test(id)?'wing':'insect';
   const [base,description,english]=MOVES[trait];
   const isSeraph=trait===3&&card?.rarity==='LR';
+  const choreography=species==='insect'?'charge':species;
   return Object.freeze({
     key:trait,
     name:isSeraph?base:base+'・'+variant[0],
@@ -25,6 +26,7 @@ export function specialMoveFor(card){
     description,
     // Distinguishes insects within the same element without stat inflation.
     signature:hash%VARIANTS.length,
-    species
+    species,
+    choreography
   });
 }
