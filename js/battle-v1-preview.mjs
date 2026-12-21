@@ -354,10 +354,11 @@ export function mountBattleV1Preview(){
       else if(game.winner==='player')reward={failed:!saveWinReward(accountKey)};
     }
     if(audio){
-      // Keep the audible impact tied to the visual hit, and play the verdict after it.
+      // Match the sound sequence to the on-screen hit and final verdict.
+      const impactSeconds=(event.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)/1000;
       battleSfx(event.outcome===0?'tie':event.skillUsed?'special':'hit');
-      if(event.knockout)battleSfx('ko',.17);
-      if(game.winner)battleSfx(game.winner==='player'?'win':'loss',.42);
+      if(event.knockout)battleSfx('ko',Math.max(.12,impactSeconds-.34));
+      if(game.winner)battleSfx(game.winner==='player'?'win':'loss',impactSeconds+.05);
     }
     if(haptics&&event.outcome&&!quietMotion())window.mushiverseGachaHaptic?.(event.skillUsed?'heavy':'light');
     if(!quietMotion()){
