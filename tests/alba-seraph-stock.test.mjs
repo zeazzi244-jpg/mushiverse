@@ -7,18 +7,20 @@ function mount() {
   const events=new Map(), webEvents=new Map();
   const name={}, state={}, count={}, odds={};
   const paid={after(node){this.nextElementSibling=node;}};
+  const guide={children:[],querySelector(){return this.children[0]},append(node){this.children.push(node)}};
   const nav={onLine:true};
   let clock=0, polls=0, lang='ja', tick;
   const document={readyState:'complete',hidden:false,body:{dataset:{screen:'collection'},classList:{contains:()=>false}},
     querySelectorAll:selector=>({
       '[data-mv-alba-name]':[name],'[data-mv-alba-state]':[state],'[data-mv-alba-count]':[count],'[data-mv-alba-stock-odds]':[odds]
-    })[selector],querySelector:()=>paid,createElement:()=>({setAttribute(){},classList:{contains:()=>true}}),
+    })[selector],querySelector:selector=>selector.startsWith('#mvAlbaGuide')?guide:paid,
+    createElement:()=>({style:{},setAttribute(k,v){this[k]=v},classList:{contains:()=>true}}),
     addEventListener:(k,v)=>events.set(k,v)};
   const window={user:{id:'owner'},setInterval:fn=>{tick=fn;return 1},clearInterval(){tick=undefined},
     addEventListener:(k,v)=>webEvents.set(k,v),mushiverseRefreshAlbaStock:()=>{polls++}};
   runInNewContext(source,{window,document,navigator:nav,Date:{now:()=>clock},
     MutationObserver:class{observe(){}},globalPreferredLanguage:()=>lang});
-  return {name,state,count,odds,paid,window,document,nav,events,webEvents,
+  return {name,state,count,odds,paid,guide,window,document,nav,events,webEvents,
     stock:window.mushiverseAlbaStock,polls:()=>polls, polling:()=>!!tick,tick:ms=>{clock+=ms;tick?.();},
     language:l=>{lang=l;events.get('mushiverse:language-changed')();}};
 }
@@ -104,4 +106,30 @@ test('backgrounding stops the timer and rapid foreground events reuse the fresh 
   app.tick(30000);
   assert.equal(app.polling(), false);
   assert.equal(app.polls(), 2);
+});
+
+test('exhibition meter uses verified aggregate only, stays unique, clears on stale/rollback/switch',()=>{
+  const app=mount();
+  const meter=app.guide.children[0];
+  assert.equal(meter.hidden,true);
+  assert.equal(meter.value,0);
+  app.stock.update(snapshot(0),'owner');
+  assert.equal(meter.hidden,false);
+  assert.equal(meter.value,0);
+  app.stock.update(snapshot(2),'owner');
+  assert.equal(meter.max,3);
+  assert.equal(meter.value,2);
+  assert.match(meter['aria-label'],/発行済み 2枚/);
+  app.language('en');
+  assert.match(meter['aria-label'],/2 issued/);
+  assert.equal(app.guide.children.length,1);
+  app.tick(-1000);
+  assert.equal(meter.hidden,true);
+  assert.equal(meter.value,0);
+  assert.equal(meter['aria-label'],'');
+  app.stock.update(snapshot(3),'owner');
+  app.window.user={id:'different'};
+  app.events.get('mushiverse:profile-account')();
+  assert.equal(meter.hidden,true);
+  assert.equal(meter.value,0);
 });

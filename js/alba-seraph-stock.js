@@ -53,7 +53,8 @@
     const lang = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const locale = Object.hasOwn(copy, lang) ? lang : 'en';
     const [name,sold,paused,enabled,unknown,counts,odds] = copy[locale];
-    const live = signedIn() && online() && owner === window.user.id && Date.now() - receivedAt <= 65000 ? stock : null;
+    const age=Date.now()-receivedAt;
+    const live = signedIn() && online() && owner === window.user.id && age>=0 && age<=65000 ? stock : null;
     const state = !live ? unknown : live.remaining === 0 ? sold : live.enabled ? enabled : paused;
     const units = live ? counts.replace('{i}',String(live.issued)).replace('{r}',String(live.remaining)) : '';
     for (const node of document.querySelectorAll('[data-mv-alba-name]')) {
@@ -68,6 +69,24 @@
       node.lang = locale;
       node.hidden = !units;
       if (node.textContent !== units) node.textContent = units;
+    }
+    // Display aggregate edition capacity only: no public owner/serial guesses.
+    // A fresh, same-account verified aggregate is required for the meter.
+    const guide=document.querySelector('#mvAlbaGuide .mvAlbaGuideFacts');
+    if(guide){
+      let meter=guide.querySelector('progress.mvAlbaEditionMeter');
+      if(!meter){
+        meter=document.createElement('progress');
+        meter.className='mvAlbaEditionMeter';
+        meter.max=3;
+        meter.style.width='100%';
+        meter.style.accentColor='#e9d394';
+        guide.append(meter);
+      }
+      meter.lang=locale;
+      meter.hidden=!live;
+      meter.value=live?.issued??0;
+      meter.setAttribute('aria-label',units);
     }
     const rate = !live ? '' : live.enabled && live.remaining > 0 ? odds + ' ' + eligibleN[locale] : zero[locale];
     for (const node of document.querySelectorAll('[data-mv-alba-stock-odds]') ?? []) {

@@ -14,6 +14,20 @@
   const order = ['N','R','SR','SSR']; // The certified LR display remains separate.
   const milestones = [1,10,25,50,100,200,300];
   const artLimit = 3;
+  const quarterLabels = {
+    ja:'図鑑達成率バッジ', en:'Collection milestone badges', ko:'도감 달성 배지',
+    'zh-Hans':'图鉴里程碑徽章', 'zh-Hant':'圖鑑里程碑徽章',
+    es:'Insignias de colección', fr:'Badges de collection', de:'Sammlungsabzeichen'
+  };
+  // These cosmetic badges are derived from actual unique catalogue ownership.
+  // They are neither persistent grants nor rewards with monetary value.
+  function quarterMilestones(count,total) {
+    if(!Number.isSafeInteger(total)||total<1||!Number.isSafeInteger(count)||count<0||count>total)return [];
+    return [25,50,75,100].map(percent=>{
+      const target=percent===25?Math.ceil(total/4):percent===50?Math.ceil(total/2):percent===75?total-Math.floor(total/4):total;
+      return {percent,target,earned:count>=target};
+    });
+  }
   const renderCache = new WeakMap();
 
   function summarize(catalogue,cards,favorites){
@@ -88,6 +102,24 @@
     }
     achievements.append(goals);
     panel.append(achievements);
+    const badges=element('details');
+    const quarters=quarterMilestones(data.count,data.total);
+    if(quarters.length){
+      const percentFormat=new Intl.NumberFormat(lang,{style:'percent'});
+      const heading=quarterLabels[lang]||quarterLabels.en;
+      const earned=quarters.filter(item=>item.earned).length;
+      badges.className='mvCollectorMilestones';
+      badges.append(element('summary',heading+' · '+format(earned)+' / '+format(quarters.length)));
+      const list=element('ul');
+      for(const item of quarters){
+        const label=percentFormat.format(item.percent/100);
+        const row=element('li',(item.earned?'✓ ':'○ ')+label+' · '+format(Math.min(data.count,item.target))+' / '+format(item.target));
+        row.dataset.earned=String(item.earned);
+        list.append(row);
+      }
+      badges.append(list);
+      panel.append(badges);
+    }
     const toggle=element('button',labels[5]); toggle.type='button';
     toggle.setAttribute('aria-pressed',String(show));
     const featured=element('div');featured.className='mvCollectorFeatured';
@@ -131,5 +163,5 @@
     const goal=data.goals[data.achieved-1];
     return labels[2]+' · '+(goal===data.total?labels[4]:labels[3].replace('{n}',format(goal)));
   }
-  window.mushiverseCollectorShowcase=Object.freeze({summarize,renderProfile,unlockLabel,catalogueLabel});
+  window.mushiverseCollectorShowcase=Object.freeze({summarize,renderProfile,unlockLabel,catalogueLabel,quarterMilestones});
 })();
