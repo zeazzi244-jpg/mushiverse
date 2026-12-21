@@ -205,10 +205,14 @@ export function mountBattleV1Preview(){
     portrait.dataset.side=side;portrait.dataset.rarity=card.rarity;
     if(entered)portrait.classList.add('rpsSwitch');
     if(hit?.knockout && hit.outcome!==0)portrait.classList.add('rpsKnockout');
-    const picture=window.mushiverseCardArt?.(card.id,card.rarity);
-    if(picture){picture.setAttribute('aria-hidden','true');portrait.append(picture);}
-    const model=insectPortrait(card,side);
-    if(model)portrait.append(model);
+    try{
+      const picture=window.mushiverseCardArt?.(card.id,card.rarity);
+      if(picture){picture.setAttribute('aria-hidden','true');portrait.append(picture);}
+    }catch{/* Optional card artwork must not prevent a battle turn. */}
+    try{
+      const model=insectPortrait(card,side);
+      if(model)portrait.append(model);
+    }catch{/* Keep the card and HP UI usable if canvas rendering fails. */}
     portrait.append(make('span',card.rarity,'rpsRarity'));
     if(hit)portrait.append(make('strong','−'+hit.damage,'rpsDamage'));
     else if(entered)portrait.append(make('small',w.switch,'rpsTag'));
