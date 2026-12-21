@@ -235,3 +235,9 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  }
  @keyframes rpsKoShake {0%,100%{filter:brightness(1)}40%{filter:brightness(1.6)}}
 }
+
+/* Every insect has a readable, compact special-move identity. */
+.rpsSpecialName{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#ffe1a2;font-size:.72rem;font-weight:800;letter-spacing:.015em;text-shadow:0 1px 2px #000}
+.rpsSkill{max-width:100%;overflow-wrap:anywhere;line-height:1.25}
+@media(max-height:530px){.rpsSpecialName{font-size:.64rem}}
