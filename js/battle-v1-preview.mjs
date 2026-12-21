@@ -241,7 +241,19 @@ export function mountBattleV1Preview(){
     dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
     body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);
     const header=make('div',undefined,'mvBattleV1Top');
-    header.append(make('h2',w.title),button(w.close,()=>dialog.close()));body.append(header);
+    header.append(make('h2',w.title));
+    if(game){
+      const mute=button(audio?'🔊':'🔇',()=>{
+        audio=!audio;
+        if(audio){sound()?.start();battleSfx('select');}
+        else{sound()?.stop();stopBattleSfx();}
+        render();
+      },'rpsAudioToggle');
+      mute.setAttribute('aria-label',w.sound+' · '+(audio?'ON':'OFF'));
+      mute.setAttribute('aria-pressed',String(audio));
+      header.append(mute);
+    }
+    header.append(button(w.close,()=>dialog.close()));body.append(header);
     if(!game){prepare(w);return;}
     const status=make('div',undefined,'mvBattleV1TopStatus');
     status.append(make('span',w.turn+' '+(game.winner||impact?game.turn:game.turn+1),'mvBattleV1Status'));
