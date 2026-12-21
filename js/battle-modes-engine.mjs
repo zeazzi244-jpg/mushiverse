@@ -96,7 +96,11 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
     player[p].gauge = clamp(player[p].gauge + 10, 0, 100);
     cpu[c].gauge = clamp(cpu[c].gauge + 10, 0, 100);
   }
-  const winner = activeIndex(cpu) === -1 ? 'player' : activeIndex(player) === -1 ? 'cpu' : null;
+  // Three-card matches end at two knockouts (best of three); legacy five-card and solo practice keep their own rules.
+  const knockoutLimit=state.player.length===3&&state.cpu.length===3?2:state.player.length;
+  const playerOut=player.filter(card=>card.hp<=0).length;
+  const cpuOut=cpu.filter(card=>card.hp<=0).length;
+  const winner=cpuOut>=knockoutLimit?'player':playerOut>=knockoutLimit?'cpu':null;
   const event = {turn:state.turn+1, playerHand,cpuHand, outcome,damage,skillUsed,kind,winner,
     playerIndex:p,cpuIndex:c, before, after:defender?.hp??0, knockout:!!defender && defender.hp===0,
     automatic:options.automatic===true};
