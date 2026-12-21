@@ -4,6 +4,7 @@ import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion} from './battle-motion.js';
 import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
+import {specialMoveFor} from './battle-special-moves.mjs';
 
 const WIN_COINS=3;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -154,6 +155,10 @@ export function mountBattleV1Preview(){
       fill.animate?.([{transform:'scaleX('+Math.max(0,Math.min(1,hit.before/card.maxHp))+')'},{transform:fill.style.transform}],{duration:420,easing:'cubic-bezier(.18,.7,.22,1)'});
     }
     panel.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));
+    const move=specialMoveFor(card);
+    const moveName=make('span',lang().startsWith('ja')?move.name:move.en,'rpsSpecialName');
+    moveName.title=move.description;
+    panel.append(moveName);
     const gauge=make('div',undefined,'rpsGauge');
     const label=make('span',w.special+' '+card.gauge+'%'),bar=make('span',undefined,'rpsGaugeFill');
     bar.style.transform='scaleX('+card.gauge/100+')';gauge.append(bar,label);
@@ -205,7 +210,7 @@ export function mountBattleV1Preview(){
   function describe(event,w){
     const a=event.outcome===1?game.player[event.playerIndex]:game.cpu[event.cpuIndex];
     const outcome=event.outcome===0?w.tie:event.outcome>0?w.win:w.loss;
-    const skill=event.skillUsed?' · '+a.id+' / '+w[types[a.trait]]:'';
+    const skill=event.skillUsed?' · '+a.id+' / '+(lang().startsWith('ja')?specialMoveFor(a).name:specialMoveFor(a).en):'';
     return [w.turn+' '+event.turn,w.you+' '+w[event.playerHand]+' / CPU '+w[event.cpuHand],
       outcome+(event.outcome?' · '+w[event.kind]+' −'+event.damage:'')+skill+(event.knockout?' · '+w.out:'')+(event.automatic?' · '+w.auto:'')].join(' · ');
   }
@@ -299,9 +304,11 @@ export function mountBattleV1Preview(){
     const footer=make('div',undefined,'rpsControls');
     const mine=game.player[indices[0]];
     if(mode===BATTLE_MODES.STRATEGY){
-      const skill=choice('✦ '+w[types[mine.trait]]+' · '+mine.gauge+'%',pendingSkill,()=>{pendingSkill=!pendingSkill;render();body.querySelector('.rpsSkill')?.focus({preventScroll:true});});
+      const move=specialMoveFor(mine);
+      const moveLabel=lang().startsWith('ja')?move.name:move.en;
+      const skill=choice('✦ '+moveLabel+' · '+mine.gauge+'%',pendingSkill,()=>{pendingSkill=!pendingSkill;render();body.querySelector('.rpsSkill')?.focus({preventScroll:true});});
       skill.className='rpsSkill';skill.disabled=!!impact||mine.gauge<100;
-      skill.setAttribute('aria-label',w.special+' · '+mine.id+' · '+w[types[mine.trait]]+' '+mine.gauge+'%');footer.append(skill);
+      skill.setAttribute('aria-label',w.special+' · '+mine.id+' · '+moveLabel+' '+mine.gauge+'%');footer.append(skill);
     }
     const hands=make('div',undefined,'mvBattleV1Hands');
     for(const hand of HANDS){
