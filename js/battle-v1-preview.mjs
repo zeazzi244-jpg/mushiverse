@@ -273,6 +273,7 @@ export function mountBattleV1Preview(){
         const move=specialMoveFor(attacker);
         arena.dataset.move=types[attacker.trait];
         arena.dataset.species=move.species;
+        arena.dataset.attacker=sides[1-target];
         arena.dataset.signature=String(move.signature);
         const banner=make('strong',lang().startsWith('ja')?move.name:move.en,'rpsSpecialBanner');
         banner.setAttribute('aria-hidden','true');arena.append(banner);
