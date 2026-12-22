@@ -75,7 +75,7 @@ export function mountBattleV1Preview(){
     if(!valid()||document.hidden||!game||game.winner||impact){stopClock();return;}
     const ms=Math.max(0,deadline-Date.now());
     const text=body.querySelector('#mvBattleV1ChoiceTimer');
-    if(text){text.textContent=words().seconds.replace('{n}',Math.ceil(ms/1000));text.classList.toggle('mvBattleV1TimeLow',ms<=10000);}
+    if(text){text.textContent=words().seconds.replace('{n}',Math.ceil(ms/1000));text.classList.toggle('mvBattleV1TimeLow',ms<=3000);}
     if(ms===0){submit(null,true);return;}
     clock=setTimeout(updateClock,(ms%1000)||1000);
   }
