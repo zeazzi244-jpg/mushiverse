@@ -1,7 +1,7 @@
 // Closed ellipsoids and tapered limbs in model space. Paint once per pose;
 // the fight's short compositor animations move the finished portrait.
 const cache = new Map();
-const rings = 8, slices = 16;
+const rings = 10, slices = 18;
 // "5D" is a cinematic presentation tier, not a separate rendering dimension.
 export function insectVisualTier(card) {
   const id=String(card?.id??card?.name??'');
@@ -29,12 +29,13 @@ export function insectMesh(card, species='') {
   const bodyScale=0.88+(signature%7)*0.04;
   const hornScale=0.85+(Math.floor(signature/7)%7)*0.05;
   const butterfly = /swallowtail|butterfly|moth|morpho|蝶|チョウ|アゲハ|モルフォ|セラフ|蛾/i.test(species+identity);
-  const dragonfly = /dragonfly|トンボ|蜻蛉/i.test(species+identity);
+  const dragonfly = /dragonfly|トンボ|蜻蛉|ヤンマ|シオカラ|アカネ/i.test(species+identity);
   const mantis = /mantis|カマキリ|蟷螂/i.test(species+identity);
   const beetle = /beetle|stag|rhinoceros|jewel|ladybird|longhorn|firefly|カブト|クワガタ|甲虫|鍬形|コガネ|タマムシ|カミキリ|テントウ|ホタル/i.test(species+identity);
   const stag = /stag|クワ|顎|アゴ|鍬形/i.test(species+identity);
   const rhino = /rhinoceros|カブト|兜/i.test(species+identity);
   const winged = /bee|cicada|ハチ|セミ/i.test(species+identity);
+  const ladybird = /ladybird|テントウ/i.test(species+identity);
   const jumping = /grasshopper|cricket|バッタ|コオロギ/i.test(species+identity);
   const mythic=insectVisualTier(card)==='mythic-cinematic';
   const hue = mythic ? 44 : [...identity].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
@@ -61,7 +62,7 @@ export function insectMesh(card, species='') {
     }
   }
   function limb(x,y,tx,ty,r,z) {
-    shell([(x+tx)/2,(y+ty)/2,z],[Math.hypot(tx-x,ty-y)/2+r,r,r],Math.atan2(ty-y,tx-x),28,.4);
+    shell([(x+tx)/2,(y+ty)/2,z],[Math.hypot(tx-x,ty-y)/2+r,r,r],Math.atan2(ty-y,tx-x),mythic?44:(hue+11)%360,.4);
   }
   for(const s of [-1,1]){
     for(let i=0;i<3;i++){
@@ -103,6 +104,12 @@ export function insectMesh(card, species='') {
   if(beetle && !butterfly && !dragonfly && !mantis){
     // Distinct armored abdomen and central wing-case seam.
     shell([0,-.23,.15],[.36*bodyScale,.49*bodyScale,.24],0,hue,.95);
+    if(ladybird){
+      for(const sign of [-1,1])for(const y of [-.45,-.22,.02]){
+        // Small raised marks follow the armored shell.
+        shell([sign*.15,y,.32],[.055,.055,.009],0,(hue+170)%360,.13);
+      }
+    }
     shell([0,-.24,.37],[.018,.4,.013],0,26,.2);
   }
   if(butterfly)shell([0,-.23,.13],[.085,.48,.1],0,31,.45);
@@ -133,7 +140,7 @@ export function insectPortrait(card, side) {
       const nx=(u[1]*v[2]-u[2]*v[1])*95,ny=(u[2]*v[0]-u[0]*v[2])*91,nz=u[0]*v[1]-u[1]*v[0];
       const length=Math.hypot(nx,ny,nz)||1;
       const light=Math.max(0,(-nx*.35-ny*.48+nz*.8)*Math.sign(nz)/length);
-      const tone=12+light*35+Math.pow(light,7)*(tier==='mythic-cinematic'?42:20)*m;
+      const tone=(tier==='mythic-cinematic'?27:10)+light*(tier==='mythic-cinematic'?40:37)+Math.pow(light,6)*(tier==='mythic-cinematic'?28:18)*m;
       return {p,q,r,depth:p[2]+q[2]+r[2],paint:'hsl('+h+' '+(tier==='mythic-cinematic'?17:42)+'% '+tone+'%)'};
     }).sort((a,b)=>a.depth-b.depth);
     for(const {p,q,r,paint} of facets){
