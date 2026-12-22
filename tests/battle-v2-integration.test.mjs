@@ -32,3 +32,15 @@ test('two-insect roster is fixed and support remains unimplemented',()=>{
  assert.equal((roster[1].match(/name:/g)||[]).length,2);
  assert.match(battle,/サポートカードは今後追加予定/);
 });
+
+test('two-slot editor uses only owned cards and rejects duplicate species',()=>{
+ const cardBattle=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
+ assert.match(cardBattle,/mushiverseOwnedBattleCards/);
+ assert.match(cardBattle,/filter\(card=>!card\.loan\)/);
+ assert.match(app,/type:'mv-battle-owned-cards'/);
+ assert.match(battle,/id="mainCard"/);
+ assert.match(battle,/id="reserveCard"/);
+ assert.match(battle,/first\.name===second\.name/);
+ assert.match(battle,/event\.origin!==location\.origin/);
+ assert.match(battle,/species=\[first,second\]/);
+});
