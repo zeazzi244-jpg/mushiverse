@@ -9,14 +9,18 @@ export function insectVisualTier(card) {
   return legendary?'mythic-cinematic':'semi-real-3d';
 }
 export function insectMesh(card, species='') {
-  const butterfly = /swallowtail|butterfly|moth/i.test(species) || /蝶|アゲハ|セラフ|蛾/.test(card.id);
-  const dragonfly = /dragonfly|トンボ|蜻蛉/i.test(species+card.id);
-  const mantis = /mantis|カマキリ|蟷螂/i.test(species+card.id);
-  const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/i.test(species+card.id);
-  const stag = /stag|クワ|顎|アゴ|鍬形/i.test(species+card.id);
-  const rhino = /rhinoceros|カブト|兜/i.test(species+card.id);
+  const identity=String(card?.id??card?.name??'');
+  const signature=Array.from(identity).reduce((n,c)=>(Math.imul(n,31)+c.codePointAt(0))>>>0,17);
+  const bodyScale=0.88+(signature%7)*0.04;
+  const hornScale=0.85+(Math.floor(signature/7)%7)*0.05;
+  const butterfly = /swallowtail|butterfly|moth/i.test(species) || /蝶|アゲハ|セラフ|蛾/.test(identity);
+  const dragonfly = /dragonfly|トンボ|蜻蛉/i.test(species+identity);
+  const mantis = /mantis|カマキリ|蟷螂/i.test(species+identity);
+  const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/i.test(species+identity);
+  const stag = /stag|クワ|顎|アゴ|鍬形/i.test(species+identity);
+  const rhino = /rhinoceros|カブト|兜/i.test(species+identity);
   const mythic=insectVisualTier(card)==='mythic-cinematic';
-  const hue = mythic ? 44 : [...String(card.id)].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
+  const hue = mythic ? 44 : [...identity].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
   const triangles = [];
   function shell(center, radii, angle, color, metal=1) {
     const vertices = [];
@@ -55,11 +59,11 @@ export function insectMesh(card, species='') {
     } else if(dragonfly){
       for(const y of [.08,.3])shell([s*.48,y,.13],[.48,.09,.022],s*.12,175,.8);
     } else if(!mantis){
-      shell([s*.14,-.24,.075],[.17,.48,.19],s*.025,hue);
+      shell([s*.14,-.24,.075],[.17*bodyScale,.48*bodyScale,.19],s*.025,hue);
       if(stag){
         // Paired, outward-curving mandibles distinguish stag beetles from rhinoceros beetles.
         limb(s*.12,.67,s*.34,.94,.055,.16);
-        limb(s*.34,.94,s*.19,1.13,.035,.2);
+        limb(s*.34,.94,s*.19,1.13*hornScale,.035,.2);
         limb(s*.34,.94,s*.26,.85,.026,.19);
       }
     }
@@ -67,13 +71,13 @@ export function insectMesh(card, species='') {
   if(dragonfly || mantis)shell([0,-.27,.07],[mantis?.12:.07,.56,.09],0,hue,.7);
   if(rhino){
     // Raised, forked thoracic horn silhouette.
-    limb(0,.56,.02,1.02,.065,.2);
+    limb(0,.56,.02,1.02*hornScale,.065,.2);
     limb(.02,1.02,-.14,1.16,.033,.22);
     limb(.02,1.02,.14,1.16,.033,.22);
   }
   if(beetle && !butterfly && !dragonfly && !mantis){
     // Distinct armored abdomen and central wing-case seam.
-    shell([0,-.23,.15],[.36,.49,.24],0,hue,.95);
+    shell([0,-.23,.15],[.36*bodyScale,.49*bodyScale,.24],0,hue,.95);
     shell([0,-.24,.37],[.018,.4,.013],0,26,.2);
   }
   if(butterfly)shell([0,-.23,.13],[.085,.48,.1],0,31,.45);
