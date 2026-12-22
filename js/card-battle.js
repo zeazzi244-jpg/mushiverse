@@ -522,6 +522,13 @@
       return pool(species,readCards(),!!account && window.mushiverseHasDuelSeraph?.()===true,
         size,account?window.mushiverseDuelCards?.():undefined);
     }
+    // Read-only view for the new two-card editor; never expose wallet mutations.
+    window.mushiverseOwnedBattleCards = () => {
+      if(!owner || owner!==window.user?.id)return [];
+      return currentPool(3,owner).filter(card=>!card.loan).map(card=>({
+        name:card.name,rarity:card.rarity,stats:card.stats.slice(0,3)
+      }));
+    };
     let editingTeam=false;
     function editTeam(next){
       editingTeam=true;
