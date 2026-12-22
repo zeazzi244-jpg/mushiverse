@@ -5558,6 +5558,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     close.onclick=()=>overlay.remove();
     const frame=document.createElement('iframe');
     frame.src='battle-v2.html';frame.title='MUSHIVERSE 新バトル';
+    frame.addEventListener('load',()=>{
+      const owned=typeof window.mushiverseOwnedBattleCards==='function'?window.mushiverseOwnedBattleCards():[];
+      frame.contentWindow?.postMessage({type:'mv-battle-owned-cards',cards:owned},location.origin);
+    });
     Object.assign(frame.style,{flex:'1',width:'100%',border:'0'});
     overlay.append(close,frame);document.body.append(overlay);
   },true);
