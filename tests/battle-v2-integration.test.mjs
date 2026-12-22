@@ -53,3 +53,11 @@ test('both fighters show live numeric HP and accessible progress bars',()=>{
  assert.match(battle,/aria-valuemax/);
  assert.match(battle,/value\/max<=\.25/);
 });
+
+test('both active and reserve slots show current HP and visual gauges',()=>{
+ assert.match(battle,/className='slot-hp'/);
+ assert.match(battle,/className='slot-track'/);
+ assert.match(battle,/className='slot-fill'/);
+ assert.match(battle,/state\.playerHp\[i\]/);
+ assert.match(battle,/i===state\.index\?'出撃中':'控え'/);
+});
