@@ -1,5 +1,5 @@
-import {BATTLE_MODES,HANDS,damageTotals} from './battle-modes-engine.mjs';
-import {startSingleCardBattle,startTeamBattle,playBattleTurn} from './battle-modes-adapter.mjs';
+import {BATTLE_MODES,HANDS,damageTotals,resolveTurn} from './battle-modes-engine.mjs';
+import {startSingleCardBattle,startTeamBattle,chooseCpuHand} from './battle-modes-adapter.mjs';
 import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
@@ -24,7 +24,7 @@ function saveWinReward(key){
 
 const symbols={rock:'✊',scissors:'✌',paper:'✋'};
 const types=['charge','shell','dash','platinum'];
-const choiceMs=20000;
+const choiceMs=10000;
 const insectMove=card=>{
   let species=card?.species||'';
   if(!species){try{species=window.mushiverseOriginalCard?.(card?.id)?.slug||'';}catch{/* Optional catalog lookup must not interrupt a battle. */}}
@@ -58,7 +58,7 @@ export function mountBattleV1Preview(){
   dialog.append(body);document.body.append(dialog);
   let config={},roster=[],deck=[],selected=0,size=3,difficulty=1,mode=BATTLE_MODES.STRATEGY;
   let game=null,impact=null,pendingSkill=false,played=false,reward=null,accountKey=null;
-  let deadline=0,secondsLeft=choiceMs,clock=null,animation=null,audio=false,haptics=false;
+  let deadline=0,secondsLeft=choiceMs,clock=null,animation=null,audio=false,haptics=false,cpuLockedHand=null;
   const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
   const words=()=>battleCopy[lang()]||battleCopy.en;
   const valid=()=>dialog.open&&accountKey===walletKey();
@@ -81,6 +81,7 @@ export function mountBattleV1Preview(){
   }
   function beginClock(){
     if(deadline||document.hidden||!game||game.winner||impact||!valid())return;
+    if(!cpuLockedHand)cpuLockedHand=chooseCpuHand(game,Math.random,difficulty);
     deadline=Date.now()+secondsLeft;updateClock();
   }
   document.addEventListener('visibilitychange',()=>{
@@ -96,7 +97,7 @@ export function mountBattleV1Preview(){
   function exitToDeck(){const back=config.returnToDeck;dialog.close();back?.();}
   function start(){
     if(!valid()||!deck.length)return;
-    cleanup();reward=null;played=false;pendingSkill=false;secondsLeft=choiceMs;
+    cleanup();reward=null;played=false;pendingSkill=false;secondsLeft=choiceMs;cpuLockedHand=null;
     game=size>1?startTeamBattle(deck,shuffled(deck),mode):
       startSingleCardBattle((roster.length?roster:deck)[selected],deck[deck.length-1],mode);
     if(audio)sound()?.start();
@@ -354,8 +355,11 @@ export function mountBattleV1Preview(){
     if(!valid()||document.hidden||!game||game.winner||impact)return;
     automatic ||= !!deadline && Date.now()>=deadline;
     if(automatic)hand=HANDS[Math.floor(Math.random()*HANDS.length)];
-    stopClock();secondsLeft=choiceMs;
-    game=playBattleTurn(game,hand,Math.random,{difficulty,playerSkill:pendingSkill&&!automatic,automatic});
+    const lockedOpponent=cpuLockedHand||chooseCpuHand(game,Math.random,difficulty);
+    stopClock();secondsLeft=choiceMs;cpuLockedHand=null;
+    const opponent=game.player.find(card=>card.hp>0),cpu=game.cpu.find(card=>card.hp>0);
+    const cpuSkill=cpu?.gauge===100&&(difficulty!==0||opponent?.hp>cpu.attack);
+    game=resolveTurn(game,hand,lockedOpponent,{difficulty,playerSkill:pendingSkill&&!automatic,automatic,cpuSkill});
     played ||= !automatic;pendingSkill=false;
     const event=game.history.at(-1);
     if(game.winner&&played){
