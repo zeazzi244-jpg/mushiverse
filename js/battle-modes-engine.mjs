@@ -97,8 +97,8 @@ export function resolveTurn(state, playerHand, cpuHand, options = {}) {
     player[p].gauge = clamp(player[p].gauge + 10, 0, 100);
     cpu[c].gauge = clamp(cpu[c].gauge + 10, 0, 100);
   }
-  // Three-card matches end at two knockouts (best of three); legacy five-card and solo practice keep their own rules.
-  const knockoutLimit=state.player.length===3&&state.cpu.length===3?2:state.player.length;
+  // All team matches continue until the last available insect is knocked out.
+  const knockoutLimit=state.player.length;
   const playerOut=player.filter(card=>card.hp<=0).length;
   const cpuOut=cpu.filter(card=>card.hp<=0).length;
   const winner=cpuOut>=knockoutLimit?'player':playerOut>=knockoutLimit?'cpu':null;
