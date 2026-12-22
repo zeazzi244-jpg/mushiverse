@@ -9,7 +9,7 @@
     es:'Sonido ambiental', fr:'Ambiance sonore', de:'Hintergrundklang'
   };
   const buttons = [];
-  let enabled = saved(), context, current, buffer, draw = false, pageHidden = false, unlock;
+  let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -100,14 +100,14 @@
 
   function sync() {
     if (!wanted()) { silence(); return; }
-    if (context?.state !== 'running' || (draw && !current)) return;
+    if (context?.state !== 'running' || ((draw || battle) && !current)) return;
     const time = context.currentTime;
-    const level = draw ? 0 : .28;
+    const level = draw || battle ? 0 : .28;
     try {
       if (current) {
         if (current.level !== level) {
           current.gain.gain.cancelScheduledValues(time);
-          if (draw) current.gain.gain.setTargetAtTime(0,time,.012);
+          if (draw || battle) current.gain.gain.setTargetAtTime(0,time,.012);
           else current.gain.gain.setTargetAtTime(level,time,.07);
           current.level = level;
         }
@@ -148,7 +148,7 @@
   }
 
   function startFromGesture(event) {
-    if (!event.isTrusted || !wanted() || draw ||
+    if (!event.isTrusted || !wanted() || draw || battle ||
         event.target?.closest?.('.mvScreenAmbience')) return;
     unlockFromGesture();
   }
@@ -190,7 +190,7 @@
         enabled = !enabled;
         try { localStorage.setItem(key,String(enabled)); } catch {}
         paint();
-        if (enabled && event.isTrusted && wanted() && !draw) unlockFromGesture();
+        if (enabled && event.isTrusted && wanted() && !draw && !battle) unlockFromGesture();
         else if (!enabled) silence();
       });
       const intro = section.querySelector(':scope > .mvSectionIntro');
@@ -204,6 +204,8 @@
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
     document.addEventListener('click',startFromGesture,{capture:true});
     document.addEventListener('mushiverse:language-changed',paint);
+    document.addEventListener('mushiverse:battle-audio-open',() => { battle = true; sync(); });
+    document.addEventListener('mushiverse:battle-audio-close',() => { battle = false; sync(); });
     document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
     document.addEventListener('visibilitychange',() => { if (document.hidden) silence(); else sync(); });

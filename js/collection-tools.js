@@ -20,6 +20,7 @@
     });
     if (sort === 'rarity') result.sort((a, b) => (rarityOrder.get(a.rarity) ?? 9) - (rarityOrder.get(b.rarity) ?? 9) || a.number - b.number);
     if (sort === 'copies') result.sort((a, b) => b.count - a.count || a.number - b.number);
+    if (sort === 'copiesAsc') result.sort((a, b) => a.count - b.count || a.number - b.number);
     return result;
   }
 

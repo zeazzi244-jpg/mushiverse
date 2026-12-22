@@ -692,7 +692,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
   <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
@@ -5562,7 +5562,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       frame.contentWindow?.postMessage({type:'mv-battle-owned-cards',cards:owned},location.origin);
     });
     Object.assign(frame.style,{flex:'1',width:'100%',minHeight:'0',border:'0'});
-    const closeOverlay=()=>{window.removeEventListener('message',handleFrameMessage);document.removeEventListener('mushiverse:profile-account',closeOverlay);overlay.remove()};
+    const closeOverlay=()=>{window.removeEventListener('message',handleFrameMessage);document.removeEventListener('mushiverse:profile-account',closeOverlay);overlay.remove();document.dispatchEvent(new Event('mushiverse:battle-audio-close'))};
     const handleFrameMessage=message=>{
       if(message.source!==frame.contentWindow||message.origin!==location.origin)return;
       if(message.data?.type==='mv-battle-training-view'&&typeof message.data.open==='boolean'){close.hidden=message.data.open;close.style.display=message.data.open?'none':'block';}
@@ -5570,7 +5570,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     };
     close.onclick=closeOverlay;close.hidden=training;close.style.display=training?'none':'block';
     window.addEventListener('message',handleFrameMessage);document.addEventListener('mushiverse:profile-account',closeOverlay,{once:true});
-    overlay.append(close,frame);document.body.append(overlay);
+    overlay.append(close,frame);document.body.append(overlay);document.dispatchEvent(new Event('mushiverse:battle-audio-open'));
   };
   entry.addEventListener('click',event=>openBattle(event),true);
   document.getElementById('mvTrainingOpen')?.addEventListener('click',event=>openBattle(event,true));
