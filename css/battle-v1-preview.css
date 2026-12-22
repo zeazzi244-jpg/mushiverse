@@ -285,3 +285,19 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  border-radius:10px;background:#1a3027;color:#f5fff1;font-size:1.1rem;touch-action:manipulation}
 .rpsAudioToggle[aria-pressed=true]{border-color:#eac878;background:#3b3520}
 .rpsAudioToggle:focus-visible{outline:3px solid #fbe8a4;outline-offset:2px}
+
+
+/* Compact battle layout: reclaim empty space without reducing touch targets. */
+.mvBattleV1Body {gap:6px;padding:clamp(6px,1.7vw,11px);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif}
+.mvBattleV1Body :is(h2,h3) {font-weight:850;letter-spacing:.015em;line-height:1.18}
+.mvBattleV1Top,.mvBattleV1TopStatus {gap:5px}
+.mvBattlePrep {padding:6px 8px}
+.mvBattlePrep label {gap:2px}
+.mvBattleV1Body :is(.rpsChoices,.mvBattleV1Panels) {gap:4px}
+.mvBattleV1Body button {min-height:44px}
+.mvBattleV1ChoiceTimer {font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+@media (max-height:700px) {
+ .mvBattleV1Body {gap:4px;padding:6px}
+ .mvBattleV1Body h2 {font-size:1.04rem}
+ .mvBattlePrep {padding:4px 7px}
+}
