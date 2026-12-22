@@ -692,7 +692,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
   <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
@@ -5544,27 +5544,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 document.addEventListener('DOMContentLoaded',()=>{
   const entry=document.getElementById('mvBattleNav');
   if(!entry)return;
-  entry.addEventListener('click',event=>{
+  const openBattle=(event,training=false)=>{
     event.stopImmediatePropagation();
     event.preventDefault();
     if(document.getElementById('mvBattleV2Overlay'))return;
     const overlay=document.createElement('section');
     overlay.id='mvBattleV2Overlay';
-    overlay.setAttribute('aria-label','新しいカードバトル');
+    overlay.setAttribute('aria-label',training?'カード強化':'新しいカードバトル');
     Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'2147483646',background:'#080d0a',display:'flex',flexDirection:'column'});
     const close=document.createElement('button');
-    close.type='button';close.textContent='← ホームに戻る';
+    close.type='button';close.textContent=training?'← カードへ戻る':'← ホームに戻る';
     Object.assign(close.style,{padding:'12px',background:'#183522',color:'white',border:'0',fontSize:'16px'});
     close.onclick=()=>overlay.remove();
     const frame=document.createElement('iframe');
-    frame.src='battle-v2.html';frame.title='MUSHIVERSE 新バトル';
+    frame.src='battle-v2.html';if(training)frame.src='battle-v2.html?mode=training';frame.title=training?'MUSHIVERSE カード強化':'MUSHIVERSE 新バトル';
     frame.addEventListener('load',()=>{
       const owned=typeof window.mushiverseOwnedBattleCards==='function'?window.mushiverseOwnedBattleCards():[];
       frame.contentWindow?.postMessage({type:'mv-battle-owned-cards',cards:owned},location.origin);
     });
     Object.assign(frame.style,{flex:'1',width:'100%',border:'0'});
     overlay.append(close,frame);document.body.append(overlay);
-  },true);
+  };
+  entry.addEventListener('click',event=>openBattle(event),true);
+  document.getElementById('mvTrainingOpen')?.addEventListener('click',event=>openBattle(event,true));
 });
 </script><style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden],html body nav.nav :is([data-tab=home],[data-tab=post],[data-tab=map]){display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script><style id="mvGameOnlyMode">
 /* Preserve legacy records and compatibility DOM, but remove field functionality from the playable game. */

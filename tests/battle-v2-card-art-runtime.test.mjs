@@ -4,7 +4,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const html=readFileSync('battle-v2.html','utf8');
 const script=html.match(/<script>\s*('use strict';[\s\S]*?)<\/script>/)[1];
-function harness(random=.99){
+function harness(random=.99,mode=''){
  const nodes=new Map(),listeners=new Map(),parentEvents=new Map();
  const node=tag=>({tag,dataset:{},style:{},children:[],attributes:{},value:'0',open:false,
   classList:{add(){},remove(){},toggle(){}},
@@ -12,7 +12,7 @@ function harness(random=.99){
   setAttribute(k,v){this.attributes[k]=v}, addEventListener(e,f){this[e]=f}});
  for(const m of html.matchAll(/id="([^"]+)"/g))nodes.set(m[1],node(m[1]));
  const buttons=['rock','paper','scissors'].map(move=>Object.assign(node('button'),{dataset:{move}}));
- const location=new URL('https://local.test/battle-v2.html');
+ const location=new URL('https://local.test/battle-v2.html'+mode);
  let tick=()=>{},dismissed=false,seq=0;const timeouts=new Map();
  const document={baseURI:location.href,hidden:false,getElementById:id=>nodes.get(id),createElement:node,querySelectorAll:()=>buttons};
  const parent={document:{addEventListener:(e,fn)=>parentEvents.set(e,fn),removeEventListener:e=>parentEvents.delete(e)}};
@@ -22,7 +22,7 @@ function harness(random=.99){
    document.currentScript={src:'https://local.test/js/'+file};runInNewContext(readFileSync('js/'+file,'utf8'),context);
  }
  document.currentScript=null;
- runInNewContext(script+'\nwindow.testState=()=>state;window.testCardImage=cardImage;',context);
+ runInNewContext(script+'\nwindow.testState=()=>state;window.testCardImage=cardImage;window.testRarityStrength=rarityStrength;window.testDamage=gentleDamage;window.testCopyLevel=copyLevel;window.testBattleCard=battleCard;window.testEffectiveStats=effectiveStats;',context);
  return {nodes,buttons,window,location,listeners,parentEvents,tick:()=>tick(),countdown:()=>{for(let i=0;i<10;i++)tick()},settle:()=>{for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()},dismissed:()=>dismissed};
 }
 test('entry shows actual offline art, two slots, 10 seconds, and completes without negative damage',()=>{
@@ -78,24 +78,24 @@ test('beginner battle offers controls immediately after the instruction, hides d
  assert.equal(n.get('special').disabled,false);
  assert.match(n.get('special').textContent,/ひっさつわざ！/);
  const before=h.window.testState().enemyHp;n.get('special').onclick();h.countdown();h.settle();
- assert.ok(before-h.window.testState().enemyHp<=Math.floor(165*.30));
+ assert.ok(before-h.window.testState().enemyHp<=Math.floor(190*.30));
  assert.match(n.get('special').textContent,/あと3勝/);
 });
 test('draws are harmless, a win hurts only the opponent, and ordinary damage is reduced',()=>{
  const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();tie.countdown();
- assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],130);assert.equal(s.wins,0);
+ assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],125);assert.equal(s.wins,0);
  assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
  const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();
- assert.equal(w.enemyHp,165-Math.round((27-13+8)*.8));assert.equal(w.playerHp[0],130);
+ assert.equal(w.enemyHp,190-Math.max(Math.ceil(190*.09),Math.round((26-17+8)*.8)));assert.equal(w.playerHp[0],125);
  assert.match(win.nodes.get('message').textContent,/勝ち/);
  const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();
- assert.equal(l.enemyHp,165);assert.equal(l.playerHp[0],130-Math.round((30-12+8)*.8));
+ assert.equal(l.enemyHp,190);assert.equal(l.playerHp[0],125-Math.min(Math.floor(125*.22),Math.round((44-10+8)*.8)));
  assert.match(loss.nodes.get('message').textContent,/負け/);
 });
 test('timer expiry remains a single loss and resets the clock',()=>{
  const h=harness(),s=h.window.testState();
  h.countdown();
- assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],109);
+ assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],98);
  assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);
 });
 
@@ -103,9 +103,9 @@ test('timer expiry remains a single loss and resets the clock',()=>{
 test('central countdown reveals both choices at zero, locks inputs, returns to starting positions',()=>{
  const h=harness(),n=h.nodes,s=h.window.testState();
  assert.equal(n.get('clock').textContent,'10');assert.equal(n.get('countLabel').hidden,false);assert.equal(n.get('hands').hidden,true);
- h.buttons[0].onclick();h.buttons[2].onclick();assert.equal(s.enemyHp,165);
+ h.buttons[0].onclick();h.buttons[2].onclick();assert.equal(s.enemyHp,190);
  assert.equal(h.buttons[2].attributes['aria-pressed'],'true');
- for(let i=0;i<9;i++)h.tick();assert.equal(n.get('clock').textContent,'1');assert.equal(s.enemyHp,165);
+ for(let i=0;i<9;i++)h.tick();assert.equal(n.get('clock').textContent,'1');assert.equal(s.enemyHp,190);
  h.tick();assert.equal(s.busy,true);assert.equal(n.get('hands').hidden,false);assert.equal(n.get('playerHand').textContent,'✌️');assert.equal(n.get('enemyHand').textContent,'✋');
  const hp=s.enemyHp;h.buttons[2].onclick();h.tick();assert.equal(s.enemyHp,hp);
  h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);assert.equal(s.choice,null);assert.equal(n.get('hands').hidden,true);assert.equal(n.get('countLabel').hidden,false);
@@ -113,19 +113,78 @@ test('central countdown reveals both choices at zero, locks inputs, returns to s
 test('restart during animation cancels stale round transition',()=>{
  const h=harness();h.buttons[2].onclick();h.countdown();
  h.nodes.get('restart').onclick();h.settle();const s=h.window.testState();
- assert.equal(s.turn,1);assert.equal(s.seconds,10);assert.equal(s.enemyHp,165);assert.equal(s.busy,false);
+ assert.equal(s.turn,1);assert.equal(s.seconds,10);assert.equal(s.enemyHp,190);assert.equal(s.busy,false);
 });
 
-test('rarity determines moderate practice strength, visible for both cards and not affected by owned stats',()=>{
+test('rarity determines stepped practice strength, visible for both cards and not affected by owned stats',()=>{
  const h=harness(),n=h.nodes;
- assert.equal(n.get('playerRarity').textContent,'R');assert.equal(n.get('enemyRarity').textContent,'SSR');
+ assert.equal(n.get('playerRarity').textContent,'R Lv.1');assert.equal(n.get('enemyRarity').textContent,'SSR Lv.1');
  h.listeners.get('message')({source:h.window.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards:[
   {name:'双隆角ヴァルト',rarity:'N',stats:[100,100,100]},
   {name:'苔灯ルミフェル',rarity:'LR',stats:[0,0,0]}
  ]}});
  n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();
- const s=h.window.testState();assert.equal(s.playerHp[0],115);assert.equal(s.playerHp[1],180);
- assert.equal(n.get('playerRarity').textContent,'N');h.buttons[2].onclick();h.countdown();
- assert.ok(s.enemyHp<165);assert.equal(s.playerHp[0],115);h.settle();
- n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'LR');
+ const s=h.window.testState();assert.equal(s.playerHp[0],100);assert.equal(s.playerHp[1],260);
+ assert.equal(n.get('playerRarity').textContent,'N Lv.1');h.buttons[2].onclick();h.countdown();
+ assert.ok(s.enemyHp<190);assert.equal(s.playerHp[0],100);h.settle();
+ n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'LR Lv.1');
+});
+
+test('high rarity has clear HP, attack and special advantage while low rarity can win every correct hand',()=>{
+ const h=harness(), w=h.window, table=w.testRarityStrength;
+ const ranks=['N','R','SR','SSR','LR'];
+ for(let i=1;i<ranks.length;i++)for(const key of ['hp','atk','def'])assert.ok(table[ranks[i]][key]>table[ranks[i-1]][key]);
+ assert.ok(table.LR.hp>=2*table.N.hp);assert.ok(table.LR.atk>=2*table.N.atk);
+ const maxSSR=w.testBattleCard({rarity:'SSR',copies:100});assert.ok(table.LR.hp>maxSSR.hp&&table.LR.atk>maxSSR.atk&&table.LR.def>maxSSR.def);
+ const normal=(a,b)=>w.testDamage(a.atk-b.def+8,b.hp);
+ const special=(a,b)=>w.testDamage(a.atk*2-b.def,b.hp,true);
+ assert.ok(normal(table.LR,table.SSR)>=2*normal(table.N,table.SSR));
+ assert.ok(special(table.LR,table.SSR)>=2*special(table.N,table.SSR));
+ for(const a of Object.values(table))for(const b of Object.values(table)){
+   assert.ok(normal(a,b)>=Math.ceil(b.hp*.09));assert.ok(normal(a,b)<=Math.floor(b.hp*.22));
+   assert.ok(special(a,b)>=Math.ceil(b.hp*.14));assert.ok(special(a,b)<=Math.floor(b.hp*.30));
+ }
+ // An N card with 100 HP can defeat a higher-rarity opponent through repeated winning hands.
+ h.listeners.get('message')({source:w.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards:[
+  {name:'双隆角ヴァルト',rarity:'N',stats:[0,0,0]},{name:'苔灯ルミフェル',rarity:'N',stats:[0,0,0]}
+ ]}});
+ h.nodes.get('mainCard').value='0';h.nodes.get('reserveCard').value='1';h.nodes.get('applyDeck').onclick();
+ for(let i=0;i<20&&!w.testState().ended;i++){h.buttons[2].onclick();h.countdown();h.settle()}
+ assert.equal(w.testState().enemyHp,0);assert.equal(w.testState().playerHp[0],100);
+});
+
+test('training opens from collection without ticking a battle; same-card thresholds and preview are read-only',()=>{
+ const h=harness(.99,'?mode=training'),n=h.nodes,w=h.window;
+ assert.equal(n.get('battleScreen').hidden,true);assert.equal(n.get('trainingScreen').hidden,false);
+ h.tick();assert.equal(w.testState().seconds,10);
+ const cards=[{name:'双隆角ヴァルト',rarity:'R',stats:[7,5,4],copies:4},{name:'苔灯ルミフェル',rarity:'N',stats:[5,4,3],copies:117},{name:'創世の白蝶・アルバセラフ',rarity:'LR',stats:[9,9,9],copies:99}];
+ const before=JSON.stringify(cards);
+ h.listeners.get('message')({source:w.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards}});
+ assert.equal(n.get('trainingDetails').hidden,false);assert.match(n.get('trainingLevel').textContent,/Lv.4.*4枚/);
+ assert.match(n.get('trainingNext').textContent,/あと1枚/);assert.match(n.get('trainingStats').textContent,/たいりょく 126/);
+ n.get('trainingSelect').value='1';n.get('trainingSelect').onchange();assert.match(n.get('trainingLevel').textContent,/Lv.100/);assert.match(n.get('trainingNext').textContent,/最大/);
+ n.get('trainingSelect').value='2';n.get('trainingSelect').onchange();assert.match(n.get('trainingLevel').textContent,/助っ人専用/);assert.match(n.get('trainingStats').textContent,/こうげき×2・まもり×3/);
+ n.get('closeTraining').onclick();assert.equal(n.get('battleScreen').hidden,false);
+ n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();
+ assert.equal(w.testState().playerHp[0],126);assert.equal(n.get('playerRarity').textContent,'R Lv.4');assert.equal(JSON.stringify(cards),before);
+ for(const [count,level] of [[1,1],[2,2],[3,3],[4,4],[7,7],[8,8],[15,15],[16,16],[99,99],[100,100],[101,100]])assert.equal(w.testCopyLevel({rarity:'N',copies:count}),level);
+});
+
+test('verified Alba Seraph is an optional assist and is never selectable as a combatant',()=>{
+ const h=harness(),n=h.nodes,w=h.window,seraph='創世の白蝶・アルバセラフ';
+ const cards=[{name:seraph,rarity:'LR',stats:[9,9,9],copies:3},{name:'双隆角ヴァルト',rarity:'R',stats:[7,5,4],copies:1},{name:'苔灯ルミフェル',rarity:'N',stats:[5,4,3],copies:1}];
+ const message={source:w.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards}};
+ h.listeners.get('message')({...message,origin:'https://untrusted.test'});
+ assert.equal(w.testState().assist,false);assert.equal(n.get('assistBanner').hidden,true);
+ h.listeners.get('message')(message);
+ assert.equal(n.get('assistToggle').checked,true);assert.equal(n.get('mainCard').children.length,2);assert.equal(n.get('reserveCard').children.length,2);
+ assert.ok(n.get('mainCard').children.every(x=>!x.textContent.includes(seraph)));
+ n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
+ n.get('mainCard').value='1';n.get('reserveCard').value='2';n.get('applyDeck').onclick();
+ assert.equal(w.testState().assist,true);assert.equal(n.get('assistBanner').hidden,false);
+ const effective=w.testEffectiveStats({atk:26,def:10});assert.equal(effective.atk,52);assert.equal(effective.def,30);
+ h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
+ h.settle();n.get('assistToggle').checked=false;n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
+ n.get('assistToggle').checked=true;n.get('applyDeck').onclick();assert.equal(w.testState().assist,true);
+ h.listeners.get('message')({...message,data:{...message.data,cards:cards.slice(1)}});assert.equal(w.testState().assist,false);assert.equal(n.get('assistBanner').hidden,true);
 });

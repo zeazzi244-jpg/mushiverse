@@ -75,3 +75,11 @@ test('render uses offline approved artwork and original reduced-motion card effe
  assert.match(battle,/Math.min\(state.enemyHp,/);
  assert.match(battle,/parentDoc\.addEventListener\('mushiverse:profile-account',dismissOnAccountChange\)/);
 });
+
+test('collection has direct read-only strengthening route and passes owned cards with copy counts',()=>{
+ assert.match(app,/id="mvTrainingOpen"/);
+ assert.match(app,/frame.src='battle-v2.html\?mode=training'/);
+ assert.match(battle,/id="trainingScreen"/);
+ const cardBattle=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
+ assert.match(cardBattle,/copies:card.rarity==='LR'\?1:Math.max\(1,copies.get\(card.name\)\|\|0\)/);
+});
