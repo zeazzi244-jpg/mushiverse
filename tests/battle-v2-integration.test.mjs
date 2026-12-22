@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const app=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const battle=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
+test('battle tab launches local offline battle v2',()=>{
+ assert.match(app,/id="mvBattleV2Entry"/);
+ assert.match(app,/frame\.src='battle-v2\.html'/);
+ assert.match(app,/close\.onclick=\(\)=>overlay\.remove\(\)/);
+});
+test('battle v2 has 20 second decision timer and safe restart',()=>{
+ assert.match(battle,/seconds:20/);
+ assert.match(battle,/state\.seconds=20/);
+ assert.match(battle,/id="restart"/);
+ assert.doesNotMatch(battle,/seconds:30|state\.seconds=30/);
+});
+test('battle v2 includes HP, deck, moves and finish handling',()=>{
+ for(const id of ['php','ehp','deck','message','special'])assert.match(battle,new RegExp('id="'+id+'"'));
+ for(const move of ['rock','paper','scissors'])assert.match(battle,new RegExp('data-move="'+move+'"'));
+ assert.match(battle,/function finish\(/);
+});
