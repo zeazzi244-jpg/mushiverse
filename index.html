@@ -5540,7 +5540,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="js/account-deletion.js"></script>
 
 <script src="js/product-activity.js"></script>
-<style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden],html body nav.nav :is([data-tab=home],[data-tab=post],[data-tab=map]){display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script><style id="mvGameOnlyMode">
+<script id="mvBattleV2Entry">
+document.addEventListener('DOMContentLoaded',()=>{
+  const entry=document.getElementById('mvBattleNav');
+  if(!entry)return;
+  entry.addEventListener('click',event=>{
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    if(document.getElementById('mvBattleV2Overlay'))return;
+    const overlay=document.createElement('section');
+    overlay.id='mvBattleV2Overlay';
+    overlay.setAttribute('aria-label','新しいカードバトル');
+    Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'2147483646',background:'#080d0a',display:'flex',flexDirection:'column'});
+    const close=document.createElement('button');
+    close.type='button';close.textContent='← ホームに戻る';
+    Object.assign(close.style,{padding:'12px',background:'#183522',color:'white',border:'0',fontSize:'16px'});
+    close.onclick=()=>overlay.remove();
+    const frame=document.createElement('iframe');
+    frame.src='battle-v2.html';frame.title='MUSHIVERSE 新バトル';
+    Object.assign(frame.style,{flex:'1',width:'100%',border:'0'});
+    overlay.append(close,frame);document.body.append(overlay);
+  },true);
+});
+</script><style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden],html body nav.nav :is([data-tab=home],[data-tab=post],[data-tab=map]){display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script><style id="mvGameOnlyMode">
 /* Preserve legacy records and compatibility DOM, but remove field functionality from the playable game. */
 html body[data-game-mode="gacha-battle"] main > :is(#home,#post,#map),
 html body[data-game-mode="gacha-battle"] #collection > :is(.mv90Tabs,#mv90Wild),
