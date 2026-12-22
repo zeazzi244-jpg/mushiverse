@@ -62,3 +62,16 @@ test('mute cancels a pending AudioContext resume before any note starts',async()
     if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
   }
 });
+
+test('optional louder effect gain is capped and does not change default sound',async()=>{
+ const prevW=globalThis.window,prevD=globalThis.document;const peaks=[];
+ const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(v){if(v>.001)peaks.push(v)}});
+ const fake={state:'running',currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){},start(){},stop(){}}},createGain(){return {gain:param(),connect(){},disconnect(){}}},suspend(){this.state='suspended';return Promise.resolve()}};
+ try{globalThis.window={AudioContext:class{constructor(){return fake}}};globalThis.document={hidden:false};
+ const {battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?level-cap-test');
+ battleSfx('hit');const baseline=peaks[0];assert.equal(baseline,.09);
+ battleSfx('hit',0,2.2);assert.ok(Math.abs(peaks[2]-baseline*2.2)<.00001);
+ battleSfx('hit',0,99);assert.ok(peaks.at(-2)<=.25);
+ stopBattleSfx();
+ }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;}
+});

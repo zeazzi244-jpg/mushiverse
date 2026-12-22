@@ -5555,14 +5555,21 @@ document.addEventListener('DOMContentLoaded',()=>{
     const close=document.createElement('button');
     close.type='button';close.textContent=training?'← カードへ戻る':'← ホームに戻る';
     Object.assign(close.style,{padding:'12px',background:'#183522',color:'white',border:'0',fontSize:'16px'});
-    close.onclick=()=>overlay.remove();
     const frame=document.createElement('iframe');
     frame.src='battle-v2.html';if(training)frame.src='battle-v2.html?mode=training';frame.title=training?'MUSHIVERSE カード強化':'MUSHIVERSE 新バトル';
     frame.addEventListener('load',()=>{
       const owned=typeof window.mushiverseOwnedBattleCards==='function'?window.mushiverseOwnedBattleCards():[];
       frame.contentWindow?.postMessage({type:'mv-battle-owned-cards',cards:owned},location.origin);
     });
-    Object.assign(frame.style,{flex:'1',width:'100%',border:'0'});
+    Object.assign(frame.style,{flex:'1',width:'100%',minHeight:'0',border:'0'});
+    const closeOverlay=()=>{window.removeEventListener('message',handleFrameMessage);document.removeEventListener('mushiverse:profile-account',closeOverlay);overlay.remove()};
+    const handleFrameMessage=message=>{
+      if(message.source!==frame.contentWindow||message.origin!==location.origin)return;
+      if(message.data?.type==='mv-battle-training-view'&&typeof message.data.open==='boolean'){close.hidden=message.data.open;close.style.display=message.data.open?'none':'block';}
+      if(message.data?.type==='mv-battle-return-cards'){closeOverlay();document.querySelector('nav [data-tab="collection"]')?.click();}
+    };
+    close.onclick=closeOverlay;close.hidden=training;close.style.display=training?'none':'block';
+    window.addEventListener('message',handleFrameMessage);document.addEventListener('mushiverse:profile-account',closeOverlay,{once:true});
     overlay.append(close,frame);document.body.append(overlay);
   };
   entry.addEventListener('click',event=>openBattle(event),true);

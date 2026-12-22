@@ -6,7 +6,7 @@ const battle=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
 test('battle tab launches local offline battle v2',()=>{
  assert.match(app,/id="mvBattleV2Entry"/);
  assert.match(app,/frame\.src='battle-v2\.html'/);
- assert.match(app,/close\.onclick=\(\)=>overlay\.remove\(\)/);
+ assert.match(app,/close\.onclick=closeOverlay/);assert.match(app,/const closeOverlay=\(\)=>\{[^\n]+overlay\.remove\(\)/);
 });
 test('battle v2 has 10 second decision timer and safe restart',()=>{
  assert.match(battle,/seconds:10/);
@@ -82,4 +82,16 @@ test('collection has direct read-only strengthening route and passes owned cards
  assert.match(battle,/id="trainingScreen"/);
  const cardBattle=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
  assert.match(cardBattle,/copies:card.rarity==='LR'\?1:Math.max\(1,copies.get\(card.name\)\|\|0\)/);
+});
+
+test('battle is one play board, prep collapsed, training return is below battle button and validates its frame',()=>{
+ assert.ok(battle.indexOf('class="battle-board"')<battle.indexOf('id="arena"'));
+ assert.ok(battle.indexOf('id="arena"')<battle.indexOf('id="message"'));
+ assert.ok(battle.indexOf('id="message"')<battle.indexOf('data-move="rock"'));
+ assert.match(battle,/<details class="battle-prep" id="battlePrep">/);
+ assert.ok(battle.indexOf('id="closeTraining"')<battle.indexOf('id="returnCards"'));
+ assert.match(app,/message.source!==frame.contentWindow\|\|message.origin!==location.origin/);
+ assert.match(app,/mv-battle-return-cards'\)\{closeOverlay\(\);document.querySelector/);
+ assert.match(app,/close.style.display=training\?'none':'block'/);
+ assert.match(battle,/mushiverseBattleV2Sfx/);
 });

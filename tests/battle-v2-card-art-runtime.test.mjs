@@ -15,7 +15,7 @@ function harness(random=.99,mode=''){
  const location=new URL('https://local.test/battle-v2.html'+mode);
  let tick=()=>{},dismissed=false,seq=0;const timeouts=new Map();
  const document={baseURI:location.href,hidden:false,getElementById:id=>nodes.get(id),createElement:node,querySelectorAll:()=>buttons};
- const parent={document:{addEventListener:(e,fn)=>parentEvents.set(e,fn),removeEventListener:e=>parentEvents.delete(e)}};
+ const posted=[];const parent={postMessage:(msg,origin)=>posted.push({msg,origin}),document:{addEventListener:(e,fn)=>parentEvents.set(e,fn),removeEventListener:e=>parentEvents.delete(e)}};
  const window={parent,frameElement:{closest:()=>({remove(){dismissed=true}})},addEventListener:(e,fn)=>listeners.set(e,fn)};
  const context={window,document,URL,location,Math:Object.assign(Object.create(Math),{random:()=>random}),setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout:fn=>{const id=++seq;timeouts.set(id,fn);return id},clearTimeout:id=>timeouts.delete(id)};
  for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js']){
@@ -23,7 +23,7 @@ function harness(random=.99,mode=''){
  }
  document.currentScript=null;
  runInNewContext(script+'\nwindow.testState=()=>state;window.testCardImage=cardImage;window.testRarityStrength=rarityStrength;window.testDamage=gentleDamage;window.testCopyLevel=copyLevel;window.testBattleCard=battleCard;window.testEffectiveStats=effectiveStats;',context);
- return {nodes,buttons,window,location,listeners,parentEvents,tick:()=>tick(),countdown:()=>{for(let i=0;i<10;i++)tick()},settle:()=>{for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()},dismissed:()=>dismissed};
+ return {nodes,buttons,window,location,listeners,parentEvents,posted,tick:()=>tick(),countdown:()=>{for(let i=0;i<10;i++)tick()},settle:()=>{for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()},dismissed:()=>dismissed};
 }
 test('entry shows actual offline art, two slots, 10 seconds, and completes without negative damage',()=>{
  const h=harness(),n=h.nodes;
@@ -187,4 +187,29 @@ test('verified Alba Seraph is an optional assist and is never selectable as a co
  h.settle();n.get('assistToggle').checked=false;n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
  n.get('assistToggle').checked=true;n.get('applyDeck').onclick();assert.equal(w.testState().assist,true);
  h.listeners.get('message')({...message,data:{...message.data,cards:cards.slice(1)}});assert.equal(w.testState().assist,false);assert.equal(n.get('assistBanner').hidden,true);
+});
+
+test('compact prep pauses play and returning from training posts an authenticated collection request',()=>{
+ const h=harness(),n=h.nodes,w=h.window,s=w.testState();
+ n.get('battlePrep').open=true;h.tick();assert.equal(s.seconds,10);
+ h.buttons[2].onclick();assert.equal(s.choice,null);
+ n.get('editor').open=true;n.get('battlePrep').open=false;n.get('battlePrep').ontoggle();assert.equal(n.get('editor').open,false);
+ h.tick();assert.equal(s.seconds,9);
+ n.get('openTraining').onclick();assert.equal(n.get('trainingScreen').hidden,false);
+ assert.equal(h.posted.at(-1).msg.type,'mv-battle-training-view');assert.equal(h.posted.at(-1).msg.open,true);
+ n.get('returnCards').onclick();assert.equal(h.posted.at(-1).msg.type,'mv-battle-return-cards');assert.equal(h.posted.at(-1).origin,h.location.origin);
+});
+test('battle plays louder effects on actual gestures and respects mute and training exit',()=>{
+ const h=harness(),n=h.nodes,w=h.window;const heard=[];let stops=0;
+ w.mushiverseBattleV2Sfx={play:(...args)=>heard.push(args),stop:()=>stops++};
+ w.localStorage={getItem:key=>key==='mushiverse-gacha-volume'?'1':null};
+ h.tick();assert.equal(heard.length,0);
+ h.buttons[2].onclick();assert.equal(heard[0][0],'select');assert.equal(heard[0][2],2.2);
+ for(let i=0;i<9;i++)h.tick();assert.ok(heard.some(row=>row[0]==='hit'));
+ h.settle();n.get('soundToggle').onclick();assert.ok(stops>0);const before=heard.length;
+ h.buttons[2].onclick();assert.equal(heard.length,before);
+ n.get('soundToggle').onclick();assert.equal(heard.at(-1)[0],'select');
+ w.localStorage.getItem=key=>key==='mushiverse-gacha-mute'?'true':null;
+ const after=heard.length;h.buttons[2].onclick();assert.equal(heard.length,after);
+ n.get('openTraining').onclick();assert.ok(stops>1);
 });

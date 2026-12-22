@@ -23,23 +23,24 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   osc.start(start);osc.stop(start+duration+.02);
   osc.onended=()=>{voices.delete(osc);osc.disconnect();gain.disconnect();};
 }
-export function battleSfx(kind,offset=0){
+export function battleSfx(kind,offset=0,level=1){
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation;
   if(ctx.state==='suspended'){
     ctx.resume().then(()=>{
-      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset);return;}
+      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset,level);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
       if(requestedGeneration!==generation&&ctx.state==='running')ctx.suspend().catch(()=>{});
     }).catch(()=>{});
     return;
   }
-  playSound(ctx,kind,offset);
+  playSound(ctx,kind,offset,level);
 }
-function playSound(ctx,kind,offset=0){
+function playSound(ctx,kind,offset=0,level=1){
   if(ctx.state!=='running'||document.hidden)return;
-  const play=options=>tone(ctx,{...options,delay:(options.delay||0)+Math.max(0,offset)});
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1));if(!gain)return;
+  const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='tie')play({frequency:300,end:290,duration:.14,volume:.035});
