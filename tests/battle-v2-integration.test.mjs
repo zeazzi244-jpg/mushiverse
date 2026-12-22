@@ -44,3 +44,12 @@ test('two-slot editor uses only owned cards and rejects duplicate species',()=>{
  assert.match(battle,/event\.origin!==location\.origin/);
  assert.match(battle,/species=\[first,second\]/);
 });
+
+test('both fighters show live numeric HP and accessible progress bars',()=>{
+ for(const id of ['playerHpText','enemyHpText','playerHpBar','enemyHpBar'])assert.match(battle,new RegExp('id="'+id+'"'));
+ assert.match(battle,/自分 HP /);
+ assert.match(battle,/相手 HP /);
+ assert.match(battle,/aria-valuenow/);
+ assert.match(battle,/aria-valuemax/);
+ assert.match(battle,/value\/max<=\.25/);
+});
