@@ -56,7 +56,7 @@ export function mountBattleV1Preview(){
   const dialog=make('dialog',undefined,'mvBattleV1Dialog');
   const body=make('div',undefined,'mvBattleV1Body');
   dialog.append(body);document.body.append(dialog);
-  let config={},roster=[],deck=[],selected=0,size=3,difficulty=1,mode=BATTLE_MODES.STRATEGY;
+  let config={},roster=[],deck=[],selected=0,size=2,difficulty=1,mode=BATTLE_MODES.STRATEGY;
   let game=null,impact=null,pendingSkill=false,played=false,reward=null,accountKey=null;
   let deadline=0,secondsLeft=choiceMs,clock=null,animation=null,audio=false,haptics=false,cpuLockedHand=null;
   const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
@@ -386,7 +386,7 @@ export function mountBattleV1Preview(){
   window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
     if(dialog.open)return;
     const cards=options.deck;
-    if(!Array.isArray(cards)||cards.length!==3||new Set(cards.map(c=>c.name)).size!==3)return;
+    if(!Array.isArray(cards)||![2,3,5].includes(cards.length)||new Set(cards.map(c=>c.name)).size!==cards.length)return;
     cleanup();config=options;deck=cards.slice();
     roster=owned.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name));
     size=deck.length;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.STRATEGY;audio=!!options.music;haptics=false;
