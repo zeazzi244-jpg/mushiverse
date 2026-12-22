@@ -19,3 +19,9 @@ test('battle v2 includes HP, deck, moves and finish handling',()=>{
  for(const move of ['rock','paper','scissors'])assert.match(battle,new RegExp('data-move="'+move+'"'));
  assert.match(battle,/function finish\(/);
 });
+
+test('countdown warns at five seconds and special requires three wins',()=>{
+ assert.match(battle,/state\.seconds<=5/);
+ assert.match(battle,/classList\.toggle\('urgent'/);
+ assert.match(battle,/special&&state\.wins<3/);
+});
