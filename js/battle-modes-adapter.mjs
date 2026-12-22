@@ -10,7 +10,7 @@ function adapt(card,index) {
     species:typeof card.species==='string'?card.species:typeof card.slug==='string'?card.slug:''};
 }
 export function toBattleCards(cards) {
-  if(!Array.isArray(cards)||![3,5].includes(cards.length))throw new Error('Three- or five-card deck required');
+  if(!Array.isArray(cards)||![2,3,5].includes(cards.length))throw new Error('Two-, three- or five-card deck required');
   return cards.map(adapt);
 }
 export function startTeamBattle(playerCards,cpuCards,mode=BATTLE_MODES.CLASSIC) {
