@@ -6,7 +6,7 @@ function canvas(){
  const operations=[];
  const ctx={beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){operations.push('fill');},stroke(){},
   drawImage(){operations.push('cached');},set fillStyle(value){},set strokeStyle(value){},set lineWidth(value){}};
- return {width:0,height:0,className:'',setAttribute(){},getContext(){return ctx;},operations};
+ return {width:0,height:0,className:'',dataset:{},setAttribute(){},getContext(){return ctx;},operations};
 }
 test('mesh renderer uses species cache keys and reuses matching renders',()=>{
  const oldWindow=globalThis.window,oldDocument=globalThis.document;

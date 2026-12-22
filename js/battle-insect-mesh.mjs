@@ -8,19 +8,40 @@ export function insectVisualTier(card) {
   const legendary=card?.rarity==='LR' && /アルバセラフ|ALBA\s*SERAPH/i.test(id);
   return legendary?'mythic-cinematic':'semi-real-3d';
 }
+// Resolve the established catalogue identity without changing saved card data.
+export function insectSpecies(card, catalogue=globalThis.window) {
+  if(typeof card?.species==='string'&&card.species)return card.species;
+  const identity=card?.id??card?.name;
+  for(const [get,field] of [
+    ['mushiverseOriginalCard','slug'],['mushiverseOriginalCardById','slug'],
+    ['mushiverseClassicCard','legacyName'],['mushiverseArchivedCard','name']
+  ]) {
+    try{
+      const value=catalogue?.[get]?.(identity)?.[field];
+      if(typeof value==='string'&&value)return value;
+    }catch{/* A missing catalogue entry is allowed. */}
+  }
+  return '';
+}
 export function insectMesh(card, species='') {
   const identity=String(card?.id??card?.name??'');
   const signature=Array.from(identity).reduce((n,c)=>(Math.imul(n,31)+c.codePointAt(0))>>>0,17);
   const bodyScale=0.88+(signature%7)*0.04;
   const hornScale=0.85+(Math.floor(signature/7)%7)*0.05;
-  const butterfly = /swallowtail|butterfly|moth/i.test(species) || /蝶|アゲハ|セラフ|蛾/.test(identity);
+  const butterfly = /swallowtail|butterfly|moth|morpho|蝶|チョウ|アゲハ|モルフォ|セラフ|蛾/i.test(species+identity);
   const dragonfly = /dragonfly|トンボ|蜻蛉/i.test(species+identity);
   const mantis = /mantis|カマキリ|蟷螂/i.test(species+identity);
-  const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/i.test(species+identity);
+  const beetle = /beetle|stag|rhinoceros|jewel|ladybird|longhorn|firefly|カブト|クワガタ|甲虫|鍬形|コガネ|タマムシ|カミキリ|テントウ|ホタル/i.test(species+identity);
   const stag = /stag|クワ|顎|アゴ|鍬形/i.test(species+identity);
   const rhino = /rhinoceros|カブト|兜/i.test(species+identity);
+  const winged = /bee|cicada|ハチ|セミ/i.test(species+identity);
+  const jumping = /grasshopper|cricket|バッタ|コオロギ/i.test(species+identity);
   const mythic=insectVisualTier(card)==='mythic-cinematic';
   const hue = mythic ? 44 : [...identity].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
+  // Stable per-identity proportions on all archetypes, including winged and generic insects.
+  // Continuous width and length variation avoids repeating a small set of discrete shapes.
+  const width=0.94+(signature/0xffffffff)*.12;
+  const length=0.96+((Math.imul(signature,2654435761)>>>0)/0xffffffff)*.08;
   const triangles = [];
   function shell(center, radii, angle, color, metal=1) {
     const vertices = [];
@@ -29,8 +50,8 @@ export function insectMesh(card, species='') {
       for(let i=0;i<slices;i++) {
         const lon=2*Math.PI*i/slices;
         const x=radii[0]*Math.sin(lat)*Math.cos(lon), y=radii[1]*Math.cos(lat);
-        vertices.push([center[0]+x*Math.cos(angle)-y*Math.sin(angle),
-          center[1]+x*Math.sin(angle)+y*Math.cos(angle),center[2]+radii[2]*Math.sin(lat)*Math.sin(lon)]);
+        vertices.push([(center[0]+x*Math.cos(angle)-y*Math.sin(angle))*width,
+          (center[1]+x*Math.sin(angle)+y*Math.cos(angle))*length,center[2]+radii[2]*Math.sin(lat)*Math.sin(lon)]);
       }
     }
     for(let j=0;j<rings;j++)for(let i=0;i<slices;i++){
@@ -44,6 +65,7 @@ export function insectMesh(card, species='') {
   }
   for(const s of [-1,1]){
     for(let i=0;i<3;i++){
+      if(jumping&&i===0){limb(s*.16,-.28,s*.58,-.54,.075,-.04);limb(s*.58,-.54,s*.78,-.13,.032,-.1);continue;}
       const y=-.28+i*.26, knee=s*(.62+i*.025);
       if(mantis && i===2){
         limb(s*.14,.26,s*.51,.73,.068,.05);limb(s*.51,.73,s*.38,.45,.032,.08);continue;
@@ -58,6 +80,8 @@ export function insectMesh(card, species='') {
       if(mythic)shell([s*.36,-.45,.045],[.16,.38,.04],-s*.46,hue,.94);
     } else if(dragonfly){
       for(const y of [.08,.3])shell([s*.48,y,.13],[.48,.09,.022],s*.12,175,.8);
+    } else if(winged){
+      shell([s*.36,.05,.1],[.16,.46,.035],-s*.75,(hue+40)%360,.55);
     } else if(!mantis){
       shell([s*.14,-.24,.075],[.17*bodyScale,.48*bodyScale,.19],s*.025,hue);
       if(stag){
@@ -68,6 +92,7 @@ export function insectMesh(card, species='') {
       }
     }
   }
+  if(winged)shell([0,-.28,.09],[.22*bodyScale,.43,.17],0,hue,.6);
   if(dragonfly || mantis)shell([0,-.27,.07],[mantis?.12:.07,.56,.09],0,hue,.7);
   if(rhino){
     // Raised, forked thoracic horn silhouette.
@@ -88,8 +113,7 @@ export function insectMesh(card, species='') {
 }
 
 export function insectPortrait(card, side) {
-  let species=typeof card?.species==='string'?card.species:'';
-  if(!species){try{species=window.mushiverseOriginalCard?.(card.id)?.slug||'';}catch{/* Fall back to the card name. */}}
+  const species=insectSpecies(card);
   const tier=insectVisualTier(card);
   const key=JSON.stringify([card.id,card.trait,card.rarity,side,species,tier]);
   let stamp=cache.get(key);
