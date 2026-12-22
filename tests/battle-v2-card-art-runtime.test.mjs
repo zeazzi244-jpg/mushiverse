@@ -4,7 +4,7 @@ import {readFileSync,existsSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const html=readFileSync('battle-v2.html','utf8');
 const script=html.match(/<script>\s*('use strict';[\s\S]*?)<\/script>/)[1];
-function harness(){
+function harness(random=.99){
  const nodes=new Map(),listeners=new Map(),parentEvents=new Map();
  const node=tag=>({tag,dataset:{},style:{},children:[],attributes:{},value:'0',open:false,
   classList:{add(){},remove(){},toggle(){}},
@@ -17,7 +17,7 @@ function harness(){
  const document={baseURI:location.href,hidden:false,getElementById:id=>nodes.get(id),createElement:node,querySelectorAll:()=>buttons};
  const parent={document:{addEventListener:(e,fn)=>parentEvents.set(e,fn),removeEventListener:e=>parentEvents.delete(e)}};
  const window={parent,frameElement:{closest:()=>({remove(){dismissed=true}})},addEventListener:(e,fn)=>listeners.set(e,fn)};
- const context={window,document,URL,location,Math:Object.assign(Object.create(Math),{random:()=>.99}),setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout:()=>1,clearTimeout(){}};
+ const context={window,document,URL,location,Math:Object.assign(Object.create(Math),{random:()=>random}),setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout:()=>1,clearTimeout(){}};
  for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js']){
    document.currentScript={src:'https://local.test/js/'+file};runInNewContext(readFileSync('js/'+file,'utf8'),context);
  }
@@ -66,3 +66,37 @@ test('all 400 catalogue cards have a bundled portrait and LR uses its distinct a
  }
  assert.ok(w.testCardImage({name:'創世の白蝶・アルバセラフ',rarity:'LR'}).endsWith('/assets/cards/albaseraph.webp'));
 });
+
+test('beginner battle offers controls immediately after the instruction, hides duplicate stats, and labels special progress',()=>{
+ const h=harness(),n=h.nodes;
+ assert.ok(html.indexOf('id="message"')<html.indexOf('data-move="rock"'));
+ assert.ok(html.indexOf('data-move="rock"')<html.indexOf('id="deck"'));
+ assert.ok(html.indexOf('id="deck"')<html.indexOf('id="editor"'));
+ assert.match(html,/\.stats\{display:none\}/);
+ assert.match(n.get('special').textContent,/あと3勝/);
+ for(let i=0;i<3;i++)h.buttons[2].onclick();
+ assert.equal(n.get('special').disabled,false);
+ assert.match(n.get('special').textContent,/ひっさつわざ！/);
+ const before=h.window.testState().enemyHp;n.get('special').onclick();
+ assert.ok(before-h.window.testState().enemyHp<=Math.floor(165*.30));
+ assert.match(n.get('special').textContent,/あと3勝/);
+});
+test('draws are harmless, a win hurts only the opponent, and ordinary damage is reduced',()=>{
+ const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();
+ assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],130);assert.equal(s.wins,0);
+ assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
+ const win=harness(),w=win.window.testState();win.buttons[2].onclick();
+ assert.equal(w.enemyHp,165-Math.round((27-11+8)*.8));assert.equal(w.playerHp[0],130);
+ assert.match(win.nodes.get('message').textContent,/勝ち/);
+ const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();
+ assert.equal(l.enemyHp,165);assert.equal(l.playerHp[0],130-Math.round((25-12+8)*.8));
+ assert.match(loss.nodes.get('message').textContent,/負け/);
+});
+test('timer expiry remains a single loss and resets the clock',()=>{
+ const h=harness(),s=h.window.testState();
+ for(let i=0;i<20;i++)h.tick();
+ assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],113);
+ assert.equal(s.turn,2);assert.equal(s.seconds,20);
+ assert.match(h.nodes.get('message').textContent,/じかん切れ/);
+});
+
