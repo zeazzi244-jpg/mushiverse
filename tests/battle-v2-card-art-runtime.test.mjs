@@ -86,16 +86,16 @@ test('draws are harmless, a win hurts only the opponent, and ordinary damage is 
  assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],130);assert.equal(s.wins,0);
  assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
  const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();
- assert.equal(w.enemyHp,165-Math.round((27-11+8)*.8));assert.equal(w.playerHp[0],130);
+ assert.equal(w.enemyHp,165-Math.round((27-13+8)*.8));assert.equal(w.playerHp[0],130);
  assert.match(win.nodes.get('message').textContent,/勝ち/);
  const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();
- assert.equal(l.enemyHp,165);assert.equal(l.playerHp[0],130-Math.round((25-12+8)*.8));
+ assert.equal(l.enemyHp,165);assert.equal(l.playerHp[0],130-Math.round((30-12+8)*.8));
  assert.match(loss.nodes.get('message').textContent,/負け/);
 });
 test('timer expiry remains a single loss and resets the clock',()=>{
  const h=harness(),s=h.window.testState();
  h.countdown();
- assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],113);
+ assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],109);
  assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);
 });
 
@@ -114,4 +114,18 @@ test('restart during animation cancels stale round transition',()=>{
  const h=harness();h.buttons[2].onclick();h.countdown();
  h.nodes.get('restart').onclick();h.settle();const s=h.window.testState();
  assert.equal(s.turn,1);assert.equal(s.seconds,10);assert.equal(s.enemyHp,165);assert.equal(s.busy,false);
+});
+
+test('rarity determines moderate practice strength, visible for both cards and not affected by owned stats',()=>{
+ const h=harness(),n=h.nodes;
+ assert.equal(n.get('playerRarity').textContent,'R');assert.equal(n.get('enemyRarity').textContent,'SSR');
+ h.listeners.get('message')({source:h.window.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards:[
+  {name:'双隆角ヴァルト',rarity:'N',stats:[100,100,100]},
+  {name:'苔灯ルミフェル',rarity:'LR',stats:[0,0,0]}
+ ]}});
+ n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();
+ const s=h.window.testState();assert.equal(s.playerHp[0],115);assert.equal(s.playerHp[1],180);
+ assert.equal(n.get('playerRarity').textContent,'N');h.buttons[2].onclick();h.countdown();
+ assert.ok(s.enemyHp<165);assert.equal(s.playerHp[0],115);h.settle();
+ n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'LR');
 });

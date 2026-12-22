@@ -27,7 +27,7 @@ test('countdown warns at five seconds and special requires three wins',()=>{
 });
 
 test('two-insect default roster and support placeholder',()=>{
- const roster=battle.match(/let species=\[([^\n]+)\];/);
+ const roster=battle.match(/let species=\[([^\n]+)\]\.map\(battleCard\);/);
  assert.ok(roster,'Roster must be declared');
  assert.equal((roster[1].match(/name:/g)||[]).length,2);
  assert.match(battle,/サポートカードは今後追加予定/);
