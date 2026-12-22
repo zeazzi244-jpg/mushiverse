@@ -25,3 +25,10 @@ test('countdown warns at five seconds and special requires three wins',()=>{
  assert.match(battle,/classList\.toggle\('urgent'/);
  assert.match(battle,/special&&state\.wins<3/);
 });
+
+test('two-insect roster is fixed and support remains unimplemented',()=>{
+ const roster=battle.match(/const species=\[([^\n]+)\];/);
+ assert.ok(roster,'Roster must be declared');
+ assert.equal((roster[1].match(/name:/g)||[]).length,2);
+ assert.match(battle,/サポートカードは今後追加予定/);
+});
