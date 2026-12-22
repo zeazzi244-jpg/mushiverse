@@ -524,8 +524,11 @@
     }
     // Read-only view for the new two-card editor; never expose wallet mutations.
     window.mushiverseOwnedBattleCards = () => {
-      if(!owner || owner!==window.user?.id)return [];
-      return currentPool(3,owner).filter(card=>!card.loan).map(card=>({
+      const account=window.user?.id;
+      if(!account)return [];
+      const cards=currentPool(3,account);
+      if(account!==window.user?.id)return [];
+      return cards.filter(card=>!card.loan).map(card=>({
         name:card.name,rarity:card.rarity,stats:card.stats.slice(0,3)
       }));
     };

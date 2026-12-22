@@ -61,3 +61,17 @@ test('both active and reserve slots show current HP and visual gauges',()=>{
  assert.match(battle,/state\.playerHp\[i\]/);
  assert.match(battle,/i===state\.index\?'出撃中':'控え'/);
 });
+
+test('render uses offline approved artwork and original reduced-motion card effects',()=>{
+ assert.match(battle,/mushiverseOriginalCard/);
+ assert.match(battle,/mushiverseClassicCard/);
+ assert.match(battle,/mushiverseArchivedCard/);
+ assert.match(battle,/assets\/cards\/albaseraph.webp/);
+ assert.match(battle,/parsed.protocol===location.protocol&&parsed.host===location.host/);
+ assert.match(battle,/renderArt\('part',p\)/);
+ assert.match(battle,/renderArt\('eart',enemy\)/);
+ assert.match(battle,/prefers-reduced-motion:reduce/);
+ assert.doesNotMatch(battle,/icon:'🪲'/);
+ assert.match(battle,/Math.min\(state.enemyHp,/);
+ assert.match(battle,/parentDoc\.addEventListener\('mushiverse:profile-account',dismissOnAccountChange\)/);
+});
