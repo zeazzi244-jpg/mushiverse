@@ -301,3 +301,24 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  .mvBattleV1Body h2 {font-size:1.04rem}
  .mvBattlePrep {padding:4px 7px}
 }
+
+
+/* Mythic ALBA SERAPH presentation: visual only, no combat/stat modifiers. */
+.rpsInsectModel[data-visual-tier="semi-real-3d"] {
+  filter:contrast(1.06) saturate(1.05);
+}
+.rpsInsectModel[data-visual-tier="mythic-cinematic"] {
+  filter:drop-shadow(0 0 9px #f4e8bcaa) drop-shadow(0 0 18px #b5d9ff66) brightness(1.1);
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.forceReduce):not(.mvGachaEco) .rpsInsectModel[data-visual-tier="mythic-cinematic"] {
+    animation:mvSeraphGlow 3.6s ease-in-out infinite alternate;
+  }
+  @keyframes mvSeraphGlow {
+    from {filter:drop-shadow(0 0 6px #f4e8bc88) brightness(1.04)}
+    to {filter:drop-shadow(0 0 13px #f4e8bccc) drop-shadow(0 0 23px #b5d9ff88) brightness(1.16)}
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .rpsInsectModel[data-visual-tier="mythic-cinematic"] {animation:none!important}
+}
