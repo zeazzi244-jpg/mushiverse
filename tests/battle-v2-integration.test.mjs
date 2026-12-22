@@ -8,9 +8,9 @@ test('battle tab launches local offline battle v2',()=>{
  assert.match(app,/frame\.src='battle-v2\.html'/);
  assert.match(app,/close\.onclick=\(\)=>overlay\.remove\(\)/);
 });
-test('battle v2 has 20 second decision timer and safe restart',()=>{
- assert.match(battle,/seconds:20/);
- assert.match(battle,/state\.seconds=20/);
+test('battle v2 has 10 second decision timer and safe restart',()=>{
+ assert.match(battle,/seconds:10/);
+ assert.match(battle,/state\.seconds=secondsPerRound/);
  assert.match(battle,/id="restart"/);
  assert.doesNotMatch(battle,/seconds:30|state\.seconds=30/);
 });

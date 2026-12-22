@@ -13,30 +13,30 @@ function harness(random=.99){
  for(const m of html.matchAll(/id="([^"]+)"/g))nodes.set(m[1],node(m[1]));
  const buttons=['rock','paper','scissors'].map(move=>Object.assign(node('button'),{dataset:{move}}));
  const location=new URL('https://local.test/battle-v2.html');
- let tick=()=>{},dismissed=false;
+ let tick=()=>{},dismissed=false,seq=0;const timeouts=new Map();
  const document={baseURI:location.href,hidden:false,getElementById:id=>nodes.get(id),createElement:node,querySelectorAll:()=>buttons};
  const parent={document:{addEventListener:(e,fn)=>parentEvents.set(e,fn),removeEventListener:e=>parentEvents.delete(e)}};
  const window={parent,frameElement:{closest:()=>({remove(){dismissed=true}})},addEventListener:(e,fn)=>listeners.set(e,fn)};
- const context={window,document,URL,location,Math:Object.assign(Object.create(Math),{random:()=>random}),setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout:()=>1,clearTimeout(){}};
+ const context={window,document,URL,location,Math:Object.assign(Object.create(Math),{random:()=>random}),setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout:fn=>{const id=++seq;timeouts.set(id,fn);return id},clearTimeout:id=>timeouts.delete(id)};
  for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js']){
    document.currentScript={src:'https://local.test/js/'+file};runInNewContext(readFileSync('js/'+file,'utf8'),context);
  }
  document.currentScript=null;
  runInNewContext(script+'\nwindow.testState=()=>state;window.testCardImage=cardImage;',context);
- return {nodes,buttons,window,location,listeners,parentEvents,tick:()=>tick(),dismissed:()=>dismissed};
+ return {nodes,buttons,window,location,listeners,parentEvents,tick:()=>tick(),countdown:()=>{for(let i=0;i<10;i++)tick()},settle:()=>{for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()},dismissed:()=>dismissed};
 }
-test('entry shows actual offline art, two slots, 20 seconds, and completes without negative damage',()=>{
+test('entry shows actual offline art, two slots, 10 seconds, and completes without negative damage',()=>{
  const h=harness(),n=h.nodes;
  for(const id of ['part','eart']){
   const img=n.get(id).children[0];assert.equal(img.tag,'img');
   assert.ok(existsSync(new URL(img.src).pathname.slice(1)),img.src);
  }
  assert.equal(n.get('deck').children.length,2);
- assert.equal(h.window.testState().seconds,20);
- n.get('editor').open=true;h.tick();assert.equal(h.window.testState().seconds,20);
- n.get('editor').open=false;h.tick();assert.equal(h.window.testState().seconds,19);
+ assert.equal(h.window.testState().seconds,10);
+ n.get('editor').open=true;h.tick();assert.equal(h.window.testState().seconds,10);
+ n.get('editor').open=false;h.tick();assert.equal(h.window.testState().seconds,9);
  // Fixed CPU paper: scissors wins each normal turn.
- for(let i=0;i<50&&!h.window.testState().ended;i++)h.buttons[2].onclick();
+ for(let i=0;i<50&&!h.window.testState().ended;i++){h.buttons[2].onclick();h.countdown();h.settle()}
  assert.equal(h.window.testState().ended,true);
  assert.equal(h.window.testState().enemyHp,0);
  assert.match(n.get('message').textContent,/勝利/);
@@ -74,29 +74,44 @@ test('beginner battle offers controls immediately after the instruction, hides d
  assert.ok(html.indexOf('id="deck"')<html.indexOf('id="editor"'));
  assert.match(html,/\.stats\{display:none\}/);
  assert.match(n.get('special').textContent,/あと3勝/);
- for(let i=0;i<3;i++)h.buttons[2].onclick();
+ for(let i=0;i<3;i++){h.buttons[2].onclick();h.countdown();h.settle()}
  assert.equal(n.get('special').disabled,false);
  assert.match(n.get('special').textContent,/ひっさつわざ！/);
- const before=h.window.testState().enemyHp;n.get('special').onclick();
+ const before=h.window.testState().enemyHp;n.get('special').onclick();h.countdown();h.settle();
  assert.ok(before-h.window.testState().enemyHp<=Math.floor(165*.30));
  assert.match(n.get('special').textContent,/あと3勝/);
 });
 test('draws are harmless, a win hurts only the opponent, and ordinary damage is reduced',()=>{
- const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();
+ const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();tie.countdown();
  assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],130);assert.equal(s.wins,0);
  assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
- const win=harness(),w=win.window.testState();win.buttons[2].onclick();
+ const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();
  assert.equal(w.enemyHp,165-Math.round((27-11+8)*.8));assert.equal(w.playerHp[0],130);
  assert.match(win.nodes.get('message').textContent,/勝ち/);
- const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();
+ const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();
  assert.equal(l.enemyHp,165);assert.equal(l.playerHp[0],130-Math.round((25-12+8)*.8));
  assert.match(loss.nodes.get('message').textContent,/負け/);
 });
 test('timer expiry remains a single loss and resets the clock',()=>{
  const h=harness(),s=h.window.testState();
- for(let i=0;i<20;i++)h.tick();
+ h.countdown();
  assert.equal(s.enemyHp,165);assert.equal(s.playerHp[0],113);
- assert.equal(s.turn,2);assert.equal(s.seconds,20);
- assert.match(h.nodes.get('message').textContent,/じかん切れ/);
+ assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);
 });
 
+
+test('central countdown reveals both choices at zero, locks inputs, returns to starting positions',()=>{
+ const h=harness(),n=h.nodes,s=h.window.testState();
+ assert.equal(n.get('clock').textContent,'10');assert.equal(n.get('countLabel').hidden,false);assert.equal(n.get('hands').hidden,true);
+ h.buttons[0].onclick();h.buttons[2].onclick();assert.equal(s.enemyHp,165);
+ assert.equal(h.buttons[2].attributes['aria-pressed'],'true');
+ for(let i=0;i<9;i++)h.tick();assert.equal(n.get('clock').textContent,'1');assert.equal(s.enemyHp,165);
+ h.tick();assert.equal(s.busy,true);assert.equal(n.get('hands').hidden,false);assert.equal(n.get('playerHand').textContent,'✌️');assert.equal(n.get('enemyHand').textContent,'✋');
+ const hp=s.enemyHp;h.buttons[2].onclick();h.tick();assert.equal(s.enemyHp,hp);
+ h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);assert.equal(s.choice,null);assert.equal(n.get('hands').hidden,true);assert.equal(n.get('countLabel').hidden,false);
+});
+test('restart during animation cancels stale round transition',()=>{
+ const h=harness();h.buttons[2].onclick();h.countdown();
+ h.nodes.get('restart').onclick();h.settle();const s=h.window.testState();
+ assert.equal(s.turn,1);assert.equal(s.seconds,10);assert.equal(s.enemyHp,165);assert.equal(s.busy,false);
+});
