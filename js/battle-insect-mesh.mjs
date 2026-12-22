@@ -2,6 +2,12 @@
 // the fight's short compositor animations move the finished portrait.
 const cache = new Map();
 const rings = 8, slices = 16;
+// "5D" is a cinematic presentation tier, not a separate rendering dimension.
+export function insectVisualTier(card) {
+  const id=String(card?.id??card?.name??'');
+  const legendary=card?.rarity==='LR' && /アルバセラフ|ALBA\s*SERAPH/i.test(id);
+  return legendary?'mythic-cinematic':'semi-real-3d';
+}
 export function insectMesh(card, species='') {
   const butterfly = /swallowtail|butterfly|moth/i.test(species) || /蝶|アゲハ|セラフ|蛾/.test(card.id);
   const dragonfly = /dragonfly|トンボ|蜻蛉/i.test(species+card.id);
@@ -9,7 +15,8 @@ export function insectMesh(card, species='') {
   const beetle = /beetle|stag|rhinoceros|カブト|クワガタ|甲虫|鍬形/i.test(species+card.id);
   const stag = /stag|クワ|顎|アゴ|鍬形/i.test(species+card.id);
   const rhino = /rhinoceros|カブト|兜/i.test(species+card.id);
-  const hue = card.trait === 3 ? 44 : [...card.id].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
+  const mythic=insectVisualTier(card)==='mythic-cinematic';
+  const hue = mythic ? 44 : [...String(card.id)].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
   const triangles = [];
   function shell(center, radii, angle, color, metal=1) {
     const vertices = [];
@@ -44,7 +51,7 @@ export function insectMesh(card, species='') {
     if(butterfly){
       shell([s*.46,.22,.08],[.34,.63,.045],-s*.67,hue,.85);
       shell([s*.4,-.24,.05],[.29,.39,.05],s*.7,(hue+24)%360,.8);
-      if(card.trait===3)shell([s*.36,-.45,.045],[.16,.38,.04],-s*.46,hue,.94);
+      if(mythic)shell([s*.36,-.45,.045],[.16,.38,.04],-s*.46,hue,.94);
     } else if(dragonfly){
       for(const y of [.08,.3])shell([s*.48,y,.13],[.48,.09,.022],s*.12,175,.8);
     } else if(!mantis){
@@ -79,7 +86,8 @@ export function insectMesh(card, species='') {
 export function insectPortrait(card, side) {
   let species=typeof card?.species==='string'?card.species:'';
   if(!species){try{species=window.mushiverseOriginalCard?.(card.id)?.slug||'';}catch{/* Fall back to the card name. */}}
-  const key=JSON.stringify([card.id,card.trait,side,species]);
+  const tier=insectVisualTier(card);
+  const key=JSON.stringify([card.id,card.trait,card.rarity,side,species,tier]);
   let stamp=cache.get(key);
   const canvas=document.createElement('canvas');
   canvas.width=240;canvas.height=210;
@@ -97,8 +105,8 @@ export function insectPortrait(card, side) {
       const nx=(u[1]*v[2]-u[2]*v[1])*95,ny=(u[2]*v[0]-u[0]*v[2])*91,nz=u[0]*v[1]-u[1]*v[0];
       const length=Math.hypot(nx,ny,nz)||1;
       const light=Math.max(0,(-nx*.35-ny*.48+nz*.8)*Math.sign(nz)/length);
-      const tone=10+light*32+Math.pow(light,9)*38*m;
-      return {p,q,r,depth:p[2]+q[2]+r[2],paint:'hsl('+h+' '+(card.trait===3?17:42)+'% '+tone+'%)'};
+      const tone=12+light*35+Math.pow(light,7)*(tier==='mythic-cinematic'?42:20)*m;
+      return {p,q,r,depth:p[2]+q[2]+r[2],paint:'hsl('+h+' '+(tier==='mythic-cinematic'?17:42)+'% '+tone+'%)'};
     }).sort((a,b)=>a.depth-b.depth);
     for(const {p,q,r,paint} of facets){
       ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.lineTo(r[0],r[1]);ctx.closePath();
@@ -108,5 +116,5 @@ export function insectPortrait(card, side) {
     if(cache.size>=10)cache.delete(cache.keys().next().value);
     cache.set(key,stamp);
   } else ctx.drawImage(stamp,0,0);
-  canvas.className='rpsInsectModel';canvas.setAttribute('aria-hidden','true');return canvas;
+  canvas.className='rpsInsectModel';canvas.dataset.visualTier=tier;canvas.setAttribute('aria-hidden','true');return canvas;
 }
