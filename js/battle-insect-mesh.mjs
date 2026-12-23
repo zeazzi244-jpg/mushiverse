@@ -23,7 +23,11 @@ export function insectSpecies(card, catalogue=globalThis.window) {
   }
   return '';
 }
-export function insectMesh(card, species='') {
+export const INSECT_POSES=Object.freeze(['idle','strike','special','recoil','victory','knockout']);
+export function insectMesh(card, species='', pose='idle') {
+  if(!INSECT_POSES.includes(pose))pose='idle';
+  const drive=pose==='special'?1:pose==='strike' ? .70 : pose==='victory' ? .55 : 0;
+  const recoil=pose==='recoil' ? .6 : pose==='knockout' ? 1 : 0;
   const identity=String(card?.id??card?.name??'');
   const signature=Array.from(identity).reduce((n,c)=>(Math.imul(n,31)+c.codePointAt(0))>>>0,17);
   const bodyScale=0.88+(signature%7)*0.04;
@@ -69,29 +73,31 @@ export function insectMesh(card, species='') {
   for(const s of [-1,1]){
     for(let i=0;i<3;i++){
       if(jumping&&i===0){limb(s*.16,-.28,s*.58,-.54,.075,-.04);limb(s*.58,-.54,s*.78,-.13,.032,-.1);continue;}
-      const y=-.28+i*.26, knee=s*(.62+i*.025);
+      const y=-.28+i*.26, knee=s*(.62+i*.025-drive*.06-recoil*.12);
+      const kneeY=y+.16+(i===2?drive*.14:i===0?-drive*.1:0)-recoil*.08;
       if(mantis && i===2){
-        limb(s*.14,.26,s*.51,.73,.068,.05);limb(s*.51,.73,s*.38,.45,.032,.08);continue;
+        const foreY=.73+drive*.22;limb(s*.14,.26,s*(.51-drive*.07),foreY,.068,.05+drive*.08);limb(s*(.51-drive*.07),foreY,s*(.38-drive*.16),.45+drive*.48,.032,.08+drive*.1);continue;
       }
-      limb(s*.17,y,knee,y+.16,.046,-.1);
-      limb(knee,y+.16,s*(.82-i*.04),y-.18+i*.16,.03,-.12);
+      limb(s*.17,y,knee,kneeY,.046,-.1+drive*.02);
+      limb(knee,kneeY,s*(.82-i*.04-recoil*.16),y-.18+i*.16+(i===2?drive*.14:-drive*.12),.03,-.12);
     }
-    limb(s*.11,.69,s*.34,.98,.024,.09);
+    limb(s*.11,.69,s*(.34+drive*.08-recoil*.08),.98+drive*.08,.024,.09);
     if(butterfly){
-      shell([s*.46,.22,.08],[.34,.63,.045],-s*.67,hue,.85);
-      shell([s*.4,-.24,.05],[.29,.39,.05],s*.7,(hue+24)%360,.8);
+      shell([s*(.46-drive*.07),.22,.08+drive*.19],[.34,.63,.045+drive*.045],-s*(.67-drive*.30),hue,.85);
+      shell([s*(.4-drive*.06),-.24,.05+drive*.14],[.29,.39,.05],s*(.7-drive*.25),(hue+24)%360,.8);
       if(mythic)shell([s*.36,-.45,.045],[.16,.38,.04],-s*.46,hue,.94);
     } else if(dragonfly){
-      for(const y of [.08,.3])shell([s*.48,y,.13],[.48,.09,.022],s*.12,175,.8);
+      for(const y of [.08,.3])shell([s*(.48-drive*.05),y,.13+drive*.16],[.48,.09,.022+drive*.03],s*(.12+drive*.23),175,.8);
     } else if(winged){
-      shell([s*.36,.05,.1],[.16,.46,.035],-s*.75,(hue+40)%360,.55);
+      shell([s*.36,.05,.1+drive*.15],[.16,.46,.035],-s*(.75-drive*.27),(hue+40)%360,.55);
     } else if(!mantis){
       shell([s*.14,-.24,.075],[.17*bodyScale,.48*bodyScale,.19],s*.025,hue);
       if(stag){
         // Paired, outward-curving mandibles distinguish stag beetles from rhinoceros beetles.
-        limb(s*.12,.67,s*.34,.94,.055,.16);
-        limb(s*.34,.94,s*.19,1.13*hornScale,.035,.2);
-        limb(s*.34,.94,s*.26,.85,.026,.19);
+        const jaw=s*(.34+drive*.11-recoil*.08),jawY=.94+drive*.05;
+        limb(s*.12,.67,jaw,jawY,.055,.16+drive*.045);
+        limb(jaw,jawY,s*(.19-drive*.035),1.13*hornScale+drive*.06,.035,.2+drive*.06);
+        limb(jaw,jawY,s*(.26+drive*.025),.85+drive*.03,.026,.19+drive*.04);
       }
     }
   }
@@ -99,9 +105,9 @@ export function insectMesh(card, species='') {
   if(dragonfly || mantis)shell([0,-.27,.07],[mantis?.12:.07,.56,.09],0,hue,.7);
   if(rhino){
     // Raised, forked thoracic horn silhouette.
-    limb(0,.56,.02,1.02*hornScale,.065,.2);
-    limb(.02,1.02,-.14,1.16,.033,.22);
-    limb(.02,1.02,.14,1.16,.033,.22);
+    const tip=1.02*hornScale+drive*.15;limb(0,.56,.02,tip,.065,.2+drive*.13);
+    limb(.02,tip,-.14,1.16+drive*.15,.033,.22+drive*.13);
+    limb(.02,tip,.14,1.16+drive*.15,.033,.22+drive*.13);
   }
   if(beetle && !butterfly && !dragonfly && !mantis){
     // Distinct armored abdomen and central wing-case seam.
@@ -118,13 +124,18 @@ export function insectMesh(card, species='') {
   shell([0,.23,.11],[butterfly?.15:.28,.25,.21],0,hue,.8);
   shell([0,.54,.11],[.17,.19,.15],0,31,.42);
   for(const s of [-1,1])shell([s*.14,.58,.18],[.062,.077,.067],0,10,.25);
+  if(recoil){
+    const angle=-.20*recoil,cos=Math.cos(angle),sin=Math.sin(angle);
+    return triangles.map(([a,b,c,h,m])=>[a,b,c].map(([x,y,z])=>[x,y*cos-z*sin,y*sin+z*cos-recoil*.07]).concat([h,m]));
+  }
   return triangles;
 }
 
-export function insectPortrait(card, side) {
+export function insectPortrait(card, side,pose='idle') {
+  if(!INSECT_POSES.includes(pose))pose='idle';
   const species=insectSpecies(card);
   const tier=insectVisualTier(card);
-  const key=JSON.stringify([card.id,card.trait,card.rarity,side,species,tier]);
+  const key=JSON.stringify([card.id,card.trait,card.rarity,side,species,tier,pose]);
   let stamp=cache.get(key);
   const canvas=document.createElement('canvas');
   canvas.width=320;canvas.height=252;
@@ -136,7 +147,7 @@ export function insectPortrait(card, side) {
       const u=(x*.42+y*.91)*dir, v=-x*.91+y*.42;
       return [160+u*119,142-(v*.50+z*.87)*119,v*(-.87)+z*.50];
     }
-    const facets=insectMesh(card,species).map(([a,b,c,h,m])=>{
+    const facets=insectMesh(card,species,pose).map(([a,b,c,h,m])=>{
       const p=project(a),q=project(b),r=project(c);
       const u=q.map((v,i)=>v-p[i]),v=r.map((n,i)=>n-p[i]);
       const nx=(u[1]*v[2]-u[2]*v[1])*95,ny=(u[2]*v[0]-u[0]*v[2])*91,nz=u[0]*v[1]-u[1]*v[0];
@@ -153,5 +164,5 @@ export function insectPortrait(card, side) {
     if(cache.size>=10)cache.delete(cache.keys().next().value);
     cache.set(key,stamp);
   } else ctx.drawImage(stamp,0,0);
-  canvas.className='rpsInsectModel';canvas.dataset.visualTier=tier;canvas.setAttribute('aria-hidden','true');return canvas;
+  canvas.className='rpsInsectModel';canvas.dataset.visualTier=tier;canvas.dataset.pose=pose;canvas.setAttribute('aria-hidden','true');return canvas;
 }

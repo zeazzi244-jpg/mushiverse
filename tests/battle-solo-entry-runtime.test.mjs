@@ -58,8 +58,22 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(JSON.parse(data.get(key)).coins,73);
+  const progress=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));assert.equal(progress.wins,1);assert.equal(progress.xp,30);assert.equal(progress.cards['甲虫'].xp,20);assert.match(root.querySelector('.soloXpResult').textContent,/30 XP/);
   assert.deepEqual(JSON.parse(data.get(key)).cards,cards);
-  advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,73);
+  advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,73);assert.equal(JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture')).wins,1);
+  // From the actual result/selection flow, a boss battle grants only existing coins + local practice XP.
+  all(dialog,n=>n.tagName==='button'&&n.textContent==='カードを選び直す')[0].click();
+  all(dialog,n=>n.tagName==='button'&&n.textContent==='ボス戦')[0].click();
+  root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
+  assert.match(root.querySelectorAll('.soloCompare')[1].textContent,/BOSS/);
+  root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'BOSS READY');
+  advance(3000);
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
+  assert.match(root.querySelector('.rpsResult').textContent,/BOSS CLEAR/);
+  assert.equal(JSON.parse(data.get(key)).coins,76);
+  const grown=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
+  assert.equal(grown.bossWins,1);assert.equal(grown.wins,2);assert.equal(grown.xp,80);assert.ok(grown.titles.includes('boss'));
+  assert.deepEqual(JSON.parse(data.get(key)).cards,cards);
   window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);
  }finally{
   for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}

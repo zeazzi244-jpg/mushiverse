@@ -376,3 +376,21 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .soloMythicAura .rpsInsectModel{position:absolute!important;left:35%;top:0;width:30%;height:65%;opacity:.65;filter:drop-shadow(0 0 10px #fff6b5)}
 .soloMythicAura>span{position:absolute;bottom:2%;font-size:.62rem;letter-spacing:.1em;color:#fff3c1;text-shadow:0 2px #31291b}
 .rpsArena[data-kind=special] .rpsImpact::before{content:"";position:absolute;inset:-55%;border-radius:50%;background:conic-gradient(from var(--solo-vfx-angle,0deg),transparent 0 13%,var(--flash) 14% 16%,transparent 17% 41%,var(--flash) 42% 45%,transparent 46% 71%,var(--flash) 72% 74%,transparent 75%);opacity:.55;transform:scale(var(--solo-vfx-scale,1))}
+
+.soloProgress{display:grid;gap:3px;padding:7px 9px;background:#142a20;color:#e9f9dc;border:1px solid #80966c;border-radius:9px;font-size:.79rem}
+.soloProgress strong,.soloXpResult strong{color:#ffe099;font-size:1.08rem}
+.soloProgress small{color:#d0e2be}.soloEffect{display:block;grid-column:1/-1;color:#cfecc8;font-size:.72rem;line-height:1.2}
+.soloShield{color:#bce9f2;font-size:.75rem;font-weight:800}
+.soloXpResult{display:grid;gap:3px;padding:8px;background:linear-gradient(145deg,#29482e,#142b22);border:1px solid #9ebc76;border-radius:8px;color:#fff;font-size:.82rem;text-align:center}
+.soloXpResult strong{font-size:1.6rem;font-weight:900}.soloXpResult b{color:#ffe6a1}
+.rpsArena[data-boss=true]{border-color:#d19a4e;background:radial-gradient(ellipse at 50% 90%,#654b2d,#252c1b 40%,#171e18 78%);box-shadow:inset 0 0 30px #ea9e343d}
+.rpsArena[data-boss=true] .soloIntro{color:#ffd27e;font-size:clamp(1.9rem,9vw,3.4rem)}
+.rpsArena[data-boss=true] .rpsCard[data-side=cpu]{filter:drop-shadow(0 0 8px #ffbb5c44)}
+.soloRosterRow .soloRosterMove{color:#c9e6c7}
+/* Cached anatomical pose changes; no perpetual animation or runtime mesh loop. */
+.rpsCard[data-model=true] .rpsInsectModel[data-pose=knockout]{opacity:.6;filter:drop-shadow(0 3px 4px #0007)}
+.rpsCard[data-model=true].soloVictor .rpsInsectModel{filter:drop-shadow(0 0 8px #ffdf95a0) drop-shadow(0 6px 3px #0008)}
+.rpsCard.soloDefeated{opacity:.63}
+.rpsArena:has(.soloVictor){border-color:#f3d080;box-shadow:inset 0 0 23px #f9d3523b}
+@media(prefers-reduced-motion:no-preference){body:not(.forceReduce):not(.mvGachaEco) .soloVictor{animation:soloVictoryPose .7s ease-out both}
+ @keyframes soloVictoryPose{0%{transform:translateY(0)}37%{transform:translateY(-7px) scale(1.05)}100%{transform:none}}}

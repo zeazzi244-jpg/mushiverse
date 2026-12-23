@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {soloCardStats,soloMove,createSoloBattle,resolveSoloRound,lockSoloHand,SOLO_TURN_MS,READY_MS,BATTLE_MS,SERAPH} from '../js/solo-battle.mjs';
+import {soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,resolveSoloRound,lockSoloHand,SOLO_TURN_MS,READY_MS,BATTLE_MS,SERAPH} from '../js/solo-battle.mjs';
 import {speciesStrikeFrames} from '../js/battle-motion.js';
 const card=(name,rarity='N',copies=1)=>({name,rarity,copies,stats:[7,4,3]});
 test('one insect per side, one KO, wins damage only loser, ties deal no damage',()=>{
  let game=createSoloBattle(card('甲'),card('乙','SSR'));
  assert.equal(game.player.length,1);assert.equal(game.cpu.length,1);
  assert.equal(SOLO_TURN_MS,20_000);assert.equal(READY_MS+BATTLE_MS,3000);
- const tie=resolveSoloRound(game,'rock','rock');assert.equal(tie.cpu[0].hp,190);assert.equal(tie.player[0].hp,100);
- const win=resolveSoloRound(game,'rock','scissors');assert.equal(win.player[0].hp,100);assert.ok(win.cpu[0].hp<190);
+ const tie=resolveSoloRound(game,'rock','rock');assert.equal(tie.cpu[0].hp,game.cpu[0].hp);assert.equal(tie.player[0].hp,game.player[0].hp);
+ const win=resolveSoloRound(game,'rock','scissors');assert.equal(win.player[0].hp,game.player[0].hp);assert.ok(win.cpu[0].hp<game.cpu[0].hp);
  assert.equal(lockSoloHand(null,'rock'),'rock');assert.equal(lockSoloHand('rock','paper'),'rock');
  for(let i=0;i<50&&!game.winner;i++)game=resolveSoloRound(game,'rock','scissors');
  assert.equal(game.winner,'player');assert.equal(game.cpu[0].hp,0);
@@ -38,4 +38,57 @@ test('archetypes have distinct motion frames and correct facing direction',()=>{
  const s=['stag','rhino','mantis','wing','charge'].map(type=>JSON.stringify(speciesStrikeFrames(1,true,type)));
  assert.equal(new Set(s).size,5);
  assert.match(speciesStrikeFrames(-1,false,'rhino').attacker[1].transform,/-19px/);
+});
+
+test('same rarity has stable meaningful role-specific stats and one power budget',()=>{
+ const profiles=Array.from({length:100},(_,i)=>card('昆虫'+i,'SSR',100));
+ assert.equal(new Set(profiles.map(c=>soloProfile(c).key)).size,3);
+ assert.equal(new Set(profiles.map(c=>soloProfile(c).effect.key)).size,4);
+ const stats=profiles.map(soloCardStats);
+ assert.ok(new Set(stats.map(c=>c.attack+'-'+c.defense+'-'+c.hp)).size>8);
+ for(const s of stats){assert.equal(s.power,300);assert.ok(s.hp>0&&s.attack>0&&s.defense>0)}
+ const defender=profiles.find(c=>soloProfile(c).key==='guard');
+ const attacker=profiles.find(c=>soloProfile(c).key==='attack');
+ assert.ok(soloCardStats(defender).defense>soloCardStats(attacker).defense);
+ assert.ok(soloCardStats(defender).attack<soloCardStats(attacker).attack);
+});
+test('all four special effects apply only when a charged winner requests them',()=>{
+ const cards=Array.from({length:100},(_,i)=>card('技'+i,'SR',20));
+ const foe=card('防御','SR');
+ for(const key of ['burst','shield','heal','pierce']){
+   const own=cards.find(c=>soloProfile(c).effect.key===key);assert.ok(own,key);
+   let game=createSoloBattle(own,foe);game.player[0].gauge=100;game.player[0].hp-=20;
+   const baseline=resolveSoloRound(game,'rock','scissors');
+   const special=resolveSoloRound(game,'rock','scissors',{special:true});
+   const event=special.history.at(-1);assert.equal(event.effect,key);assert.equal(special.player[0].gauge,0);
+   if(key==='burst'||key==='pierce')assert.ok(event.damage>=baseline.history.at(-1).damage);
+   if(key==='heal'){assert.ok(event.healed>0);assert.ok(special.player[0].hp>game.player[0].hp);assert.ok(special.player[0].hp<=special.player[0].maxHp)}
+   if(key==='shield'){assert.ok(special.player[0].shield>0);const hit=resolveSoloRound(special,'scissors','rock');assert.equal(hit.player[0].shield,0);assert.ok(hit.history.at(-1).blocked>0)}
+   const tie=resolveSoloRound(game,'rock','rock',{special:true});assert.equal(tie.history.at(-1).effect,null);assert.equal(tie.player[0].hp,game.player[0].hp);
+   assert.equal(game.player[0].gauge,100);
+ }
+});
+test('boss uses an existing higher rarity card and capped level, never LR assist',()=>{
+ const own=card('自分','SR',90),pool=[card('相手1','N'),card('相手2','SSR'),card(SERAPH,'LR')];
+ const boss=chooseSoloOpponent(own,pool,{boss:true,random:()=>0});
+ assert.equal(boss.name,'相手2');assert.equal(boss.copies,100);assert.equal(soloCardStats(boss).power,300);
+ const game=createSoloBattle(own,boss,{boss:true});assert.equal(game.boss,true);assert.equal(game.cpu.length,1);
+});
+test('defense matters in solo damage and repeated correct hands can beat higher rarity',()=>{
+ const attacker=card('攻','SR'),low=card('守','SR');
+ let game=createSoloBattle(attacker,low);
+ game.cpu[0].defense=0;
+ const high={...game,cpu:[{...game.cpu[0],defense:Math.min(60,game.cpu[0].attack*2)}]};
+ const normal=resolveSoloRound(game,'rock','scissors').history.at(-1).damage;
+ const defended=resolveSoloRound(high,'rock','scissors').history.at(-1).damage;
+ assert.ok(defended<normal);
+ for(let i=0;i<30;i++){
+  let fight=createSoloBattle(card('低'+i,'N'),card('高'+i,'SSR',100),{boss:true});
+  for(let t=0;t<40&&!fight.winner;t++){
+   fight=resolveSoloRound(fight,'rock','scissors',{special:true});
+   for(const side of [fight.player[0],fight.cpu[0]]){assert.ok(side.hp>=0&&side.hp<=side.maxHp);assert.ok(side.gauge>=0&&side.gauge<=100);}
+  }
+  assert.equal(fight.winner,'player');
+  assert.ok(fight.damageDealt>=fight.cpu[0].maxHp);
+ }
 });
