@@ -2,39 +2,43 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MUSHIVERSE｜3Dバトル試作</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:#070e0a;color:#fff}main{max-width:760px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 12px 28px}h1{font-size:1.2rem;color:#e9cf81;text-align:center}.hint{text-align:center;color:#c8d6cb;font-size:.86rem}.arena{position:relative;overflow:hidden;min-height:270px;border:1px solid #52715b;border-radius:18px;background:radial-gradient(ellipse at 50% 70%,#456344 0,#1b3325 45%,#08130e 100%);display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:2px;padding:12px 5px 22px}.arena:after{content:"";position:absolute;bottom:0;left:0;right:0;height:42px;background:linear-gradient(#3a3925,#201e15);border-top:3px solid #586142}.fighter{position:relative;z-index:1;min-width:0;text-align:center;transform-origin:bottom center}.fighter canvas{display:block;width:100%;height:auto;max-height:195px;object-fit:contain;filter:drop-shadow(0 12px 6px #0009)}.fighter strong{display:block;font-size:.84rem}.hp{height:16px;border-radius:10px;background:#572b2b;overflow:hidden;border:1px solid #a4b5a6}.fill{height:100%;width:100%;background:linear-gradient(90deg,#5dce67,#b0f17b);transition:width .4s}.value{font-variant-numeric:tabular-nums;font-weight:700;margin:5px 0}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}button{min-height:58px;border:2px solid #c7a865;background:#213b2b;border-radius:14px;color:#fff;font-size:1.1rem;font-weight:800}button:disabled{opacity:.4}.message{min-height:58px;text-align:center;font-weight:800;padding:14px;background:#14261c;border:1px solid #456b50;border-radius:12px}.result{color:#ffda85}.footer{text-align:center;font-size:.8rem;color:#b5c4b9}
+:root{color-scheme:dark;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:#070e0a;color:#fff}main{max-width:760px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 12px 28px}h1{font-size:1.2rem;color:#e9cf81;text-align:center}.hint{text-align:center;color:#c8d6cb;font-size:.86rem}.arena{position:relative;overflow:hidden;min-height:270px;border:1px solid #52715b;border-radius:18px;background:radial-gradient(ellipse at 50% 70%,#456344 0,#1b3325 45%,#08130e 100%);display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:2px;padding:12px 5px 22px}.arena:after{content:"";position:absolute;bottom:0;left:0;right:0;height:42px;background:linear-gradient(#3a3925,#201e15);border-top:3px solid #586142}.fighter{position:relative;z-index:1;min-width:0;text-align:center;transform-origin:bottom center}.fighter canvas{display:block;width:100%;height:auto;max-height:195px;object-fit:contain;filter:drop-shadow(0 12px 6px #0009)}.fighter strong{display:block;font-size:.84rem}.hp{height:16px;border-radius:10px;background:#572b2b;overflow:hidden;border:1px solid #a4b5a6}.fill{height:100%;width:100%;background:linear-gradient(90deg,#5dce67,#b0f17b);transition:width .4s}.value{font-variant-numeric:tabular-nums;font-weight:700;margin:5px 0}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}button{min-height:58px;border:2px solid #c7a865;background:#213b2b;border-radius:14px;color:#fff;font-size:1.1rem;font-weight:800}button:disabled{opacity:.4}.message{min-height:58px;text-align:center;font-weight:800;padding:14px;background:#14261c;border:1px solid #456b50;border-radius:12px}.impact{position:absolute;z-index:4;left:50%;top:48%;transform:translate(-50%,-50%);font-size:clamp(2rem,9vw,4rem);font-weight:1000;color:#ffe18b;text-shadow:0 4px 3px #000,0 0 24px #f84;pointer-events:none;opacity:0}.impact.show{animation:impactPop .72s ease-out forwards}@keyframes impactPop{0%{opacity:0;transform:translate(-50%,-40%) scale(.5)}25%{opacity:1;transform:translate(-50%,-65%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}.fighter canvas{transition:filter .2s}.arena.ko{box-shadow:inset 0 0 75px #d43b3b55}.result{color:#ffda85}.footer{text-align:center;font-size:.8rem;color:#b5c4b9}
 @media(prefers-reduced-motion:reduce){.fill{transition:none}}
 </style></head><body><main>
 <h1>🪲 MUSHIVERSE 3Dバトル試作</h1>
 <p class="hint">1枚編成・10秒じゃんけん・HPが0でKO</p>
-<div class="arena" aria-label="カブトムシとクワガタの3D対戦">
+<div class="arena" id="arena" aria-label="カブトムシとクワガタの3D対戦"><div class="impact" id="impact" aria-hidden="true"></div>
 <div class="fighter" id="player"><strong>カブトムシ</strong><div class="value" id="php">100 / 100</div><div class="hp"><div class="fill" id="pbar"></div></div><div id="pmodel"></div></div>
 <div class="fighter" id="enemy"><strong>クワガタ</strong><div class="value" id="ehp">100 / 100</div><div class="hp"><div class="fill" id="ebar"></div></div><div id="emodel"></div></div>
 </div>
 <div class="message" id="message" role="status" aria-live="polite">バトル開始を押してね</div>
 <div class="controls"><button id="rock" disabled>✊ グー</button><button id="scissors" disabled>✌️ チョキ</button><button id="paper" disabled>✋ パー</button></div>
-<button id="start" style="width:100%">バトル開始</button>
+<button id="start" style="width:100%">バトル開始</button><button id="sound" aria-pressed="false" style="width:100%;margin-top:9px;min-height:44px">🔇 バトル音をオン</button>
 <p class="footer">既存の3Dメッシュ生成処理を使用した試作。正式ゲーム・カード・コインには影響しません。</p>
 </main><script type="module">
 import {insectPortrait} from './js/battle-insect-mesh.mjs';
 import {animateStrike} from './js/battle-motion.js';
+import {battleSfx,startBattleMusic,stopBattleSfx,stopBattleMusic} from './js/battle-sfx.mjs';
 const $=id=>document.getElementById(id);
 const cards=[{id:'demo-rhino',name:'カブトムシ',species:'rhinoceros beetle',rarity:'R'},{id:'demo-stag',name:'クワガタ',species:'stag beetle',rarity:'R'}];
 const beats={rock:'scissors',scissors:'paper',paper:'rock'},labels={rock:'グー',scissors:'チョキ',paper:'パー'};
-let hp=[100,100],running=false,busy=false,seconds=10,timer=null;
+let hp=[100,100],running=false,busy=false,seconds=10,timer=null,audioOn=false,roundToken=0;
 function portrait(index,pose='idle'){const side=index===0?'player':'enemy',el=$(index===0?'pmodel':'emodel');el.replaceChildren(insectPortrait(cards[index],side,pose)??document.createTextNode('🪲'))}
 function render(){for(let i=0;i<2;i++){const v=hp[i],prefix=i===0?'p':'e';$(prefix+'hp').textContent=v+' / 100';$(prefix+'bar').style.width=v+'%';$(prefix+'bar').style.background=v<=25?'#ef5757':v<=50?'#e4b94b':'linear-gradient(90deg,#5dce67,#b0f17b)'}}
 function enable(on){for(const k of Object.keys(beats))$(k).disabled=!on}
 function announce(s){$('message').textContent=s}
+function sound(kind){if(audioOn)battleSfx(kind,0,.8)}
+function impact(n){const el=$('impact');el.textContent='−'+n;el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}
 function countdown(){clearInterval(timer);seconds=10;announce('じゃんけんを選んで！ 残り10秒');timer=setInterval(()=>{if(!running||busy){clearInterval(timer);return}seconds--;if(seconds<=0){clearInterval(timer);round(null);return}announce('じゃんけんを選んで！ 残り'+seconds+'秒')},1000)}
-function round(choice){if(!running||busy)return;busy=true;enable(false);clearInterval(timer);const opponent=Object.keys(beats)[Math.floor(Math.random()*3)];const win=choice!==null&&beats[choice]===opponent,draw=choice===opponent;let attacker=-1;
+function round(choice){if(!running||busy)return;busy=true;const token=++roundToken;enable(false);clearInterval(timer);const opponent=Object.keys(beats)[Math.floor(Math.random()*3)];const win=choice!==null&&beats[choice]===opponent,draw=choice===opponent;let attacker=-1;
 if(choice===null){hp[0]=Math.max(0,hp[0]-16);attacker=1;announce('時間切れ！ 相手の攻撃！ −16 HP')}
 else if(draw)announce('あいこ！ '+labels[choice]+' vs '+labels[opponent])
 else {attacker=win?0:1;hp[win?1:0]=Math.max(0,hp[win?1:0]-24);announce(labels[choice]+' vs '+labels[opponent]+'！ '+(win?'攻撃成功！':'相手の攻撃！')+' −24 HP')}
-if(attacker>=0){portrait(attacker,'strike');portrait(1-attacker,'recoil');animateStrike($(attacker===0?'player':'enemy'),$(attacker===0?'enemy':'player'),attacker===0?1:-1,false,attacker===0?'rhino':'stag')}
-render();setTimeout(()=>{if(!running)return;const ended=hp.some(v=>v===0);portrait(0,ended&&hp[0]===0?'knockout':'idle');portrait(1,ended&&hp[1]===0?'knockout':'idle');busy=false;if(ended){running=false;announce(hp[1]===0?'🏆 勝利！ KO！':'敗北！ KO！');$('start').disabled=false;$('start').textContent='もう一度勝負';return}enable(true);countdown()},850)}
-$('start').onclick=()=>{hp=[100,100];running=true;busy=false;$('start').disabled=true;portrait(0);portrait(1);render();enable(true);countdown()};
-for(const k of Object.keys(beats))$(k).onclick=()=>round(k);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInterval(timer);running=false;busy=false;enable(false);$('start').disabled=false;announce('一時停止しました。もう一度開始してください')}});
+if(attacker>=0){impact(choice===null?16:24);sound('hit');portrait(attacker,'strike');portrait(1-attacker,'recoil');animateStrike($(attacker===0?'player':'enemy'),$(attacker===0?'enemy':'player'),attacker===0?1:-1,false,attacker===0?'rhino':'stag')}
+render();setTimeout(()=>{if(!running||token!==roundToken)return;const ended=hp.some(v=>v===0);portrait(0,ended&&hp[0]===0?'knockout':'idle');portrait(1,ended&&hp[1]===0?'knockout':'idle');busy=false;if(ended){running=false;stopBattleMusic();$('arena').classList.add('ko');sound(hp[1]===0?'win':'loss');announce(hp[1]===0?'🏆 勝利！ KO！':'敗北！ KO！');$('start').disabled=false;$('start').textContent='もう一度勝負';return}enable(true);countdown()},850)}
+$('start').onclick=()=>{roundToken++;clearInterval(timer);$('arena').classList.remove('ko');hp=[100,100];running=true;busy=false;if(audioOn)startBattleMusic(.6);$('start').disabled=true;portrait(0);portrait(1);render();enable(true);countdown()};
+for(const k of Object.keys(beats))$(k).onclick=()=>{sound('select');round(k)};
+$('sound').onclick=()=>{audioOn=!audioOn;$('sound').setAttribute('aria-pressed',String(audioOn));$('sound').textContent=audioOn?'🔊 バトル音をオフ':'🔇 バトル音をオン';if(audioOn){sound('select');if(running)startBattleMusic(.6)}else stopBattleSfx()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){roundToken++;stopBattleSfx();clearInterval(timer);running=false;busy=false;enable(false);$('start').disabled=false;announce('一時停止しました。もう一度開始してください')}});
 portrait(0);portrait(1);render();
 </script></body></html>
