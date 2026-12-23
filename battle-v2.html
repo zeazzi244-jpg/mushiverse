@@ -227,8 +227,9 @@ const handSymbols={rock:'✊',scissors:'✌️',paper:'✋'};
 let soundEnabled=true,soundReady=false;
 function soundVolume(){
  try {
-  if(window.localStorage?.getItem('mushiverse-display-mode-v1')==='kids'||window.localStorage?.getItem('mushiverse-tap-sounds-enabled')==='false'||window.localStorage?.getItem('mushiverse-gacha-mute')==='true')return 0;
-  const raw=window.localStorage?.getItem('mushiverse-gacha-volume');
+  // Keep battle soundtrack independent of gacha mute and tap-effect settings.
+  if(window.localStorage?.getItem('mushiverse-battle-mute')==='true')return 0;
+  const raw=window.localStorage?.getItem('mushiverse-battle-volume');
   return raw==null ? .75 : Math.min(1,Math.max(0,Number(raw)||0));
  } catch{return 0}
 }
