@@ -414,3 +414,35 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .soloTutorialReplay{font-size:.85rem!important;background:#1b3427!important;border-color:#a7c195!important}
 .soloTutorial .rpsPrimary{min-height:52px}
 @media(max-height:600px){.soloTutorial{gap:8px;padding:8px}.soloTutorial h3{font-size:1.02rem}.soloTutorialFoe{padding:5px}}
+
+/* Solo battle compact layout, original hand artwork and a readable arena.
+   Don't expand the center to the entire mobile dialog: this caused a large dead area. */
+.mvBattleV1Dialog:has(.mvBattleV1Playing){width:min(97vw,540px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);background:#0c1713;border-color:#7b876a}
+.mvBattleV1Body.mvBattleV1Playing{height:auto;min-height:0;grid-template-rows:none;grid-auto-rows:max-content;gap:6px;align-content:start}
+.mvBattleV1Playing .rpsCenter{overflow:visible;gap:4px}
+.mvBattleV1Playing .rpsArena{min-height:0;aspect-ratio:1.65;padding:8px;align-items:center;overflow:hidden;background:linear-gradient(0deg,#06150c55,#06150c12),url("battle/forest-arena.svg") center / cover no-repeat}
+.mvBattleV1Playing .rpsArena::before{display:none}
+.mvBattleV1Playing .rpsCard[data-model=true]{width:100%;max-height:none;aspect-ratio:1.18}
+.mvBattleV1Playing .rpsCard[data-art=true]{width:94%;aspect-ratio:1.02;max-height:100%;border:2px solid var(--edge,#9cae9d);background:#0b1712;border-radius:8px;box-shadow:0 5px 13px #000b}
+.mvBattleV1Playing .rpsCard[data-art=true]::after{box-shadow:inset 0 0 0 1px #ffffff26;background:linear-gradient(0deg,#0003,transparent 22%)}
+.mvBattleV1Playing .rpsCard[data-art=true] .mvSharedCardArt{position:absolute;inset:0;margin:0;padding:0;overflow:hidden;border-radius:6px}
+.mvBattleV1Playing .rpsCard[data-art=true] img{object-fit:cover}
+.mvBattleV1Playing .rpsCard[data-side=player],.mvBattleV1Playing .rpsCard[data-side=cpu]{transform:none}
+.mvBattleV1Playing .rpsControls{background:transparent;gap:5px}
+.mvBattleV1Playing .mvBattleV1Top h2{font-size:1.05rem}
+.mvBattleV1Playing .rpsAudioToggle{display:grid;place-items:center;min-width:44px;padding:4px;color:#f4e8bb}
+.rpsSoundDrawing{display:inline-block;vertical-align:middle;width:22px;height:22px;margin:0 3px}
+.mvBattleV1Hands button{display:grid;place-items:center;gap:3px;min-height:72px;padding:4px 1px;line-height:1.1}
+.mvBattleV1Hands .rpsHandDrawing{display:block;width:clamp(36px,10vw,48px);height:auto;margin:0;flex:none;filter:drop-shadow(0 2px 2px #0007)}
+.mvBattleV1Hands :is([data-hand=rock],[data-tutorial-hand=rock]){background:linear-gradient(#9f332c,#642020);border-color:#fb968d;color:white}
+.mvBattleV1Hands :is([data-hand=scissors],[data-tutorial-hand=scissors]){background:linear-gradient(#a47d24,#694916);border-color:#f3d67c;color:#fff9dd}
+.mvBattleV1Hands :is([data-hand=paper],[data-tutorial-hand=paper]){background:linear-gradient(#2367a4,#173f6b);border-color:#90c7fa;color:white}
+.rpsRevealedHand{width:42px;height:42px;background:none;border:0}
+.rpsRevealedHand .rpsHandDrawing{width:100%;height:100%;filter:drop-shadow(0 2px 3px #000b)}
+.soloTutorialFoe .rpsHandDrawing{width:52px;height:52px}
+.soloVisualChoice{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.soloVisualChoice>span{grid-column:1/-1;font-size:.76rem;color:#cee3c9}
+.soloVisualChoice button{font-size:.78rem}
+.soloMythicAura .mvSharedCardArt{width:33%;aspect-ratio:1;max-height:72%;overflow:hidden;border:1px solid #fef1c4;border-radius:50%;box-shadow:0 0 20px #fff1b7;background:#c4b685}
+.soloMythicAura .mvSharedCardArt img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+@media(max-height:600px){.mvBattleV1Playing .rpsArena{aspect-ratio:2.1}.mvBattleV1Hands button{min-height:56px}.mvBattleV1Hands .rpsHandDrawing{width:32px}}

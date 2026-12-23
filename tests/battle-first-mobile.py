@@ -41,7 +41,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.clock.run_for(1000)
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("20")
             expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
-            expect(d.locator("canvas.rpsInsectModel")).to_have_count(2)
+            expect(d.locator(".rpsCard[data-art=true]")).to_have_count(2)
+            expect(d.locator(".mvBattleV1Hands [data-hand-art]")).to_have_count(3)
+            expect(d.locator(".mvBattleV1Hands .mv120Icon")).to_have_count(0)
+            # Catch the large dead space reported on iPhone 12 Pro Max.
+            gap=d.locator(".rpsControls").bounding_box()["y"]-(d.locator(".rpsArena").bounding_box()["y"]+d.locator(".rpsArena").bounding_box()["height"])
+            assert 0<=gap<=45, f"arena/controls gap {gap}"
+            assert d.locator(".mvBattleV1Hands").bounding_box()["y"]+d.locator(".mvBattleV1Hands").bounding_box()["height"]<=height
             d.locator('[data-hand="rock"]').tap()
             expect(d.locator('[data-hand="rock"]')).to_be_disabled()
             page.clock.run_for(19000)

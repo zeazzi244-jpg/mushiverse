@@ -43,6 +43,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.ok(root.querySelector('.soloTutorial'));
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null);
   all(dialog,n=>n.dataset.tutorialSample==='0')[0].click();
+  for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.tutorialHand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   all(dialog,n=>n.dataset.tutorialHand==='scissors')[0].click();assert.match(root.querySelector('.soloTutorialFeedback').textContent,/パー/);
   all(dialog,n=>n.dataset.tutorialHand==='rock')[0].click();assert.match(root.querySelector('.soloTutorialFeedback').textContent,/あいこ/);
   all(dialog,n=>n.dataset.tutorialHand==='paper')[0].click();
@@ -62,12 +63,15 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
   advance(2000);assert.equal(root.querySelector('.soloIntro').textContent,'BATTLE');
   advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/20/);
+  assert.equal(all(dialog,n=>n.dataset.art==='true').length,2);
+  for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
   selected();assert.equal(currentHand().disabled,true);advance(19_999);
   assert.equal(root.querySelector('.rpsRoundReadout'),null);
   advance(1);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
   assert.equal(root.querySelectorAll('.mvBattleV1Panel').length,2);
+  assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
   advance(550);
   for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
