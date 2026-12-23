@@ -31,7 +31,7 @@ permissions:
   actions: read
 jobs:
   signed-archive:
-    if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/dev/battle-first-navigation' && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)
+    if: github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/dev/battle-first-navigation' || github.ref == 'refs/heads/dev/battle-hud-polish-b2888e4') && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)
     runs-on: macos-26-intel
     timeout-minutes: 60
     concurrency:
@@ -102,7 +102,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            if (context.ref !== 'refs/heads/main' && !(context.ref === 'refs/heads/dev/battle-first-navigation' && process.env.TESTFLIGHT_INTERNAL === 'true')) throw new Error('Unexpected signing ref');
+            if (context.ref !== 'refs/heads/main' && !((context.ref === 'refs/heads/dev/battle-first-navigation' || context.ref === 'refs/heads/dev/battle-hud-polish-b2888e4') && process.env.TESTFLIGHT_INTERNAL === 'true' && process.env.REVIEW_CANDIDATE !== 'true' && process.env.NET_RECEIPT_INTERNAL !== 'true' && process.env.SANDBOX_REFUND_INTERNAL !== 'true')) throw new Error('Unexpected signing ref');
             const run = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:42912429942})).data;
             const current = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId})).data;
             if (run.workflow_id !== current.workflow_id || run.head_branch !== 'codex/verified-changes-20261028' || run.conclusion !== 'success') throw new Error('Unexpected signing backup source');

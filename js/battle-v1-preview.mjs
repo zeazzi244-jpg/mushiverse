@@ -6,6 +6,7 @@ import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} f
 import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
+import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
 
 const symbols={rock:'✊',scissors:'✌',paper:'✋'};
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
@@ -42,7 +43,7 @@ export function mountBattleV1Preview(){
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
- let audio=false,accountKey=null,search='',sort='power',demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0;
+ let audio=false,accountKey=null,search='',sort='power',demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
  const words=()=>battleCopy[lang()]||battleCopy.en;
  const tr=(ja,en)=>text(ja,en,lang());
@@ -104,6 +105,51 @@ export function mountBattleV1Preview(){
   enter('ready',READY_MS);
  }
  function back(){cleanup();selected=null;opponent=null;render();}
+ function openTutorial(){if(!valid()||game)return;tutorial=newTutorial();phase='tutorial';render();}
+ function closeTutorial(){
+  if(!valid())return;
+  markTutorialSeen(localStorage,tutorialOwner);tutorial=null;phase='prep';render();
+ }
+ function tutorialScreen(w){
+  const state=tutorial||newTutorial(),step=['choose','hand','skill','finish'].indexOf(state.step);
+  const pane=make('section',undefined,'soloTutorial');
+  pane.setAttribute('aria-label',tr('バトルのあそびかた','How to battle'));
+  const progress=make('div',undefined,'soloTutorialProgress');
+  progress.append(make('strong',tr('はじめてのバトル','First battle')),make('span',String(step+1)+' / 4'));pane.append(progress);
+  const samples=opponents.filter(c=>c.rarity==='N'||c.rarity==='R').slice(0,2);
+  if(!samples.length)samples.push(...opponents.slice(0,2));
+  const sample=samples[state.sample]??samples[0];
+  const act=(action,value)=>{if(!valid())return;tutorial=tutorialAction(state,action,value);render();};
+  if(state.step==='choose'){
+   pane.append(make('h3',tr('① むしを1ぴき えらぼう！','1. Choose one insect!')),make('p',tr('カードには 名前・つよさ・HP・とくいなわざ があるよ。','Cards show name, power, HP and their special move.')));
+   const choices=make('div',undefined,'soloTutorialCards');
+   samples.forEach((card,index)=>{
+     const info=soloCardStats(card),pick=button(undefined,()=>act('choose',index),'soloTutorialChoice');
+     pick.dataset.tutorialSample=String(index);const art=window.mushiverseCardArt?.(card.name,card.rarity);if(art)pick.append(art);
+     pick.append(make('strong',card.name),make('b',tr('つよさ','Power')+' '+info.power));choices.append(pick);
+   });
+   pane.append(choices);
+  }else if(state.step==='hand'){
+   pane.append(make('h3',tr('② グーに かつ手は？','2. Which hand beats rock?')),make('p',tr('あいては グー を出したよ。勝つ手を押してみよう！','Your opponent chose rock. Tap the winning hand!')));
+   const face=make('div',undefined,'soloTutorialFoe');face.append(make('span',tr('あいて','Opponent')),make('strong','✊ '+w.rock));pane.append(face);
+   const buttons=make('div',undefined,'mvBattleV1Hands');
+   for(const hand of HANDS){const pick=button(w[hand],()=>act('hand',hand));pick.prepend(make('span',symbols[hand],'rpsHandIcon'));pick.dataset.tutorialHand=hand;buttons.append(pick);}
+   pane.append(buttons);
+   if(state.feedback){const note=make('p',state.feedback==='tie'?tr('あいこ！もう一度えらぼう。','A tie! Try again.'):tr('おしい！パーはグーに勝つよ。','Try again! Paper beats rock.'),'soloTutorialFeedback');note.setAttribute('role','status');pane.append(note);}
+   pane.append(make('small',tr('グー → チョキ → パー → グー に勝つよ。','Rock beats scissors, scissors beats paper, paper beats rock.')));
+  }else if(state.step==='skill'){
+   pane.append(make('h3',tr('③ 勝ったら こうげき！','3. A winning hand attacks!')),make('p',tr('せいかい！相手のHPがへったよ。ゲージが100%になると必殺技をつかえるよ。','Correct! The opponent lost HP. A full gauge unlocks your special move.')));
+   const hp=make('div',undefined,'rpsHp');const fill=make('span');fill.style.transform='scaleX(0.8)';hp.append(fill);hp.setAttribute('role','meter');hp.setAttribute('aria-label','HP 80 / 100');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax','100');hp.setAttribute('aria-valuenow','80');pane.append(hp,make('strong','HP 100 → 80','soloPower'));
+   const skill=button('⚡ '+tr('必殺技をためす','Try a special'),()=>act('skill'),'rpsSkill soloTutorialSpecial');skill.dataset.tutorialSkill='true';pane.append(skill);
+  }else{
+   pane.append(make('h3',tr('④ れんしゅうクリア！','4. Lesson complete!')),make('p',tr('必殺技がきまった！相手のHPを0にしたら勝利。','Special move landed! Reduce the opponent’s HP to zero to win.')),make('strong','HP 80 → 50','soloPower'),make('p',tr('本番は20秒のあいだにグー・チョキ・パーをえらぼう。勝ったり負けたりすると経験値がたまるよ。','In a real duel, choose rock, scissors or paper within 20 seconds. Battles earn practice XP.')));
+   const done=button(tr('カードをえらぶ','Choose my card'),closeTutorial,'rpsPrimary');done.dataset.tutorialDone='true';pane.append(done);
+  }
+  if(sample&&state.step!=='choose')pane.append(make('small',tr('れんしゅうカード：','Practice card: ')+sample.name));
+  pane.append(make('small',tr('この練習だけではコイン・カード・経験値は変わらないよ。','This tutorial never changes coins, cards or XP.')));
+  const skip=button(tr('スキップして対戦へ','Skip to battle'),closeTutorial,'soloTutorialSkip');skip.dataset.tutorialSkip='true';
+  pane.append(skip);body.append(pane);
+ }
  function previewCard(card,label,w,boost=false){
   const box=make('section',undefined,'soloCompare');
   box.dataset.side=label===w.you?'player':'cpu';
@@ -157,7 +203,7 @@ export function mountBattleV1Preview(){
   const ready=button(w.start1,start,'rpsPrimary');ready.disabled=!selected||!opponent;body.append(ready);
   const controls=make('div',undefined,'rpsChoices');
   const toggle=button((audio?'🔊 ':'🔇 ')+w.sound,()=>{audio=!audio;if(audio)battleSfx('select');else stopAudio();render();});
-  toggle.setAttribute('aria-pressed',String(audio));controls.append(toggle,button(w.close,()=>dialog.close()));body.append(controls);
+  toggle.setAttribute('aria-pressed',String(audio));controls.append(toggle,button(w.close,()=>dialog.close()));body.append(controls);const guide=button(tr('あそびかた・チュートリアル','How to play / tutorial'),openTutorial,'soloTutorialReplay');body.append(guide);
  }
  function paintRoster(list,w){
   const q=search.normalize('NFKC').toLowerCase().trim();
@@ -199,7 +245,7 @@ export function mountBattleV1Preview(){
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',w.title));
   if(game){const mute=button(audio?'🔊':'🔇',()=>{audio=!audio;if(audio&&phase!=='result'){sound()?.start();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
-  if(!game){prepare(w);return;}
+  if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const player=game.player[0],cpu=game.cpu[0];
   const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));
   if(phase==='play'){const clock=make('span',w.seconds.replace('{n}',Math.ceil((deadline?Math.max(0,deadline-now()):remaining)/1000)),'mvBattleV1ChoiceTimer');clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');status.append(clock);}
@@ -290,7 +336,7 @@ export function mountBattleV1Preview(){
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   difficulty=Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
-  audio=!!options.music;accountKey=walletKey();dialog.showModal();render();dialog.scrollTop=0;
+  audio=!!options.music;accountKey=walletKey();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';dialog.showModal();render();dialog.scrollTop=0;
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }

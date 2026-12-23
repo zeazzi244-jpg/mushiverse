@@ -394,3 +394,23 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .rpsArena:has(.soloVictor){border-color:#f3d080;box-shadow:inset 0 0 23px #f9d3523b}
 @media(prefers-reduced-motion:no-preference){body:not(.forceReduce):not(.mvGachaEco) .soloVictor{animation:soloVictoryPose .7s ease-out both}
  @keyframes soloVictoryPose{0%{transform:translateY(0)}37%{transform:translateY(-7px) scale(1.05)}100%{transform:none}}}
+.soloTutorial{display:grid;gap:12px;background:linear-gradient(150deg,#1c402a,#11291d);border:1px solid #bba663;border-radius:13px;padding:12px;color:#f5ffe9;font-size:.92rem}
+.soloTutorial h3{font-size:1.15rem;color:#ffdf89}
+.soloTutorialProgress{display:flex;justify-content:space-between;align-items:center;color:#e7d39b;font-size:.88rem}
+.soloTutorialProgress span{font-weight:850;border:1px solid #8a9272;border-radius:5px;padding:2px 6px}
+.soloTutorialCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.soloTutorialCards .soloTutorialChoice{min-width:0;min-height:68px;display:grid;gap:5px;font-size:.82rem;background:#1c3826;border:1px solid #bad995;text-align:center;padding:6px}
+.soloTutorialChoice .mvSharedCardArt{width:100%;max-height:clamp(72px,25vw,130px);overflow:hidden;margin:0}
+.soloTutorialChoice .mvSharedCardArt img{width:100%;height:100%;object-fit:contain}
+.soloTutorialChoice b{color:#ffde88}
+.soloTutorialFoe{display:grid;place-items:center;gap:4px;background:#392725;border:1px solid #c08b6d;border-radius:10px;padding:8px}
+.soloTutorialFoe strong{font-size:1.6rem}
+.soloTutorial .mvBattleV1Hands [data-tutorial-hand=rock]{background:#802633;border-color:#e68487}
+.soloTutorial .mvBattleV1Hands [data-tutorial-hand=scissors]{background:#826021;border-color:#f1d371}
+.soloTutorial .mvBattleV1Hands [data-tutorial-hand=paper]{background:#174c83;border-color:#78b6e9}
+.soloTutorialFeedback{font-weight:800;color:#ffe0a2}
+.soloTutorialSpecial{min-height:52px!important;background:#5e4821!important;border-color:#fbe0a0!important;color:#fff2c9!important}
+.soloTutorialSkip{font-size:.84rem!important;border-color:#647969!important;background:#14271e!important}
+.soloTutorialReplay{font-size:.85rem!important;background:#1b3427!important;border-color:#a7c195!important}
+.soloTutorial .rpsPrimary{min-height:52px}
+@media(max-height:600px){.soloTutorial{gap:8px;padding:8px}.soloTutorial h3{font-size:1.02rem}.soloTutorialFoe{padding:5px}}
