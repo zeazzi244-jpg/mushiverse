@@ -66,9 +66,12 @@ test('the live draw function can award every original and preserves all existing
   const pick = html.match(/function pick\(\)\{[^\n]+/u)[0];
   let rolls = [];
   context.Math = { floor: Math.floor, random: () => rolls.shift() };
+  context.state={srPity:0,ssrPity:0};
   const draw = runInNewContext(catalogue + '\n' + pick + '\npick', context);
   const sizes = { N: 0, R: 0, SR: 0, SSR: 0 };
   for (let slot = 0; slot < 1000; slot++) {
+    // Measure the base odds, excluding the separately tested pity threshold.
+    context.state.srPity=context.state.ssrPity=0;
     rolls = [(slot + 0.5) / 1000, 0];
     sizes[draw().rarity]++;
   }
@@ -79,6 +82,7 @@ test('the live draw function can award every original and preserves all existing
   for (const [rarity, roll] of [['N', 0.5], ['R', 0.1], ['SR', 0.01], ['SSR', 0.0005]]) {
     const size = window.mushiverseGachaCatalogue.filter(([, tier]) => tier === rarity).length;
     for (let i = 0; i < size; i++) {
+      context.state.srPity=context.state.ssrPity=0;
       rolls = [roll, (i + 0.5) / size];
       const pulled = draw();
       const card = window.mushiverseOriginalCard(pulled.name) ?? window.mushiverseArchivedCard(pulled.name) ?? window.mushiverseClassicCard(pulled.id);
@@ -90,6 +94,21 @@ test('the live draw function can award every original and preserves all existing
     }
   }
   assert.equal(seen.size, 400);
+  // A missed pull increments both counters; forced or natural SR resets
+  // only SR pity, while SSR resets both. This is the legacy local draw path,
+  // not evidence about server-side or paid pulls.
+  context.state.srPity=context.state.ssrPity=0;
+  for(let i=1;i<=99;i++){
+    rolls=[.5,0];
+    const pulled=draw();
+    assert.equal(pulled.rarity,i%30===0?'SR':'N');
+    assert.equal(context.state.ssrPity,i);
+    assert.equal(context.state.srPity,i%30);
+  }
+  rolls=[.5,0];
+  assert.equal(draw().rarity,'SSR');
+  assert.equal(context.state.ssrPity,0);
+  assert.equal(context.state.srPity,0);
 });
 
 test('archived and new WebP images are bundled under distinct card IDs, names and URLs', () => {

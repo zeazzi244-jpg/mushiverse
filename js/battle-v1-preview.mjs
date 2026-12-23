@@ -1,6 +1,5 @@
 import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
-import {insectPortrait} from './battle-insect-mesh.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
 import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
@@ -41,9 +40,9 @@ export function mountBattleV1Preview(){
  if(window.mushiverseOpenBattlePreview||!document.querySelector('#mvBattleNav,#mvDuelOpen'))return;
  const dialog=make('dialog',undefined,'mvBattleV1Dialog');
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
+ const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
- let visualMode='art';
  let audio=false,accountKey=null,search='',sort='power',demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
  const words=()=>battleCopy[lang()]||battleCopy.en;
@@ -55,7 +54,7 @@ export function mountBattleV1Preview(){
  const now=()=>Date.now();
  function stopAudio(){sound()?.stop();stopBattleSfx();}
  function cleanup(){stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
- dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
+ dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
@@ -151,6 +150,17 @@ export function mountBattleV1Preview(){
   const skip=button(tr('スキップして対戦へ','Skip to battle'),closeTutorial,'soloTutorialSkip');skip.dataset.tutorialSkip='true';
   pane.append(skip);body.append(pane);
  }
+ // Preserve decoded artwork across preparation, countdown, impacts and
+ // repeated rounds. The shared art loader normally shows a temporary SVG
+ // while decoding; rebuilding it every turn would flash the lower-quality art.
+ function duelArt(card,side){
+  const name=card.id??card.name,rarity=card.rarity;
+  const cached=duelArtCache.get(side);
+  if(cached?.name===name&&cached.rarity===rarity)return cached.art;
+  const art=window.mushiverseCardArt?.(name,rarity,true);
+  if(art)duelArtCache.set(side,{name,rarity,art});
+  return art;
+ }
  function previewCard(card,label,w,boost=false){
   const box=make('section',undefined,'soloCompare');
   box.dataset.side=label===w.you?'player':'cpu';
@@ -158,7 +168,7 @@ export function mountBattleV1Preview(){
   if(!card){box.append(make('span',tr('カードを選ぶ','Choose a card')));return box;}
   const stats=soloCardStats(card),move=soloMove(card),profile=soloProfile(card);
   box.append(make('strong',card.name,'soloName'),make('span',card.rarity+' · Lv.'+stats.level+' · '+(lang()==='ja'?profile.ja:profile.en)));
-  const art=window.mushiverseCardArt?.(card.name,card.rarity);if(art)box.append(art);
+  const art=duelArt(card,box.dataset.side);if(art)box.append(art);
   box.append(make('b',tr('つよさ','Power')+' '+stats.power,'soloPower'));
   const values=make('div',undefined,'soloCompareValues');
   for(const [key,value] of [['HP',stats.hp],[tr('攻撃','Attack'),stats.attack*(boost?2:1)],[tr('防御','Defense'),stats.defense*(boost?3:1)]]){
@@ -201,12 +211,6 @@ export function mountBattleV1Preview(){
    const label=make('label',undefined,'soloAssist');const toggle=make('input');toggle.type='checkbox';toggle.checked=assist;
    toggle.addEventListener('change',()=>{assist=toggle.checked;render();});label.append(toggle,make('span','LR アルバセラフ · '+tr('攻撃×2・防御×3（助っ人）','Attack ×2 · Defense ×3 (assist)')));body.append(label);
   }
-  const display=make('div',undefined,'soloVisualChoice');
-  display.append(make('span',tr('バトル表示','Battle visuals')));
-  for(const [value,label] of [['art',tr('カードイラスト','Card artwork')],['3d',tr('3D（試作）','3D preview')]]){
-   const b=button(label,()=>{visualMode=value;render();});b.dataset.visualMode=value;b.setAttribute('aria-pressed',String(visualMode===value));display.append(b);
-  }
-  body.append(display);
   const ready=button(w.start1,start,'rpsPrimary');ready.disabled=!selected||!opponent;body.append(ready);
   const controls=make('div',undefined,'rpsChoices');
   const toggle=button(w.sound,()=>{audio=!audio;if(audio)battleSfx('select');else stopAudio();render();});
@@ -238,9 +242,11 @@ export function mountBattleV1Preview(){
  }
  function fighter(card,side,hit,w,pose='idle'){
   const node=make('div',undefined,'rpsCard');node.dataset.side=side;node.dataset.rarity=card.rarity;
-  let model=null;if(visualMode==='3d')try{model=insectPortrait(card,side,pose);}catch{}
-  if(model){node.dataset.model='true';node.append(model);}
-  else{node.dataset.art='true';const art=window.mushiverseCardArt?.(card.id,card.rarity,true);if(art)node.append(art);else node.append(make('span',card.id));}
+  // Quality gate: the released duel uses the actual catalogue illustration
+  // exclusively. Do not expose the experimental mesh renderer to players.
+  node.dataset.art='true';
+  const art=duelArt(card,side);
+  if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
   if(hit){node.append(make('strong','−'+hit.damage,'rpsDamage'));if(hit.knockout)node.classList.add('rpsKnockout');}
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
   if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
@@ -248,8 +254,8 @@ export function mountBattleV1Preview(){
  }
  function render(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
-  body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);body.dataset.phase=phase;
-  const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',w.title));
+  body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);body.dataset.phase=phase;
+  const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):w.title));
   if(game){const mute=button(undefined,()=>{audio=!audio;if(audio&&phase!=='result'){sound()?.start();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
@@ -257,10 +263,11 @@ export function mountBattleV1Preview(){
   const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));
   body.append(status);
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(player,'player',w),hud(cpu,'cpu',w));body.append(panels);
-  const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode=visualMode;if(game.boss)arena.dataset.boss='true';
+  const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
   const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):target===side?(impact.knockout?'knockout':'recoil'):target?(impact.skillUsed?'special':'strike'):'idle';
   const left=fighter(player,'player',target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
+  const versus=make('span','VS','soloVersusBadge');versus.setAttribute('aria-hidden','true');arena.append(versus);
   // Keep the clock within the actual battlefield, below the fighters. It
   // never competes with the upper HUD, hand controls or KO/readout.
   if(phase==='play'){
@@ -274,7 +281,7 @@ export function mountBattleV1Preview(){
    arena.dataset.assist='true';
    if(phase==='ready'||phase==='battle'){
     const aura=make('div',undefined,'soloMythicAura');
-    try{const avatar=visualMode==='art'?window.mushiverseCardArt?.(SERAPH,'LR',true):insectPortrait({id:SERAPH,rarity:'LR',trait:3,species:'swallowtail-butterfly'},'player');if(avatar)aura.append(avatar);}catch{}
+    try{const avatar=window.mushiverseCardArt?.(SERAPH,'LR',true);if(avatar)aura.append(avatar);}catch{}
     aura.append(make('span','ALBA SERAPH · ASSIST'));arena.append(aura);
    }
   }

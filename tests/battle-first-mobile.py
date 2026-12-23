@@ -30,6 +30,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             d.locator('[data-tutorial-skill="true"]').tap()
             d.locator('[data-tutorial-done="true"]').tap()
             expect(d.locator(".soloRosterRow")).to_have_count(2)
+            expect(d.locator(".soloVisualChoice")).to_have_count(0)
             expect(d.locator(".rpsPrimary")).to_be_disabled()
             d.locator(".soloRosterRow").first.tap()
             expect(d.locator(".soloCompare")).to_have_count(2)
@@ -49,6 +50,10 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert timer["height"]>=30
             expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
             expect(d.locator(".rpsCard[data-art=true]")).to_have_count(2)
+            expect(d.locator("canvas.rpsInsectModel")).to_have_count(0)
+            expect(d).to_have_class("mvBattleV1Dialog soloBattleFocus")
+            expect(d.locator(".rpsCard[data-art=true] img")).to_have_count(2)
+            page.wait_for_function("Array.from(document.querySelectorAll('.rpsArena .rpsCard[data-art=true] img')).length===2 && Array.from(document.querySelectorAll('.rpsArena .rpsCard[data-art=true] img')).every(i=>i.complete && i.naturalWidth>0)")
             expect(d.locator(".mvBattleV1Hands [data-hand-art]")).to_have_count(3)
             expect(d.locator(".mvBattleV1Hands .mv120Icon")).to_have_count(0)
             # Catch the large dead space reported on iPhone 12 Pro Max.

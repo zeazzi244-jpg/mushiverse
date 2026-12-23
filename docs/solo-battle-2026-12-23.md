@@ -13,3 +13,8 @@
 ## First battle tutorial and owner-only testing
 - First battle entry opens a four-step untimed guide: pick a sample insect, beat a shown rock with paper, try a sample special, then choose a real owned fighter. Wrong/tied hands can be retried. The guide never calls actual battle rewards or progress; sample HP is separate. The completion/skip flag is device/account scoped, and the guide can be replayed at any time from selection.
 - The signed-archive allow-list explicitly includes dev/battle-hud-polish-b2888e4 for battle_internal testing only. The owner-group preflight, recheck before upload, internal-only export, processed-group assignment, and conflicting-mode rejection remain mandatory. There is no public review/release authorization.
+
+## Visual quality gate after owner device feedback
+- The procedural 3D experiment is no longer exposed in the player-facing duel. Both fighters and the passive LR assist use their own catalogue illustrations. The prep artwork is reused when rendering rounds to avoid re-decoding and placeholder flashes.
+- The active fight uses a dedicated full-screen dark battle presentation, portrait artwork, a small central VS badge, existing motion/HP/damage/KO effects, and the 10-second timer below the insects. The previous decorative flat forest and procedural meshes are not used by this path.
+- The procedural mesh module remains isolated development code until the visual-quality gate can be met. Do not advertise it as a finished 3D game. A source-based design proof is not an iPhone screenshot; validate on device before any public release.

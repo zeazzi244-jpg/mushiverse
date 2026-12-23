@@ -56,16 +56,24 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelector('.soloTutorialReplay').click();assert.ok(root.querySelector('.soloTutorial'));
   all(dialog,n=>n.dataset.tutorialSkip==='true')[0].click();
   assert.equal(root.querySelectorAll('.soloRosterRow').length,2);
+  assert.equal(root.querySelector('.soloVisualChoice'),null,'experimental 3D cannot be selected');
   assert.equal(root.querySelector('.rpsPrimary').disabled,true);
   const row=root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫'));row.click();
   assert.equal(root.querySelector('.rpsPrimary').disabled,false);
   assert.match(root.querySelector('.soloCompare').textContent,/甲虫.*130/);
+  const preloadedArt=root.querySelector('.soloCompare').querySelector('img');
+  assert.ok(preloadedArt);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
   advance(2000);assert.equal(root.querySelector('.soloIntro').textContent,'BATTLE');
   advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').parent.className,'rpsArena');
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').getAttribute('role'),'timer');
   assert.equal(all(dialog,n=>n.dataset.art==='true').length,2);
+  assert.equal(all(dialog,n=>n.dataset.model==='true').length,0);
+  assert.equal(root.querySelector('.rpsArena').dataset.visualMode,'art');
+  assert.ok(dialog.classList.contains('soloBattleFocus'));
+  assert.equal(root.querySelectorAll('.soloVersusBadge').length,1);
+  assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'same decoded art reused from prep');
   for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
@@ -79,6 +87,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
   advance(550);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
   for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(JSON.parse(data.get(key)).coins,73);

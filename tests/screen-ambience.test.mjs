@@ -206,3 +206,9 @@ test('a failed bundled media load keeps the original soundtrack and does not ret
  assert.equal(app.requests.length,1);
  assert.equal(app.sources.length,1);
 });
+
+test('there is exactly one Bubble Pop playback owner: shared ambience, not a second player mixed into effects',()=>{
+ assert.ok(source.includes("assets/audio/gacha-bubble-pop.mp3"));
+ const effects=readFileSync('www/js/forest-gacha-audio.js','utf8');
+ assert.ok(!effects.includes("assets/audio/gacha-bubble-pop.mp3"));
+});
