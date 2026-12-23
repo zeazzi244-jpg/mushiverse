@@ -1,0 +1,35 @@
+/* MUSHIVERSE iPhone home legibility hotfix. Presentation only; no account/wallet mutations. */
+:root{color-scheme:dark}
+html{background:#08150f}
+body[data-screen="profile"]{background:#08150f!important;color:#f2f8f3!important;padding-top:env(safe-area-inset-top,0px)}
+body[data-screen="profile"] .wrap{background:#08150f!important;min-height:100dvh}
+body[data-screen="profile"] .mv116Hud{
+ position:relative!important;top:auto!important;z-index:2!important;
+ margin:0 10px 12px!important;padding:12px!important;
+ background:#123e2d!important;border:1px solid #43cb83!important;
+ border-radius:16px!important;box-shadow:none!important;max-width:100%!important
+}
+body[data-screen="profile"] .mv116HudTop{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+body[data-screen="profile"] .mv116HudIdentity{flex:1 1 110px!important}
+body[data-screen="profile"] .mv116HudIdentity b{font-size:16px!important;color:#fff!important}
+body[data-screen="profile"] .mv116HudIdentity small{color:#d9f3e3!important}
+body[data-screen="profile"] .mv116HudCoin{
+ flex:0 1 auto!important;max-width:100%!important;min-width:0!important;
+ padding:6px 9px!important;background:#06281d!important;
+ border:1px solid #e4c66c!important;color:#fff3bc!important;
+ font-size:clamp(14px,4vw,18px)!important;overflow-wrap:anywhere!important
+}
+body[data-screen="profile"] .mv116HudCoin img{width:28px!important;height:28px!important}
+body[data-screen="profile"] .mv116HudBottom{grid-template-columns:minmax(0,1fr) auto!important}
+body[data-screen="profile"] .mv116HudAction{background:#238958!important;border:1px solid #75e3a4!important;color:#fff!important}
+body[data-screen="profile"] :is(.card,.panel,#mv128Settings){background:#14251d!important;color:#f4faf5!important;border-color:#43614e!important;box-shadow:none!important}
+body[data-screen="profile"] :is(.card,.panel,#mv128Settings) :is(h1,h2,h3,p,small,label,.fineprint,.muted,.hint){color:#e4f1e8!important;opacity:1!important;text-shadow:none!important}
+body[data-screen="profile"] :is(.card,.panel,#mv128Settings) :is(input,select,textarea){background:#f6faf7!important;color:#142e20!important;border-color:#77a18a!important}
+body[data-screen="profile"] .nav{background:#0b1a12!important;border-top:1px solid #438d65!important;color:#fff!important}
+body[data-screen="profile"] .nav button{color:#eaf7ed!important}
+body[data-screen="profile"] .content{padding:12px!important}
+body[data-screen="profile"] .cardbody{padding:12px!important}
+body[data-screen="profile"] .card{margin-bottom:10px!important}
+body[data-screen="profile"] :is(.sectionTitle,h2){overflow-wrap:anywhere}
+@media(max-width:390px){body[data-screen="profile"] .mv116Hud{margin-inline:8px!important;padding:9px!important}body[data-screen="profile"] .mv116HudAvatar{width:32px!important;height:32px!important}}
+@media(prefers-reduced-motion:reduce){body[data-screen="profile"] .mv116HudTrack i{transition:none!important}}
