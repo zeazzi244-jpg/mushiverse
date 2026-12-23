@@ -22,7 +22,7 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   const state={coins:500,tickets:0,cards:[],history:[]};
   let i=0;
   const ctx={window,document,state,working:false,render(){},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},clearTimeout,clearInterval};
-  runInNewContext(code+'\ndraw(1);draw(1);',ctx);
+  runInNewContext(readFileSync('www/js/battle-card-strength.js','utf8')+code+'\ndraw(1);draw(1);',ctx);
   assert.equal(state.coins,450);
   assert.equal(state.cards.length,1);
   function badges(){
@@ -106,8 +106,8 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   const document={body:node(),activeElement:node(),getElementById:id=>elements.get(id),createElement:node,
    addEventListener(){},dispatchEvent(){}};
   const window={mushiverseCardArt:(name,rarity)=>{art.push([name,rarity]);return node();}};
-  runInNewContext(source+';showGachaReveal(draw);',{window,document,draw,Event,CustomEvent,
-   Math:{floor:Math.floor,min:Math.min,random:()=>{visualChoices++;return (variant+.01)/4;}},
+  runInNewContext(readFileSync('www/js/battle-card-strength.js','utf8')+source+';showGachaReveal(draw);',{window,document,draw,Event,CustomEvent,
+   Math:{floor:Math.floor,min:Math.min,max:Math.max,round:Math.round,random:()=>{visualChoices++;return (variant+.01)/4;}},
    state:{coins:500,tickets:0},COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
    setInterval:fn=>intervals.push(fn),clearInterval(){}});
   const overlay=elements.get('mv88Reveal');

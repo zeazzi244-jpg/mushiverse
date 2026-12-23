@@ -18,7 +18,7 @@ function harness(random=.99,mode='',autoBegin=true){
  const posted=[];const parent={postMessage:(msg,origin)=>posted.push({msg,origin}),document:{addEventListener:(e,fn)=>parentEvents.set(e,fn),removeEventListener:e=>parentEvents.delete(e)}};
  const window={parent,frameElement:{closest:()=>({remove(){dismissed=true}})},addEventListener:(e,fn)=>listeners.set(e,fn)};
  const context={window,document,URL,location,Math:Object.assign(Object.create(Math),{random:()=>random}),setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout:fn=>{const id=++seq;timeouts.set(id,fn);return id},clearTimeout:id=>timeouts.delete(id)};
- for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js']){
+ for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js','battle-card-strength.js']){
    document.currentScript={src:'https://local.test/js/'+file};runInNewContext(readFileSync('js/'+file,'utf8'),context);
  }
  document.currentScript=null;
@@ -50,7 +50,7 @@ test('same-origin owned cards replace the sample hand; account changes close the
  const sample=[{name:'双隆角ヴァルト',rarity:'R',stats:[7,5,4]},{name:'苔灯ルミフェル',rarity:'N',stats:[5,4,3]}];
  const event={source:h.window.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards:sample}};
  h.listeners.get('message')({...event,origin:'https://other.test'});assert.equal(n.get('applyDeck').disabled,true);
- h.listeners.get('message')(event);n.get('reserveCard').value='1';n.get('reserveCard').onchange();assert.equal(n.get('applyDeck').disabled,false);
+ h.listeners.get('message')(event);n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('reserveCard').onchange();assert.equal(n.get('applyDeck').disabled,false);
  n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();
  assert.equal(n.get('deck').children.length,2);assert.equal(n.get('pname').textContent,sample[0].name);
  n.get('deck').children[1].onclick();
@@ -253,4 +253,33 @@ test('initial battle is a two-card selection screen; choosing two distinct owned
  n.get('reserveCard').value='1';n.get('reserveCard').onchange();assert.equal(n.get('applyDeck').disabled,false);assert.match(n.get('firstInfo').textContent,/R Lv.10/);
  n.get('applyDeck').onclick();assert.equal(n.get('selectionScreen').hidden,true);assert.equal(n.get('battleScreen').hidden,false);assert.equal(w.testState().phase,'ready');
  h.begin();assert.equal(w.testState().phase,'play');assert.equal(w.testState().seconds,10);
+});
+
+test('owned list lets players tap two distinct species, shows current level power and counts, excludes assist',()=>{
+ const h=harness(.99,'',false),n=h.nodes,w=h.window;
+ const cards=[{name:'双隆角ヴァルト',rarity:'R',stats:[7,5,4],copies:10},{name:'苔灯ルミフェル',rarity:'N',stats:[5,4,3],copies:1},{name:'創世の白蝶・アルバセラフ',rarity:'LR',stats:[9,9,9],copies:1}];
+ h.listeners.get('message')({source:w.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards}});
+ assert.equal(n.get('applyDeck').disabled,true);
+ const list=n.get('selectionList');
+ assert.equal(list.children.length,2);
+ assert.match(list.children[0].attributes['aria-label'],/双隆角ヴァルト 強さ \d+ 10枚/);
+ list.children[0].onclick();assert.equal(n.get('applyDeck').disabled,true);
+ list.children[1].onclick();assert.equal(n.get('applyDeck').disabled,false);
+ assert.match(n.get('firstInfo').textContent,/双隆角ヴァルト.*強さ/);
+ n.get('selectionSearch').value='ルミフェル';n.get('selectionSearch').oninput();
+ assert.equal(list.children.length,1);assert.equal(n.get('applyDeck').disabled,false);
+ n.get('applyDeck').onclick();assert.equal(n.get('pname').textContent,cards[0].name);
+ assert.match(n.get('playerStrength').textContent,/強さ \d+/);
+});
+test('all 400 named catalogue cards have finite power, and duplicate strengthening increases it without changing stats',()=>{
+ const h=harness(.99,'',false),w=h.window,p=w.mushiverseCardStrength;
+ const cards=[...w.mushiverseClassicCards,...w.mushiverseArchivedCards,...w.mushiverseOriginalCards];
+ assert.equal(cards.length,400);
+ for(const c of cards){assert.ok(c.name);assert.ok(Number.isFinite(p.strength({...c,copies:1})),c.name)}
+ assert.equal(p.strength({rarity:'N',copies:1}),130);
+ assert.ok(p.strength({rarity:'N',copies:100})>130);
+ assert.ok(p.strength({rarity:'SSR',copies:1})>p.strength({rarity:'N',copies:100}));
+ assert.equal(p.strength({rarity:'SSR',copies:100}),300);
+ for(const rarity of ['N','R','SR','SSR','LR'])for(let copies=1;copies<=100;copies++)assert.ok(p.strength({rarity,copies})<=300);
+ assert.ok(p.assist({name:'創世の白蝶・アルバセラフ',rarity:'LR'}));
 });
