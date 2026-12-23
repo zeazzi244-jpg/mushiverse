@@ -64,7 +64,10 @@ with sync_playwright() as pw:
  assert page.locator('#mv101Machine').count()==1
  assert page.locator('#gacha > .mvSectionIntro').is_hidden()
  assert page.locator('header .topstats').is_hidden()
- assert page.locator('header #globalLanguage').is_visible()
+ assert page.locator('header #globalLanguage').is_hidden()
+ assert page.locator('#mv116Hud').is_hidden()
+ assert page.locator('.mvGachaRetiredGallery').is_hidden()
+ assert page.locator('#mvPaidCoinHistory').is_hidden()
  assert page.locator('#mv116GoGacha').is_hidden()
  assert page.locator('#mvOneOddsSummary').is_visible()
  assert page.locator('.mvAlbaPaidOdds').is_hidden()
@@ -87,7 +90,7 @@ with sync_playwright() as pw:
   page.set_viewport_size({'width':width,'height':667})
   for locale in ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']:
    page.evaluate("""lang=>{localStorage.setItem('mushiverse-language-v1',lang);document.dispatchEvent(new Event('mushiverse:language-changed'))}""",locale)
-   assert page.locator('.mvShopPlus:visible').count()==3
+   assert page.locator('.mvShopPlus:visible').count()==2
    labels.add(page.locator('#mv116CoinsPlus').get_attribute('aria-label'))
    errors=page.evaluate("""()=>[...document.querySelectorAll('.mvShopPlus')].flatMap(b=>{
      const r=b.getBoundingClientRect(),group=b.parentNode,amt=group.firstElementChild;
@@ -97,7 +100,7 @@ with sync_playwright() as pw:
    })""")
    assert not errors,(locale,width,errors)
  assert len(labels)==8,labels
- print('32 viewport/language combinations, three entry points, no charge, return focus, haptics and paid refresh OK')
+ print('32 viewport/language combinations, compact gacha entry points, no charge, return focus, haptics and paid refresh OK')
  page.set_viewport_size({'width':320,'height':568})
  assert page.locator('nav.nav button:visible').count()==4,page.locator('nav.nav button:visible').evaluate_all('(buttons)=>buttons.map(b=>[b.id,b.dataset.tab,b.textContent])')
  assert page.locator('#mvWalletNav').count()==0
@@ -106,8 +109,9 @@ with sync_playwright() as pw:
  assert page.locator('#mvPaidCoinPanel').is_visible()
  for tab in ['profile','gacha','collection']:
   page.locator('nav [data-tab="'+tab+'"]').click()
-  assert page.locator('#mv116CoinsPlus').is_visible(),tab
-  assert page.locator('#mv116CoinsPlus').evaluate('b=>b.getBoundingClientRect().right<=innerWidth'),tab
+  selector='#mv77CoinsPlus' if tab=='gacha' else '#mv116CoinsPlus'
+  assert page.locator(selector).is_visible(),tab
+  assert page.locator(selector).evaluate('b=>b.getBoundingClientRect().right<=innerWidth'),tab
  print('One signed-in gacha entry, one cabinet, one pair of draw controls, correct funding source and three content tabs OK')
  page.locator('nav [data-tab="gacha"]').tap()
  page.evaluate("document.body.classList.add('mv128Kids');document.dispatchEvent(new Event('mushiverse:profile-account'))")
@@ -116,7 +120,7 @@ with sync_playwright() as pw:
  assert page.locator('#mvPaidCoinPanel').is_hidden()
  assert page.locator('#mv86GachaMount').is_visible()
  page.evaluate("document.body.classList.remove('mv128Kids');window.user=null;document.dispatchEvent(new Event('mushiverse:profile-account'))")
- page.locator('#mv116CoinsPlus').tap()
+ page.locator('#mv77CoinsPlus').tap()
  page.wait_for_selector('#mvShopNotice:not(:empty)')
  assert page.evaluate('fixture.open')==3
  assert page.locator('#mv116Paid').is_hidden()

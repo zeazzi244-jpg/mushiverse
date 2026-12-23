@@ -596,7 +596,7 @@
 
     byID('mvPaidCoinRetry').textContent = retry;
     byID('mvPaidCoinRefresh').textContent = refreshLabel;
-    byID('mvPaidCoinMore').textContent = more;
+    byID('mvPaidCoinMore').textContent = ['過去のカードをカード画面に読み込む','Load older cards into collection','이전 카드를 컬렉션에 불러오기','加载旧卡到收藏','載入舊卡到收藏','Cargar cartas anteriores','Charger les cartes précédentes','Ältere Karten laden'][['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'].indexOf(lang)]||more;
     let pending, storageFailed = false;
     try { pending = pendingRead(); }
     catch { storageFailed = true; message('未完了の抽選を読み込めません。アプリを開き直してください。'); }
@@ -607,6 +607,8 @@
     byID('mvPaidCoinMore').hidden = !hasMore;
     const list = byID('mvPaidCoinHistory');
     list.replaceChildren();
+    // The collection tab uses the receipt data directly; no duplicate gallery is needed here.
+    if(list.hidden)return;
     let count = 0;
     for (const draw of historyWithStarter()) {
       for (const result of Array.isArray(draw.results) ? draw.results : []) {
@@ -772,15 +774,15 @@
     make('mvPaidCoinSingle','1回引く · 50コイン',()=>requestCabinetDraw(1)).hidden=true;
     make('mvPaidCoinTen','10回引く · 450コイン',()=>requestCabinetDraw(10)).hidden=true;
     make('mvPaidCoinRetry','未完了の有料ガチャを再確認',()=>draw(1,true));
-    make('mvPaidCoinRefresh','購入コイン残高を更新',()=>refresh());
-    make('mvPaidCoinMore','過去の有料カードをもっと見る',()=>refresh(false));
+    const refreshButton=make('mvPaidCoinRefresh','購入コイン残高を更新',()=>refresh());
+    const moreButton=make('mvPaidCoinMore','過去の有料カードをもっと見る',()=>refresh(false));
     const status=document.createElement('p');status.id='mvPaidCoinMessage';status.setAttribute('role','status');
-    const history=document.createElement('ul');history.id='mvPaidCoinHistory';
+    const history=document.createElement('ul');history.id='mvPaidCoinHistory';history.hidden=true;
     const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
     const oddsMore=document.createElement('details');
     const oddsLabel=document.createElement('summary');oddsLabel.id='mvOneOddsSummary';oddsLabel.textContent='排出率を見る';
     // Keep the account-only amount in optional details, not a second main balance.
-    oddsMore.append(oddsLabel,amount,intro,odds,legacy);
+    oddsMore.append(oddsLabel,amount,intro,odds,legacy,refreshButton,moreButton);
     panel.append(heading,actions,starterInfo,status,oddsMore,history);
     mountGachaPanel(gacha,panel);
     window.mushiverseCoinLinks?.install();
@@ -789,7 +791,7 @@
     style.textContent+='.mvLROwnerProofs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}.mvLROwnerProofs button{min-height:44px;max-width:100%;white-space:normal}.mvLROwnerProofs[hidden],body.mv128Kids .mvLROwnerProofs{display:none!important}';
     style.textContent+='.mvLRPlatinum{border:2px solid #dce9ee;border-radius:14px;padding:.75rem;background:#21343a;color:#f5fbfe}.mvLRPlatinum strong{color:inherit}.mvLRPlatinum strong:before{content:"✦ ";color:#f7e9bc}.mvLROwnerProofs strong{flex-basis:100%}.mvLRShowcase{margin:1rem 0}.mvLRShowcase button{min-height:44px;white-space:normal}.mvLRShowcase img{display:block;width:min(100%,180px);height:auto}.mvLRShowcase[hidden],.mvLRShowcase [hidden],body.mv128Kids .mvLRShowcase{display:none!important}';
 
-    style.textContent+='#gacha #mvPaidCoinPanel{margin-top:.65rem}body.mvOneGacha #mv101Machine :is(#mv77Draw,#mv77Ten,#mv77DrawHint,.mvGachaOdds,#mvImmersiveInstruction){display:none!important}#mv101Machine .mvWoodActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen){min-height:48px;white-space:normal;overflow-wrap:anywhere;background:#205744;color:#fff2d6;border-color:#d5b676}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen)[hidden]{display:none!important}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen):disabled{color:#d2e1d5;background:#293c34}';
+    style.textContent+='#gacha #mvPaidCoinPanel{margin-top:.65rem}body.mvOneGacha #mv101Machine :is(#mv77Draw,#mv77Ten,#mv77DrawHint,#mvImmersiveInstruction){display:none!important}#mv101Machine .mvWoodActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen){min-height:48px;white-space:normal;overflow-wrap:anywhere;background:#205744;color:#fff2d6;border-color:#d5b676}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen)[hidden]{display:none!important}#mv101Machine .mvWoodActions :is(#mvPaidCoinSingle,#mvPaidCoinTen):disabled{color:#d2e1d5;background:#293c34}';
 
     style.textContent+='#mvCabinetMessage{margin:.65rem 0;color:#f6e1a1;overflow-wrap:anywhere}#mvCabinetMessage[hidden],#mv101Machine #mvPaidCoinRetry[hidden]{display:none!important}#mv101Machine #mvPaidCoinRetry{grid-column:1/-1;min-height:44px}';
     style.textContent+='body.mvUnifiedAuthenticated #mv77Claim,body.mvUnifiedAuthenticated #mv77BonusProgress,body.mvUnifiedAuthenticated #mv77BonusSchedule,body.mvUnifiedAuthenticated #mv77Streak{display:none!important}';

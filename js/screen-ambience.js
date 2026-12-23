@@ -226,7 +226,8 @@
         else if (!enabled) silence();
       });
       const intro = section.querySelector(':scope > .mvSectionIntro');
-      if (intro) intro.after(button); else section.prepend(button);
+      const settings = id === 'gacha' ? section.querySelector('#mv101Machine .mvWoodAudio') : null;
+      if(settings) settings.append(button); else if (intro) intro.after(button); else section.prepend(button);
       buttons.push(button);
     }
     paint();

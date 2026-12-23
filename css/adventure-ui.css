@@ -1742,3 +1742,44 @@ html body[data-game-mode="gacha-battle"] nav.nav > button {min-width:0;max-width
 #gacha #mv101Machine .mvWoodHeader{display:flex;justify-content:space-between;align-items:center;gap:.55rem;margin:0 0 .6rem;text-align:start}
 #gacha #mv101Machine .mvWoodHeader h2{min-width:0;margin:0;font-size:clamp(.9rem,4vw,1.08rem);overflow-wrap:anywhere}
 #gacha #mv101Machine .mvWoodClock{flex:none;border:1px solid #a98d4f;border-radius:.55rem;padding:.26rem .52rem;background:#102921;color:#fff4cf;font-size:.85rem;font-variant-numeric:tabular-nums;line-height:1.15}
+
+/* Gacha is a play screen, not a duplicate collection. Retain the real status,
+   draw-price and source controls, odds, receipt recovery and audio settings. */
+html body[data-screen="gacha"][data-game-mode="gacha-battle"]:has(#mv101Machine) .wrap > :is(header,#mv116Hud) {
+  display:none!important;
+}
+html body[data-screen="gacha"][data-game-mode="gacha-battle"] main > #gacha {
+  padding:4px 8px!important;margin:0!important;min-height:0!important;border:0!important;
+}
+#gacha #mv86GachaMount {margin:0!important;padding:0!important;min-height:0}
+#gacha #mv101Machine:not(.mvImmersive) {
+  width:min(100%,420px);max-width:420px;margin:0 auto 8px!important;
+  padding:10px!important;box-sizing:border-box;
+}
+#gacha #mv101Machine .mvWoodMachine {width:min(100%,340px,42dvh);margin:4px auto}
+#gacha #mv101Machine .mvWoodHeader {margin-bottom:4px}
+#gacha #mv101Machine .mvWoodBalance {margin:4px auto}
+#gacha #mv101Machine .mvWoodActions {margin:6px auto 4px;gap:6px}
+#gacha #mv101Machine #mvWoodStatus {font-size:.78rem;line-height:1.35;margin:4px 0}
+#gacha #mv101Machine :is(.mvGachaOdds,.mvWoodAudio) {margin:6px 0 0;padding:4px 8px}
+#gacha #mv101Machine :is(.mvGachaRarityHint,.mvGachaPrice,.mvWoodCollection)[hidden],
+#gacha .mvGachaRetiredGallery[hidden],
+#gacha #mvPaidCoinHistory[hidden] {display:none!important}
+#gacha #mvDailyGame {margin:6px auto!important;padding:8px 10px!important;border-width:1px!important}
+#gacha #mvDailyGame > :is(h2,.mv77Sub:not(#mv77BonusProgress)) {display:none!important}
+#gacha #mvDailyGame > .mv77Stats {margin:4px 0;gap:4px}
+#gacha #mvDailyGame .mv77Stat {padding:4px 8px}
+#gacha #mvDailyGame #mv77Claim {margin:4px 0}
+#gacha #mv77Result:empty,#gacha #mvPaidCoinMessage:empty {display:none!important}
+#gacha #mvPaidCoinPanel {margin:6px auto!important;padding:8px 10px!important}
+#gacha #mvPaidCoinPanel > h2 {display:none!important}
+#gacha #mvPaidCoinPanel > .mvPaidCoinActions:empty {display:none}
+#gacha #mvPaidCoinPanel details > summary {min-height:44px;display:flex;align-items:center}
+#gacha #mvPaidCoinPanel details > button {min-height:44px;margin:4px}
+#gacha #mvPaidCoinPanel #mvPaidCoinMore[hidden] {display:none!important}
+#gacha #mvPaidCoinPanel .mvPaidCoinActions > #mvEarnedBonusClaim:disabled {display:none!important}
+/* Authenticated users claim the server reward; the old schedule is not a
+   second playable mode. The on-device loss notice stays visible in details. */
+body.mvUnifiedAuthenticated #gacha #mvDailyGame > :is(details,.mv77Stats) {display:none!important}
+body.mvUnifiedAuthenticated #gacha #mvDailyGame:has(#mv77Result:empty) {display:none!important}
+#gacha > .mvAlbaseraph {margin:6px 0}
