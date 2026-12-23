@@ -24,7 +24,7 @@ function saveWinReward(key){
 
 const symbols={rock:'✊',scissors:'✌',paper:'✋'};
 const types=['charge','shell','dash','platinum'];
-const choiceMs=10000;
+const choiceMs=20000;
 const insectMove=card=>{
   let species=card?.species||'';
   if(!species){try{species=window.mushiverseOriginalCard?.(card?.id)?.slug||'';}catch{/* Optional catalog lookup must not interrupt a battle. */}}
@@ -56,7 +56,7 @@ export function mountBattleV1Preview(){
   const dialog=make('dialog',undefined,'mvBattleV1Dialog');
   const body=make('div',undefined,'mvBattleV1Body');
   dialog.append(body);document.body.append(dialog);
-  let config={},roster=[],deck=[],selected=0,size=2,difficulty=1,mode=BATTLE_MODES.STRATEGY;
+  let config={},roster=[],deck=[],selected=0,size=1,difficulty=1,mode=BATTLE_MODES.STRATEGY;
   let game=null,impact=null,pendingSkill=false,played=false,reward=null,accountKey=null;
   let deadline=0,secondsLeft=choiceMs,clock=null,animation=null,audio=false,haptics=false,cpuLockedHand=null;
   const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
@@ -390,7 +390,7 @@ export function mountBattleV1Preview(){
     if(!Array.isArray(cards)||![1,2,3,5].includes(cards.length)||cards.some(c=>!c||typeof c.name!=='string')||new Set(cards.map(c=>c.name)).size!==cards.length)return;
     cleanup();config=options;deck=cards.slice();
     roster=owned.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name));
-    size=1;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.STRATEGY;audio=!!options.music;haptics=false;
+    size=1;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.CLASSIC;audio=!!options.music;haptics=false;
     accountKey=walletKey();dialog.showModal();if(options.quickStart)start();else render();dialog.scrollTop=0;
   };
 }
