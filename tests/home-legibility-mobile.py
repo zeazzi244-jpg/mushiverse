@@ -46,11 +46,12 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             assert settings.bounding_box()["y"]>=hud.bounding_box()["y"]+hud.bounding_box()["height"]
             # Actual foreground/background colors, including nested form fields.
             for selector in ["#mv86Name","#mv128Settings h3","#mv128Settings select"]:
-                target=page.locator(selector)
-                assert target.evaluate(r"""e=>{let fg=getComputedStyle(e).color,bg=getComputedStyle(e).backgroundColor,n=e;
+                target=page.locator(selector+":visible")
+                assert target.count()>0,selector
+                assert target.evaluate_all(r"""nodes=>nodes.every(e=>{let fg=getComputedStyle(e).color,bg=getComputedStyle(e).backgroundColor,n=e;
                     while(bg==='rgba(0, 0, 0, 0)'&&n.parentElement){n=n.parentElement;bg=getComputedStyle(n).backgroundColor}
                     function lum(rgb){const v=rgb.match(/[\d.]+/g).slice(0,3).map(Number).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]}
-                    const a=lum(fg),b=lum(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5}"""),selector
+                    const a=lum(fg),b=lum(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5})"""),selector
             expect(page.locator("#authArea")).to_be_visible()
             page.locator("#mv86AdvancedToggle").tap();expect(settings).to_be_hidden()
             page.locator('nav [data-tab="gacha"]').tap()
