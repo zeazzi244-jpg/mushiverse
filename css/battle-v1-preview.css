@@ -446,3 +446,24 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .soloMythicAura .mvSharedCardArt{width:33%;aspect-ratio:1;max-height:72%;overflow:hidden;border:1px solid #fef1c4;border-radius:50%;box-shadow:0 0 20px #fff1b7;background:#c4b685}
 .soloMythicAura .mvSharedCardArt img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 @media(max-height:600px){.mvBattleV1Playing .rpsArena{aspect-ratio:2.1}.mvBattleV1Hands button{min-height:56px}.mvBattleV1Hands .rpsHandDrawing{width:32px}}
+
+/* Armored gesture medallions: no emoji/font dependency or perpetual animation. */
+.mvBattleV1Hands button{
+ position:relative;isolation:isolate;gap:2px;min-height:78px;padding:3px 1px 6px;
+ border:1.5px solid var(--hand-edge,#bba782);border-radius:11px;
+ font-size:.86rem;font-weight:850;letter-spacing:.055em;
+ box-shadow:inset 0 1px #fff2,inset 0 -4px #0005,0 2px 5px #0007;
+ text-shadow:0 1px 2px #000;
+}
+.mvBattleV1Hands :is([data-hand=rock],[data-tutorial-hand=rock]){--hand-edge:#f0836d;--hand-light:#ff9980;background:radial-gradient(ellipse at 50% 18%,#98312d,#411722 74%,#24121a)}
+.mvBattleV1Hands :is([data-hand=scissors],[data-tutorial-hand=scissors]){--hand-edge:#e6c262;--hand-light:#ffedac;background:radial-gradient(ellipse at 50% 18%,#84621f,#3d2915 74%,#231b12)}
+.mvBattleV1Hands :is([data-hand=paper],[data-tutorial-hand=paper]){--hand-edge:#79bcef;--hand-light:#a3e8ff;background:radial-gradient(ellipse at 50% 18%,#275d89,#152f50 74%,#101e31)}
+.mvBattleV1Hands .rpsHandDrawing{width:clamp(44px,13vw,59px);height:auto;filter:drop-shadow(0 3px 2px #0009)}
+.mvBattleV1Hands button[aria-pressed=true]{opacity:1;outline:2px solid var(--hand-light);outline-offset:-3px;box-shadow:inset 0 0 12px var(--hand-edge),0 0 7px var(--hand-edge)}
+.mvBattleV1Hands button[disabled][aria-pressed=false]{opacity:.75}
+.rpsRevealedHand{width:49px;height:49px}
+.soloTutorialFoe .rpsHandDrawing{width:62px;height:62px}
+@media(max-height:600px){
+ .mvBattleV1Hands button{min-height:60px;padding:2px 1px 3px}
+ .mvBattleV1Hands .rpsHandDrawing{width:40px}
+}
