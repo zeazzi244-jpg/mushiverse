@@ -2,7 +2,8 @@
 // Sound is opt-in and only starts after the player interacts with the battle UI.
 let context=null;
 let generation=0;
-const voices=new Set();
+const voices=new Set(),musicVoices=new Set();
+let musicTimer=null,musicPending=false,musicGeneration=0;
 function getContext(){
   const Constructor=window.AudioContext||window.webkitAudioContext;
   if(!Constructor||document.hidden)return null;
@@ -11,7 +12,7 @@ function getContext(){
     return context;
   }catch{return null;}
 }
-function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0}={}){
+function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false}={}){
   const start=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
   osc.type=type;osc.frequency.setValueAtTime(Math.max(30,frequency),start);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30,end),start+duration);
@@ -19,27 +20,28 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+.012);
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
   osc.connect(gain);gain.connect(ctx.destination);
-  voices.add(osc);
+  voices.add(osc);if(music)musicVoices.add(osc);
   osc.start(start);osc.stop(start+duration+.02);
-  osc.onended=()=>{voices.delete(osc);osc.disconnect();gain.disconnect();};
+  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
-export function battleSfx(kind,offset=0){
+export function battleSfx(kind,offset=0,level=1){
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation;
   if(ctx.state==='suspended'){
     ctx.resume().then(()=>{
-      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset);return;}
+      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset,level);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
       if(requestedGeneration!==generation&&ctx.state==='running')ctx.suspend().catch(()=>{});
     }).catch(()=>{});
     return;
   }
-  playSound(ctx,kind,offset);
+  playSound(ctx,kind,offset,level);
 }
-function playSound(ctx,kind,offset=0){
+function playSound(ctx,kind,offset=0,level=1){
   if(ctx.state!=='running'||document.hidden)return;
-  const play=options=>tone(ctx,{...options,delay:(options.delay||0)+Math.max(0,offset)});
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1));if(!gain)return;
+  const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='tie')play({frequency:300,end:290,duration:.14,volume:.035});
@@ -50,8 +52,38 @@ function playSound(ctx,kind,offset=0){
     else if(kind==='loss'){[340,260,180].forEach((frequency,i)=>play({frequency,end:frequency*.7,duration:.2,delay:i*.13,volume:.045}));}
   }catch{/* Audio is optional: never interrupt a battle. */}
 }
+// Original instrumental loop: short forest-like arpeggio with a soft bass pulse, separate from effects.
+const battleMelody=[330,392,440,494,440,392,330,294,330,392,523,494,440,392,349,294,
+  262,330,392,440,392,330,294,262,294,349,440,494,440,349,330,294];
+const battleBass=[82.41,98,110,73.42,82.41,65.41,73.42,82.41];
+export function startBattleMusic(volume=.75){
+  if(musicTimer!==null||musicPending||!(volume>0)||document.hidden)return;
+  const ctx=getContext();if(!ctx)return;
+  const amplitude=Math.min(1,Math.max(0,volume)),generation=musicGeneration;
+  const start=()=>{
+    if(generation!==musicGeneration){if(!musicPending&&musicTimer===null&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return}
+    musicPending=false;if(document.hidden||ctx.state!=='running'||musicTimer!==null)return;
+    let step=0;
+    const beat=()=>{
+      if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
+      try{
+        const hz=battleMelody[step%battleMelody.length];
+        tone(ctx,{frequency:hz,duration:.225,type:'triangle',volume:.038*amplitude,music:true});
+        if(step%4===0)tone(ctx,{frequency:battleBass[Math.floor(step/4)%battleBass.length],duration:.52,type:'sine',volume:.05*amplitude,music:true});
+        if(step%2===0)tone(ctx,{frequency:step%4===0?118:190,end:54,duration:.07,type:'triangle',volume:.022*amplitude,music:true});
+        step++;
+      }catch{stopBattleMusic()}
+    };
+    beat();musicTimer=setInterval(beat,270);
+  };
+  if(ctx.state==='suspended'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
+}
+export function stopBattleMusic(){
+  musicGeneration++;musicPending=false;if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
+  for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
+}
 export function stopBattleSfx(){
-  generation++;
+  generation++;stopBattleMusic();
   // Cancel pending scheduled notes before suspending: muted sounds must not
   // unexpectedly replay when the next battle resumes the AudioContext.
   for(const osc of voices){try{osc.stop();}catch{/* already stopped */}}

@@ -544,10 +544,12 @@ test('three-only production mode preserves previously saved five-card deck and s
   assert.deepEqual(data,prior);
 });
 test('duplicate boosts count same canonical name only, cap at +4 and ignore the limited LR',()=>{
-  const {duplicateLevels}=window.mushiverseBattle;
+  const {duplicateLevels,duplicateCounts}=window.mushiverseBattle;
   const names=['甲','乙','創世の白蝶・アルバセラフ'];
   const entries=[{name:'甲',rarity:'N'},{name:'ア',rarity:'N'},{name:names[2],rarity:'LR'}];
-  const boosts=duplicateLevels(names,entries,new Map([['甲',1],['乙',30],[names[2],2]]));
+  const wallet=new Map([['甲',1],['乙',30],[names[2],2]]);
+  const counts=duplicateCounts(names,entries,wallet);assert.equal(counts.get('甲'),2);assert.equal(counts.get('乙'),30);assert.equal(counts.has(names[2]),false);
+  const boosts=duplicateLevels(names,entries,wallet);
   assert.equal(boosts.get('甲'),1);
   assert.equal(boosts.get('乙'),4);
   assert.equal(boosts.has(names[2]),false);

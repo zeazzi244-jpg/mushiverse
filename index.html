@@ -692,7 +692,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">所持枚数</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
   <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
@@ -4030,6 +4030,24 @@ setTimeout(render,1200);window.addEventListener('online',()=>setTimeout(render,3
 <script src="js/gacha-original-cards.js"></script>
 <script src="js/gacha-archived-cards.js"></script>
 <script src="js/gacha-card-art.js"></script>
+<script src="js/battle-card-strength.js"></script>
+<style>
+.mv90Strength{display:block;color:#ffdd85!important;font-weight:900;font-variant-numeric:tabular-nums;font-size:1.1rem}
+#collection .mv90Grid .mv90Tile{gap:5px;padding:7px;background:linear-gradient(160deg,#1d4536,#101d18);color:#f5fff4;border:2px solid var(--mv90-frame,#7a9384);border-radius:12px;overflow:hidden}
+#collection .mv90Grid .mv90Tile .mv90Num{align-self:stretch;text-align:left;color:#d4e6d7;font-size:.67rem}
+#collection .mv90Grid .mv90Tile .mv90CardName,.mv88Card .mv90CardName{width:100%;font-weight:850;font-size:.87rem;line-height:1.25;min-height:2.5em;padding:5px 3px;display:grid;place-items:center;overflow-wrap:anywhere;color:#fff!important;background:#0d2017;border-radius:5px}
+#collection .mv90Grid .mv90Tile .mvSharedCardArt,#collection .mv90Grid .mv90Tile .mv90ArtPlaceholder{width:100%;max-width:none;margin:0}
+.mv90PowerPanel{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:stretch;padding:6px;background:#10241a;color:#f1fff2;border:1px solid #648779;border-radius:7px;text-align:left}
+.mv90PowerPanel .mv90Abilities{display:grid;gap:3px;align-content:center;font-size:.7rem;line-height:1.25;min-width:0}
+.mv90Ability{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#f2faed}
+.mv90Ability b{font-variant-numeric:tabular-nums;color:#d8f3bf}
+.mv90PowerPanel .mv90Strength{display:flex;flex-direction:column;justify-content:center;align-items:center;color:#ffdd85!important;border:1px solid #d2b25e;background:linear-gradient(160deg,#3a3020,#201b12);padding:5px 6px;border-radius:6px;line-height:1.05;min-width:48px}
+.mv90Strength small{font-size:.62rem;color:#f3e4b4}.mv90Strength b{font-size:1.48rem;color:#ffdd85}
+.mv90PowerPanel[data-assist=true]{grid-template-columns:1fr}.mv90PowerPanel[data-assist=true] .mv90Strength{font-size:.82rem}
+#collection .mv90Grid .mv90Tile.mv90Unowned{opacity:.80}
+#mv90Dialog .mv90PowerPanel{margin:8px 0 12px}
+.mv88Card .mv90PowerPanel{margin-top:4px}
+</style>
 <script>
 window.mushiverseCardArt ??= () => {
  const fallback=document.createElement('div');
@@ -4198,7 +4216,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  action(gachaResultText('owned','所持カードを見る'),()=>{close(false);document.querySelector('.mvWoodCollection')?.click()});
  inner.append(title,phase,stage,summary,result,note,next,btn);overlay.append(inner);document.body.append(overlay);
  let revealed=false;let timer;let phaseTimer;let preludeTimer;const previous=document.activeElement;
- const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;card.append(emblem,tier,name);if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.hidden=ten.hidden=!allowLegacyRepeat;again.disabled=!allowLegacyRepeat||(state.coins<COST&&state.tickets<1);ten.disabled=!allowLegacyRepeat||state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
+ const reveal=()=>{if(revealed)return;revealed=true;overlay.classList.add('mv88-'+top);clearTimeout(preludeTimer);prelude.hidden=true;document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;name.className='mv90CardName';card.append(tier,name,emblem,window.mushiversePowerPanel({...c,copies:1},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja',true));if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.hidden=ten.hidden=!allowLegacyRepeat;again.disabled=!allowLegacyRepeat||(state.coins<COST&&state.tickets<1);ten.disabled=!allowLegacyRepeat||state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
  const close=(restoreFocus=true)=>{clearTimeout(timer);clearTimeout(preludeTimer);clearInterval(phaseTimer);document.dispatchEvent(new Event('mushiverse:gacha-audio-close'));overlay.remove();document.dispatchEvent(new Event('mushiverse:gacha-result-closed'));if(window.mvCloseGachaReveal===close)delete window.mvCloseGachaReveal;document.removeEventListener('keydown',keyHandler);if(restoreFocus&&previous?.isConnected)previous.focus({preventScroll:true})};
  const keyHandler=e=>{if(e.key==='Escape'){e.preventDefault();if(!revealed)reveal();else close()}if(e.key==='Tab'){const fields=[...overlay.querySelectorAll('button:not(:disabled)')].filter(button=>!button.closest('[hidden]'));if(!fields.length)return;const current=fields.indexOf(document.activeElement);const nextIndex=current<0?(e.shiftKey?fields.length-1:0):(current+(e.shiftKey?-1:1)+fields.length)%fields.length;e.preventDefault();fields[nextIndex].focus()}};
  again.hidden=ten.hidden=!allowLegacyRepeat;
@@ -4689,7 +4707,7 @@ d.onclose=()=>{
   const tile=opener?.isConnected?opener:[...($('mv90CardList')?.querySelectorAll('.mv90Tile')??[])].find(item=>item.dataset.cardName===name);
   (tile??$('mv90Search'))?.focus();
 };
-const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;p.id='mv90DialogSummary';d.setAttribute('aria-describedby',p.id);const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
+const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;p.textContent+=' · '+(window.mushiverseCardStrength.assist({name,rarity})?text('assistOnly'):text('strength')+' '+format(window.mushiverseCardStrength.strength({name,rarity,copies:count})));p.id='mv90DialogSummary';d.setAttribute('aria-describedby',p.id);const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
 function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
@@ -4698,7 +4716,7 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
-d.append(close,h,p,art,lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
+d.append(close,h,p,art,window.mushiversePowerPanel({name,rarity,copies:count},lang),lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -4776,12 +4794,7 @@ function render(){
   const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
-  tile.append(num,art,title,tier);
-  if(window.mushiverseBattle){
-   const strength=document.createElement('small');
-   strength.textContent=window.mushiverseBattle.strongestStat(name,lang);
-   tile.append(strength);
-  }
+  title.className='mv90CardName';tile.append(num,title,art,window.mushiversePowerPanel({name,rarity,copies:count},lang),tier);
   tile.dataset.cardName=name;tile.addEventListener('click',()=>detail(name,rarity,count,number,tile));frag.append(tile);
  }
  mount.append(frag);
@@ -5540,7 +5553,42 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="js/account-deletion.js"></script>
 
 <script src="js/product-activity.js"></script>
-<style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden],html body nav.nav :is([data-tab=home],[data-tab=post],[data-tab=map]){display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script><style id="mvGameOnlyMode">
+<script id="mvBattleV2Entry">
+document.addEventListener('DOMContentLoaded',()=>{
+  const entry=document.getElementById('mvBattleNav');
+  if(!entry)return;
+  const openBattle=(event,training=false)=>{
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    if(document.getElementById('mvBattleV2Overlay'))return;
+    const overlay=document.createElement('section');
+    overlay.id='mvBattleV2Overlay';
+    overlay.setAttribute('aria-label',training?'カード強化':'新しいカードバトル');
+    Object.assign(overlay.style,{position:'fixed',inset:'0',zIndex:'2147483646',background:'#080d0a',display:'flex',flexDirection:'column'});
+    const close=document.createElement('button');
+    close.type='button';close.textContent=training?'← カードへ戻る':'← ホームに戻る';
+    Object.assign(close.style,{padding:'12px',background:'#183522',color:'white',border:'0',fontSize:'16px'});
+    const frame=document.createElement('iframe');
+    frame.src='battle-v2.html';if(training)frame.src='battle-v2.html?mode=training';frame.title=training?'MUSHIVERSE カード強化':'MUSHIVERSE 新バトル';
+    frame.addEventListener('load',()=>{
+      const owned=typeof window.mushiverseOwnedBattleCards==='function'?window.mushiverseOwnedBattleCards():[];
+      frame.contentWindow?.postMessage({type:'mv-battle-owned-cards',cards:owned},location.origin);
+    });
+    Object.assign(frame.style,{flex:'1',width:'100%',minHeight:'0',border:'0'});
+    const closeOverlay=()=>{window.removeEventListener('message',handleFrameMessage);document.removeEventListener('mushiverse:profile-account',closeOverlay);overlay.remove();document.dispatchEvent(new Event('mushiverse:battle-audio-close'))};
+    const handleFrameMessage=message=>{
+      if(message.source!==frame.contentWindow||message.origin!==location.origin)return;
+      if(message.data?.type==='mv-battle-training-view'&&typeof message.data.open==='boolean'){close.hidden=message.data.open;close.style.display=message.data.open?'none':'block';}
+      if(message.data?.type==='mv-battle-return-cards'){closeOverlay();document.querySelector('nav [data-tab="collection"]')?.click();}
+    };
+    close.onclick=closeOverlay;close.hidden=training;close.style.display=training?'none':'block';
+    window.addEventListener('message',handleFrameMessage);document.addEventListener('mushiverse:profile-account',closeOverlay,{once:true});
+    overlay.append(close,frame);document.body.append(overlay);document.dispatchEvent(new Event('mushiverse:battle-audio-open'));
+  };
+  entry.addEventListener('click',event=>openBattle(event),true);
+  document.getElementById('mvTrainingOpen')?.addEventListener('click',event=>openBattle(event,true));
+});
+</script><style id="mvBattleFirstNavStyle">html body nav.nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}html body nav.nav button[hidden],html body nav.nav :is([data-tab=home],[data-tab=post],[data-tab=map]){display:none!important}html body nav.nav [data-tab="profile"]{order:-2}html body nav.nav #mvBattleNav{order:-1}#profile #recordCalendar,#profile #expeditionPlanner,#profile #activityTrail,#profile #annualReport,#profile #recordQuality,#profile #shareStudio{display:none!important}</style><script>document.addEventListener('DOMContentLoaded',()=>{const button=document.getElementById('mvBattleNav');button?.addEventListener('click',()=>{document.querySelector('nav [data-tab="collection"]')?.click();const entry=document.getElementById('mvDuelOpen');if(entry)entry.click();else document.getElementById('mv90Stats')?.scrollIntoView({block:'start'});});});</script><style id="mvGameOnlyMode">
 /* Preserve legacy records and compatibility DOM, but remove field functionality from the playable game. */
 html body[data-game-mode="gacha-battle"] main > :is(#home,#post,#map),
 html body[data-game-mode="gacha-battle"] #collection > :is(.mv90Tabs,#mv90Wild),

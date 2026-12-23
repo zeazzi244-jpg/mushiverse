@@ -153,3 +153,11 @@ test('autoplay-restricted first launch waits for a trusted tap without a pending
   ios.unlock(); await new Promise(setImmediate);
   assert.equal(ios.sources.length,1);
 });
+
+test('battle overlay ducks the app-wide soundtrack without restarting it and restores on close',()=>{
+ const app=harness({on:true});app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
+ app.send('mushiverse:battle-audio-open');assert.equal(app.levels.at(-1),0);
+ app.go('collection');assert.equal(app.levels.at(-1),0);assert.deepEqual(app.sources[0].stops,[]);
+ app.send('mushiverse:battle-audio-close');assert.ok(app.levels.at(-1)>0);assert.equal(app.sources.length,1);
+ assert.match(html,/mushiverse:battle-audio-open/);assert.match(html,/mushiverse:battle-audio-close/);
+});

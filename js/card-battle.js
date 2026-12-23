@@ -72,15 +72,23 @@
     const level=1+Math.floor(xp/100);
     return {xp,level,step:level===20?100:xp%100,form:level>=20?2:level>=10?1:0};
   }
-  function duplicateLevels(names, entries, walletCounts=new Map()) {
-    const levels=new Map(), counts=new Map(), known=new Set(names);
+  function duplicateCounts(names, entries, walletCounts=new Map()) {
+    const counts=new Map(), known=new Set(names);
     for(const card of entries){
       const name=card?.name;
-      if(known.has(name)&&card?.rarity!=='LR')counts.set(name,(counts.get(name)||0)+1);
+      if(known.has(name)&&card?.rarity!=='LR'&&name!==seraph)counts.set(name,(counts.get(name)||0)+1);
     }
     for(const name of known){
-      const count=(counts.get(name)||0)+(walletCounts.get(name)||0);
-      if(name!==seraph&&count>=2)levels.set(name,Math.min(4,Math.floor(Math.log2(count))));
+      if(name===seraph)continue;
+      const wallet=walletCounts.get(name)||0;
+      if(Number.isSafeInteger(wallet)&&wallet>0)counts.set(name,(counts.get(name)||0)+wallet);
+    }
+    return counts;
+  }
+  function duplicateLevels(names, entries, walletCounts=new Map()) {
+    const levels=new Map();
+    for(const [name,count] of duplicateCounts(names,entries,walletCounts)){
+      if(count>=2)levels.set(name,Math.min(4,Math.floor(Math.log2(count))));
     }
     return levels;
   }
@@ -522,6 +530,17 @@
       return pool(species,readCards(),!!account && window.mushiverseHasDuelSeraph?.()===true,
         size,account?window.mushiverseDuelCards?.():undefined);
     }
+    // Read-only view for the new two-card editor; never expose wallet mutations.
+    window.mushiverseOwnedBattleCards = () => {
+      const account=window.user?.id;
+      if(!account)return [];
+      const cards=currentPool(3,account);
+      const copies=duplicateCounts(trainingCatalogue,readCards(),window.mushiverseDuelCardCounts?.()||new Map());
+      if(account!==window.user?.id)return [];
+      return cards.filter(card=>!card.loan).map(card=>({
+        name:card.name,rarity:card.rarity,stats:card.stats.slice(0,3),copies:card.rarity==='LR'?1:Math.max(1,copies.get(card.name)||0)
+      }));
+    };
     let editingTeam=false;
     function editTeam(next){
       editingTeam=true;
@@ -1019,5 +1038,5 @@
     document.addEventListener('mushiverse:language-changed',translate);
     translate();
   }
-  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateLevels,hpExperience});
+  window.mushiverseBattle = Object.freeze({mount,ratings,pool,match,play,power,offerPracticeSupport,roundForms,strongestStat,scoutingPanel,pointsFor,bests,challengeDate,dailyMatch,readDailyBest,restoreDeck,monthlyMatch,monthStart,weeklyMatch,weekStart,tuneCPU,recordResult,recentMatches,attributes,ability,cardProgress,addPracticeXp,duplicateCounts,duplicateLevels,hpExperience});
 })();

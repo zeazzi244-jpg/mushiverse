@@ -21,7 +21,7 @@ test('collection artwork zoom and close controls work in all eight languages', (
    });
    const window={mushiverseCollectionTools:{readFavorites:()=>new Set()},mushiverseCardArt:()=>createElement('div')};
    const document={createElement,body:{append(el){elements.set(el.id,el)}}};
-   runInNewContext(dictionary+script+'\ndetail("テスト","SR",0,27,opener)',{window,document,$:id=>elements.get(id),copy:()=>window.mushiverseCollectionLanguage.forLocale(lang),favoritesKey:()=>'fixture',localStorage:{},opener,emojiFor:()=>''});
+   runInNewContext(dictionary+readFileSync('www/js/battle-card-strength.js','utf8')+script+'\ndetail("テスト","SR",0,27,opener)',{window,document,$:id=>elements.get(id),copy:()=>window.mushiverseCollectionLanguage.forLocale(lang),favoritesKey:()=>'fixture',localStorage:{},opener,emojiFor:()=>''});
    const dialog=elements.get('mv90Dialog');
    const art=dialog.children.find(n=>n.className==='mv90ArtZoom');
    assert.equal(dialog.lang,lang);
@@ -29,6 +29,7 @@ test('collection artwork zoom and close controls work in all eight languages', (
    assert.equal(dialog.children[2].id,'mv90DialogSummary');
    assert.match(dialog.children[2].textContent,/No\.027/);
    assert.equal(art.dataset.owned,'false');
+   assert.ok(dialog.children.find(n=>n.className==='mv90PowerPanel'));
    assert.ok(art.attrs['aria-label']);
    assert.equal(art.attrs['aria-pressed'],'false');
    art.onclick();assert.equal(art.attrs['aria-pressed'],'true');
