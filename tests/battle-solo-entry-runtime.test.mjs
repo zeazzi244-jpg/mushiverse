@@ -224,3 +224,40 @@ test('both hands and charged specials are visible on their own side without reve
   for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
  }
 });
+test('support collection and single optional slot share story unlocks and activate visibly once in a real battle',async()=>{
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
+ const root=new Element('body'),nav=new Element('button');nav.id='mvBattleNav';const collection=new Element('section');collection.id='collection';root.append(nav,collection);
+ const data=new Map(),localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const events=new Map(),document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener:(n,fn)=>events.set(n,[...(events.get(n)||[]),fn]),dispatchEvent(){}};
+ const cards=[{name:'甲虫',rarity:'SSR',stats:[100,20,8],copies:1},{name:'乙虫',rarity:'SSR',stats:[100,20,8],copies:1}];
+ const window={user:{id:'support-ui'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
+ const key='mushiverse-v77-game:user:support-ui';
+ data.set(key,JSON.stringify({coins:70,cards,storyProgress:{cleared:['forest-01']}}));
+ let ms=1000,seq=0;const jobs=new Map();
+ const advance=duration=>{const end=ms+duration;while(true){const next=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!next)break;jobs.delete(next[0]);ms=next[1].time;next[1].fn();}ms=end;};
+ try{
+  Object.assign(globalThis,{window,document,localStorage});
+  await import('../js/battle-v1-preview.mjs?support-ui-test');
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  const shelf=root.querySelector('#mvSoloSupportCollection');assert.match(shelf.textContent,/サポートカード 2\/6/);
+  assert.equal(shelf.querySelectorAll('.soloSupportTile').length,6);
+  window.mushiverseOpenBattlePreview(cards,{opponents:cards,locale:()=> 'ja',difficulty:0});
+  all(root,n=>n.dataset.tutorialSkip==='true')[0].click();root.querySelectorAll('.soloRosterRow')[0].click();
+  const equipped=id=>all(root,n=>n.dataset.supportId===id)[0];
+  assert.equal(equipped('riock').disabled,true);assert.equal(equipped('centipede').disabled,false);assert.equal(equipped('tiger-beetle').disabled,false);
+  equipped('centipede').click();assert.equal(equipped('centipede').getAttribute('aria-pressed'),'true');
+  equipped('tiger-beetle').click();assert.equal(equipped('centipede').getAttribute('aria-pressed'),'false');assert.equal(equipped('tiger-beetle').getAttribute('aria-pressed'),'true');
+  equipped('centipede').click();root.querySelector('.rpsPrimary').click();advance(3000);
+  assert.match(root.querySelector('.soloSupportBattleState').textContent,/ムカデ.*発動待ち/);
+  const chosen=()=>all(root,n=>n.dataset.hand==='scissors')[0].click();
+  chosen();advance(10000);
+  assert.equal(root.querySelector('.soloSupportBattleState').dataset.activated,'true');assert.match(root.querySelector('.soloSupportBattleState').textContent,/毒牙/);
+  advance(550);chosen();advance(10000);
+  assert.equal(root.querySelector('.soloSupportBattleState').dataset.activated,'false');assert.match(root.querySelector('.soloSupportBattleState').textContent,/使用済み/);
+  assert.deepEqual(JSON.parse(data.get(key)),{coins:70,cards,storyProgress:{cleared:['forest-01']}});
+  window.user={id:'another'};for(const fn of events.get('mushiverse:profile-account')||[])fn();
+  assert.match(shelf.textContent,/サポートカード 1\/6/);assert.equal(root.querySelector('.mvBattleV1Dialog').open,false);
+ }finally{
+  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
+ }
+});

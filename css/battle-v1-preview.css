@@ -705,3 +705,25 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  .mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard[data-art=true]{width:min(100%,93px)}
  .mvBattleV1Playing .soloHandPrompt{margin:0;font-size:.68rem}
 }
+
+/* Optional earned support cards, intentionally outside the 400-insect gacha. */
+.soloSupportPicker,.soloSupportCollection{display:block;border:1px solid #7e9365;border-radius:11px;padding:6px 9px;background:#14271f;color:#f5f4df;margin:0}
+.soloSupportCollection{margin:10px 0 14px;border-color:#b9a06a}
+.soloSupportPicker summary,.soloSupportCollection summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:800;color:#f5dea2;font-size:.92rem;overflow-wrap:anywhere}
+.soloSupportPicker>small{display:block;margin:0 0 8px;color:#d6dfce}
+.soloSupportGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px 0 8px}
+.soloSupportGrid .soloSupportTile{display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;gap:5px;width:100%;min-width:0;min-height:44px!important;height:auto!important;max-height:none!important;box-sizing:border-box;overflow:hidden;background:#1f392a;color:#f4f5ea;border:1px solid #7f956d;border-radius:8px;padding:6px;text-align:left;font-size:.8rem;line-height:1.3}
+.soloSupportTile[data-available=false]{opacity:.7}
+.soloSupportTile .soloSupportArt{width:100%;height:clamp(90px,32vw,140px);object-fit:contain;display:block;border-radius:6px;background:#101812}
+.soloSupportInfo{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.soloSupportInfo strong{font-size:.88rem;line-height:1.25;color:#fff1cf}
+.soloSupportInfo b{color:#e9d597}
+.soloSupportInfo small{font-size:.75rem;color:#dbe4d5}
+.soloSupportUnlock{color:#f2d897!important}
+.soloSupportNone{width:100%;margin-bottom:6px!important}
+.soloSupportBattleState{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 7px;color:#eaf4dd;background:#20372b;border:1px solid #8aab79;border-radius:7px;font-size:.75rem}
+.soloSupportBattleState[data-used=true]:not([data-activated=true]){opacity:.65}
+.soloSupportBattleState[data-activated=true]{background:linear-gradient(120deg,#645229,#233e26);border:2px solid #f9e09c;box-shadow:0 0 12px #ffe18b66;color:#fff9d5}
+.soloSupportBattleState img{width:36px;height:45px;object-fit:contain}
+.soloSupportUnlocked{color:#ffdf90;font-weight:850}
+@media(max-height:600px){.soloSupportBattleState{font-size:.67rem;padding:2px 5px}.soloSupportBattleState img{width:27px;height:34px}}

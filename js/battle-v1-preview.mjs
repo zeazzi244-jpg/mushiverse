@@ -9,6 +9,7 @@ import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-t
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
 
 import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
+import {SOLO_SUPPORTS,soloSupportById,unlockedSoloSupports,canEquipSoloSupport} from './solo-support.mjs';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
 const growthKey=()=> 'mushiverse-solo-growth-v1:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -35,6 +36,31 @@ function button(value,click,cls){
  const node=make('button',value,cls);node.type='button';
  node.addEventListener('click',()=>{if(node.isConnected&&!node.disabled)click();});return node;
 }
+function fillSupportTile(tile,card,available,ja){
+ const art=make('img',undefined,'soloSupportArt');art.src=card.art;art.alt='';art.loading='lazy';art.decoding='async';
+ const info=make('span',undefined,'soloSupportInfo');
+ info.append(make('strong',ja?card.ja:card.en),make('b',ja?card.jaEffect:card.enEffect),make('small',ja?card.jaDetail:card.enDetail),
+  make('small',available?(ja?'利用可能':'Available'):(ja?'🔒 '+card.unlock+'階クリアで解放':'Unlock on clearing stage '+card.unlock),'soloSupportUnlock'));
+ tile.dataset.available=String(available);tile.append(art,info);
+}
+function mountSoloSupportCollection(){
+ const collection=document.getElementById('collection');
+ if(!collection||document.getElementById('mvSoloSupportCollection'))return;
+ const shelf=make('details',undefined,'soloSupportCollection');shelf.id='mvSoloSupportCollection';
+ const summary=make('summary'),list=make('div',undefined,'soloSupportGrid');
+ shelf.append(summary,list);
+ const repaint=()=>{
+  const ja=document.documentElement.lang==='ja',progress=readStoryProgress(localStorage,walletKey());
+  const count=unlockedSoloSupports(progress).length;
+  summary.textContent=(ja?'サポートカード ':'Support cards ')+count+'/'+SOLO_SUPPORTS.length;
+  list.replaceChildren(...SOLO_SUPPORTS.map(card=>{
+   const tile=make('div',undefined,'soloSupportTile');fillSupportTile(tile,card,canEquipSoloSupport(card.id,progress),ja);return tile;
+  }));
+ };
+ const intro=collection.querySelector('.mvSectionIntro');if(intro)intro.insertAdjacentElement('afterend',shelf);else collection.prepend(shelf);
+ for(const event of ['mushiverse:profile-account','mushiverse:story-progress','mushiverse:language-changed'])document.addEventListener(event,repaint);
+ repaint();
+}
 function usable(card){return card&&typeof card.name==='string'&&card.name.length<=120&&Array.isArray(card.stats)&&card.stats.length===3&&card.stats.every(Number.isFinite)&&!isAssist(card);}
 function validCards(cards){return [...new Map((Array.isArray(cards)?cards:[]).filter(usable).map(c=>[c.name,c])).values()].slice(0,500)}
 export function mountBattleV1Preview(){
@@ -42,7 +68,7 @@ export function mountBattleV1Preview(){
  const dialog=make('dialog',undefined,'mvBattleV1Dialog');
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
  const duelArtCache=new Map();
- let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
+ let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep',supportId=null,supportPickerOpen=false;
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
  let audio=false,accountKey=null,search='',sort='power',rosterPage=0,demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
@@ -103,8 +129,9 @@ export function mountBattleV1Preview(){
    notice=tr('所持情報が変わりました。別のカードを選んでね。','Ownership changed. Choose another card.');render();return;
   }
   if(assist&&config.canAssist&&!config.canAssist()){assist=false;config={...config,assistOwned:false};}
+  if(demo||!canEquipSoloSupport(supportId,readStoryProgress(localStorage,accountKey)))supportId=null;
   cleanup();
-  game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
+  game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss,supportId});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
   if(audio){sound()?.start();battleSfx('select');}
@@ -220,6 +247,27 @@ export function mountBattleV1Preview(){
    if(config.assistOwned===true){
     const label=make('label',undefined,'soloAssist');const toggle=make('input');toggle.type='checkbox';toggle.checked=assist;
     toggle.addEventListener('change',()=>{assist=toggle.checked;render();});label.append(toggle,make('span','LR アルバセラフ · '+tr('攻撃×2・防御×3（助っ人）','Attack ×2 · Defense ×3 (assist)')));body.append(label);
+   }
+   if(!demo){
+    const progress=readStoryProgress(localStorage,accountKey);
+    const detail=make('details',undefined,'soloSupportPicker');
+    const equipped=soloSupportById(supportId);
+    detail.open=supportPickerOpen;
+    const summary=make('summary',tr('サポートカード（任意）：','Optional support: ')+(equipped?(lang()==='ja'?equipped.ja:equipped.en):tr('なし','None')));
+    detail.append(summary,make('small',tr('1枚だけ選べる。手動のじゃんけんで効果が出る時、1試合に1回発動。','Choose one. Activates once per battle when a manually chosen hand triggers its effect.')));
+    detail.addEventListener('toggle',()=>{supportPickerOpen=detail.open;});
+    const none=button(tr('サポートなし','No support'),()=>{supportId=null;supportPickerOpen=false;render();},'soloSupportNone');
+    none.setAttribute('aria-pressed',String(!supportId));detail.append(none);
+    const list=make('div',undefined,'soloSupportGrid');
+    for(const card of SOLO_SUPPORTS){
+     const available=canEquipSoloSupport(card.id,progress),tile=button(undefined,()=>{
+      if(!valid()||!canEquipSoloSupport(card.id,readStoryProgress(localStorage,accountKey)))return;
+      supportId=card.id;supportPickerOpen=false;render();
+     },'soloSupportTile');
+     tile.dataset.supportId=card.id;tile.disabled=!available;tile.setAttribute('aria-pressed',String(supportId===card.id));
+     fillSupportTile(tile,card,available,lang()==='ja');list.append(tile);
+    }
+    detail.append(list);body.append(detail);
    }
    if(!opponent)body.append(make('p',tr('対戦相手を選べませんでした。カードを選び直してね。','No opponent available. Choose another card.'),'soloNotice'));
    const ready=button(tr('③ バトル開始','3. Start battle'),start,'rpsPrimary');ready.disabled=!opponent||!storyAvailable();body.append(ready);
@@ -347,6 +395,20 @@ export function mountBattleV1Preview(){
   }
   middle.append(arena);
   if(game.assist)middle.append(make('p',tr('アルバセラフの加護：攻撃×2・防御×3','Alba Seraph assist: attack ×2 · defense ×3'),'soloAssistNotice'));
+  if(game.support){
+   const support=soloSupportById(game.support.id),activated=impact?.supportEvent?.id===game.support.id;
+   if(support){
+    const name=lang()==='ja'?support.ja:support.en;
+    const state=make('div',undefined,'soloSupportBattleState');state.dataset.used=String(game.support.used);state.dataset.activated=String(activated);
+    state.append(make('strong',tr('サポート：','Support: ')+name),make('span',activated?tr('発動！','Activated!')+' '+(lang()==='ja'?support.jaEffect:support.enEffect):game.support.used?tr('使用済み','Used'):tr('発動待ち','Ready')));
+    if(activated){
+     const event=impact.supportEvent, suffix=event.effect==='charge'||event.effect==='drain'?'%':' HP';
+     const delta=(event.effect==='charge'||event.effect==='heal'?'+':'−')+event.amount+suffix;
+     state.append(make('b',delta));const img=make('img');img.src=support.art;img.alt='';state.prepend(img);state.setAttribute('role','status');
+    }
+    middle.append(state);
+   }
+  }
   if(impact){
    const readout=make('p',undefined,'rpsRoundReadout');readout.setAttribute('role','status');
    readout.textContent=impact.outcome===0?w.tie:(impact.outcome===1?w.you:game.boss?'BOSS':'CPU')+' · '+w.win+' / −'+impact.damage+(impact.knockout?' · KO':'');
@@ -374,6 +436,11 @@ export function mountBattleV1Preview(){
    box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));
    if(storyStage){
     const next=STORY_STAGES[storyStage.number];
+    if(storyAward&&storyAward.first){
+      for(const support of SOLO_SUPPORTS.filter(c=>c.unlock===storyStage.number)){
+       box.append(make('p',tr('サポートカード解放！ ','Support card unlocked! ')+(lang()==='ja'?support.ja:support.en),'soloSupportUnlocked'));
+      }
+    }
     if(storyAward&&next&&storyStageStatus(next,readStoryProgress(localStorage,accountKey),progress?.xp??0)==='available'){
       box.append(button(tr('次の階層へ','Next stage'),()=>{cleanup();storyStage=next;boss=next.boss;difficulty=Math.min(3,Math.floor((next.number-1)/25));opponent=chooseOpponent(selected);render();},'rpsPrimary'));
     }
@@ -458,7 +525,7 @@ export function mountBattleV1Preview(){
   if(dialog.open)return;
   cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
-  selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
+  selected=null;opponent=null;assist=false;supportId=null;supportPickerOpen=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
   if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;return;}
   boss=storyStage?.boss===true;
@@ -467,8 +534,9 @@ export function mountBattleV1Preview(){
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
-else mountBattleV1Preview();
+function mountSoloFeatures(){mountSoloSupportCollection();mountBattleV1Preview();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountSoloFeatures);
+else mountSoloFeatures();
 
 // Collection and gacha use the exact same display model as the solo scene.
 if(typeof window!=='undefined'){

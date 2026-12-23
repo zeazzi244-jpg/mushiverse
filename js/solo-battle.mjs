@@ -1,6 +1,7 @@
 import {BATTLE_MODES,createSingleBattle,compareHands} from './battle-modes-engine.mjs';
 import {specialMoveFor} from './battle-special-moves.mjs';
 import {insectSpecies} from './battle-insect-mesh.mjs';
+import {soloSupportById} from './solo-support.mjs';
 export const SERAPH='創世の白蝶・アルバセラフ';
 export const SOLO_TURN_MS=10_000;
 export const READY_MS=2000;
@@ -62,7 +63,7 @@ export function chooseSoloOpponent(card,opponents,{boss=false,difficulty=1,rando
  const selected=choices[Math.min(choices.length-1,Math.floor(clamp(Number(random())||0,0,.999999)*choices.length))];
  return {...selected,copies:boss?clamp(copies(card)+25,1,100):1,boss};
 }
-export function createSoloBattle(own,opponent,{assist=false,boss=false}={}){
+export function createSoloBattle(own,opponent,{assist=false,boss=false,supportId=null}={}){
  if(!own||!opponent||isAssist(own)||isAssist(opponent))throw new Error('Select one combat insect');
  const fighter=c=>{
    const stats=soloCardStats(c),move=soloMove(c),profile=soloProfile(c);
@@ -75,6 +76,7 @@ export function createSoloBattle(own,opponent,{assist=false,boss=false}={}){
    Object.assign(game[side][0],card,{maxHp:card.hp});
  }
  game.assist=assist===true;game.boss=boss===true;game.damageDealt=0;game.damageTaken=0;
+ const support=soloSupportById(supportId);game.support=support?{id:support.id,used:false}:null;
  if(game.assist){game.player[0].attack*=2;game.player[0].defense*=3;}
  return game;
 }
@@ -89,7 +91,8 @@ export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,aut
  const player=[{...game.player[0]}],cpu=[{...game.cpu[0]}];
  const actor=outcome===1?player[0]:outcome===-1?cpu[0]:null;
  const target=outcome===1?cpu[0]:outcome===-1?player[0]:null;
- let damage=0,before=0,after=0,used=false,healed=0,blocked=0,effect=null;
+ let damage=0,before=0,after=0,used=false,healed=0,blocked=0,effect=null,supportEvent=null;
+ const support=game.support&&!game.support.used&&!automatic?soloSupportById(game.support.id):null;
  if(!outcome){player[0].gauge=clamp(player[0].gauge+10,0,100);cpu[0].gauge=clamp(cpu[0].gauge+10,0,100);}
  else{
   before=target.hp;
@@ -101,24 +104,45 @@ export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,aut
   const cap=Math.max(1,Math.floor(target.maxHp*(used ? .32 : .24)));
   const floor=Math.max(1,Math.floor(target.maxHp*(used ? .12 : .07)));
   const preShield=clamp(Math.round(raw),floor,cap);
-  damage=Math.min(before,Math.max(1,Math.round(preShield*(1-(target.shield||0)/100))));
+  const incoming=Math.max(1,Math.round(preShield*(1-(target.shield||0)/100)));
+  damage=Math.min(before,incoming);
   blocked=target.shield?Math.max(0,Math.min(before,preShield)-damage):0;
   target.shield=0;
+  if(outcome===1&&support?.effect==='poison'){
+   const extra=Math.min(before-damage,Math.max(1,Math.floor(target.maxHp*.05)));
+   if(extra>0){damage+=extra;supportEvent={id:support.id,effect:support.effect,amount:extra};}
+  }
+  if(outcome===-1&&(support?.effect==='guard'||support?.effect==='special-guard'&&used)){
+   const reduced=Math.min(before,Math.max(1,Math.round(incoming*(support.effect==='special-guard'?.6:.75)))),saved=damage-reduced;
+   if(saved>0){damage=reduced;supportEvent={id:support.id,effect:support.effect,amount:saved};}
+  }
   target.hp=after=before-damage;
   if(effect?.key==='shield')actor.shield=effect.magnitude;
   if(effect?.key==='heal'){healed=Math.min(actor.maxHp-actor.hp,Math.round(actor.maxHp*effect.magnitude/100));actor.hp+=healed;}
   actor.gauge=used?0:clamp(actor.gauge+34,0,100);
   target.gauge=clamp(target.gauge+15,0,100);
+  if(outcome===1&&support?.effect==='charge'){
+   const bonus=Math.min(30,100-actor.gauge);
+   if(bonus>0){actor.gauge+=bonus;supportEvent={id:support.id,effect:support.effect,amount:bonus};}
+  }
+  if(outcome===1&&support?.effect==='drain'){
+   const drained=Math.min(25,target.gauge);
+   if(drained>0){target.gauge-=drained;supportEvent={id:support.id,effect:support.effect,amount:drained};}
+  }
+  if(outcome===1&&support?.effect==='heal'){
+   const bonus=Math.min(actor.maxHp-actor.hp,Math.max(1,Math.floor(actor.maxHp*.08)));
+   if(bonus>0){actor.hp+=bonus;supportEvent={id:support.id,effect:support.effect,amount:bonus};}
+  }
  }
  const winner=cpu[0].hp===0?'player':player[0].hp===0?'cpu':null;
- const event={turn:game.turn+1,playerHand:hand,cpuHand:foe,outcome,damage,before,after,skillUsed:used,kind:!outcome?'tie':used?'special':'attack',winner,playerIndex:0,cpuIndex:0,knockout:!!target&&target.hp===0,automatic,effect:effect?.key??null,healed,blocked};
- return {...game,player,cpu,turn:event.turn,winner,damageDealt:(game.damageDealt||0)+(outcome===1?damage:0),damageTaken:(game.damageTaken||0)+(outcome===-1?damage:0),history:[...game.history.slice(-79),event]};
+ const event={turn:game.turn+1,playerHand:hand,cpuHand:foe,outcome,damage,before,after,skillUsed:used,kind:!outcome?'tie':used?'special':'attack',winner,playerIndex:0,cpuIndex:0,knockout:!!target&&target.hp===0,automatic,effect:effect?.key??null,healed,blocked,supportEvent};
+ return {...game,player,cpu,support:supportEvent?{id:supportEvent.id,used:true}:game.support,turn:event.turn,winner,damageDealt:(game.damageDealt||0)+(outcome===1?damage:0),damageTaken:(game.damageTaken||0)+(outcome===-1?damage:0),history:[...game.history.slice(-79),event]};
 }
 
 // Describe matchup using the real normal-damage calculation, not an invented
 // element bonus. This is a preview only; special effects and hands decide play.
 export function soloNormalMatchup(own,opponent,options={}){
- const game=createSoloBattle(own,opponent,options);
+ const game=createSoloBattle(own,opponent,{...options,supportId:null});
  const playerDamage=resolveSoloRound(game,'rock','scissors').history.at(-1).damage;
  const enemyDamage=resolveSoloRound(game,'scissors','rock').history.at(-1).damage;
  const playerHits=Math.ceil(game.cpu[0].maxHp/playerDamage);
