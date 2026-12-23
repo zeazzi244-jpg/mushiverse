@@ -22,11 +22,11 @@ export function specialMoveFor(card){
   const choreography=species==='insect'?'charge':species;
   return Object.freeze({
     key:trait,
-    name:isSeraph?base:base+'・'+variant[0],
-    en:isSeraph?english:english+' '+variant[1],
+    name:isSeraph?base:id+'・'+base+'・'+variant[0],
+    en:isSeraph?english:english+' '+variant[1]+' · '+id,
     description,
     // Distinguishes insects within the same element without stat inflation.
-    signature:hash%VARIANTS.length,
+    signature:hash,
     species,
     choreography
   });

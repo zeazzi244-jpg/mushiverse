@@ -3,10 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const app=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const battle=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
-test('battle tab launches local offline battle v2',()=>{
- assert.match(app,/id="mvBattleV2Entry"/);
- assert.match(app,/frame\.src='battle-v2\.html'/);
- assert.match(app,/close\.onclick=closeOverlay/);assert.match(app,/const closeOverlay=\(\)=>\{[^\n]+overlay\.remove\(\)/);
+// Legacy two-slot prototype assertions test only that isolated fixture.
+// The shipped navigation must route to the single-card official implementation.
+test('official battle launches the single-only entry; legacy frame is training only',()=>{
+ assert.match(app,/mushiverseBattle\?\.mount\([^\n]+\{singleOnly:true\}\)/);
+ assert.match(app,/const entry=document\.getElementById\('mvDuelOpen'\);if\(entry\)entry\.click\(\)/);
+ assert.match(app,/id="mvTrainingOnlyEntry"/);
+ assert.doesNotMatch(app,/frame\.src='battle-v2\.html';/);
+ assert.match(app,/frame\.src='battle-v2\.html\?mode=training'/);
+ assert.match(battle,/if\(trainingOnly\)view='training'/);
+ assert.match(battle,/if\(trainingOnly\|\|state\.ended/);
+ assert.match(app,/close\.onclick=closeOverlay/);
 });
 test('battle v2 has 10 second decision timer and safe restart',()=>{
  assert.match(battle,/seconds:10/);
@@ -92,6 +99,6 @@ test('battle is one play board, prep collapsed, training return is below battle 
  assert.ok(battle.indexOf('id="closeTraining"')<battle.indexOf('id="returnCards"'));
  assert.match(app,/message.source!==frame.contentWindow\|\|message.origin!==location.origin/);
  assert.match(app,/mv-battle-return-cards'\)\{closeOverlay\(\);document.querySelector/);
- assert.match(app,/close.style.display=training\?'none':'block'/);
+ assert.match(app,/close\.onclick=closeOverlay/);
  assert.match(battle,/mushiverseBattleV2Sfx/);
 });

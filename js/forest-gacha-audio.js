@@ -298,3 +298,5 @@
     if (event.target?.closest?.('#mv100AudioToggle')) updateVolume(event);
   });
 })();
+
+// Bubble Pop music is managed by screen-ambience.js. This file handles draw/reveal effects only.

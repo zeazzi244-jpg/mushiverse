@@ -18,17 +18,16 @@ test('five knockouts finish the battle',()=>{
  for(let i=0;i<25;i++)s=resolveTurn(s,'rock','scissors');
  assert.equal(s.winner,'player');assert.throws(()=>resolveTurn(s,'rock','scissors'));
 });
-test('legacy three-card matches end after two knockouts on either side',()=>{
+test('legacy three-card mode ends at its established two-knockout limit on either side',()=>{
   const trio=team().slice(0,3);
   for(const loser of ['cpu','player']){
     let game=createBattle(trio,trio,'strategy');
-    for(let index=0;index<3;index++){
+    for(let index=0;index<2;index++){
       game[loser][index].hp=2;
       game=resolveTurn(game,loser==='cpu'?'rock':'scissors',loser==='cpu'?'scissors':'rock');
       assert.equal(game.history.at(-1).damage,2);
       assert.equal(game[loser].filter(c=>c.hp>0).length,2-index);
-      assert.equal(game.winner,index===0?null:loser==='cpu'?'player':'cpu');
-      if(game.winner)break;
+      assert.equal(game.winner,index<1?null:loser==='cpu'?'player':'cpu');
     }
   }
   assert.throws(()=>createBattle(trio,team()));

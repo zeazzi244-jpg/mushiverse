@@ -1,0 +1,20 @@
+# MUSHIVERSE solo battle development
+- Player entry now opens the owned-insect selector directly. Legacy team rules remain isolated for compatibility; existing saved decks are not rewritten. No account, purchase, server inventory or production deployment changes.
+- One owned combat insect and one CPU insect; no reserve. READY 2 s, BATTLE 1 s, then a 10-second choice window (lower-center countdown). CPU locks independently; player hand locks once. Ties are harmless. First KO ends the match. A loan practice match has no reward. The existing 3 local free-coin victory reward is only saved once for a manually played win with an owned fighter.
+- All 400 catalogue species have unique named special moves. Card stats / power (max 300), ownership-backed duplicate level (max 100), and pre-match comparison share the same solo model. The verified Alba Seraph is a separate passive assist, not one of the fighters.
+- Cached projected 3D meshes with species-specific attack trajectories, softer natural shell colors, forest stage, platinum assist entrance, special/KO effects, readable large controls. This is a lightweight procedural renderer, not 400 individually hand-authored photoreal 3D models. Actual iPhone framerate, heat, sound and visual acceptance require on-device verification.
+- npm run test:release is the regression gate; tests/battle-solo-entry-runtime.test.mjs drives the real entry with a fake DOM and fixed clock. tests/battle-first-mobile.py is a separate offline Chromium smoke for 320/390/428 px screens.
+
+## Growth and boss update
+- Each of the 400 names maps deterministically to attack, defense, or balanced stats within its existing rarity/level power budget. Defense actually mitigates damage. A fully charged winning special triggers one of four bounded effects (burst, shield, healing, piercing), with individual strengths. No rarity odds or card/coin consumption changes.
+- Boss selection uses an existing higher-tier catalogue opponent with bounded duplicate level, never a minted card. Practice XP is stored separately per account on this device: normal victory 30 XP, loss 10, boss victory +20, 3/5 streak bonuses +15/+25, card mastery XP and cosmetic titles. At least half of the turns must be manually chosen; loan/demo matches do not earn XP. Existing local win coins remain +3, not increased by boss/streak.
+- Cached geometry changes for horns, mandibles, forelegs, wings, recoil and victory poses. No continuous rendering loop. Real-device visual quality, audio, battery and thermals still require iPhone verification.
+
+## First battle tutorial and owner-only testing
+- First battle entry opens a four-step untimed guide: pick a sample insect, beat a shown rock with paper, try a sample special, then choose a real owned fighter. Wrong/tied hands can be retried. The guide never calls actual battle rewards or progress; sample HP is separate. The completion/skip flag is device/account scoped, and the guide can be replayed at any time from selection.
+- The signed-archive allow-list explicitly includes dev/battle-hud-polish-b2888e4 for battle_internal testing only. The owner-group preflight, recheck before upload, internal-only export, processed-group assignment, and conflicting-mode rejection remain mandatory. There is no public review/release authorization.
+
+## Visual quality gate after owner device feedback
+- The procedural 3D experiment is no longer exposed in the player-facing duel. Both fighters and the passive LR assist use their own catalogue illustrations. The prep artwork is reused when rendering rounds to avoid re-decoding and placeholder flashes.
+- The active fight uses a dedicated full-screen dark battle presentation, portrait artwork, a small central VS badge, existing motion/HP/damage/KO effects, and the 10-second timer below the insects. The previous decorative flat forest and procedural meshes are not used by this path.
+- The procedural mesh module remains isolated development code until the visual-quality gate can be met. Do not advertise it as a finished 3D game. A source-based design proof is not an iPhone screenshot; validate on device before any public release.

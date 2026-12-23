@@ -1,3 +1,4 @@
+// Historical multi-card engine regression only; the official app uses solo-battle.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBattle,createSingleBattle,resolveTurn,BATTLE_MODES} from '../js/battle-modes-engine.mjs';

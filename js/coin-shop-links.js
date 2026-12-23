@@ -11,14 +11,35 @@
     fr: ['Ouvrir la boutique de pièces. Aucun achat à l’ouverture.','Gratuites','Achetées'],
     de: ['Münzshop öffnen. Beim Öffnen wird nichts gekauft.','Gratis','Gekauft']
   };
-  const unifiedLabels={ja:['旧端末','共通'],en:['Legacy','Unified'],ko:['기존','통합'],'zh-Hans':['旧设备','统一'],'zh-Hant':['舊裝置','統一'],es:['Antiguas','Unificadas'],fr:['Anciennes','Unifiées'],de:['Alt','Gemeinsam']};
-  let entry, origin, paid, notice, freeAmount;
+  const unifiedLabels={ja:['端末保存分','ムシコイン'],en:['On device','MUSHI COIN'],ko:['기기 저장분','MUSHI COIN'],'zh-Hans':['设备余额','MUSHI COIN'],'zh-Hant':['裝置餘額','MUSHI COIN'],es:['En el dispositivo','MUSHI COIN'],fr:['Sur cet appareil','MUSHI COIN'],de:['Auf dem Gerät','MUSHI COIN']};
+  let entry, origin, paid, notice, freeAmount, freeOwner;
+  const owner = () => window.user?.id ?? null;
+  const validAmount = amount => Number.isSafeInteger(amount) && amount >= 0;
+  const localAmount = () => freeOwner === owner() && validAmount(freeAmount) ? freeAmount : null;
+  // Display-only total: never feeds a draw, wallet write or StoreKit call.
+  function displayTotal(legacy, server){
+    if(!validAmount(legacy)||!validAmount(server))return null;
+    const sum=legacy+server;
+    return validAmount(sum)?sum:null;
+  }
+  function combinedAmount(){
+    return paid?.unified && paid.owner===owner() && !entry?.kidMode()
+      ? displayTotal(localAmount(),paid.amount) : null;
+  }
+  function paintCabinet(){
+    const caption=by('mv77Coins')?.querySelector('.mv118CoinRow > span:last-child');
+    const local=localAmount();
+    if(!caption)return;
+    if(local===null){caption.textContent='—';return;}
+    const [device,brand]=unifiedLabels[language()]||unifiedLabels.en;
+    const combined=combinedAmount();
+    caption.textContent=(combined!==null?brand:owner()?device:brand)+' '+(combined??local).toLocaleString(language());
+  }
   function free(amount) {
-    freeAmount = amount;
-    const caption = by('mv77Coins')?.querySelector('.mv118CoinRow > span:last-child');
-    if (caption && Number.isSafeInteger(amount)) {
-      caption.textContent = (paid?.unified?(unifiedLabels[language()]||unifiedLabels.en)[0]:words()[1])+' '+amount.toLocaleString(language());
-    }
+    freeOwner=owner();
+    freeAmount=validAmount(amount)?amount:null;
+    paintCabinet();
+    paint();
   }
   const by = id => document.getElementById(id);
   const language = () => window.globalPreferredLanguage?.() || 'ja';
@@ -48,11 +69,18 @@
     }
     const total = by('mv116Paid');
     if (!total) return;
-    const visible = !entry.kidMode() && paid?.owner === window.user?.id && (paid?.unified||paid?.amount > 0);
+    const visible = !entry.kidMode() && paid?.owner === owner() && (paid?.unified||paid?.amount > 0);
     const unified=unifiedLabels[language()]||unifiedLabels.en;
+    const combined=combinedAmount();
+    // Keep the original local counter available to existing HUD code, but
+    // show only one balance when both sources are confirmed for this account.
+    const merged=combined!==null;
     total.hidden = !visible;
-    total.textContent = visible ? (paid.unified?unified[1]:purchased)+' '+paid.amount.toLocaleString(language()) : '';
-    by('mv116Free').textContent = visible ? (paid.unified?unified[0]:free)+' ' : ''; 
+    total.classList.toggle('mvCoinCombined',merged);
+    total.textContent = visible ? (paid.unified?unified[1]:purchased)+' '+(combined??paid.amount).toLocaleString(language()) : '';
+    by('mv116Coins').hidden=merged;
+    by('mv116Free').textContent = merged?'':(owner()?unified[0]:unified[1])+' ';
+    paintCabinet();
   }
   function install() {
     if (!entry) return;
@@ -94,6 +122,7 @@
     origin = null;
     notice.textContent = '';
     paid = null;
+    if(freeOwner!==owner()){freeAmount=null;freeOwner=null;}
     paint();
   }
   function connect(shop) {
@@ -108,7 +137,6 @@
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});
     document.addEventListener('mushiverse:language-changed',()=>{
       paint();
-      free(freeAmount);
     });
     document.addEventListener('mushiverse:profile-account',reset);
     new MutationObserver(()=>{if(entry.kidMode())reset();else paint();})
@@ -131,9 +159,9 @@
     timer=setTimeout(()=>{notice.textContent='';},5000);
   }
   function wallet(owner,amount,unified=false) {
-    paid = owner && Number.isSafeInteger(amount) ? {owner,amount,unified} : null;
-    free(freeAmount);
+    paid = owner && validAmount(amount) ? {owner,amount,unified} : null;
+    paintCabinet();
     paint();
   }
-  window.mushiverseCoinLinks = Object.freeze({connect,install,feedback,wallet,free,paidText});
+  window.mushiverseCoinLinks = Object.freeze({connect,install,feedback,wallet,free,paidText,displayTotal});
 })();

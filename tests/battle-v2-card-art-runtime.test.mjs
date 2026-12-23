@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+// Archived two-slot fixture. In shipped navigation it opens only in locked training mode.
 const html=readFileSync('battle-v2.html','utf8');
 const script=html.match(/<script>\s*('use strict';[\s\S]*?)<\/script>/)[1];
 function harness(random=.99,mode='',autoBegin=true){
@@ -167,9 +168,7 @@ test('training opens from collection without ticking a battle; same-card thresho
  assert.match(n.get('trainingNext').textContent,/あと1枚/);assert.match(n.get('trainingStats').textContent,/たいりょく 126/);
  n.get('trainingSelect').value='1';n.get('trainingSelect').onchange();assert.match(n.get('trainingLevel').textContent,/Lv.100/);assert.match(n.get('trainingNext').textContent,/最大/);
  n.get('trainingSelect').value='2';n.get('trainingSelect').onchange();assert.match(n.get('trainingLevel').textContent,/助っ人専用/);assert.match(n.get('trainingStats').textContent,/こうげき×2・まもり×3/);
- n.get('closeTraining').onclick();assert.equal(n.get('selectionScreen').hidden,false);
- n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();
- assert.equal(w.testState().playerHp[0],126);assert.equal(n.get('playerRarity').textContent,'R Lv.4');assert.equal(JSON.stringify(cards),before);
+ n.get('closeTraining').onclick();assert.equal(h.posted.at(-1).msg.type,'mv-battle-return-cards');assert.equal(n.get('selectionScreen').hidden,true);assert.equal(n.get('battleScreen').hidden,true);const hp=w.testState().enemyHp;h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,hp);assert.equal(JSON.stringify(cards),before);
  for(const [count,level] of [[1,1],[2,2],[3,3],[4,4],[7,7],[8,8],[15,15],[16,16],[99,99],[100,100],[101,100]])assert.equal(w.testCopyLevel({rarity:'N',copies:count}),level);
 });
 

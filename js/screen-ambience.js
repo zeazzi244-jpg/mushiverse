@@ -1,4 +1,4 @@
-/* App-wide, offline original music. No media requests or game-state access. */
+/* Offline original music: shared synth ambience plus the bundled gacha-only Bubble Pop track. No remote media or game-state access. */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -10,6 +10,8 @@
   };
   const buttons = [];
   let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock;
+  const gachaTrack = 'assets/audio/gacha-bubble-pop.mp3';
+  let gachaBuffer, gachaLoading, gachaUnavailable = false;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -98,11 +100,41 @@
       (!document.body.classList.contains('mv128Kids') || document.body.dataset.screen === 'gacha');
   }
 
+  // Fetch only this bundled media when the gacha is opened. Reuse the same
+  // AudioContext and output graph, with the synth as a failure-safe fallback.
+  function loadGachaTrack() {
+    if (gachaBuffer || gachaLoading || gachaUnavailable || draw ||
+        typeof window.fetch !== 'function' || typeof context?.decodeAudioData !== 'function') return;
+    const owner = context;
+    let request;
+    try { request = window.fetch(gachaTrack, {cache:'force-cache'}); }
+    catch { gachaUnavailable = true; return; }
+    const loading = Promise.resolve(request)
+      .then(response => { if (!response.ok) throw new Error('Gacha soundtrack unavailable'); return response.arrayBuffer(); })
+      .then(bytes => owner.decodeAudioData(bytes))
+      .then(decoded => {
+        if (owner !== context) return;
+        if (!(decoded?.duration > 0)) throw new Error('Invalid gacha audio');
+        gachaBuffer = decoded;
+        sync();
+      }).catch(() => { if (owner === context) gachaUnavailable = true; })
+      .finally(() => { if (gachaLoading === loading) gachaLoading = undefined; });
+    gachaLoading = loading;
+  }
+
   function sync() {
     if (!wanted()) { silence(); return; }
     if (context?.state !== 'running' || ((draw || battle) && !current)) return;
+    const inGacha = document.body.dataset.screen === 'gacha';
+    if (inGacha) loadGachaTrack();
+    const useGacha = inGacha && !!gachaBuffer;
+    const trackName = useGacha ? 'bubble-pop' : 'shared';
+    if (current && current.trackName !== trackName) silence();
+    if ((draw || battle) && !current) return;
     const time = context.currentTime;
-    const level = draw || battle ? 0 : .28;
+    // Original MP3 is already conservatively mastered (-10.9 dB peak).
+    // Keep current synthesized music level unchanged and duck on draw.
+    const level = draw || battle ? 0 : useGacha ? .92 : .28;
     try {
       if (current) {
         if (current.level !== level) {
@@ -115,9 +147,9 @@
       }
       const source = context.createBufferSource();
       const gain = context.createGain();
-      const channel = current = {source, gain, level};
+      const channel = current = {source, gain, level, trackName};
       source.onended = () => release(channel);
-      source.buffer = soundtrack();
+      source.buffer = useGacha ? gachaBuffer : soundtrack();
       source.loop = true;
       gain.gain.setValueAtTime(0,time);
       gain.gain.linearRampToValueAtTime(level,time + .26);
@@ -128,7 +160,7 @@
   }
 
   function prepareContext() {
-    if (context?.state === 'closed') { context = undefined; buffer = undefined; }
+    if (context?.state === 'closed') { context = undefined; buffer = undefined; gachaBuffer = undefined; gachaLoading = undefined; gachaUnavailable = false; }
     if (!context) {
       context = new Context();
       context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
@@ -194,7 +226,8 @@
         else if (!enabled) silence();
       });
       const intro = section.querySelector(':scope > .mvSectionIntro');
-      if (intro) intro.after(button); else section.prepend(button);
+      const settings = id === 'gacha' ? section.querySelector('#mv101Machine .mvWoodAudio') : null;
+      if(settings) settings.append(button); else if (intro) intro.after(button); else section.prepend(button);
       buttons.push(button);
     }
     paint();

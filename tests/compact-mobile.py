@@ -33,11 +33,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             }""")
             page.locator('nav [data-tab="gacha"]').tap()
             expect(page.locator('#mvPaidCoinSingle')).to_be_visible()
-            assert page.locator('#globalLanguage').bounding_box()['height'] <= 46
+            assert page.locator('#globalLanguage').is_hidden()
+            assert page.locator('.mvGachaRetiredGallery').is_hidden()
+            assert page.locator('#mvPaidCoinHistory').is_hidden()
             assert page.locator('nav.nav button:visible').count()==4
             assert page.evaluate("""()=>document.documentElement.scrollWidth<=innerWidth &&
               [...document.querySelectorAll('nav.nav button')].filter(n=>n.getClientRects().length).every(n=>n.getBoundingClientRect().right<=innerWidth+1) &&
-              document.querySelector('#mv116Hud .mvShopPlus').getBoundingClientRect().right<=innerWidth+1""")
+              document.querySelector('#mv77CoinsPlus').getBoundingClientRect().right<=innerWidth+1""")
             page.locator('#mvBattleNav').tap()
             page.locator('#mvBattleV1Preview').tap()
             dialog=page.locator('.mvBattleV1Dialog')
