@@ -58,9 +58,19 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   all(dialog,n=>n.dataset.tutorialSkip==='true')[0].click();
   assert.equal(root.querySelectorAll('.soloRosterRow').length,2);
   assert.equal(root.querySelector('.soloVisualChoice'),null,'experimental 3D cannot be selected');
-  assert.equal(root.querySelector('.rpsPrimary').disabled,true);
+  assert.equal(root.querySelector('.rpsPrimary'),null,'do not show an unusable start button before selection');
+  assert.equal(root.querySelector('.soloComparison'),null);
+  assert.equal(root.querySelectorAll('.soloRosterThumb').length,2);
+  assert.equal(root.querySelectorAll('.soloRosterMove').length,0);
+  assert.match(root.querySelector('.soloStepTitle').textContent,/1匹/);
   const row=root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫'));row.click();
   assert.equal(root.querySelector('.rpsPrimary').disabled,false);
+  assert.equal(root.querySelector('.soloRoster'),null,'the comparison is a separate screen');
+  assert.equal(root.querySelectorAll('.soloCompare').length,2);
+  assert.match(root.querySelector('.soloStepTitle').textContent,/対戦相手/);
+  root.querySelector('.soloBack').click();
+  assert.equal(root.querySelectorAll('.soloRosterRow').length,2);
+  root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
   assert.match(root.querySelector('.soloCompare').textContent,/甲虫.*130/);
   const preloadedArt=root.querySelector('.soloCompare').querySelector('img');
   assert.ok(preloadedArt);
@@ -141,4 +151,35 @@ test('app nav invokes the collection entry with single-only mode enabled',()=>{
  const html=readFileSync('index.html','utf8');
  assert.match(html,/mushiverseBattle\?\.mount\([^\n]+\{singleOnly:true\}\)/);
  assert.match(html,/const entry=document\.getElementById\('mvDuelOpen'\);if\(entry\)entry\.click\(\)/);
+});
+test('illustrated card picker loads only 12 cards per page, filters, and preserves a single selection before battle',async()=>{
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage};
+ const root=new Element('body'),nav=new Element('button');nav.id='mvBattleNav';root.append(nav);
+ const data=new Map(),localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener(){},dispatchEvent(){}};
+ const cards=Array.from({length:26},(_,i)=>({name:'昆虫'+String(i+1).padStart(2,'0'),rarity:'N',stats:[100,20,8],copies:1}));
+ const window={user:{id:'chooser'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
+ try{
+  Object.assign(globalThis,{window,document,localStorage});
+  await import('../js/battle-v1-preview.mjs?large-illustrated-roster-test');
+  window.mushiverseOpenBattlePreview(cards,{opponents:cards,locale:()=> 'ja'});
+  all(root,n=>n.dataset.tutorialSkip==='true')[0].click();
+  let rows=()=>root.querySelectorAll('.soloRosterRow');
+  assert.equal(rows().length,12);assert.equal(root.querySelector('.soloRosterCount').textContent,'1–12 / 26');
+  assert.equal(root.querySelectorAll('.soloRosterThumb').every(n=>n.querySelector('img')),true);
+  const pageNav=root.querySelector('.soloRosterPages');
+  pageNav.children[2].click();assert.equal(rows().length,12);assert.equal(root.querySelector('.soloRosterCount').textContent,'13–24 / 26');
+  pageNav.children[2].click();assert.equal(rows().length,2);assert.equal(root.querySelector('.soloRosterCount').textContent,'25–26 / 26');
+  assert.equal(pageNav.children[2].disabled,true);
+  const search=root.querySelector('input');search.value='昆虫26';search.listeners.input();
+  assert.equal(rows().length,1);assert.match(rows()[0].textContent,/昆虫26/);
+  rows()[0].click();assert.equal(rows().length,0);assert.equal(root.querySelectorAll('.soloCompare').length,2);
+  assert.match(root.querySelector('.soloCompare').textContent,/昆虫26/);
+  assert.equal(root.querySelector('.rpsPrimary').disabled,false);
+  root.querySelector('.soloBack').click();assert.equal(rows().length,1);assert.equal(root.querySelector('input').value,'昆虫26');
+  const searchAgain=root.querySelector('input');searchAgain.value='不存在';searchAgain.listeners.input();
+  assert.equal(rows().length,0);assert.match(root.querySelector('.soloRoster').textContent,/該当するカードがありません/);
+  assert.equal(root.querySelector('.rpsPrimary'),null);
+  assert.equal(data.has('mushiverse-v77-game:user:chooser'),false);
+ }finally{for(const k of Object.keys(originals)){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}}
 });
