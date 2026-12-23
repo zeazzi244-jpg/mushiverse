@@ -33,3 +33,19 @@ test('core game and account protections remain wired',()=>{
   for(const script of ['js/card-battle.js','js/paid-gacha-wallet.js','js/auth-session-storage.js','js/account-deletion.js','js/alba-seraph-stock.js','js/gacha-immersive-stage.js'])assert.ok(html.includes('src="'+script+'"'),script);
   assert.match(html,/mushiverse-v77-game:/);
 });
+test('the shipped game-only Home does not hide the story entry',()=>{
+  // The home module mounts a direct #profile child, so the production
+  // game-only allowlist must include it (a DOM-only battle test missed this).
+  for(const path of ['../index.html','../www/index.html']){
+    const source=readFileSync(new URL(path,import.meta.url),'utf8');
+    const css=source.match(/<style id="mvGameOnlyMode">([\s\S]*?)<\/style>/)?.[1];
+    assert.ok(css,path);
+    const allowlist=css.match(/#profile\s*>\s*:not\(([^)]+)\)/)?.[1].split(',').map(s=>s.trim());
+    assert.ok(allowlist?.includes('#mvStoryHome'),path+' must allow the story section');
+    assert.ok(!allowlist.includes('#recordCalendar'),'legacy field panels remain hidden');
+    assert.match(source,/<script type="module" src="js\/story-home\.mjs"><\/script>/);
+  }
+  const story=readFileSync(new URL('../js/story-home.mjs',import.meta.url),'utf8');
+  assert.match(story,/section\.id='mvStoryHome'/);
+  assert.match(story,/intro\.insertAdjacentElement\('afterend',section\)/);
+});
