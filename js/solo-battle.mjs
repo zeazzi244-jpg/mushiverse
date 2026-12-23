@@ -2,7 +2,7 @@ import {BATTLE_MODES,createSingleBattle,compareHands} from './battle-modes-engin
 import {specialMoveFor} from './battle-special-moves.mjs';
 import {insectSpecies} from './battle-insect-mesh.mjs';
 export const SERAPH='創世の白蝶・アルバセラフ';
-export const SOLO_TURN_MS=10_000;
+export const SOLO_TURN_MS=20_000;
 export const READY_MS=2000;
 export const BATTLE_MS=1000;
 const base=Object.freeze({N:[100,20,8],R:[125,26,10],SR:[155,34,13],SSR:[190,44,17],LR:[260,65,25]});
