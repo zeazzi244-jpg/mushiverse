@@ -105,7 +105,8 @@ export function mountBattleV1Preview(){
   }
   function prepare(w){
     const formats=make('div',undefined,'rpsChoices');
-    for(const n of [deck.length,1])formats.append(choice(n>1?w.teamSize.replace('{n}',n):w.single,size===n,()=>{size=n;render();}));
+    // Classic one-insect battle is the player-facing default; keep legacy team logic isolated for compatibility.
+    formats.append(make('strong',w.single));
     body.append(formats);
     const prep=make('section',undefined,'mvBattlePrep');
     if(size>1){
@@ -386,10 +387,10 @@ export function mountBattleV1Preview(){
   window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
     if(dialog.open)return;
     const cards=options.deck;
-    if(!Array.isArray(cards)||![2,3,5].includes(cards.length)||new Set(cards.map(c=>c.name)).size!==cards.length)return;
+    if(!Array.isArray(cards)||![1,2,3,5].includes(cards.length)||cards.some(c=>!c||typeof c.name!=='string')||new Set(cards.map(c=>c.name)).size!==cards.length)return;
     cleanup();config=options;deck=cards.slice();
     roster=owned.slice().sort((a,b)=>(b.duplicateLevel||0)-(a.duplicateLevel||0)||a.name.localeCompare(b.name));
-    size=deck.length;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.STRATEGY;audio=!!options.music;haptics=false;
+    size=1;selected=0;difficulty=options.difficulty??1;mode=BATTLE_MODES.STRATEGY;audio=!!options.music;haptics=false;
     accountKey=walletKey();dialog.showModal();if(options.quickStart)start();else render();dialog.scrollTop=0;
   };
 }
