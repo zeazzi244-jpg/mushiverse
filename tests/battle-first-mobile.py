@@ -71,12 +71,20 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             right=d.locator(".soloHandSide[data-side=cpu]").bounding_box()
             assert left["x"]+left["width"]<=right["x"]
             assert right["x"]+right["width"]<=width
+            # Both sides use the same three-corner arcade arrangement.
+            for attr in ["data-hand","data-cpu-option"]:
+                rock=d.locator(f'[{attr}="rock"]').bounding_box()
+                scissors=d.locator(f'[{attr}="scissors"]').bounding_box()
+                paper=d.locator(f'[{attr}="paper"]').bounding_box()
+                assert rock["y"]+rock["height"]<=min(scissors["y"],paper["y"])
+                assert scissors["x"]<rock["x"]<paper["x"]
+                assert scissors["x"]+scissors["width"]<=paper["x"]
             assert d.locator(".mvBattleV1Hands button").evaluate_all("rows=>rows.every(b=>b.getBoundingClientRect().width>=44)")
             expect(d.locator(".mvBattleV1Hands .mv120Icon")).to_have_count(0)
             # Catch the large dead space reported on iPhone 12 Pro Max.
             gap=d.locator(".rpsControls").bounding_box()["y"]-(d.locator(".rpsArena").bounding_box()["y"]+d.locator(".rpsArena").bounding_box()["height"])
             assert 0<=gap<=45, f"arena/controls gap {gap}"
-            assert d.locator(".mvBattleV1Hands").bounding_box()["y"]+d.locator(".mvBattleV1Hands").bounding_box()["height"]<=height
+            assert d.locator(".soloDuelHands").bounding_box()["y"]+d.locator(".soloDuelHands").bounding_box()["height"]<=height
             d.locator('[data-hand="rock"]').tap()
             expect(d.locator('[data-hand="rock"]')).to_be_disabled()
             expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(0)

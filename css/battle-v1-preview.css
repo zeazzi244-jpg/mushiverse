@@ -669,3 +669,39 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .soloOpeningMatchup{color:#e8d5a6;font-size:.75rem;white-space:nowrap;font-weight:850}
 .soloOpeningMatchup[data-advantage=favorable]{color:#aaf1b0}
 .soloOpeningMatchup[data-advantage=unfavorable]{color:#ffb7a7}
+
+/* Original MUSHIVERSE artwork in the familiar arcade layout:
+   rock at the top, scissors bottom-left, paper bottom-right, mirrored on
+   the opposing side. Player controls keep full thumb-size hit targets. */
+.mvBattleV1Playing .soloDuelHands .mvBattleV1Hands,
+.mvBattleV1Playing .soloFoeHands{
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ grid-template-rows:repeat(2,auto);
+ gap:3px;
+}
+.soloDuelHands :is([data-hand=rock],[data-cpu-option=rock]){grid-column:2 / span 2;grid-row:1}
+.soloDuelHands :is([data-hand=scissors],[data-cpu-option=scissors]){grid-column:1 / span 2;grid-row:2}
+.soloDuelHands :is([data-hand=paper],[data-cpu-option=paper]){grid-column:3 / span 2;grid-row:2}
+.mvBattleV1Playing .soloDuelHands .mvBattleV1Hands button,
+.mvBattleV1Playing .soloDuelHands .soloCpuHand{
+ min-height:54px;min-width:44px;padding:3px 2px;border-radius:12px;
+}
+.mvBattleV1Playing .soloDuelHands .mvBattleV1Hands .rpsHandDrawing,
+.mvBattleV1Playing .soloFoeHands .rpsHandDrawing{width:min(100%,37px);max-height:37px}
+.mvBattleV1Playing .mvBattleV1Panel[data-side=cpu] h3,
+.mvBattleV1Playing .mvBattleV1Panel[data-side=cpu] .mvBattleV1CardName{text-align:right}
+.mvBattleV1Playing .mvBattleV1Panel[data-side=cpu] .rpsValue{text-align:right}
+@media(min-width:390px) and (min-height:721px){
+ .mvBattleV1Playing .soloDuelHands .mvBattleV1Hands button,
+ .mvBattleV1Playing .soloDuelHands .soloCpuHand{min-height:66px}
+ .mvBattleV1Playing .soloDuelHands .mvBattleV1Hands .rpsHandDrawing,
+ .mvBattleV1Playing .soloFoeHands .rpsHandDrawing{width:min(100%,46px);max-height:46px}
+}
+@media(max-height:600px){
+ .mvBattleV1Playing .soloDuelHands .mvBattleV1Hands button,
+ .mvBattleV1Playing .soloDuelHands .soloCpuHand{min-height:44px;padding:1px}
+ .mvBattleV1Playing .soloDuelHands .mvBattleV1Hands .rpsHandDrawing,
+ .mvBattleV1Playing .soloFoeHands .rpsHandDrawing{width:min(100%,25px);max-height:25px}
+ .mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard[data-art=true]{width:min(100%,93px)}
+ .mvBattleV1Playing .soloHandPrompt{margin:0;font-size:.68rem}
+}
