@@ -99,3 +99,9 @@ html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(but
 html body[data-screen="profile"][data-game-mode="gacha-battle"] .appCopyright{padding:8px!important;margin:0!important;min-height:0!important;color:#d6eadb!important}
 @media(max-width:390px){html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity{flex-basis:85px!important}}
 @media(prefers-reduced-motion:reduce){html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudTrack i{transition:none!important}}
+
+/* The fixed bottom Gacha tab already provides the same shortcut. Keep the
+   progress bar but remove the redundant 44px-tall action from the Home HUD. */
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #mv116Hud .mv116HudAction{display:none!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #mv116Hud .mv116HudBottom{grid-template-columns:minmax(0,1fr)!important;margin-top:4px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #mv116Hud .mv116HudProgressLine{line-height:1.2;margin-bottom:3px}

@@ -28,3 +28,7 @@ test('coin counter remains accessible and no wallet changes are in presentation 
  assert.match(css,/\.mv116HudCoin/);assert.match(css,/max-width:100%!important/);
  assert.doesNotMatch(css,/localStorage|fetch\(|coin_balance|wallet_update|purchase/);
 });
+test('home progress remains visible without a duplicate Gacha shortcut',()=>{
+ assert.match(css,/\[data-screen="profile"\]\[data-game-mode="gacha-battle"\] #mv116Hud \.mv116HudAction\{display:none!important\}/);
+ assert.match(css,/\.mv116HudBottom\{grid-template-columns:minmax\(0,1fr\)!important/);
+});
