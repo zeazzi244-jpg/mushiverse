@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 
 const source=readFileSync('www/js/screen-ambience.js','utf8');
 const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
-function harness({on,defer=false,native=false,autoplay}={}) {
-  const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[];
+function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false}={}) {
+  const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[], requests=[];
+  const decoded={duration:39.492,kind:"bubble-pop"};
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
   const levels=[];
@@ -24,15 +26,16 @@ function harness({on,defer=false,native=false,autoplay}={}) {
   }]));
   class Context {
     constructor(){created++;this.state=defer?'suspended':'running';this.currentTime=4;}
+    decodeAudioData(){return Promise.resolve(decoded);}
     resume(){resumed++;return new Promise(r=>{resolve=()=>{this.state='running';r()}});}
     createBuffer(channels,length,rate){const uncompressed=Array.from({length:channels},()=>new Float32Array(length));const buffer={channels,length,rate,samples:uncompressed[0],getChannelData:index=>uncompressed[index]};buffers.push(buffer);return buffer;}
     createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(v){levels.push(v)},cancelScheduledValues(){},setTargetAtTime(v){levels.push(v)}}};}
   }
-  runInNewContext(source,{window:{AudioContext:Context,Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
+  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(8))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
     document,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){watchers.push(fn)} observe(){}}});
-  return {document,buffers,sources,store,sections,lifecycle,levels,
+  return {document,buffers,sources,store,sections,lifecycle,levels,requests,decoded,
     kids(value){kids=value;watchers.forEach(fn=>fn());},
     created:()=>created,resumed:()=>resumed,unlock:()=>resolve(),
     send:(event,attrs)=>listeners.get(event)(attrs),go(screen){document.body.dataset.screen=screen;watchers.forEach(fn=>fn());}};
@@ -152,4 +155,54 @@ test('autoplay-restricted first launch waits for a trusted tap without a pending
   ios.send('click',{isTrusted:true});
   ios.unlock(); await new Promise(setImmediate);
   assert.equal(ios.sources.length,1);
+});
+
+
+test('approved bundled Bubble Pop is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
+ const asset=readFileSync('www/assets/audio/gacha-bubble-pop.mp3');
+ assert.equal(asset.length,722924);
+ assert.equal(createHash('sha256').update(asset).digest('hex'),'26f4149188efcdc3ad8ef59853f60f3babe9154994573835cad96f3f84470105');
+ const app=harness({on:true,media:true});
+ app.go('collection');app.send('click',{isTrusted:true});
+ assert.equal(app.requests.length,0);
+ assert.equal(app.sources.length,1);
+ app.go('gacha');
+ await new Promise(setImmediate);
+ assert.equal(app.requests.length,1);
+ assert.equal(app.requests[0].url,'assets/audio/gacha-bubble-pop.mp3');
+ assert.equal(app.sources.length,2);
+ assert.equal(app.sources[0].stops.length,1);
+ assert.equal(app.sources[1].buffer,app.decoded);
+ assert.equal(app.sources[1].loop,true);
+ assert.equal(app.levels.at(-1),.92);
+ app.send('mushiverse:gacha-audio-start');
+ assert.equal(app.levels.at(-1),0);
+ assert.equal(app.sources.length,2);
+ app.send('mushiverse:gacha-audio-close');
+ assert.equal(app.levels.at(-1),.92);
+ app.go('profile');
+ assert.equal(app.sources[1].stops.length,1);
+ assert.equal(app.sources[2].buffer,app.buffers[0]);
+ app.go('gacha');
+ assert.equal(app.requests.length,1);
+ assert.equal(app.sources[2].stops.length,1);
+ assert.equal(app.sources[3].buffer,app.decoded);
+ app.document.hidden=true;app.send('visibilitychange');
+ assert.equal(app.sources[3].stops.length,1);
+ app.document.hidden=false;app.send('visibilitychange');
+ assert.equal(app.sources[4].buffer,app.decoded);
+ app.sections.gacha.button.tap({isTrusted:true});
+ assert.equal(app.sources[4].stops.length,1);
+});
+
+test('a failed bundled media load keeps the original soundtrack and does not retry on every screen mutation',async()=>{
+ const app=harness({on:true,media:true,mediaError:true});
+ app.send('click',{isTrusted:true});
+ await new Promise(setImmediate);
+ assert.equal(app.requests.length,1);
+ assert.equal(app.sources.length,1);
+ assert.equal(app.sources[0].buffer,app.buffers[0]);
+ app.go('profile');app.go('gacha');app.send('click',{isTrusted:true});
+ assert.equal(app.requests.length,1);
+ assert.equal(app.sources.length,1);
 });
