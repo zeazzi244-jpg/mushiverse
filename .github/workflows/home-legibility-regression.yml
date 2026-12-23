@@ -7,12 +7,14 @@ on:
       - 'index.html'
       - 'css/home-legibility-hotfix.css'
       - 'tests/home-legibility-hotfix.test.mjs'
+      - 'tests/home-legibility-mobile.py'
       - '.github/workflows/home-legibility-regression.yml'
   pull_request:
     paths:
       - 'index.html'
       - 'css/home-legibility-hotfix.css'
       - 'tests/home-legibility-hotfix.test.mjs'
+      - 'tests/home-legibility-mobile.py'
       - '.github/workflows/home-legibility-regression.yml'
   workflow_dispatch:
 permissions:
@@ -34,3 +36,9 @@ jobs:
         run: |
           test -s www/css/home-legibility-hotfix.css
           grep -q 'css/home-legibility-hotfix.css' www/index.html
+      - name: Render iPhone-sized Home and settings offline
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/home-legibility-mobile.py

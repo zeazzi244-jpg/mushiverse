@@ -1,35 +1,101 @@
-/* MUSHIVERSE iPhone home legibility hotfix. Presentation only; no account/wallet mutations. */
+/* Final game-shell cascade, loaded after the legacy inline styles.
+   No account, wallet, pricing or authentication state is changed. */
 :root{color-scheme:dark}
 html{background:#08150f}
-body[data-screen="profile"]{background:#08150f!important;color:#f2f8f3!important;padding-top:env(safe-area-inset-top,0px)}
-body[data-screen="profile"] .wrap{background:#08150f!important;min-height:100dvh}
-body[data-screen="profile"] .mv116Hud{
- position:relative!important;top:auto!important;z-index:2!important;
- margin:0 10px 12px!important;padding:12px!important;
- background:#123e2d!important;border:1px solid #43cb83!important;
- border-radius:16px!important;box-shadow:none!important;max-width:100%!important
+
+/* One safe-area offset for the entire four-tab shell. No sticky HUD can cover
+   a form when scrolling or opening the keyboard. */
+html body[data-game-mode="gacha-battle"]{background:#08150f!important;color:#f2f8f3!important;padding-top:0!important}
+html body[data-game-mode="gacha-battle"] .wrap{
+ box-sizing:border-box;position:relative;max-width:620px;max-inline-size:100%;min-width:0;
+ padding-top:var(--safe-top,env(safe-area-inset-top,0px))!important;
+ padding-bottom:calc(78px + var(--safe-bottom,env(safe-area-inset-bottom,0px)))!important;
+ background:#08150f!important;min-height:100dvh;
 }
-body[data-screen="profile"] .mv116HudTop{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
-body[data-screen="profile"] .mv116HudIdentity{flex:1 1 110px!important}
-body[data-screen="profile"] .mv116HudIdentity b{font-size:16px!important;color:#fff!important}
-body[data-screen="profile"] .mv116HudIdentity small{color:#d9f3e3!important}
-body[data-screen="profile"] .mv116HudCoin{
- flex:0 1 auto!important;max-width:100%!important;min-width:0!important;
- padding:6px 9px!important;background:#06281d!important;
- border:1px solid #e4c66c!important;color:#fff3bc!important;
- font-size:clamp(14px,4vw,18px)!important;overflow-wrap:anywhere!important
+html body[data-game-mode="gacha-battle"] #mv116Hud{
+ position:relative!important;top:auto!important;bottom:auto!important;inset-inline:auto!important;z-index:1!important;
+ box-sizing:border-box;margin:0 10px 8px!important;padding:8px 10px!important;
+ background:#123e2d!important;border:1px solid #438d65!important;
+ border-radius:12px!important;box-shadow:none!important;max-width:calc(100% - 20px)!important;min-width:0!important;
 }
-body[data-screen="profile"] .mv116HudCoin img{width:28px!important;height:28px!important}
-body[data-screen="profile"] .mv116HudBottom{grid-template-columns:minmax(0,1fr) auto!important}
-body[data-screen="profile"] .mv116HudAction{background:#238958!important;border:1px solid #75e3a4!important;color:#fff!important}
-body[data-screen="profile"] :is(.card,.panel,#mv128Settings){background:#14251d!important;color:#f4faf5!important;border-color:#43614e!important;box-shadow:none!important}
-body[data-screen="profile"] :is(.card,.panel,#mv128Settings) :is(h1,h2,h3,p,small,label,.fineprint,.muted,.hint){color:#e4f1e8!important;opacity:1!important;text-shadow:none!important}
-body[data-screen="profile"] :is(.card,.panel,#mv128Settings) :is(input,select,textarea){background:#f6faf7!important;color:#142e20!important;border-color:#77a18a!important}
-body[data-screen="profile"] .nav{background:#0b1a12!important;border-top:1px solid #438d65!important;color:#fff!important}
-body[data-screen="profile"] .nav button{color:#eaf7ed!important}
-body[data-screen="profile"] .content{padding:12px!important}
-body[data-screen="profile"] .cardbody{padding:12px!important}
-body[data-screen="profile"] .card{margin-bottom:10px!important}
-body[data-screen="profile"] :is(.sectionTitle,h2){overflow-wrap:anywhere}
-@media(max-width:390px){body[data-screen="profile"] .mv116Hud{margin-inline:8px!important;padding:9px!important}body[data-screen="profile"] .mv116HudAvatar{width:32px!important;height:32px!important}}
-@media(prefers-reduced-motion:reduce){body[data-screen="profile"] .mv116HudTrack i{transition:none!important}}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudTop{
+ display:flex!important;flex-wrap:wrap!important;align-items:center;gap:6px!important;min-width:0!important;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudAvatar{flex:none;width:31px;height:31px;font-size:17px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity{flex:1 1 95px!important;min-width:0!important}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity b{font-size:15px!important;color:#fff!important;overflow-wrap:anywhere;white-space:normal}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity small{font-size:.72rem;color:#d9f3e3!important}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin{
+ display:flex!important;align-items:center;gap:4px!important;flex:0 1 auto!important;max-width:100%!important;min-width:0!important;
+ padding:2px 4px!important;background:#06281d!important;border:1px solid #e4c66c!important;color:#fff3bc!important;
+ font-size:clamp(13px,3.7vw,16px)!important;overflow-wrap:anywhere!important;white-space:normal!important;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin .mvShopBalance{min-width:0;max-width:100%;gap:4px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin .mvShopBalance > span{min-width:0;line-height:1.22;overflow-wrap:anywhere}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin .mvRainbowCoin{flex:none;width:25px;height:25px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin img{width:25px!important;height:25px!important}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudBottom{margin-top:5px;grid-template-columns:minmax(0,1fr) auto!important;gap:6px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudTrack{height:6px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudAction{background:#1d6845!important;border:1px solid #78c99a!important;color:#fff!important;min-height:44px}
+/* Outside Home keep only the compact coin/shop strip, never the player overlay. */
+html body[data-game-mode="gacha-battle"]:not([data-screen="profile"]) #mv116Hud :is(.mv116HudAvatar,.mv116HudIdentity,.mv116HudBottom){display:none!important}
+html body[data-game-mode="gacha-battle"]:not([data-screen="profile"]) #mv116Hud{padding-block:4px!important;background:#10251c!important;margin-bottom:6px!important}
+html body[data-game-mode="gacha-battle"]:not([data-screen="profile"]) #mv116Hud .mv116HudTop{justify-content:flex-end}
+html body[data-game-mode="gacha-battle"] nav.nav{background:#0b1a12!important;border-top:1px solid #438d65!important;color:#fff!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;padding-bottom:calc(6px + var(--safe-bottom,env(safe-area-inset-bottom,0px)))!important;
+}
+html body[data-game-mode="gacha-battle"] nav.nav button:not([hidden]){color:#eaf7ed!important}
+html body[data-game-mode="gacha-battle"] nav.nav button[hidden]{display:none!important}
+
+/* Home: black canvas, small green cards, white content on dark surfaces. */
+html body[data-screen="profile"][data-game-mode="gacha-battle"] .wrap>header{display:none!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] main>#profile{
+ --mvCardBg:#14251d;--mvCardLine:#43614e;--mvCardShadow:none;
+ background:#0b1410!important;color:#f4faf5!important;
+ padding:0 10px 12px!important;margin:0!important;min-height:0!important;
+}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile>.mvSectionIntro{
+ display:block!important;visibility:visible!important;margin:0 0 8px!important;padding:10px!important;
+ background:#143426!important;border:1px solid #43614e!important;border-radius:12px!important;box-shadow:none!important;
+}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile>.mvSectionIntro:after{display:none!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile>.mvSectionIntro :is(.mvSectionKicker,p){display:none!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile>.mvSectionIntro h1{font-size:1.02rem!important;margin:0 0 7px!important;color:#f4faf5!important;line-height:1.35}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile .mvAdventureActions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile .mvAdventureActions button{min-height:44px;padding:6px!important;margin:0!important;white-space:normal;overflow-wrap:anywhere;color:#fff!important;background:#1d6845!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(.card,.panel,#mv128Settings,#mv86ProfileCard,#mv86ProfileEditor,#authArea,.settingRow,.reviewRow,.nativePill,.runtimeCell,.safetyCell,.reviewNote,.dangerZone,.localSafetyItem,.appStoreCallout){
+ background:#14251d!important;background-image:none!important;color:#f4faf5!important;border-color:#43614e!important;box-shadow:none!important;
+}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(.card,.panel,#mv128Settings,#mv86ProfileCard){box-sizing:border-box;padding:10px!important;margin:0 0 8px!important;border-radius:12px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86ProfileCard{padding:0!important;overflow:hidden!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(h1,h2,h3,p,small,label,.fineprint,.muted,.hint,#mv86UsernameStatus,#mv86UsernameHelp,#mv86ProfileStatus){color:#edf6ee!important;opacity:1!important;text-shadow:none!important;overflow-wrap:anywhere}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(input,select,textarea):not([type=checkbox]):not([type=radio]){
+ background:#0d1c15!important;color:#f4faf5!important;-webkit-text-fill-color:#f4faf5!important;border-color:#79a38a!important;max-width:100%!important;min-width:0!important;min-height:44px;box-sizing:border-box;font-size:16px;
+}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(input,textarea)::placeholder{color:#b0c6b8!important;-webkit-text-fill-color:#b0c6b8!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(button,.btn){color:#fff!important;background:#1d543b!important;border-color:#6ea184!important;min-height:44px;overflow-wrap:anywhere;white-space:normal}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Cover{display:flex!important;flex-direction:column-reverse!important;justify-content:flex-start!important;gap:7px!important;min-height:0!important;height:auto!important;padding:9px!important;background-color:#103424!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile .mvProfileIdentity{
+ display:grid!important;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 8px;
+ position:relative!important;margin:0!important;padding:0!important;min-width:0;
+}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Avatar{position:static!important;grid-row:1/3;grid-column:1;width:46px!important;height:46px!important;max-width:46px!important;margin:0!important;border-width:2px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Name{grid-column:2;color:#fff!important;background:#101f18d8;border-radius:5px;padding:3px 5px;margin:0!important;font-size:1.05rem!important;line-height:1.2}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Username{grid-column:2;background:#101f18d8;color:#e8f3eb!important;padding:2px 5px;line-height:1.25}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile .mvProfileActions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile .mvProfileActions>button{margin:0!important;padding:6px!important;font-size:.78rem;min-height:44px}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86ProfileBody{padding:8px!important;background:#14251d!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Stats{gap:4px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Stats>:is(div,button){min-height:46px!important;padding:4px 2px!important;border-radius:7px!important;gap:2px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86Bio:not([hidden]){margin:0 0 6px!important;padding:5px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mvFirstSteps{margin:0 0 6px!important;padding:7px!important;background:#163326!important;color:#f4faf5!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mvFirstSteps p{margin:3px 0!important;line-height:1.35}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv86AdvancedToggle{display:block!important;width:100%;margin:0 0 8px!important;padding:7px!important;background:#1d543b!important;color:#fff!important;border:1px solid #6ea184!important;border-radius:9px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile:not(.mv86Expanded)>:is(#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes,#mvMembershipStatus){display:none!important;visibility:hidden!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile.mv86Expanded>:is(#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes){visibility:visible!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is([hidden],.mv128DevHidden){display:none!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mv128Settings{padding:9px!important}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile :is(button,summary,input,select,textarea,a):focus-visible{outline:2px solid #ffe1a0!important;outline-offset:2px}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] .appCopyright{padding:8px!important;margin:0!important;min-height:0!important;color:#d6eadb!important}
+@media(max-width:390px){html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity{flex-basis:85px!important}}
+@media(prefers-reduced-motion:reduce){html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudTrack i{transition:none!important}}
