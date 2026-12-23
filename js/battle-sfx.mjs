@@ -10,7 +10,7 @@ function volume(){
   if(!storage)return 1;
   // Battle audio has its own on-screen mute control. Gacha mute and tap-effect preferences must not silence battle BGM.
   if(storage.getItem('mushiverse-battle-mute')==='true')return 0;
-  const raw=storage.getItem('mushiverse-gacha-volume');
+  const raw=storage.getItem('mushiverse-battle-volume');
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
  }catch{return 0}
 }
