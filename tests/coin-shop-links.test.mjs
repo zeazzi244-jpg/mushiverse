@@ -42,3 +42,44 @@ test('all eight locales distinguish paid amount, holds and paused draws',()=>{
   }
   assert.equal(texts.size,8);
 });
+
+test('merged MUSHI COIN balance is presentation only and protected on account switch',()=>{
+  const node=()=>({textContent:'',hidden:false, classList:{toggle(){}},setAttribute(){},append(){}});
+  const caption=node();
+  const ids={mv116Paid:node(),mv116Free:node(),mv116Coins:node(),mv116CoinsPlus:node(),
+    mv77Coins:{querySelector:()=>caption},mv77CoinsPlus:node()};
+  const events={}; const doc={
+    getElementById:id=>ids[id]||null,querySelectorAll:()=>[],createElement:node,
+    body:node(),addEventListener:(n,fn)=>events[n]=fn
+  };
+  const window={user:{id:'a'},globalPreferredLanguage:()=> 'ja'};
+  runInNewContext(links,{window,document:doc,MutationObserver:class{observe(){}}});
+  const ui=window.mushiverseCoinLinks;
+  ui.connect({kidMode:()=>false,open:{disabled:false},native:{}});
+  ui.free(724555);
+  ui.wallet('a',1000024,true);
+  assert.equal(ids.mv116Paid.textContent,'ムシコイン 1,724,579');
+  assert.equal(caption.textContent,'ムシコイン 1,724,579');
+  assert.equal(ids.mv116Coins.hidden,true);
+  assert.equal(ids.mv116Free.textContent,'');
+  ui.free(724505);
+  assert.equal(ids.mv116Paid.textContent,'ムシコイン 1,724,529');
+  ui.wallet('a',999974,true);
+  assert.equal(ids.mv116Paid.textContent,'ムシコイン 1,724,479');
+  assert.equal(ui.displayTotal(Number.MAX_SAFE_INTEGER,1),null);
+  assert.equal(ui.displayTotal(-1,100),null);
+  window.user={id:'b'};
+  events['mushiverse:profile-account']();
+  assert.equal(ids.mv116Paid.hidden,true);
+  assert.equal(ids.mv116Coins.hidden,false);
+  assert.equal(caption.textContent,'—');
+  ui.wallet('a',1000024,true); // late old-account response
+  assert.equal(ids.mv116Paid.hidden,true);
+  ui.free(10);
+  ui.wallet('b',20,true);
+  assert.equal(ids.mv116Paid.textContent,'ムシコイン 30');
+  ui.wallet(null,0,true); // offline or unconfirmed
+  assert.equal(ids.mv116Paid.hidden,true);
+  assert.equal(ids.mv116Coins.hidden,false);
+  assert.equal(caption.textContent,'端末保存分 10');
+});

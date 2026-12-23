@@ -36,7 +36,10 @@ with sync_playwright() as pw:
    document.dispatchEvent(new Event('mushiverse:profile-account'));
    window.dispatchEvent(new Event('pageshow'));
  }""")
- page.wait_for_function("document.querySelector('#mv116Paid')?.textContent.includes('100')")
+ page.wait_for_function("document.querySelector('#mv116Paid')?.textContent.includes('1,000,100')")
+ assert page.locator('#mv116Paid').text_content()=='ムシコイン 1,000,100'
+ assert page.locator('#mv116Coins').is_hidden()
+ assert page.locator('#mv116Free').text_content()==''
  page.wait_for_function("document.querySelector('#mv116Coins')?.textContent==='1,000,000'")
  def click_shop(selector,amount):
   trigger=page.locator(selector)
@@ -47,7 +50,7 @@ with sync_playwright() as pw:
   trigger.evaluate('b=>b.click()')
   assert page.evaluate('fixture.open')==previous[2]+1
   page.evaluate('amount=>{fixture.amount=amount;fixture.shopClosed()}',amount)
-  page.wait_for_function("amount=>document.querySelector('#mv116Paid').textContent.includes(String(amount))",arg=amount)
+  page.wait_for_function("amount=>document.querySelector('#mv116Paid').textContent.includes((1000000+amount).toLocaleString('ja-JP'))",arg=amount)
   assert page.evaluate('[document.body.dataset.screen,scrollY]')==previous[:2]
   assert trigger.evaluate('b=>document.activeElement===b')
   assert page.locator('#mv116Coins').text_content()=='1,000,000'
@@ -74,6 +77,8 @@ with sync_playwright() as pw:
  assert page.locator('#mv77Draw').is_hidden()
  assert page.locator('#mv77Ten').is_hidden()
  click_shop('#mv77CoinsPlus',300)
+ assert page.locator('#mvPaidCoinBalancePlus').is_hidden()
+ page.locator('#mvOneOddsSummary').click()
  click_shop('#mvPaidCoinBalancePlus',400)
  assert page.evaluate('fixture.impacts')==2
  assert page.evaluate("fixture.calls.every(([service,action])=>service==='paid-gacha-wallet'&&['unified_status','legendary_status'].includes(action))"),page.evaluate('fixture.calls')

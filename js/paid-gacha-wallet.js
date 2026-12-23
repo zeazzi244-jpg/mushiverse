@@ -309,9 +309,9 @@
   };
   const walletCopy = {
   "ja": [
-    "共通ガチャ",
-    "新しい無料コインも購入コインもLR対象。無料分を優先し、残高が足りなければ利用可能な購入分を使います。異なる残高を1回の抽選で混ぜることはできません。 1回50コイン、10連450コイン。",
-    "コイン",
+    "ムシコインガチャ",
+    "ムシコインの表示額は端末保存分とアカウント保存分の合計です。旧端末分はLR対象外。新しい無料コインも購入コインもLR対象。無料分を優先し、残高が足りなければ利用可能な購入分を使います。異なる残高を1回の抽選で混ぜることはできません。 1回50コイン、10連450コイン。",
+    "ムシコイン（アカウント保存分）",
     "Apple返金の精算確認中（購入分のみ）",
     "抽選状況を確認中",
     "1回引く",
@@ -325,9 +325,9 @@
     "旧端末コインは従来ガチャで使えます（LR対象外）。"
   ],
   "en": [
-    "Unified gacha",
-    "New earned coins and purchased coins have the same LR chance. Earned coins are tried first, then available purchased coins. A draw cannot combine the two balances. One draw costs 50 coins, ten cost 450.",
-    "coins",
+    "MUSHI COIN gacha",
+    "The displayed MUSHI COIN total includes device and account balances. Device coins cannot yield LR. New earned coins and purchased coins have the same LR chance. Earned coins are tried first, then available purchased coins. A draw cannot combine the two balances. One draw costs 50 coins, ten cost 450.",
+    "MUSHI COIN (account balance)",
     "Apple refund review (purchased coins only)",
     "Checking draw availability",
     "Draw once",
@@ -439,8 +439,8 @@
 };
 
   const sourceCopy={
-    ja:['ガチャ','共通コイン（LR対象）','旧端末コイン（LR対象外）','共通コインで','旧端末コインを使う。アルバセラフは排出されません。'],
-    en:['Gacha','Shared coins (LR eligible)','Legacy coins (no LR)','Shared coins:','Uses legacy coins. ALBA SERAPH cannot drop.'],
+    ja:['ガチャ','ムシコイン（LR対象）','旧端末コイン（LR対象外）','ムシコインで','旧端末コインを使う。アルバセラフは排出されません。'],
+    en:['Gacha','MUSHI COIN (LR eligible)','Legacy coins (no LR)','MUSHI COIN:','Uses legacy coins. ALBA SERAPH cannot drop.'],
     ko:['뽑기','공용 코인 (LR 대상)','기존 코인 (LR 제외)','공용 코인:','기존 코인을 사용합니다. LR은 나오지 않습니다.'],
     'zh-Hans':['扭蛋','通用金币（可获LR）','旧设备金币（无LR）','通用金币：','使用旧设备金币。不会抽到LR。'],
     'zh-Hant':['扭蛋','通用金幣（可獲LR）','舊裝置金幣（無LR）','通用金幣：','使用舊裝置金幣。不會抽到LR。'],
@@ -448,9 +448,9 @@
     fr:['Gacha','Pièces communes (avec LR)','Anciennes pièces (sans LR)','Pièces communes :','Utilise les anciennes pièces. ALBA SERAPH est exclu.'],
     de:['Gacha','Gemeinsame Münzen (mit LR)','Alte Münzen (ohne LR)','Gemeinsame Münzen:','Verwendet alte Münzen. ALBA SERAPH ist ausgeschlossen.']
   };
-  const coinNames={ja:['共通','旧端末'],en:['Shared','Legacy'],ko:['공용','기존'],
-    'zh-Hans':['通用','旧设备'],'zh-Hant':['通用','舊裝置'],es:['Comunes','Antiguas'],
-    fr:['Communes','Anciennes'],de:['Gemeinsam','Alt']};
+  const coinNames={ja:['ムシコイン','端末保存分'],en:['MUSHI COIN','On device'],ko:['MUSHI COIN','기존'],
+    'zh-Hans':['MUSHI COIN','旧设备'],'zh-Hant':['MUSHI COIN','舊裝置'],es:['MUSHI COIN','Antiguas'],
+    fr:['MUSHI COIN','Anciennes'],de:['MUSHI COIN','Alt']};
   const oddsSummary={ja:'排出率を見る',en:'Drop rates',ko:'등장 확률','zh-Hans':'查看概率','zh-Hant':'查看機率',
     es:'Probabilidades',fr:'Probabilités',de:'Ziehungsraten'};
   const starterCopy={
@@ -573,7 +573,7 @@
     document.body.classList.toggle('mvUnifiedAuthenticated',!!window.user?.id&&!kids());
     const panel = byID('mvPaidCoinPanel'); if (!panel) return;
     const eligible=!!account && isCurrent(account,accountEpoch);
-    window.mushiverseCoinLinks?.wallet(eligible?account:null,balance,true);
+    window.mushiverseCoinLinks?.wallet(eligible&&statusKnown?account:null,balance,true);
     const preferred = typeof globalPreferredLanguage === 'function' ? globalPreferredLanguage() : 'ja';
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
     renderGachaPanel(panel,eligible,lang);
@@ -738,7 +738,7 @@
           if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards);
         }
       }catch{/* Presentation never changes a settled receipt. */}
-      message('共通ガチャ '+pending.count+'回の結果を確認しました。');
+      message('ムシコインガチャ '+pending.count+'回の結果を確認しました。');
     } catch(error) {
       if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
     } finally { finishRequest(); }
@@ -753,8 +753,8 @@
     if (!gacha || byID('mvPaidCoinPanel')) return;
     const panel = document.createElement('section');
     panel.id='mvPaidCoinPanel'; panel.hidden=true;
-    panel.setAttribute('aria-label','共通ガチャ');
-    const heading=document.createElement('h2');heading.id='mvPaidTitle';heading.textContent='共通ガチャ';
+    panel.setAttribute('aria-label','ムシコインガチャ');
+    const heading=document.createElement('h2');heading.id='mvPaidTitle';heading.textContent='ムシコインガチャ';
     const intro=document.createElement('p');intro.id='mvPaidIntro';intro.textContent='新しく獲得する無料コインと購入コインは同じLR排出条件です。';
     const odds=document.createElement('p');
     odds.className='mvAlbaPaidOdds';
@@ -779,8 +779,9 @@
     const legacy=document.createElement('p');legacy.id='mvUnifiedLegacyNotice';legacy.textContent='旧端末コインは従来ガチャで利用できます（LR対象外）。';
     const oddsMore=document.createElement('details');
     const oddsLabel=document.createElement('summary');oddsLabel.id='mvOneOddsSummary';oddsLabel.textContent='排出率を見る';
-    oddsMore.append(oddsLabel,intro,odds,legacy);
-    panel.append(heading,amount,actions,starterInfo,status,oddsMore,history);
+    // Keep the account-only amount in optional details, not a second main balance.
+    oddsMore.append(oddsLabel,amount,intro,odds,legacy);
+    panel.append(heading,actions,starterInfo,status,oddsMore,history);
     mountGachaPanel(gacha,panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');

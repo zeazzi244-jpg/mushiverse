@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const copy = {
-    ja: ['アルバセラフ','世界限定・排出終了','LR排出停止中','LR排出中','発行状況は未確認','世界限定3枚 · 発行済み {i}枚 · 残り {r}枚','共通ガチャで提供中かつ在庫がある場合、LRの基本排出率は1枚につき0.01%。'],
-    en: ['ALBA SERAPH','Worldwide edition · Sold out','LR issuance paused','LR drops active','Stock unavailable','Only 3 worldwide · {i} issued · {r} remaining','When available in the unified gacha, the base LR rate is 0.01% per card while stock lasts.'],
+    ja: ['アルバセラフ','世界限定・排出終了','LR排出停止中','LR排出中','発行状況は未確認','世界限定3枚 · 発行済み {i}枚 · 残り {r}枚','ムシコインのアカウント保存分で抽選でき、在庫がある場合、LRの基本排出率は1枚につき0.01%。'],
+    en: ['ALBA SERAPH','Worldwide edition · Sold out','LR issuance paused','LR drops active','Stock unavailable','Only 3 worldwide · {i} issued · {r} remaining','When available using account MUSHI COIN, the base LR rate is 0.01% per card while stock lasts.'],
     ko: ['알바 세라프','전 세계 한정 · 발행 종료','LR 발행 중지','LR 획득 가능','발행 현황을 확인할 수 없음','전 세계 3장 한정 · {i}장 발행 · {r}장 남음','통합 뽑기에서 제공 중이고 재고가 있으면 LR 기본 확률은 카드당 0.01%입니다.'],
     'zh-Hans': ['阿尔巴炽天使','全球限量 · 已发完','LR 暂停发行','LR 掉落开放','暂无法确认发行状态','全球限量3张 · 已发行 {i} 张 · 剩余 {r} 张','统一扭蛋开放且有库存时，LR 基础概率为每张0.01%。'],
     'zh-Hant': ['阿爾巴熾天使','全球限量 · 已發完','LR 暫停發行','LR 掉落開放','暫無法確認發行狀態','全球限量3張 · 已發行 {i} 張 · 剩餘 {r} 張','統一扭蛋開放且有庫存時，LR 基礎機率為每張0.01%。'],
