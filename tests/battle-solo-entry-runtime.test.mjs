@@ -72,6 +72,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(root.querySelectorAll('.soloRosterRow').length,2);
   root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
   assert.match(root.querySelector('.soloCompare').textContent,/甲虫.*130/);
+  assert.match(root.querySelector('.soloMatchup').textContent,/相性：.*通常攻撃/);
   const preloadedArt=root.querySelector('.soloCompare').querySelector('img');
   assert.ok(preloadedArt);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
@@ -96,6 +97,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   advance(1);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
   assert.equal(root.querySelectorAll('.mvBattleV1Panel').length,2);
   assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
+  assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,1);
   advance(550);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
@@ -182,4 +184,43 @@ test('illustrated card picker loads only 12 cards per page, filters, and preserv
   assert.equal(root.querySelector('.rpsPrimary'),null);
   assert.equal(data.has('mushiverse-v77-game:user:chooser'),false);
  }finally{for(const k of Object.keys(originals)){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}}
+});
+
+test('both hands and charged specials are visible on their own side without revealing a CPU hand early',async()=>{
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
+ const root=new Element('body'),nav=new Element('button');nav.id='mvBattleNav';root.append(nav);
+ const data=new Map(),localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener(){},dispatchEvent(){}};
+ const cards=[{name:'甲虫',rarity:'SSR',stats:[100,20,8],copies:1},{name:'乙虫',rarity:'SSR',stats:[100,20,8],copies:1}];
+ const window={user:{id:'duel-ui'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
+ let ms=1000,seq=0;const jobs=new Map();
+ const advance=duration=>{const end=ms+duration;while(true){const next=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!next)break;jobs.delete(next[0]);ms=next[1].time;next[1].fn();}ms=end;};
+ try{
+  Object.assign(globalThis,{window,document,localStorage});
+  await import('../js/battle-v1-preview.mjs?cpu-hand-special-ui-test');
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  window.mushiverseOpenBattlePreview(cards,{opponents:cards,locale:()=> 'ja',difficulty:0});
+  all(root,n=>n.dataset.tutorialSkip==='true')[0].click();
+  root.querySelectorAll('.soloRosterRow')[0].click();root.querySelector('.rpsPrimary').click();advance(3000);
+  const cpuOptions=()=>all(root,n=>n.dataset.cpuOption);
+  const pickedCPU=()=>cpuOptions().filter(n=>n.dataset.revealed==='true');
+  const hand=value=>all(root,n=>n.dataset.hand===value)[0];
+  const playerSkill=()=>root.querySelector('.rpsSkill');
+  const cpuSkill=()=>root.querySelector('.soloCpuSkill');
+  assert.equal(cpuOptions().length,3);assert.ok(cpuOptions().every(n=>n.tagName==='span'&&!n.listeners.click));
+  assert.equal(pickedCPU().length,0);assert.equal(playerSkill().disabled,true);
+  for(let i=0;i<10;i++){
+   hand('paper').click();assert.equal(pickedCPU().length,0,'CPU hand hidden even after player locks');
+   advance(10000);assert.equal(pickedCPU().length,1);assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
+  }
+  assert.equal(playerSkill().dataset.ready,'true');assert.equal(playerSkill().disabled,false);assert.equal(cpuSkill().dataset.ready,'true');assert.equal(pickedCPU().length,0);
+  hand('rock').click();advance(10000);
+  assert.equal(cpuSkill().dataset.fired,'true');assert.equal(pickedCPU()[0].dataset.special,'true');assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
+  assert.equal(cpuSkill().dataset.ready,'false');assert.equal(pickedCPU().length,0);
+  playerSkill().click();assert.equal(playerSkill().getAttribute('aria-pressed'),'true');hand('scissors').click();
+  assert.equal(pickedCPU().length,0);advance(10000);
+  assert.equal(playerSkill().dataset.fired,'true');assert.equal(hand('scissors').dataset.special,'true');
+ }finally{
+  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
+ }
 });

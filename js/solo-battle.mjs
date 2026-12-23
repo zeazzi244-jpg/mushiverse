@@ -114,3 +114,15 @@ export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,aut
  const event={turn:game.turn+1,playerHand:hand,cpuHand:foe,outcome,damage,before,after,skillUsed:used,kind:!outcome?'tie':used?'special':'attack',winner,playerIndex:0,cpuIndex:0,knockout:!!target&&target.hp===0,automatic,effect:effect?.key??null,healed,blocked};
  return {...game,player,cpu,turn:event.turn,winner,damageDealt:(game.damageDealt||0)+(outcome===1?damage:0),damageTaken:(game.damageTaken||0)+(outcome===-1?damage:0),history:[...game.history.slice(-79),event]};
 }
+
+// Describe matchup using the real normal-damage calculation, not an invented
+// element bonus. This is a preview only; special effects and hands decide play.
+export function soloNormalMatchup(own,opponent,options={}){
+ const game=createSoloBattle(own,opponent,options);
+ const playerDamage=resolveSoloRound(game,'rock','scissors').history.at(-1).damage;
+ const enemyDamage=resolveSoloRound(game,'scissors','rock').history.at(-1).damage;
+ const playerHits=Math.ceil(game.cpu[0].maxHp/playerDamage);
+ const enemyHits=Math.ceil(game.player[0].maxHp/enemyDamage);
+ return {playerHits,enemyHits,playerDamage,enemyDamage,
+  advantage:playerHits<enemyHits?'favorable':playerHits>enemyHits?'unfavorable':'even'};
+}

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,resolveSoloRound,lockSoloHand,SOLO_TURN_MS,READY_MS,BATTLE_MS,SERAPH} from '../js/solo-battle.mjs';
+import {soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,resolveSoloRound,lockSoloHand,SOLO_TURN_MS,READY_MS,BATTLE_MS,SERAPH,soloNormalMatchup} from '../js/solo-battle.mjs';
 import {speciesStrikeFrames} from '../js/battle-motion.js';
 const card=(name,rarity='N',copies=1)=>({name,rarity,copies,stats:[7,4,3]});
 test('one insect per side, one KO, wins damage only loser, ties deal no damage',()=>{
@@ -91,4 +91,20 @@ test('defense matters in solo damage and repeated correct hands can beat higher 
   assert.equal(fight.winner,'player');
   assert.ok(fight.damageDealt>=fight.cpu[0].maxHp);
  }
+});
+
+test('plain-language matchup reflects real normal attacks and optional assist, not a made-up affinity bonus',()=>{
+ const cases=[[card('低','N'),card('高','SSR',100)],[card('高','SSR',100),card('低','N')],[card('同じ','SR'),card('同じ','SR')]];
+ for(const [own,foe] of cases)for(const assist of [false,true]){
+  const before=JSON.stringify([own,foe]);const estimate=soloNormalMatchup(own,foe,{assist});
+  const game=createSoloBattle(own,foe,{assist});let a=game,b=game,ownWins=0,foeWins=0;
+  do{a=resolveSoloRound(a,'rock','scissors');ownWins++}while(!a.winner);
+  do{b=resolveSoloRound(b,'scissors','rock');foeWins++}while(!b.winner);
+  assert.equal(estimate.playerHits,ownWins);assert.equal(estimate.enemyHits,foeWins);
+  assert.equal(estimate.advantage,ownWins<foeWins?'favorable':ownWins>foeWins?'unfavorable':'even');
+  assert.equal(JSON.stringify([own,foe]),before);
+ }
+ assert.equal(soloNormalMatchup(...cases[0]).advantage,'unfavorable');
+ assert.equal(soloNormalMatchup(...cases[1]).advantage,'favorable');
+ assert.equal(soloNormalMatchup(...cases[2]).advantage,'even');
 });

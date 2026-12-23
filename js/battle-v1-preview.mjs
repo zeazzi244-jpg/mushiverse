@@ -3,7 +3,7 @@ import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
 import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
-import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound} from './solo-battle.mjs';
+import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
@@ -44,11 +44,12 @@ export function mountBattleV1Preview(){
  const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
- let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0;
+ let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
  let audio=false,accountKey=null,search='',sort='power',rosterPage=0,demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
  const words=()=>battleCopy[lang()]||battleCopy.en;
  const tr=(ja,en)=>text(ja,en,lang());
+ const matchupLabel=estimate=>estimate.advantage==='favorable'?tr('有利','Favorable'):estimate.advantage==='unfavorable'?tr('不利','Unfavorable'):tr('互角','Even');
  const titleFor=t=>t==='boss'?tr('ボス撃破','Boss slayer'):t==='streak3'?tr('3連勝','3-win streak'):tr('5連勝','5-win streak');
  const valid=()=>dialog.open&&accountKey===walletKey();
  const sound=()=>window.mushiverseDuelSound;
@@ -103,7 +104,7 @@ export function mountBattleV1Preview(){
   }
   if(assist&&config.canAssist&&!config.canAssist()){assist=false;config={...config,assistOwned:false};}
   cleanup();
-  game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});
+  game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
   if(audio){sound()?.start();battleSfx('select');}
@@ -208,6 +209,14 @@ export function mountBattleV1Preview(){
    const comparison=make('div',undefined,'soloComparison');
    comparison.append(previewCard(selected,w.you,w,assist),previewCard(opponent,boss?'BOSS':tr('あいて','Opponent'),w));
    body.append(comparison);
+   if(opponent){
+    const estimate=soloNormalMatchup(selected,opponent,{assist:assist&&config.assistOwned===true,boss});
+    const matchup=make('section',undefined,'soloMatchup');
+    matchup.dataset.advantage=estimate.advantage;
+    const label=matchupLabel(estimate);
+    matchup.append(make('strong',tr('相性：','Matchup: ')+label),make('span',tr('通常攻撃で倒すまでの目安：自分 ','Normal hits to KO: You ')+estimate.playerHits+tr('回 / 相手 ',' / CPU ')+estimate.enemyHits+tr('回',' hits')),make('small',tr('じゃんけんと必殺技で逆転できるよ。','Hands and specials can change the result.')));
+    body.append(matchup);
+   }
    if(config.assistOwned===true){
     const label=make('label',undefined,'soloAssist');const toggle=make('input');toggle.type='checkbox';toggle.checked=assist;
     toggle.addEventListener('change',()=>{assist=toggle.checked;render();});label.append(toggle,make('span','LR アルバセラフ · '+tr('攻撃×2・防御×3（助っ人）','Attack ×2 · Defense ×3 (assist)')));body.append(label);
@@ -302,6 +311,7 @@ export function mountBattleV1Preview(){
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const player=game.player[0],cpu=game.cpu[0];
   const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));if(storyStage)status.append(make('span',tr('階層 ','Stage ')+storyStage.number+'/100'));
+  if(openingMatchup){const badge=make('span',tr('相性：','Matchup: ')+matchupLabel(openingMatchup),'soloOpeningMatchup');badge.dataset.advantage=openingMatchup.advantage;badge.setAttribute('aria-label',tr('開始時の通常攻撃の相性：','Initial normal-attack matchup: ')+matchupLabel(openingMatchup));status.append(badge);}
   body.append(status);
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(player,'player',w),hud(cpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
@@ -373,16 +383,43 @@ export function mountBattleV1Preview(){
   }
   body.append(middle);
   if(phase==='result')return;
-  const footer=make('div',undefined,'rpsControls');
-  if(phase==='play'&&!hand)footer.append(make('p',tr('グー・チョキ・パーをえらぼう！','Choose rock, scissors or paper!'),'soloPlayPrompt'));
-  const move=soloMove(player),skill=button(tr('必殺技：','Special: ')+(lang()==='ja'?move.effect.ja:move.effect.en)+' · '+player.gauge+'%',()=>{pendingSkill=!pendingSkill;render();},'rpsSkill');
-  skill.disabled=phase!=='play'||player.gauge<100||!!hand;skill.setAttribute('aria-pressed',String(pendingSkill));skill.setAttribute('aria-label',(lang()==='ja'?move.name+'：'+move.effect.jaDetail:move.en+': '+move.effect.enDetail));footer.append(skill);
+  const footer=make('div',undefined,'rpsControls soloDuelControls');
+  const playerReady=player.gauge>=100,cpuReady=cpu.gauge>=100;
+  const playerSpecial=!!impact?.skillUsed&&impact.outcome===1,cpuSpecial=!!impact?.skillUsed&&impact.outcome===-1;
+  const groups=make('div',undefined,'soloDuelHands');
+  const own=make('section',undefined,'soloHandSide');own.dataset.side='player';
+  const foe=make('section',undefined,'soloHandSide');foe.dataset.side='cpu';
+  own.append(make('strong',tr('あなた','You'),'soloHandSideLabel'));
+  foe.append(make('strong',game.boss?'BOSS':tr('あいて','Opponent'),'soloHandSideLabel'));
+  const move=soloMove(player);
+  const skillLabel=playerSpecial?tr('必殺技 発動！','SPECIAL!'):pendingSkill?tr('必殺技 セット済み','Special armed'):playerReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+player.gauge+'%';
+  const skill=button(skillLabel,()=>{pendingSkill=!pendingSkill;render();},'rpsSkill soloSideSkill');
+  skill.disabled=phase!=='play'||!playerReady||!!hand;skill.setAttribute('aria-pressed',String(pendingSkill));
+  skill.setAttribute('aria-label',skillLabel+' · '+(lang()==='ja'?move.name+'：'+move.effect.jaDetail:move.en+': '+move.effect.enDetail));
+  skill.dataset.ready=String(playerReady||playerSpecial);skill.dataset.fired=String(playerSpecial);own.append(skill);
+  const enemyLabel=cpuSpecial?tr('必殺技 発動！','SPECIAL!'):cpuReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+cpu.gauge+'%';
+  const enemySkill=make('span',enemyLabel,'soloSideSkill soloCpuSkill');
+  enemySkill.dataset.ready=String(cpuReady||cpuSpecial);enemySkill.dataset.fired=String(cpuSpecial);foe.append(enemySkill);
   const hands=make('div',undefined,'mvBattleV1Hands');
+  const enemyHands=make('div',undefined,'soloFoeHands');
+  enemyHands.setAttribute('role','group');enemyHands.setAttribute('aria-label',tr('相手のじゃんけん（結果は同時公開）','Opponent hands (revealed together)'));
   for(const value of HANDS){
    const key=button(w[value],()=>{if(phase!=='play'||hand||now()>=deadline)return;if(audio)battleSfx('select');hand=lockSoloHand(hand,value);render();});
-   key.prepend(battleHandArt(value));key.dataset.hand=value;key.disabled=phase!=='play'||!!hand;key.setAttribute('aria-pressed',String(hand===value));hands.append(key);
+   key.prepend(battleHandArt(value));key.dataset.hand=value;key.disabled=phase!=='play'||!!hand;
+   const picked=(impact?.playerHand??hand)===value;
+   key.setAttribute('aria-pressed',String(picked));key.dataset.revealed=String(!!impact&&picked);
+   key.dataset.special=String(playerSpecial&&picked);hands.append(key);
+   // Never read cpuHand here. Only the settled round may reveal a CPU choice.
+   const shown=impact?.cpuHand===value;
+   const icon=make('span',undefined,'soloCpuHand');icon.dataset.cpuOption=value;
+   icon.dataset.revealed=String(shown);icon.dataset.special=String(cpuSpecial&&shown);
+   icon.setAttribute('aria-label',w[value]+(shown?tr('（出した手）',' (revealed)'):''));
+   icon.append(battleHandArt(value),make('small',w[value]));enemyHands.append(icon);
   }
-  footer.append(hands);if(hand)footer.append(make('small',tr('手を決めたよ！ カウント終了まで待とう。','Hand locked. Wait for the countdown.'),'soloLocked'));body.append(footer);
+  own.append(hands);foe.append(enemyHands);groups.append(own,foe);footer.append(groups);
+  const message=impact?tr('ふたりの手を公開！','Both hands revealed!'):hand?tr('手を決めたよ！ カウント終了まで待とう。','Hand locked. Wait for the countdown.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
+  const prompt=make('p',message,'soloHandPrompt');
+  prompt.setAttribute('role','status');footer.append(prompt);body.append(footer);
  }
  function resolve(){
   if(!valid()||phase!=='play'||game.winner)return;

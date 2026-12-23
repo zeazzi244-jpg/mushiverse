@@ -617,3 +617,55 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 @media(max-width:340px){.mvBattleV1Dialog.soloPrepFocus .mvBattleV1Body{padding-inline:8px;gap:7px}.soloPrepFocus .soloRoster{gap:5px}.soloRosterThumb{height:76px}}
 
 @media(max-height:600px){.soloPlayPrompt{display:none}}
+
+/* The matchup is a plain-language normal-attack estimate, not an element rule. */
+.soloMatchup{display:grid;gap:4px;padding:9px 11px;border:1px solid #b4a16b;border-radius:10px;background:#1f2925;color:#f4efe2;font-size:.82rem}
+.soloMatchup strong{font-size:1.12rem;color:#f1d598}
+.soloMatchup[data-advantage=favorable]{border-color:#95d398;background:#203c28}.soloMatchup[data-advantage=favorable] strong{color:#abf0b0}
+.soloMatchup[data-advantage=unfavorable]{border-color:#e29d94;background:#392622}.soloMatchup[data-advantage=unfavorable] strong{color:#ffb7a7}
+.soloMatchup small{color:#dbded5}
+.mvBattleV1Playing .soloDuelControls{gap:4px}
+.soloDuelHands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.soloHandSide{display:grid;min-width:0;gap:4px;align-content:end}
+.soloHandSideLabel{font-size:.82rem;text-align:center;color:#d9f5d7;font-weight:850}
+.soloHandSide[data-side=cpu] .soloHandSideLabel{color:#f6d2c5}
+.mvBattleV1Playing .soloSideSkill{
+ display:grid;place-items:center;text-align:center;box-sizing:border-box;
+ width:100%;min-width:0;min-height:44px;height:auto!important;padding:4px 3px;
+ border:1px solid #776d52;border-radius:8px;background:#28261f;color:#e3d5ad;
+ font-size:clamp(.73rem,3vw,.91rem);font-weight:800;overflow-wrap:anywhere;line-height:1.2;
+}
+.mvBattleV1Playing .soloSideSkill[data-ready=true]{
+ min-height:58px;background:linear-gradient(140deg,#fff09a,#d79827 64%,#865111);
+ border:2px solid #fff0a4;color:#261b09!important;font-size:clamp(.88rem,3.8vw,1.13rem);
+ box-shadow:0 0 10px #ffd9607d;opacity:1;
+}
+.mvBattleV1Playing .soloSideSkill[aria-pressed=true]{outline:2px solid #fff5c4;outline-offset:-4px}
+.mvBattleV1Playing .soloCpuSkill[data-ready=true]{background:linear-gradient(140deg,#ffcda2,#d2693d 70%);border-color:#ffd0a6;box-shadow:0 0 10px #fa653770}
+.soloDuelHands .mvBattleV1Hands,.soloFoeHands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;align-items:stretch;min-width:0}
+.mvBattleV1Playing .soloDuelHands .mvBattleV1Hands button,.soloCpuHand{
+ display:grid;place-items:center;align-content:center;gap:2px;position:relative;min-width:0;
+ height:auto!important;min-height:62px;padding:3px 1px;box-sizing:border-box;border-radius:8px;
+ font-size:clamp(.63rem,2.6vw,.83rem);line-height:1.15;letter-spacing:0;white-space:nowrap;
+}
+.mvBattleV1Playing .soloDuelHands .mvBattleV1Hands .rpsHandDrawing,.soloFoeHands .rpsHandDrawing{
+ display:block;width:min(100%,43px);height:auto;max-height:43px;margin:0;filter:drop-shadow(0 2px 2px #0008);
+}
+.soloCpuHand{border:1px solid #745a50;background:#271e1b;color:#e6d6ce}
+.soloCpuHand small{font-size:inherit;font-weight:750}
+.soloCpuHand[data-revealed=true],.soloDuelHands .mvBattleV1Hands button[data-revealed=true]{
+ border:2px solid #fff0b3;background:#635028;opacity:1!important;z-index:2;box-shadow:0 0 8px #ffe3917a;
+}
+.soloCpuHand[data-special=true],.soloDuelHands .mvBattleV1Hands button[data-special=true]{transform:scale(1.13);border-color:#ffdc7d;background:#8c581f;box-shadow:0 0 12px #ffc253}
+.soloHandPrompt{text-align:center;line-height:1.25;font-size:.74rem;font-weight:800;color:#fff1cd;margin:0}
+@media(max-width:340px){.soloDuelHands{gap:4px}.soloDuelHands .mvBattleV1Hands,.soloFoeHands{gap:2px}.mvBattleV1Playing .soloDuelHands .mvBattleV1Hands button,.soloCpuHand{min-height:57px}}
+@media(max-height:600px){
+ .mvBattleV1Playing .soloDuelHands .mvBattleV1Hands button,.soloCpuHand{min-height:51px}
+ .mvBattleV1Playing .soloDuelHands .mvBattleV1Hands .rpsHandDrawing,.soloFoeHands .rpsHandDrawing{max-height:32px;width:min(100%,32px)}
+ .mvBattleV1Playing .soloSideSkill[data-ready=true]{min-height:50px}
+ .soloHandPrompt{font-size:.68rem}
+ .mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard[data-art=true]{width:min(100%,110px)}
+}
+.soloOpeningMatchup{color:#e8d5a6;font-size:.75rem;white-space:nowrap;font-weight:850}
+.soloOpeningMatchup[data-advantage=favorable]{color:#aaf1b0}
+.soloOpeningMatchup[data-advantage=unfavorable]{color:#ffb7a7}

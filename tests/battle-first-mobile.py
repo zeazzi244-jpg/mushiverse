@@ -39,6 +39,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert d.locator(".soloRosterRow").evaluate_all("rows=>rows.every(row=>{const r=row.getBoundingClientRect(), c=row.querySelector('.soloRosterCaption').getBoundingClientRect();return r.height>=44 && c.bottom<=r.bottom && c.right<=r.right && r.right<=innerWidth})")
             d.locator(".soloRosterRow").first.tap()
             expect(d.locator(".soloCompare")).to_have_count(2)
+            expect(d.locator(".soloMatchup")).to_be_visible()
             expect(d.locator(".soloRoster")).to_have_count(0)
             d.locator(".soloBack").tap()
             expect(d.locator(".soloRosterRow")).to_have_count(2)
@@ -64,6 +65,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(d.locator(".rpsCard[data-art=true] img")).to_have_count(2)
             page.wait_for_function("Array.from(document.querySelectorAll('.rpsArena .rpsCard[data-art=true] img')).length===2 && Array.from(document.querySelectorAll('.rpsArena .rpsCard[data-art=true] img')).every(i=>i.complete && i.naturalWidth>0)")
             expect(d.locator(".mvBattleV1Hands [data-hand-art]")).to_have_count(3)
+            expect(d.locator(".soloFoeHands [data-hand-art]")).to_have_count(3)
+            expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(0)
+            left=d.locator(".soloHandSide[data-side=player]").bounding_box()
+            right=d.locator(".soloHandSide[data-side=cpu]").bounding_box()
+            assert left["x"]+left["width"]<=right["x"]
+            assert right["x"]+right["width"]<=width
+            assert d.locator(".mvBattleV1Hands button").evaluate_all("rows=>rows.every(b=>b.getBoundingClientRect().width>=44)")
             expect(d.locator(".mvBattleV1Hands .mv120Icon")).to_have_count(0)
             # Catch the large dead space reported on iPhone 12 Pro Max.
             gap=d.locator(".rpsControls").bounding_box()["y"]-(d.locator(".rpsArena").bounding_box()["y"]+d.locator(".rpsArena").bounding_box()["height"])
@@ -71,10 +79,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert d.locator(".mvBattleV1Hands").bounding_box()["y"]+d.locator(".mvBattleV1Hands").bounding_box()["height"]<=height
             d.locator('[data-hand="rock"]').tap()
             expect(d.locator('[data-hand="rock"]')).to_be_disabled()
+            expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(0)
             page.clock.run_for(9000)
             expect(d.locator(".rpsRoundReadout")).to_have_count(0)
             page.clock.run_for(1000)
             expect(d.locator(".rpsRoundReadout")).to_be_visible()
+            expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:solo-fixture')).coins===70")
             assert d.locator(".mvBattleV1Hands button").evaluate_all("buttons=>buttons.every(b=>b.getBoundingClientRect().height>=44)")
             d.locator(".mvBattleV1Top button").last.tap()
