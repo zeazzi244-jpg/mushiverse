@@ -6,6 +6,7 @@ import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
+import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
 
 import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
@@ -43,6 +44,7 @@ export function mountBattleV1Preview(){
  const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
+ let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0;
  let audio=false,accountKey=null,search='',sort='power',demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
  const words=()=>battleCopy[lang()]||battleCopy.en;
@@ -89,10 +91,12 @@ export function mountBattleV1Preview(){
    else enter('play',SOLO_TURN_MS);
   }
  }
- function chooseOpponent(card){return chooseSoloOpponent(card,opponents,{boss,difficulty});}
+ function chooseOpponent(card){return storyStage?storyOpponent(storyStage,opponents):chooseSoloOpponent(card,opponents,{boss,difficulty});}
+ function storyAvailable(){return !storyStage||['available','cleared'].includes(storyStageStatus(storyStage,readStoryProgress(localStorage,accountKey),readSoloProgress(localStorage,growthKey()).xp));}
  function selectCard(card){selected=card;opponent=chooseOpponent(card);notice='';render();}
  function start(){
   if(!valid()||!selected||!opponent||game&&phase!=='result')return;
+  if(storyStage&&!storyAvailable()){notice=tr('この階層はまだ挑戦できません。','This stage is still locked.');cleanup();render();return;}
   if(!demo&&config.stillOwned&&!config.stillOwned(selected.name)){
    const removed=selected.name;cleanup();roster=roster.filter(c=>c.name!==removed);selected=null;opponent=null;
    notice=tr('所持情報が変わりました。別のカードを選んでね。','Ownership changed. Choose another card.');render();return;
@@ -100,7 +104,8 @@ export function mountBattleV1Preview(){
   if(assist&&config.canAssist&&!config.canAssist()){assist=false;config={...config,assistOwned:false};}
   cleanup();
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});
-  played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;
+  played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
+  storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
   if(audio){sound()?.start();battleSfx('select');}
   enter('ready',READY_MS);
  }
@@ -142,7 +147,7 @@ export function mountBattleV1Preview(){
    const hp=make('div',undefined,'rpsHp');const fill=make('span');fill.style.transform='scaleX(0.8)';hp.append(fill);hp.setAttribute('role','meter');hp.setAttribute('aria-label','HP 80 / 100');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax','100');hp.setAttribute('aria-valuenow','80');pane.append(hp,make('strong','HP 100 → 80','soloPower'));
    const skill=button('⚡ '+tr('必殺技をためす','Try a special'),()=>act('skill'),'rpsSkill soloTutorialSpecial');skill.dataset.tutorialSkill='true';pane.append(skill);
   }else{
-   pane.append(make('h3',tr('④ れんしゅうクリア！','4. Lesson complete!')),make('p',tr('必殺技がきまった！相手のHPを0にしたら勝利。','Special move landed! Reduce the opponent’s HP to zero to win.')),make('strong','HP 80 → 50','soloPower'),make('p',tr('本番は20秒のあいだにグー・チョキ・パーをえらぼう。勝ったり負けたりすると経験値がたまるよ。','In a real duel, choose rock, scissors or paper within 20 seconds. Battles earn practice XP.')));
+   pane.append(make('h3',tr('④ れんしゅうクリア！','4. Lesson complete!')),make('p',tr('必殺技がきまった！相手のHPを0にしたら勝利。','Special move landed! Reduce the opponent’s HP to zero to win.')),make('strong','HP 80 → 50','soloPower'),make('p',tr('本番は10秒のあいだにグー・チョキ・パーをえらぼう。勝ったり負けたりすると経験値がたまるよ。','In a real duel, choose rock, scissors or paper within 10 seconds. Battles earn practice XP.')));
    const done=button(tr('カードをえらぶ','Choose my card'),closeTutorial,'rpsPrimary');done.dataset.tutorialDone='true';pane.append(done);
   }
   if(sample&&state.step!=='choose')pane.append(make('small',tr('れんしゅうカード：','Practice card: ')+sample.name));
@@ -184,17 +189,29 @@ export function mountBattleV1Preview(){
   record.append(make('strong',tr('バトルLv.','Battle Lv.')+level+' · '+xp+' XP'),make('span',tr('連勝','Streak')+' '+(progress?.streak??0)+' · '+tr('最高','Best')+' '+(progress?.bestStreak??0)+' · '+tr('ボス勝利','Boss wins')+' '+(progress?.bossWins??0)),make('small',xpToNext(xp)?tr('次のLvまで ','Next Lv in ')+xpToNext(xp)+' XP':tr('最大レベル','Max level')));
   if(progress?.titles?.length)record.append(make('small',tr('称号：','Titles: ')+progress.titles.map(titleFor).join(' · ')));
   body.append(record);
-  const modes=make('div',undefined,'rpsChoices');
-  for(const [value,label] of [[false,tr('通常バトル','Normal battle')],[true,tr('ボス戦','Boss battle')]]){
-    const choice=button(label,()=>{boss=value;if(selected)opponent=chooseOpponent(selected);render();});
-    choice.setAttribute('aria-pressed',String(boss===value));modes.append(choice);
+  if(storyStage){
+    const stageInfo=make('section',undefined,'soloProgress soloStoryInfo');
+    const preview=storyRewardPreview(storyStage,readStoryProgress(localStorage,accountKey));
+    stageInfo.append(make('strong',tr('ストーリー ','Story ')+storyStage.number+'/100 · '+storyStage.title+(storyStage.boss?' 👑':'')),
+      make('span',tr('推奨バトルLv.','Battle Lv. ')+storyStage.level),
+      make('small',tr('勝利報酬：','Win reward: ')+preview.coins+tr(' ムシコイン（端末保存分）',' device MUSHI COIN')+' + '+preview.xp+' XP'));
+    body.append(stageInfo);
+  }else{
+    const modes=make('div',undefined,'rpsChoices');
+    for(const [value,label] of [[false,tr('通常バトル','Normal battle')],[true,tr('ボス戦','Boss battle')]]){
+      const choice=button(label,()=>{boss=value;if(selected)opponent=chooseOpponent(selected);render();});
+      choice.setAttribute('aria-pressed',String(boss===value));modes.append(choice);
+    }
+    body.append(modes);
   }
-  body.append(modes);if(notice){const msg=make('p',notice);msg.setAttribute('role','status');body.append(msg);}
+  if(notice){const msg=make('p',notice);msg.setAttribute('role','status');body.append(msg);}
   if(!roster.length){
-   body.append(make('p',tr('戦うカードがありません。お試し対戦なら遊べます（報酬なし）。','No owned fighters. Try a practice match without rewards.')));
-   const sample=opponents.find(c=>c.rarity==='N')||opponents[0];
-   const tryButton=button(tr('お試し昆虫を選ぶ','Choose practice insect'),()=>{demo=true;selectCard({...sample,loan:true});});
-   tryButton.disabled=!sample;body.append(tryButton);
+   body.append(make('p',storyStage?tr('所持カードを集めてから挑戦しよう。','Collect an insect card to challenge this stage.'):tr('戦うカードがありません。お試し対戦なら遊べます（報酬なし）。','No owned fighters. Try a practice match without rewards.')));
+   if(!storyStage){
+    const sample=opponents.find(c=>c.rarity==='N')||opponents[0];
+    const tryButton=button(tr('お試し昆虫を選ぶ','Choose practice insect'),()=>{demo=true;selectCard({...sample,loan:true});});
+    tryButton.disabled=!sample;body.append(tryButton);
+   }
   }
   const comparison=make('div',undefined,'soloComparison');
   comparison.append(previewCard(selected,w.you,w,assist),previewCard(opponent,boss?'BOSS':'CPU',w));
@@ -211,7 +228,7 @@ export function mountBattleV1Preview(){
    const label=make('label',undefined,'soloAssist');const toggle=make('input');toggle.type='checkbox';toggle.checked=assist;
    toggle.addEventListener('change',()=>{assist=toggle.checked;render();});label.append(toggle,make('span','LR アルバセラフ · '+tr('攻撃×2・防御×3（助っ人）','Attack ×2 · Defense ×3 (assist)')));body.append(label);
   }
-  const ready=button(w.start1,start,'rpsPrimary');ready.disabled=!selected||!opponent;body.append(ready);
+  const ready=button(w.start1,start,'rpsPrimary');ready.disabled=!selected||!opponent||!storyAvailable();body.append(ready);
   const controls=make('div',undefined,'rpsChoices');
   const toggle=button(w.sound,()=>{audio=!audio;if(audio)battleSfx('select');else stopAudio();render();});
   toggle.prepend(battleSoundArt(audio));toggle.setAttribute('aria-pressed',String(audio));controls.append(toggle,button(w.close,()=>dialog.close()));body.append(controls);const guide=button(tr('あそびかた・チュートリアル','How to play / tutorial'),openTutorial,'soloTutorialReplay');body.append(guide);
@@ -260,7 +277,7 @@ export function mountBattleV1Preview(){
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const player=game.player[0],cpu=game.cpu[0];
-  const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));
+  const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));if(storyStage)status.append(make('span',tr('階層 ','Stage ')+storyStage.number+'/100'));
   body.append(status);
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(player,'player',w),hud(cpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
@@ -308,7 +325,9 @@ export function mountBattleV1Preview(){
    const box=make('section',undefined,'rpsResult');box.dataset.verdict=won?'win':'loss';box.setAttribute('role','status');
    box.append(make('strong',won?(game.boss?'BOSS CLEAR':'VICTORY'):'DEFEAT'),make('p',won?w.victory:w.defeat),make('p',w.dealt+' '+totals.dealt+' · '+w.taken+' '+totals.taken));
    if(reward?.failed)box.append(make('p',w.failed));
+   else if(won&&storyAward){box.append(make('strong',storyAward.complete?tr('100階層制覇！','All 100 stages cleared!'):tr(storyStage.number+'階クリア！','Stage '+storyStage.number+' clear!')),make('p','+'+storyAward.coins+tr(' ムシコイン（端末保存分）',' device MUSHI COIN')));}
    else if(won&&reward?.granted)box.append(make('p',w.coins));
+   else if(won&&storyStage)box.append(make('p',tr('手動で半分以上のターンを選ぶと階層クリア・報酬を獲得できます。','Choose at least half of the turns manually to clear the stage and earn the reward.')));
    else if(demo||!played)box.append(make('p',tr('お試し・自動対戦は報酬なし','No reward for practice or automatic play')));
    if(progressAward){
     const xpBox=make('section',undefined,'soloXpResult');
@@ -318,7 +337,15 @@ export function mountBattleV1Preview(){
    }else if(progressFailed)box.append(make('p',tr('経験値を保存できませんでした。','Could not save practice XP.')));
    else if(!demo&&played&&manualTurns<Math.ceil(game.turn/2))box.append(make('small',tr('手動選択が半分以上で経験値がもらえるよ。','Choose at least half the turns manually to earn XP.')));
 
-   box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));middle.append(box);
+   box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));
+   if(storyStage){
+    const next=STORY_STAGES[storyStage.number];
+    if(storyAward&&next&&storyStageStatus(next,readStoryProgress(localStorage,accountKey),progress?.xp??0)==='available'){
+      box.append(button(tr('次の階層へ','Next stage'),()=>{cleanup();storyStage=next;boss=next.boss;difficulty=Math.min(3,Math.floor((next.number-1)/25));opponent=chooseOpponent(selected);render();},'rpsPrimary'));
+    }
+    box.append(button(tr('階層一覧へ戻る','Return to stage list'),()=>dialog.close()));
+   }
+   middle.append(box);
   }
   body.append(middle);
   if(phase==='result')return;
@@ -339,11 +366,24 @@ export function mountBattleV1Preview(){
   game=resolveSoloRound(game,chosen,foe,{special:pendingSkill&&!automatic,cpuSkill:game.cpu[0].gauge>=100,automatic});
   played ||= !automatic;if(!automatic)manualTurns++;hand=null;cpuHand=null;pendingSkill=false;impact=game.history.at(-1);
   if(game.winner&&played&&!demo&&selected&&!selected.loan&&(!config.stillOwned||config.stillOwned(selected.name))){
-   if(game.winner==='player'){const granted=saveWinReward(accountKey);reward={granted,failed:!granted};}
-   if(manualTurns>=Math.ceil(game.turn/2))try{
-    const key=growthKey(),award=awardSoloProgress(readSoloProgress(localStorage,key),{winner:game.winner,boss:game.boss,cardName:selected.name,eligible:true});
+   const manualEnough=manualTurns>=Math.ceil(game.turn/2);
+   if(game.winner==='player'){
+    if(storyStage){
+     if(manualEnough)try{
+      storyAward=settleStoryVictory(localStorage,accountKey,{stageId:storyStage.id,battleId:storyBattleId,winner:game.winner,manualTurns,totalTurns:game.turn,xp:readSoloProgress(localStorage,growthKey()).xp,eligible:true});
+      if(!storyAward)reward={failed:true};
+      else{
+       document.dispatchEvent(new Event('mushiverse:local-battle-coins'));
+       document.dispatchEvent(new Event('mushiverse:coin-reward'));
+      }
+     }catch{reward={failed:true};}
+    }else{const granted=saveWinReward(accountKey);reward={granted,failed:!granted};}
+   }
+   if(manualEnough&&(!storyStage||game.winner==='cpu'||storyAward))try{
+    const key=growthKey(),award=awardSoloProgress(readSoloProgress(localStorage,key),{winner:game.winner,boss:game.boss,cardName:selected.name,eligible:true,storyXp:storyAward?.xp});
     localStorage.setItem(key,JSON.stringify(award.next));progress=award.next;progressAward=award;
    }catch{progressFailed=true;}
+   if(storyStage||progressAward)document.dispatchEvent(new Event('mushiverse:story-progress'));
   }
   if(audio){
    const cues=battleCueTiming(impact);battleSfx(impact.outcome===0?'tie':impact.skillUsed?'special':'hit');
@@ -357,8 +397,11 @@ export function mountBattleV1Preview(){
   cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
-  difficulty=Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
-  audio=!!options.music;accountKey=walletKey();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';dialog.showModal();render();dialog.scrollTop=0;
+  storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
+  if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;return;}
+  boss=storyStage?.boss===true;
+  difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
+  audio=!!options.music;tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';dialog.showModal();render();dialog.scrollTop=0;
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }

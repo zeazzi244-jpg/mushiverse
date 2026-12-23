@@ -9,6 +9,7 @@ class Element {
  append(...children){for(const c of children){c.parent=this;this.children.push(c);}}
  prepend(...children){for(const c of children)c.parent=this;this.children.unshift(...children);}
  after(node){this.parent?.append(node);}
+ insertAdjacentElement(_,node){this.after(node);}
  replaceChildren(...nodes){this.children=[];this.text='';this.append(...nodes);}
  setAttribute(k,v){this.attrs[k]=String(v);}
  getAttribute(k){return this.attrs[k];}
@@ -107,6 +108,29 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   const grown=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
   assert.equal(grown.bossWins,1);assert.equal(grown.wins,2);assert.equal(grown.xp,80);assert.ok(grown.titles.includes('boss'));
   assert.deepEqual(JSON.parse(data.get(key)).cards,cards);
+  // Open the actual home story list, play floor 1, and persist a single
+  // clear/reward without giving the ordinary +3 coins a second time.
+  dialog.close();
+  const profile=new Element('section');profile.id='profile';const intro=new Element('div');intro.className='mvSectionIntro';profile.append(intro);root.append(profile);
+  await import('../js/story-home.mjs?story-entry-test');
+  const story=root.querySelector('#mvStoryHome');assert.ok(story);
+  all(story,n=>n.tagName==='button'&&n.textContent==='冒険を始める')[0].click();
+  const floor1=all(story,n=>n.tagName==='button'&&n.textContent.startsWith('1階'))[0];
+  const floor2=all(story,n=>n.tagName==='button'&&n.textContent.startsWith('2階'))[0];
+  assert.equal(floor1.disabled,false);assert.equal(floor2.disabled,true);
+  floor1.click();assert.equal(dialog.open,true);assert.match(root.querySelector('.soloStoryInfo').textContent,/1\/100/);
+  root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
+  root.querySelector('.rpsPrimary').click();advance(3000);
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  assert.match(root.querySelector('.rpsResult').textContent,/1階クリア/);
+  const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,81);assert.deepEqual(afterStory.cards,cards);
+  assert.deepEqual(afterStory.storyProgress.cleared,['forest-01']);
+  const storyGrowth=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
+  assert.equal(storyGrowth.xp,115);
+  assert.ok(all(dialog,n=>n.tagName==='button'&&n.textContent==='次の階層へ').length);
+  advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,81);
+  all(dialog,n=>n.tagName==='button'&&n.textContent==='次の階層へ')[0].click();
+  assert.match(root.querySelector('.soloStoryInfo').textContent,/2\/100/);
   window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);
  }finally{
   for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}
