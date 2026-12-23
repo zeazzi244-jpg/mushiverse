@@ -8,7 +8,8 @@ function volume(){
  try{
   const storage=window.localStorage;
   if(!storage)return 1;
-  if(storage.getItem('mushiverse-display-mode-v1')==='kids'||storage.getItem('mushiverse-gacha-mute')==='true'||storage.getItem('mushiverse-tap-sounds-enabled')==='false')return 0;
+  // Battle audio has its own on-screen mute control. Gacha mute and tap-effect preferences must not silence battle BGM.
+  if(storage.getItem('mushiverse-battle-mute')==='true')return 0;
   const raw=storage.getItem('mushiverse-gacha-volume');
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
  }catch{return 0}
