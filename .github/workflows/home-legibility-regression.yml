@@ -1,0 +1,36 @@
+name: Home legibility regression
+on:
+  push:
+    branches:
+      - dev/battle-rebuild-v2-20261222
+    paths:
+      - 'index.html'
+      - 'css/home-legibility-hotfix.css'
+      - 'tests/home-legibility-hotfix.test.mjs'
+      - '.github/workflows/home-legibility-regression.yml'
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'css/home-legibility-hotfix.css'
+      - 'tests/home-legibility-hotfix.test.mjs'
+      - '.github/workflows/home-legibility-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  home-legibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check home regression tests
+        run: node --test tests/home-legibility-hotfix.test.mjs
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Confirm CSS is bundled
+        run: |
+          test -s www/css/home-legibility-hotfix.css
+          grep -q 'css/home-legibility-hotfix.css' www/index.html
