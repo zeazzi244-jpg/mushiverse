@@ -183,7 +183,8 @@ test('verified Alba Seraph is an optional assist and is never selectable as a co
  assert.equal(n.get('assistToggle').checked,true);assert.equal(n.get('mainCard').children.length,2);assert.equal(n.get('reserveCard').children.length,2);
  assert.ok(n.get('mainCard').children.every(x=>!x.textContent.includes(seraph)));
  n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
- n.get('mainCard').value='1';n.get('reserveCard').value='2';n.get('applyDeck').onclick();h.begin();
+ n.get('mainCard').value='1';n.get('reserveCard').value='2';n.get('applyDeck').onclick();
+ assert.equal(n.get('previewPlayerAttack').textContent,'52');assert.equal(n.get('previewPlayerDefense').textContent,'30');assert.equal(n.get('previewAssist').hidden,false);h.begin();
  assert.equal(w.testState().assist,true);assert.equal(n.get('assistBanner').hidden,false);
  const effective=w.testEffectiveStats({atk:26,def:10});assert.equal(effective.atk,52);assert.equal(effective.def,30);
  h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
@@ -282,4 +283,23 @@ test('all 400 named catalogue cards have finite power, and duplicate strengtheni
  assert.equal(p.strength({rarity:'SSR',copies:100}),300);
  for(const rarity of ['N','R','SR','SSR','LR'])for(let copies=1;copies<=100;copies++)assert.ok(p.strength({rarity,copies})<=300);
  assert.ok(p.assist({name:'創世の白蝶・アルバセラフ',rarity:'LR'}));
+});
+
+test('pre-battle compares accurate player and enemy stats before starting; it hides once intro starts',()=>{
+ const h=harness(.99,'',false),n=h.nodes;
+ h.demo();
+ assert.equal(n.get('readyPanel').hidden,false);
+ assert.match(n.get('previewPlayerName').textContent,/双隆角ヴァルト/);
+ assert.match(n.get('previewEnemyName').textContent,/長弧双顎ラグナス/);
+ assert.equal(n.get('previewPlayerHp').textContent,'125');
+ assert.equal(n.get('previewPlayerAttack').textContent,'26');
+ assert.equal(n.get('previewPlayerDefense').textContent,'10');
+ assert.equal(n.get('previewEnemyHp').textContent,'190');
+ assert.equal(n.get('previewEnemyAttack').textContent,'44');
+ assert.equal(n.get('previewEnemyDefense').textContent,'17');
+ assert.match(n.get('previewEnemyPower').textContent,/強さ \d+/);
+ assert.equal(n.get('previewAssist').hidden,true);
+ h.nodes.get('beginBattle').onclick();
+ assert.equal(n.get('readyPanel').hidden,true);
+ assert.equal(h.window.testState().phase,'intro');
 });
