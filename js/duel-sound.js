@@ -43,8 +43,8 @@
       document.dispatchEvent(new CustomEvent('mushiverse:duel-sound',{detail:true}));
       active.resume().catch(()=>{if(context===active)stop()});
       step=0;
-      const beat=()=>{if(document.hidden||!volume())return stop();note(melody[step++%melody.length],0.30);};
-      beat();timer=setInterval(beat,420);
+      const beat=()=>{if(document.hidden||!volume())return stop();const i=step++;note(melody[i%melody.length],.22,0,.055);if(i%2===0)note(melody[i%melody.length]/2,.24,0,.028);if(i%4===2)note(98,.09,0,.025);};
+      beat();timer=setInterval(beat,300);
     } catch {stop();}
   }
   function cue(win,skill,finished,received=false) {

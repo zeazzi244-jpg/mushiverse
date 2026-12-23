@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+class Element {
+ constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.style={};this.attrs={};this.listeners={};this.value='';this.open=false;this.disabled=false;this.isConnected=true;this.classes=new Set();this.classList={add:k=>this.classes.add(k),remove:k=>this.classes.delete(k),toggle:(k,v)=>v?this.classes.add(k):this.classes.delete(k),contains:k=>this.classes.has(k)};}
+ set textContent(v){this.text=String(v??'');this.children=[];}
+ get textContent(){return (this.text||'')+this.children.map(c=>c.textContent||'').join('');}
+ append(...children){for(const c of children){c.parent=this;this.children.push(c);}}
+ prepend(...children){for(const c of children)c.parent=this;this.children.unshift(...children);}
+ after(node){this.parent?.append(node);}
+ replaceChildren(...nodes){this.children=[];this.text='';this.append(...nodes);}
+ setAttribute(k,v){this.attrs[k]=String(v);}
+ getAttribute(k){return this.attrs[k];}
+ addEventListener(k,fn){this.listeners[k]=fn;}
+ click(){if(!this.disabled){this.onclick?.();this.listeners.click?.();}}
+ showModal(){this.open=true;}
+ close(){this.open=false;this.onclose?.();this.listeners.close?.();}
+ focus(){}
+ getContext(){return null;}
+ querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
+ querySelectorAll(selector){return all(this,n=>selector.split(',').some(part=>part.trim().startsWith('.')?n.className?.split(' ').includes(part.trim().slice(1)):part.trim().startsWith('#')?n.id===part.trim().slice(1):n.tagName===part.trim()));}
+}
+function all(root,match){return [...(match(root)?[root]:[]),...root.children.flatMap(c=>all(c,match))];}
+test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 20-second lock and one-KO result',async()=>{
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
+ const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
+ const events=new Map(),window={user:{id:'fixture'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
+ const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener:(n,fn)=>events.set(n,[...(events.get(n)||[]),fn]),dispatchEvent(){}};
+ const data=new Map(),localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const key='mushiverse-v77-game:user:fixture';const cards=[{name:'甲虫',rarity:'N'},{name:'乙虫',rarity:'SR'}];
+ data.set(key,JSON.stringify({coins:70,cards}));
+ let ms=1000,seq=0;const jobs=new Map();
+ const advance=(duration)=>{const end=ms+duration;while(true){const task=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!task)break;jobs.delete(task[0]);ms=task[1].time;task[1].fn();}ms=end;};
+ try{
+  Object.assign(globalThis,{window,document,localStorage});
+  await import('../js/battle-v1-preview.mjs?solo-entry-test');
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  runInNewContext(readFileSync('js/card-battle.js','utf8'),{window,document,localStorage,Option:Element,console});
+  window.mushiverseBattle.mount(anchor,[['甲虫','N'],['乙虫','SR'],['未所持虫','N']],()=>cards,()=> 'ja',{singleOnly:true});
+  const entry=document.getElementById('mvDuelOpen');entry.click();
+  const dialog=root.querySelector('.mvBattleV1Dialog');assert.equal(dialog.open,true);
+  assert.equal(root.querySelectorAll('.soloRosterRow').length,2);
+  assert.equal(root.querySelector('.rpsPrimary').disabled,true);
+  const row=root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫'));row.click();
+  assert.equal(root.querySelector('.rpsPrimary').disabled,false);
+  assert.match(root.querySelector('.soloCompare').textContent,/甲虫.*130/);
+  root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
+  advance(2000);assert.equal(root.querySelector('.soloIntro').textContent,'BATTLE');
+  advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/20/);
+  const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
+  const selected=()=>currentHand().click();
+  selected();assert.equal(currentHand().disabled,true);advance(19_999);
+  assert.equal(root.querySelector('.rpsRoundReadout'),null);
+  advance(1);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
+  assert.equal(root.querySelectorAll('.mvBattleV1Panel').length,2);
+  advance(550);
+  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
+  assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
+  assert.equal(JSON.parse(data.get(key)).coins,73);
+  assert.deepEqual(JSON.parse(data.get(key)).cards,cards);
+  advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,73);
+  window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);
+ }finally{
+  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}
+  Date.now=originals.now;Math.random=originals.random;
+ }
+});
+test('app nav invokes the collection entry with single-only mode enabled',()=>{
+ const html=readFileSync('index.html','utf8');
+ assert.match(html,/mushiverseBattle\?\.mount\([^\n]+\{singleOnly:true\}\)/);
+ assert.match(html,/const entry=document\.getElementById\('mvDuelOpen'\);if\(entry\)entry\.click\(\)/);
+});

@@ -38,7 +38,9 @@ export function insectMesh(card, species='') {
   const ladybird = /ladybird|テントウ/i.test(species+identity);
   const jumping = /grasshopper|cricket|バッタ|コオロギ/i.test(species+identity);
   const mythic=insectVisualTier(card)==='mythic-cinematic';
-  const hue = mythic ? 44 : [...identity].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
+  const rawHue=[...identity].reduce((n,c)=>(n*31+c.codePointAt(0))%360,0);
+  // More natural exoskeleton palettes: chestnut, bronze, obsidian-green and jewel tones.
+  const hue=mythic?44:ladybird?5+rawHue%18:beetle?([18,26,34,43,94,133,181,203][signature%8]+rawHue%12):mantis?81+rawHue%44:rawHue;
   // Stable per-identity proportions on all archetypes, including winged and generic insects.
   // Continuous width and length variation avoids repeating a small set of discrete shapes.
   const width=0.94+(signature/0xffffffff)*.12;
@@ -125,14 +127,14 @@ export function insectPortrait(card, side) {
   const key=JSON.stringify([card.id,card.trait,card.rarity,side,species,tier]);
   let stamp=cache.get(key);
   const canvas=document.createElement('canvas');
-  canvas.width=240;canvas.height=210;
+  canvas.width=320;canvas.height=252;
   const ctx=canvas.getContext('2d');
   if(!ctx)return null;
   if(!stamp){
     const dir=side==='player'?1:-1;
     function project([x,y,z]){
-      const u=(x*.82+y*.57)*dir, v=-x*.57+y*.82;
-      return [120+u*91,111-(v*.57+z*.82)*95,v*(-.82)+z*.57];
+      const u=(x*.42+y*.91)*dir, v=-x*.91+y*.42;
+      return [160+u*119,142-(v*.50+z*.87)*119,v*(-.87)+z*.50];
     }
     const facets=insectMesh(card,species).map(([a,b,c,h,m])=>{
       const p=project(a),q=project(b),r=project(c);
@@ -140,8 +142,8 @@ export function insectPortrait(card, side) {
       const nx=(u[1]*v[2]-u[2]*v[1])*95,ny=(u[2]*v[0]-u[0]*v[2])*91,nz=u[0]*v[1]-u[1]*v[0];
       const length=Math.hypot(nx,ny,nz)||1;
       const light=Math.max(0,(-nx*.35-ny*.48+nz*.8)*Math.sign(nz)/length);
-      const tone=(tier==='mythic-cinematic'?27:10)+light*(tier==='mythic-cinematic'?40:37)+Math.pow(light,6)*(tier==='mythic-cinematic'?28:18)*m;
-      return {p,q,r,depth:p[2]+q[2]+r[2],paint:'hsl('+h+' '+(tier==='mythic-cinematic'?17:42)+'% '+tone+'%)'};
+      const tone=(tier==='mythic-cinematic'?32:11)+light*(tier==='mythic-cinematic'?42:33)+Math.pow(light,5)*(tier==='mythic-cinematic'?26:27)*m;
+      return {p,q,r,depth:p[2]+q[2]+r[2],paint:'hsl('+h+' '+(tier==='mythic-cinematic'?17:35)+'% '+tone+'%)'};
     }).sort((a,b)=>a.depth-b.depth);
     for(const {p,q,r,paint} of facets){
       ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.lineTo(r[0],r[1]);ctx.closePath();

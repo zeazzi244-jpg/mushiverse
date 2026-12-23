@@ -3,9 +3,18 @@
 let context=null;
 let generation=0;
 const voices=new Set();
+function volume(){
+ try{
+  const storage=window.localStorage;
+  if(!storage)return .75;
+  if(storage.getItem('mushiverse-display-mode-v1')==='kids'||storage.getItem('mushiverse-gacha-mute')==='true'||storage.getItem('mushiverse-tap-sounds-enabled')==='false')return 0;
+  const raw=storage.getItem('mushiverse-gacha-volume');
+  return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
+ }catch{return 0}
+}
 function getContext(){
   const Constructor=window.AudioContext||window.webkitAudioContext;
-  if(!Constructor||document.hidden)return null;
+  if(!Constructor||document.hidden||!volume())return null;
   try{
     if(!context)context=new Constructor();
     return context;
@@ -39,7 +48,8 @@ export function battleSfx(kind,offset=0){
 }
 function playSound(ctx,kind,offset=0){
   if(ctx.state!=='running'||document.hidden)return;
-  const play=options=>tone(ctx,{...options,delay:(options.delay||0)+Math.max(0,offset)});
+  const level=volume();if(!level)return;
+  const play=options=>tone(ctx,{...options,volume:Math.min(.18,(options.volume??.08)*2.1*level),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='tie')play({frequency:300,end:290,duration:.14,volume:.035});

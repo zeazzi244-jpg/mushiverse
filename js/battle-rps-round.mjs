@@ -1,6 +1,6 @@
 // Independent simultaneous rock-paper-scissors round logic.
 // No coin, IAP, inventory, or combat stat mutations.
-export const CHOICE_WINDOW_MS = 10_000;
+export const CHOICE_WINDOW_MS = 20_000;
 export const HANDS = Object.freeze(['rock', 'scissors', 'paper']);
 export function createRound(startedAt) {
   if (!Number.isFinite(startedAt)) throw new TypeError('Invalid start time');

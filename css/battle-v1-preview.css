@@ -322,3 +322,57 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 @media (prefers-reduced-motion:reduce) {
   .rpsInsectModel[data-visual-tier="mythic-cinematic"] {animation:none!important}
 }
+
+/* One insect each. All visible controls are at least 44px, no reserve deck UI. */
+.mvBattleV1Body[data-phase=prep]{gap:7px}
+.soloComparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.soloCompare{display:grid;gap:3px;min-width:0;background:#163729;color:#f4ffe9;padding:7px;border:1px solid #8ca866;border-radius:9px;align-content:start;text-align:center;font-size:.78rem}
+.soloCompare[data-side=cpu]{background:#3c2825;border-color:#b98573}
+.soloCompareTitle{color:#f5dfa2}.soloName{font-size:.81rem;overflow-wrap:anywhere;min-height:2em}
+.soloCompare .mvSharedCardArt{max-height:clamp(75px,25vw,140px);width:100%;margin:0;overflow:hidden}
+.soloCompare .mvSharedCardArt img{width:100%;height:100%;object-fit:contain}
+.soloPower{color:#ffdf85;font-variant-numeric:tabular-nums;font-size:1.04rem}
+.soloCompareValues{display:grid;gap:2px;padding:3px;background:#101d17;border-radius:4px}
+.soloCompareValues>span{display:flex;justify-content:space-between}
+.soloMove{overflow-wrap:anywhere;line-height:1.25;color:#f3dba0}
+.soloFilters{display:grid;grid-template-columns:minmax(0,1fr) 105px;gap:5px}
+.soloFilters input{min-width:0;border:1px solid #8c9b78;border-radius:8px;background:#13251c;color:#fff;padding:7px;font-size:16px}
+.soloRoster{max-height:clamp(116px,28dvh,225px);overflow:auto;overscroll-behavior:contain;border:1px solid #658557;border-radius:9px;background:#14291d;padding:3px;display:grid;gap:4px}
+.soloRoster .soloRosterRow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 5px;text-align:left;width:100%;min-height:48px;font-size:.76rem;background:#1d382a;color:#fff;padding:6px}
+.soloRosterRow>.soloPower{grid-row:1/4;align-self:center;text-align:center;font-size:1.15rem}.soloRosterMove{grid-column:2;color:#e4d8b6}
+.soloAssist{display:flex;align-items:center;gap:6px;font-size:.85rem;padding:5px;background:#322f25;color:#f6e8c2;border:1px solid #d8c48b;border-radius:8px}
+.soloAssist input{width:23px;height:23px}.soloAssistNotice{color:#f5dfae;font-size:.78rem;text-align:center}
+.mvBattleV1Playing{grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:5px}
+.mvBattleV1Playing .rpsArena{min-height:clamp(128px,28vh,270px);padding:10px 0 14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;overflow:visible}
+.mvBattleV1Playing .rpsArena::before{background:radial-gradient(ellipse at center,#a087563b,transparent 72%),repeating-linear-gradient(1deg,#5a463222 0 2px,transparent 2px 9px),linear-gradient(#393a2530,#1d241c);border-top:1px solid #9e956355}
+.mvBattleV1Playing .rpsCard[data-model=true]{width:100%;aspect-ratio:1.18;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;transform:none}
+.mvBattleV1Playing .rpsCard[data-model=true]::after{display:none}
+.mvBattleV1Playing .rpsInsectModel{width:100%;height:100%;background:none;filter:drop-shadow(0 6px 3px #0008)}
+.rpsArena[data-assist=true]{border-color:#f1dba0;box-shadow:inset 0 0 18px #f5dec344}
+.soloIntro{position:absolute;z-index:8;inset:36% 0 auto;text-align:center;font-size:clamp(2.3rem,12vw,4.2rem);font-weight:1000;letter-spacing:.08em;color:#fff4c9;text-shadow:0 3px #201b0e,0 0 18px #ffd271;pointer-events:none}
+.rpsControls .rpsSkill{font-size:.8rem;min-height:44px}.soloLocked{display:block;color:#f7e0a7;text-align:center}
+.mvBattleV1Hands button[aria-pressed=true]{outline:2px solid #ffe17b;outline-offset:-4px;opacity:1}
+.rpsSpecialBanner{position:absolute;z-index:7;left:4%;right:4%;top:6%;text-align:center;padding:5px;background:#15251de8;border:1px solid #fcd380;color:#fff2c5;font-size:.85rem;border-radius:6px;overflow-wrap:anywhere}
+.soloCollectionPanel{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;background:#142a20;color:#f4fff3;border:1px solid #718b64;border-radius:7px;padding:5px}
+.soloCollectionStats{display:grid;gap:2px;text-align:left;align-self:center;font-size:.72rem}
+.soloCollectionPower{display:grid;place-items:center;align-content:center;padding:4px 7px;border:1px solid #dabc62;background:#372b17;color:#ffe49a;border-radius:5px;line-height:1.1}
+.soloCollectionPower b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.soloCollectionMove{grid-column:1/-1;font-size:.68rem;line-height:1.25;overflow-wrap:anywhere;color:#f3e5ba}
+#collection .mv90Tile .soloCollectionTitle,.mv88Card .soloCollectionTitle{display:block;width:100%;padding:5px 2px;background:#15281f;color:#fff!important;border-radius:5px;font-size:.84rem;line-height:1.2;overflow-wrap:anywhere}
+@media(max-height:600px){.mvBattleV1Playing .rpsArena{min-height:125px}.mvBattleV1Playing .rpsCard[data-model=true]{max-height:22vh}.rpsControls .rpsSkill{min-height:44px}.mvBattleV1Hands button{min-height:52px}}
+/* SSR uses richer gold, while the real limited LR assist never becomes a fighter. */
+.rpsArena[data-kind=special][data-tier=SSR]{border-color:#ffdc77;box-shadow:inset 0 0 24px #f4c65388}
+.rpsArena[data-assist=true]::after{content:"";position:absolute;pointer-events:none;inset:3px;border:1px solid #fff5d98c;border-radius:9px;box-shadow:inset 0 0 12px #fff0b844}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind][data-species=stag] .rpsImpact{border-radius:18%;transform:rotate(20deg)}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind][data-species=rhino] .rpsImpact{border-width:4px}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind][data-species=wing] .rpsImpact{box-shadow:0 -12px 20px #e5e1ae80}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-kind][data-species=mantis] .rpsImpact{border-radius:0;transform:rotate(45deg)}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsKnockout{animation:soloKO .48s ease-out both}
+ @keyframes soloKO{to{opacity:.36;transform:translateY(10%) rotate(-7deg)}}
+}
+/* Limited passive ally gets its own platinum entrance, never a third combat slot. */
+.soloMythicAura{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,#fff4c755,transparent 64%);}
+.soloMythicAura .rpsInsectModel{position:absolute!important;left:35%;top:0;width:30%;height:65%;opacity:.65;filter:drop-shadow(0 0 10px #fff6b5)}
+.soloMythicAura>span{position:absolute;bottom:2%;font-size:.62rem;letter-spacing:.1em;color:#fff3c1;text-shadow:0 2px #31291b}
+.rpsArena[data-kind=special] .rpsImpact::before{content:"";position:absolute;inset:-55%;border-radius:50%;background:conic-gradient(from var(--solo-vfx-angle,0deg),transparent 0 13%,var(--flash) 14% 16%,transparent 17% 41%,var(--flash) 42% 45%,transparent 46% 71%,var(--flash) 72% 74%,transparent 75%);opacity:.55;transform:scale(var(--solo-vfx-scale,1))}
