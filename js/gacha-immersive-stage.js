@@ -190,10 +190,41 @@ body.mvGachaEco #mv88Reveal:after{
  transition:none!important;
 }
 `;
+const compactOptionWords={
+ ja:'排出率・設定・ボーナス',en:'Rates, settings & bonuses',ko:'확률 · 설정 · 보너스',
+ 'zh-Hans':'概率 · 设置 · 奖励','zh-Hant':'機率 · 設定 · 獎勵',
+ es:'Probabilidades, ajustes y bonos',fr:'Taux, réglages et bonus',de:'Raten, Einstellungen und Boni'
+};
+// Keep all secondary functions reachable from one disclosure. Only switch
+// to the minimal layout once the actual cabinet and its controls exist.
+function compactOptions(unit){
+ const section=unit.closest?.('#gacha');
+ const status=unit.querySelector('#mvWoodStatus');
+ const actions=unit.querySelector('.mvWoodActions');
+ if(!section||!status||!actions)return;
+ const button=document.createElement('button');
+ button.id='mvGachaOptionsToggle';button.type='button';
+ button.setAttribute('aria-expanded','false');
+ for(const [selector,id] of [['.mvGachaOdds','mvGachaLocalRates'],['.mvWoodAudio','mvGachaAudioSettings']]){
+  const node=unit.querySelector(selector);if(node)node.id=id;
+ }
+ const stock=section.querySelector(':scope > .mvAlbaseraph');if(stock)stock.id='mvGachaLegendaryDetails';
+ button.setAttribute('aria-controls','mvGachaLocalRates mvGachaAudioSettings mvDailyGame mvPaidCoinPanel mvGachaLegendaryDetails');
+ status.after(button);
+ const paint=()=>{button.textContent=compactOptionWords[stageLanguage()]||compactOptionWords.en;};
+ const setOpen=open=>{section.classList.toggle('mvGachaOptionsOpen',open);button.setAttribute('aria-expanded',String(open));};
+ button.addEventListener('click',()=>setOpen(!section.classList.contains('mvGachaOptionsOpen')));
+ document.querySelectorAll('nav [data-tab]').forEach(tab=>tab.addEventListener('click',()=>{if(tab.dataset.tab!=='gacha')setOpen(false)}));
+ document.addEventListener('mushiverse:language-changed',paint);
+ window.addEventListener('pageshow',paint);
+ paint();section.classList.add('mvGachaMinimal');
+ return {setOpen};
+}
 function init(){
  const unit=document.getElementById('mv101Machine');if(!unit||unit.dataset.immersiveReady)return;
  const machine=unit.querySelector('.mvWoodMachine');if(!machine)return;
  unit.dataset.immersiveReady='true';
+ compactOptions(unit);
  const style=document.createElement('style');style.id='mvImmersiveStyle';style.textContent=css;document.head.append(style);
  const open=document.createElement('button');open.type='button';open.id='mvImmersiveOpen';
  const settings=unit.querySelector('.mvWoodAudio');

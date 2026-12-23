@@ -27,3 +27,35 @@ test('compact cabinet has controls before optional odds and audio, retains recei
   assert.match(wallet,/byID\('mvPaidCoinRetry'\)/);
   assert.match(html,/balance\.append\(coins\.closest\('\.mvShopBalance'\)\|\|coins\)/);
 });
+
+import {runInNewContext} from 'node:vm';
+test('one disclosure opens and closes the secondary settings, preserving access to rates and bonuses',()=>{
+ const stage=readFileSync('js/gacha-immersive-stage.js','utf8');
+ const implementation=stage.slice(stage.indexOf('const compactOptionWords='),stage.indexOf('function init(){'));
+ let lang='ja', inserted;
+ const listeners={}, attrs={}, nodes={}, classes=new Set();
+ const tab={dataset:{tab:'collection'},addEventListener:(name,fn)=>listeners.leave=fn};
+ const section={
+   classList:{add:x=>classes.add(x),contains:x=>classes.has(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x)},
+   querySelector:()=>nodes.stock={}
+ };
+ const unit={closest:()=>section,querySelector:s=>s==='#mvWoodStatus'?{after:b=>inserted=b}:nodes[s]={}};
+ const document={
+  createElement:()=>({setAttribute:(k,v)=>attrs[k]=v,addEventListener:(n,fn)=>listeners[n]=fn}),
+  querySelectorAll:()=>[tab],addEventListener:(n,fn)=>listeners[n]=fn
+ };
+ const window={addEventListener:(n,fn)=>listeners[n]=fn};
+ runInNewContext(implementation+'\ncompactOptions(unit);',{unit,document,window,stageLanguage:()=>lang});
+ assert.equal(inserted.id,'mvGachaOptionsToggle');
+ assert.ok(classes.has('mvGachaMinimal'));
+ assert.equal(attrs['aria-expanded'],'false');
+ assert.match(attrs['aria-controls'],/mvPaidCoinPanel/);
+ assert.match(attrs['aria-controls'],/mvGachaLocalRates/);
+ assert.match(inserted.textContent,/ボーナス/);
+ listeners.click();assert.ok(classes.has('mvGachaOptionsOpen'));assert.equal(attrs['aria-expanded'],'true');
+ lang='en';listeners['mushiverse:language-changed']();assert.match(inserted.textContent,/Rates/);
+ listeners.leave();assert.equal(attrs['aria-expanded'],'false');assert.ok(!classes.has('mvGachaOptionsOpen'));
+ assert.match(css,/#gacha\.mvGachaMinimal:not\(\.mvGachaOptionsOpen\) #mv101Machine :is\(\.mvGachaOdds,\.mvWoodAudio\)/);
+ assert.match(css,/#mvPaidCoinPanel:has\(#mvStarterGacha:not\(\[hidden\]\)\)/);
+ assert.doesNotMatch(css.slice(css.indexOf('/* Minimal play view:')),/#mvPaidCoinRetry[^\n]*display:none/);
+});

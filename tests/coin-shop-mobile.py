@@ -60,8 +60,11 @@ with sync_playwright() as pw:
  page.locator('nav [data-tab="gacha"]').click()
  assert page.locator('#mvGachaMode').count()==0
  assert page.locator('#mv86GachaMount').is_visible()
- assert page.locator('#mvPaidCoinPanel').is_visible()
+ assert page.locator('#mvPaidCoinPanel').is_hidden()
+ assert page.locator('#mvGachaOptionsToggle').is_visible()
  assert page.locator('#mv101Machine').count()==1
+ page.locator('#mvGachaOptionsToggle').tap()
+ assert page.locator('#mvPaidCoinPanel').is_visible()
  assert page.locator('#gacha > .mvSectionIntro').is_hidden()
  assert page.locator('header .topstats').is_hidden()
  assert page.locator('header #globalLanguage').is_hidden()

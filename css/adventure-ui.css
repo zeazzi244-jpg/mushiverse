@@ -1783,3 +1783,40 @@ html body[data-screen="gacha"][data-game-mode="gacha-battle"] main > #gacha {
 body.mvUnifiedAuthenticated #gacha #mvDailyGame > :is(details,.mv77Stats) {display:none!important}
 body.mvUnifiedAuthenticated #gacha #mvDailyGame:has(#mv77Result:empty) {display:none!important}
 #gacha > .mvAlbaseraph {margin:6px 0}
+
+/* Minimal play view: one large original cabinet, one balance, two actions.
+   Everything secondary is reachable from the same accessible disclosure. */
+#gacha.mvGachaMinimal #mv101Machine:not(.mvImmersive) {
+  max-width:460px;width:100%;padding:8px!important;background:transparent!important;
+  border:0!important;box-shadow:none!important
+}
+#gacha.mvGachaMinimal #mv101Machine:not(.mvImmersive) .mvWoodMachine {
+  width:min(100%,420px,52dvh);
+  margin:8px auto;border-radius:16px
+}
+#gacha.mvGachaMinimal #mv101Machine:not(.mvImmersive) .mvWoodMachine img {
+  width:100%;max-height:none;aspect-ratio:1;object-fit:contain
+}
+#gacha.mvGachaMinimal #mv101Machine .mvWoodActions > button {min-height:52px}
+#gacha #mvGachaOptionsToggle {
+  display:block;min-height:44px;max-width:100%;width:100%;
+  margin:2px auto;padding:6px 10px;color:#e9d6a3;background:transparent;
+  border:0;border-radius:8px;font-size:.85rem;font-weight:650;cursor:pointer
+}
+#gacha #mvGachaOptionsToggle::after {content:' ▾'}
+#gacha #mvGachaOptionsToggle[aria-expanded="true"]::after {content:' ▴'}
+#gacha #mvGachaOptionsToggle:focus-visible {outline:2px solid #ffd469;outline-offset:-2px}
+#gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) #mv101Machine :is(.mvGachaOdds,.mvWoodAudio),
+#gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > :is(.mvAlbaseraph,.mvScreenAmbience),
+#gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) #mvDailyGame:has(#mv77Result:empty),
+body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPanel {
+  display:none!important
+}
+/* Keep free starter draws immediately discoverable for a new player. The
+   recovery button and live error text stay next to the primary draw controls. */
+body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPanel:has(#mvStarterGacha:not([hidden])) {
+  display:block!important;
+}
+body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPanel:has(#mvStarterGacha:not([hidden])) :is(#mvEarnedBonusClaim,details,#mvPaidCoinMessage) {
+  display:none!important
+}
