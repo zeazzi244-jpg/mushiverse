@@ -22,7 +22,7 @@ class Element {
  querySelectorAll(selector){return all(this,n=>selector.split(',').some(part=>part.trim().startsWith('.')?n.className?.split(' ').includes(part.trim().slice(1)):part.trim().startsWith('#')?n.id===part.trim().slice(1):n.tagName===part.trim()));}
 }
 function all(root,match){return [...(match(root)?[root]:[]),...root.children.flatMap(c=>all(c,match))];}
-test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 20-second lock and one-KO result',async()=>{
+test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 10-second lock and one-KO result',async()=>{
  const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
  const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
  const events=new Map(),window={user:{id:'fixture'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
@@ -62,18 +62,24 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelector('.soloCompare').textContent,/甲虫.*130/);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
   advance(2000);assert.equal(root.querySelector('.soloIntro').textContent,'BATTLE');
-  advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/20/);
+  advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').parent.className,'rpsArena');
+  assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').getAttribute('role'),'timer');
   assert.equal(all(dialog,n=>n.dataset.art==='true').length,2);
   for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
-  selected();assert.equal(currentHand().disabled,true);advance(19_999);
+  selected();assert.equal(currentHand().disabled,true);advance(7000);
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/3/);
+  assert.ok(root.querySelector('#mvBattleV1ChoiceTimer').classList.contains('mvBattleV1TimeLow'));
+  advance(2999);
   assert.equal(root.querySelector('.rpsRoundReadout'),null);
   advance(1);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
   assert.equal(root.querySelectorAll('.mvBattleV1Panel').length,2);
   assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
   advance(550);
-  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(JSON.parse(data.get(key)).coins,73);
   const progress=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));assert.equal(progress.wins,1);assert.equal(progress.xp,30);assert.equal(progress.cards['甲虫'].xp,20);assert.match(root.querySelector('.soloXpResult').textContent,/30 XP/);
@@ -86,7 +92,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelectorAll('.soloCompare')[1].textContent,/BOSS/);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'BOSS READY');
   advance(3000);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/BOSS CLEAR/);
   assert.equal(JSON.parse(data.get(key)).coins,76);
   const grown=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));

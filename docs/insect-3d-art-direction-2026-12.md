@@ -11,7 +11,7 @@ Status: development specification, not an implemented asset or shipped feature.
 
 ## Legendary Albaceraph
 - Mythic platinum-white chitin with controlled gold accents, layered rim lighting, particles and unique special-attack VFX. '5D' is the project's label for premium presentation, not a literal spatial dimension.
-- Effects must not obscure HP, the 20-second input countdown or rock-paper-scissors controls. Provide reduced-motion and low-effects fallbacks.
+- Effects must not obscure HP, the 10-second input countdown or rock-paper-scissors controls. Provide reduced-motion and low-effects fallbacks.
 - Never change LR issuance caps, odds, coin balances, inventory or IAP behavior as part of visual work.
 
 ## Mobile quality gates

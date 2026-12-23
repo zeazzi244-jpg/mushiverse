@@ -39,7 +39,14 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.clock.run_for(2000)
             expect(d.locator(".soloIntro")).to_have_text("BATTLE")
             page.clock.run_for(1000)
-            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("20")
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+            # The single timer is in the lower center of the battlefield, not in the top HUD.
+            arena=d.locator(".rpsArena").bounding_box()
+            timer=d.locator(".rpsArena #mvBattleV1ChoiceTimer").bounding_box()
+            assert abs((timer["x"]+timer["width"]/2)-(arena["x"]+arena["width"]/2))<8
+            assert timer["y"]+timer["height"]/2>arena["y"]+arena["height"]*.60
+            assert timer["y"]+timer["height"]<=arena["y"]+arena["height"]
+            assert timer["height"]>=30
             expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
             expect(d.locator(".rpsCard[data-art=true]")).to_have_count(2)
             expect(d.locator(".mvBattleV1Hands [data-hand-art]")).to_have_count(3)
@@ -50,7 +57,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert d.locator(".mvBattleV1Hands").bounding_box()["y"]+d.locator(".mvBattleV1Hands").bounding_box()["height"]<=height
             d.locator('[data-hand="rock"]').tap()
             expect(d.locator('[data-hand="rock"]')).to_be_disabled()
-            page.clock.run_for(19000)
+            page.clock.run_for(9000)
             expect(d.locator(".rpsRoundReadout")).to_have_count(0)
             page.clock.run_for(1000)
             expect(d.locator(".rpsRoundReadout")).to_be_visible()

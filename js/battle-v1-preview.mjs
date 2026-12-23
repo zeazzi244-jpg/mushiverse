@@ -143,7 +143,7 @@ export function mountBattleV1Preview(){
    const hp=make('div',undefined,'rpsHp');const fill=make('span');fill.style.transform='scaleX(0.8)';hp.append(fill);hp.setAttribute('role','meter');hp.setAttribute('aria-label','HP 80 / 100');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax','100');hp.setAttribute('aria-valuenow','80');pane.append(hp,make('strong','HP 100 → 80','soloPower'));
    const skill=button('⚡ '+tr('必殺技をためす','Try a special'),()=>act('skill'),'rpsSkill soloTutorialSpecial');skill.dataset.tutorialSkill='true';pane.append(skill);
   }else{
-   pane.append(make('h3',tr('④ れんしゅうクリア！','4. Lesson complete!')),make('p',tr('必殺技がきまった！相手のHPを0にしたら勝利。','Special move landed! Reduce the opponent’s HP to zero to win.')),make('strong','HP 80 → 50','soloPower'),make('p',tr('本番は20秒のあいだにグー・チョキ・パーをえらぼう。勝ったり負けたりすると経験値がたまるよ。','In a real duel, choose rock, scissors or paper within 20 seconds. Battles earn practice XP.')));
+   pane.append(make('h3',tr('④ れんしゅうクリア！','4. Lesson complete!')),make('p',tr('必殺技がきまった！相手のHPを0にしたら勝利。','Special move landed! Reduce the opponent’s HP to zero to win.')),make('strong','HP 80 → 50','soloPower'),make('p',tr('本番は10秒のあいだにグー・チョキ・パーをえらぼう。勝ったり負けたりすると経験値がたまるよ。','In a real duel, choose rock, scissors or paper within 10 seconds. Battles earn practice XP.')));
    const done=button(tr('カードをえらぶ','Choose my card'),closeTutorial,'rpsPrimary');done.dataset.tutorialDone='true';pane.append(done);
   }
   if(sample&&state.step!=='choose')pane.append(make('small',tr('れんしゅうカード：','Practice card: ')+sample.name));
@@ -255,13 +255,21 @@ export function mountBattleV1Preview(){
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const player=game.player[0],cpu=game.cpu[0];
   const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));
-  if(phase==='play'){const clock=make('span',w.seconds.replace('{n}',Math.ceil((deadline?Math.max(0,deadline-now()):remaining)/1000)),'mvBattleV1ChoiceTimer');clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');status.append(clock);}
   body.append(status);
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(player,'player',w),hud(cpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode=visualMode;if(game.boss)arena.dataset.boss='true';
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
   const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):target===side?(impact.knockout?'knockout':'recoil'):target?(impact.skillUsed?'special':'strike'):'idle';
   const left=fighter(player,'player',target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
+  // Keep the clock within the actual battlefield, below the fighters. It
+  // never competes with the upper HUD, hand controls or KO/readout.
+  if(phase==='play'){
+   const ms=deadline?Math.max(0,deadline-now()):remaining;
+   const clock=make('span',w.seconds.replace('{n}',Math.ceil(ms/1000)),'mvBattleV1ChoiceTimer soloRoundTimer');
+   clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');clock.classList.toggle('mvBattleV1TimeLow',ms<=3000);
+   arena.append(clock);
+  }
+
   if(game.assist){
    arena.dataset.assist='true';
    if(phase==='ready'||phase==='battle'){

@@ -8,7 +8,7 @@ const card=(name,rarity='N',copies=1)=>({name,rarity,copies,stats:[7,4,3]});
 test('one insect per side, one KO, wins damage only loser, ties deal no damage',()=>{
  let game=createSoloBattle(card('甲'),card('乙','SSR'));
  assert.equal(game.player.length,1);assert.equal(game.cpu.length,1);
- assert.equal(SOLO_TURN_MS,20_000);assert.equal(READY_MS+BATTLE_MS,3000);
+ assert.equal(SOLO_TURN_MS,10_000);assert.equal(READY_MS+BATTLE_MS,3000);
  const tie=resolveSoloRound(game,'rock','rock');assert.equal(tie.cpu[0].hp,game.cpu[0].hp);assert.equal(tie.player[0].hp,game.player[0].hp);
  const win=resolveSoloRound(game,'rock','scissors');assert.equal(win.player[0].hp,game.player[0].hp);assert.ok(win.cpu[0].hp<game.cpu[0].hp);
  assert.equal(lockSoloHand(null,'rock'),'rock');assert.equal(lockSoloHand('rock','paper'),'rock');
