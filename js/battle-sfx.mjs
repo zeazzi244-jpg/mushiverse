@@ -74,6 +74,12 @@ function playSound(ctx,kind,offset=0,level=1){
     else if(kind==='timeout'){play({frequency:470,end:170,duration:.28,type:'sawtooth',volume:.055});}
     else if(kind==='assist'){play({frequency:560,end:840,duration:.15,type:'sine',volume:.048});play({frequency:780,end:1140,duration:.16,volume:.04,delay:.11});}
     else if(kind==='special-ready'){play({frequency:590,end:780,duration:.15,volume:.04});play({frequency:880,end:1180,duration:.22,volume:.055,delay:.14});}
+    else if(kind==='special-thunder'){play({frequency:1050,end:170,duration:.19,type:'sawtooth',volume:.065});play({frequency:110,end:45,duration:.24,type:'triangle',volume:.075,delay:.07});}
+    else if(kind==='special-slash'){play({frequency:1300,end:350,duration:.11,type:'triangle',volume:.06});play({frequency:1550,end:310,duration:.12,type:'sawtooth',volume:.045,delay:.14});}
+    else if(kind==='special-quake'){play({frequency:125,end:38,duration:.36,type:'triangle',volume:.095});play({frequency:85,end:40,duration:.22,type:'sawtooth',volume:.05,delay:.075});}
+    else if(kind==='special-cyclone'){play({frequency:310,end:940,duration:.33,type:'sine',volume:.052});play({frequency:920,end:280,duration:.25,type:'triangle',volume:.055,delay:.13});}
+    else if(kind==='special-flare'){play({frequency:230,end:970,duration:.29,type:'sawtooth',volume:.055});play({frequency:980,end:180,duration:.23,type:'triangle',volume:.075,delay:.19});}
+    else if(kind==='special-starlight'){play({frequency:760,end:1420,duration:.27,type:'sine',volume:.065});play({frequency:1170,end:390,duration:.32,type:'triangle',volume:.06,delay:.17});}
     else if(kind==='special'){play({frequency:190,end:640,duration:.27,type:'sawtooth',volume:.065});play({frequency:820,end:170,duration:.3,volume:.075,delay:.16});}
     else if(kind==='ko'){play({frequency:350,end:90,duration:.3,volume:.08});play({frequency:180,end:55,duration:.34,type:'sawtooth',volume:.05,delay:.08});}
     else if(kind==='win'){[440,554,659,880].forEach((frequency,i)=>play({frequency,end:frequency*1.02,duration:.18,delay:i*.11,volume:.045}));}
