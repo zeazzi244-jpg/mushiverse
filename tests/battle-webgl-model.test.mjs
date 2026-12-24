@@ -25,3 +25,9 @@ test('3D attack motion translates model vertices and recoils',()=>{
  assert.match(page,/models\[attacker\]\?\.animateAction\('strike',650\)/);
  assert.match(page,/models\[1-attacker\]\?\.animateAction\('recoil',650\)/);
 });
+
+test('horn toss includes a raised defender and landing trajectory',()=>{
+ assert.match(renderer,/const toss=actionType==='toss',lift=actionType==='lifted'/);
+ assert.match(renderer,/lift\?\.48\*Math\.pow\(motion,\.8\)/);
+ assert.match(page,/const hornAttack=attacker===0/);
+});
