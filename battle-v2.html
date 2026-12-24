@@ -387,7 +387,7 @@ function renderArt(id,card){
  activeBattleModels.get(id)?.dispose();activeBattleModels.delete(id);
  node.dataset.card=key;node.dataset.rarity=card.rarity;
  try{
-  const model=window.mushiverseCreateBattleModel?.(card,id==='part'?'player':'enemy',{reduceMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false});
+  const model=!trainingOpen&&!selectionOpen&&window.mushiverseCreateBattleModel?.(card,id==='part'?'player':'enemy',{reduceMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false});
   if(model){activeBattleModels.set(id,model);node.replaceChildren(model.canvas);return;}
  }catch{/* WebGL is optional: retain the original card image fallback. */}
  const fallback=()=>{const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label)};
@@ -437,8 +437,8 @@ function setView(view){
  if(trainingOnly)view='training';
  trainingOpen=view==='training';selectionOpen=view==='selection';
  el('battleScreen').hidden=view!=='battle';el('trainingScreen').hidden=!trainingOpen;el('selectionScreen').hidden=!selectionOpen;
- if(trainingOpen||selectionOpen)stopSound();
- else if(hasBattle)syncMusic(); // Resume an unlocked active battle after closing training/cards.
+ if(trainingOpen||selectionOpen){stopSound();for(const model of activeBattleModels.values())model.dispose();activeBattleModels.clear();for(const id of ['part','eart'])delete el(id).dataset.card;}
+ else {if(hasBattle)syncMusic();for(const id of ['part','eart'])delete el(id).dataset.card;if(state)render();} // Resume an unlocked active battle after closing training/cards.
  if(trainingOpen)renderTraining();
  if(selectionOpen){el('editor').open=true;renderSelection()}
  else el('editor').open=false;
