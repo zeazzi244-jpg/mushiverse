@@ -65,6 +65,9 @@ function playSound(ctx,kind,offset=0,level=1){
   const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
+    else if(kind==='rps-rock'){play({frequency:310,end:160,duration:.095,type:'square',volume:.065});play({frequency:130,end:75,duration:.12,volume:.045,delay:.035});}
+    else if(kind==='rps-scissors'){play({frequency:860,end:490,duration:.07,type:'triangle',volume:.06});play({frequency:990,end:620,duration:.08,type:'triangle',volume:.045,delay:.075});}
+    else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.06});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.035,delay:.065});}
     else if(kind==='tie')play({frequency:300,end:290,duration:.14,volume:.035});
     else if(kind==='hit'){play({frequency:155,end:65,duration:.19,type:'sawtooth',volume:.09});play({frequency:470,end:120,duration:.13,volume:.035});}
     else if(kind==='special'){play({frequency:190,end:640,duration:.27,type:'sawtooth',volume:.065});play({frequency:820,end:170,duration:.3,volume:.075,delay:.16});}
