@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
  # Use one mocked client for startup and later foreground/account reads.
  page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body="""
-window.supabase={createClient(){return {auth:{onAuthStateChange(cb){fixture.authCallback=cb;return {data:{subscription:{unsubscribe(){}}}}},async getSession(){return {data:{session:fixture.user?{user:fixture.user,access_token:'test'}:null},error:null}},async getUser(){return {data:{user:fixture.user},error:null}}},functions:{async invoke(name,{body}){if(name!=='paid-gacha-wallet')return {error:'offline'};
+window.supabase={createClient(){return {auth:{onAuthStateChange(cb){fixture.authCallbacks.add(cb);return {data:{subscription:{unsubscribe(){fixture.authCallbacks.delete(cb)}}}}},async getSession(){return {data:{session:fixture.user?{user:fixture.user,access_token:'test'}:null},error:null}},async getUser(){return {data:{user:fixture.user},error:null}}},functions:{async invoke(name,{body}){if(name!=='paid-gacha-wallet')return {error:'offline'};
 fixture.calls.push([name,body.action]);if(body.action==='legendary_status')return {data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:true}}};if(body.action!=='unified_status')throw Error('Unexpected wallet action');return {data:{ok:true,balance:fixture.amount,free_balance:0,paid_balance:fixture.amount,paid_draws_enabled:true,draws:[],draws_enabled:true}};}},async rpc(){return {data:[],error:null}}};}};
 """))
  page.set_default_timeout(3500)
@@ -21,7 +21,7 @@ fixture.calls.push([name,body.action]);if(body.action==='legendary_status')retur
  page.on('pageerror',lambda e: failures.append(e.stack[:380]))
  page.add_init_script("""
  localStorage.setItem('mushiverse-language-v1','ja');
- window.fixture={open:0,impacts:0,amount:100,calls:[],user:{id:'fixture'}};
+ window.fixture={open:0,impacts:0,amount:100,calls:[],authCallbacks:new Set(),user:{id:'fixture'}};
  localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify({coins:1000000,cards:[]}));
  window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
    MushiverseAuthStorage:{async readSession(){return {state:'missing'}},async storeSession(){},async forgetSession(){}},
@@ -118,7 +118,7 @@ fixture.calls.push([name,body.action]);if(body.action==='legendary_status')retur
  assert page.locator('#mvGachaMode').count()==0
  assert page.locator('#mvPaidCoinPanel').is_hidden()
  assert page.locator('#mv86GachaMount').is_visible()
- page.evaluate("document.body.classList.remove('mv128Kids');fixture.user=null;fixture.authCallback('SIGNED_OUT',null)")
+ page.evaluate("document.body.classList.remove('mv128Kids');fixture.user=null;for(const cb of fixture.authCallbacks)cb('SIGNED_OUT',null)")
  page.wait_for_function('window.user===null')
  page.locator('#mv77CoinsPlus').tap()
  page.wait_for_selector('#mvShopNotice:not(:empty)')

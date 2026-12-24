@@ -80,3 +80,5 @@ It now also cancels hidden RAF and redraws on foreground, removes the listener
 on loss/disposal, and handles attribute/uniform setup failures. Behavior tests
 cover each resource failure; shared fallback assertions were preserved. No
 protected HTML or sound file modified. Shared branch itself is untouched.
+
+Third verification: d5c659f release suite 851/851 and real Chromium 3D/1v1/MP3/friend checks passed (run 51517853966). The remaining shop fixture required native keychain mock and multiple SDK auth listeners; d4aa86f passed 32 viewport/locale combinations and correct funding/source checks, but the fixture only called the last registered auth listener on sign-out. Model a Set of subscriptions, dispatch sign-out to all listeners and keep real application assertions. Shared 2067602 brings a driver-cleanup catch/finally in retained training view; import its exact protected HTML blob (no direct edit), update obsolete source assertion and include the supplied bundle regression. Full CI pending.
