@@ -176,13 +176,14 @@ test('only the two pilot model IDs resolve their four-region UV source atlases',
 });
 
 test('two genuine indexed Blender sculpts use unique closed 3D assets and articulated groups in production rendering',()=>{
- const cases=[['神威クワガタ','AI-093',3744,7176],['嵐峰角ヴォルネ','mv-classic-094',4538,8556]];
+ const cases=[['神威クワガタ','AI-093',4014,7700],['嵐峰角ヴォルネ','mv-classic-094',4538,8556]];
  for(const [name,id,vertices,triangles] of cases){
   const card={id:name,name,catalogueId:id,rarity:'SSR'};
   assert.deepEqual(authoredPilotInfo(card),{id,vertexCount:vertices,triangleCount:triangles,groupCount:8});
   const idle=authoredPilotVertexData(card,'idle');assert.equal(idle.byteLength,triangles*120);
   assert.ok(idle.byteLength<1024*1024&&idle.every(Number.isFinite));
   assert.deepEqual(stageVertexData(card),idle,'production scene uses authored mesh');
+  assert.ok(solo3dPose('player','ready',null,1,card).yaw<0&&solo3dPose('cpu','ready',null,1,card).yaw>0);
   const strike=authoredPilotVertexData(card,'strike'),ko=authoredPilotVertexData(card,'knockout');
   assert.notDeepEqual(strike,idle);assert.notDeepEqual(ko,idle);
   assert.equal(strike.length,idle.length);assert.equal(ko.length,idle.length);

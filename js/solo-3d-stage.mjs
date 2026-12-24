@@ -85,7 +85,7 @@ export function soloModelScale(card){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.17:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
@@ -114,9 +114,9 @@ export function solo3dPose(side,phase,event,t=1,card={}){
  return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;
-uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uAspect;uniform mediump float uShadow;
+uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uYaw;uniform float uAspect;uniform mediump float uShadow;
 varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
-vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
+vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float a=cos(uYaw),b=sin(uYaw);q=vec3(a*q.x-b*q.y,b*q.x+a*q.y,q.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
 if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
 else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
@@ -199,7 +199,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const shadow=[];for(let i=0;i<32;i++){const v=a=>[.53*Math.cos(a),.97*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
   shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
   attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
-  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow','uPilotKind','uPilotAtlas'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uYaw','uAspect','uShadow','uPilotKind','uPilotAtlas'].map(n=>[n,gl.getUniformLocation(program,n)]));
  }catch{dispose();return null;}
 
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
@@ -232,7 +232,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const offsets=[0,12,24,36];for(let i=0;i<attrs.length;i++){if(attrs[i]<0)continue;gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],i===3?1:3,gl.FLOAT,false,40,offsets[i]);}
  }
  function position(pose){
-  gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);
+  gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);gl.uniform1f(uniform.uYaw,pose.yaw??0);
  }
  function drawShadow(pose){
   attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+pose.z*.38)});
