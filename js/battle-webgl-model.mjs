@@ -16,9 +16,10 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
  const canvas=document.createElement('canvas');canvas.width=320;canvas.height=252;canvas.className='rpsInsectModel';canvas.setAttribute('aria-hidden','true');
  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});
  if(!gl)return null;
- const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);if(!vs||!fs)return null;
+ const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
+ if(!vs||!fs){if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);return null;}
  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}
  const vbo=gl.createBuffer();const attrs=['aPos','aNormal','aColor'].map(name=>gl.getAttribLocation(program,name));
  const uMvp=gl.getUniformLocation(program,'uMvp'),uRot=gl.getUniformLocation(program,'uRot'),uOffset=gl.getUniformLocation(program,'uOffset'),uScale=gl.getUniformLocation(program,'uScale');
  let count=0,pose='idle',raf=0,active=true,start=performance.now(),actionStart=0,actionDuration=0,actionType='idle';
