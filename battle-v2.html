@@ -361,7 +361,12 @@ function setBattleSound(enabled){
 try{soundEnabled=window.localStorage?.getItem('mushiverse-battle-mute')!=='true'}catch{soundEnabled=true}
 updateSoundButton();
 el('soundToggle').onclick=()=>setBattleSound(!soundEnabled);
-document.addEventListener?.('visibilitychange',()=>{if(document.hidden)stopSound()});
+// iOS may interrupt WebAudio while the app is backgrounded. Resume only if
+// this battle was already unlocked by a player gesture and remains active.
+document.addEventListener?.('visibilitychange',()=>{
+ if(document.hidden){stopSound();return;}
+ if(soundReady&&soundEnabled&&!trainingOpen&&!selectionOpen&&state?.phase!=='ready'&&!state?.ended)syncMusic();
+});
 
 function cardImage(card){
  if(card.name==='創世の白蝶・アルバセラフ'&&card.rarity==='LR')return new URL('assets/cards/albaseraph.webp',location.href).href;
