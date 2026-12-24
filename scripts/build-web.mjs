@@ -11,7 +11,9 @@ const staging = join(root, 'www-build-staging');
 const allowedExtensions = new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.m4a','.aac','.ogg','.mp4','.webm','.webmanifest']);
 const excluded = new Set(['node_modules','ios','android','www','www-build-staging','www-build-previous','.git','.github','scripts']);
 // Keep experimental 3D previews in source control, out of the signed app.
-const developmentOnly = new Set([join(root,'battle-3d-prototype.html'),join(root,'js','battle-webgl-model.mjs')]);
+// The formal battle imports battle-webgl-model.mjs; it must ship in the signed iOS bundle.
+// Only the standalone experimental preview remains excluded.
+const developmentOnly = new Set([join(root,'battle-3d-prototype.html')]);
 const publicFolders = new Set(['assets','images','img','css','js','fonts','media','audio','sounds','video']);
 
 function allowedName(name) {
