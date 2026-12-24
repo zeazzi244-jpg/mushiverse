@@ -17,6 +17,7 @@ test('all 400 named insects have unique finite real vertex data, without mutatin
   const card=Object.freeze({id:row.name,rarity:row.rarity,species:insectSpecies({id:row.name},window)});
   assert.ok(card.species,row.name);const family=modelFamily(card);counts[family]=(counts[family]||0)+1;const data=stageVertexData(card);
   assert.ok(data.length>300&&data.length%30===0&&data.every(Number.isFinite),row.name);
+  assert.ok(data.byteLength<1024*1024,'per-insect vertex bytes budget: '+row.name);
   hashes.add(createHash('sha256').update(Buffer.from(data.buffer)).digest('hex'));
  }
  assert.equal(hashes.size,400);assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),400);assert.equal(counts.generic??0,0,"all known catalogue identities use an art-reviewed family");console.log("400 catalogue geometry families:",JSON.stringify(counts));

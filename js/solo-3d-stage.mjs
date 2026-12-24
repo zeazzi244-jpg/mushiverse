@@ -4,8 +4,9 @@ import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
+export const STAGE_GPU_MESH_BYTES=4*1024*1024;
+export const STAGE_FRAME_INTERVAL=1000/30;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function naturalColor(h,metal,mythic){
  if(h===-1)return [.036,.038,.029];
@@ -18,21 +19,28 @@ function naturalColor(h,metal,mythic){
 // this eliminates faceted toy-like highlights without needing texture downloads.
 export function stageVertexData(card,pose='idle'){
  const mythic=insectVisualTier(card)==='mythic-cinematic';
- const faces=soloAnatomy(card,pose),normals=new Map();
- const key=(p,h,m)=>p.map(v=>Math.round(v*100000)).join(',')+'|'+h+'|'+m;
- for(const [a,b,c,h,m] of faces){
-  const n=cross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));
+ const faces=soloAnatomy(card,pose),normals=new Map(),faceNormals=new Array(faces.length);
+ const key=(p,h,m)=>Math.round(p[0]*100000)+','+Math.round(p[1]*100000)+','+Math.round(p[2]*100000)+'|'+h+'|'+m;
+ // Resolve shared vertices once, normalize each unique accumulator once.
+ // Avoid rebuilding coordinate strings and short-lived arrays during upload.
+ for(let j=0;j<faces.length;j++){
+  const [a,b,c,h,m]=faces[j],n=cross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));
+  const refs=[];
   for(const p of [a,b,c]){
-   const k=key(p,h,m),sum=normals.get(k)||[0,0,0];
-   for(let i=0;i<3;i++)sum[i]+=n[i];
-   normals.set(k,sum);
+   const k=key(p,h,m);let sum=normals.get(k);if(!sum){sum=[0,0,0];normals.set(k,sum);}
+   sum[0]+=n[0];sum[1]+=n[1];sum[2]+=n[2];refs.push(sum);
   }
+  faceNormals[j]=refs;
  }
+ for(const n of normals.values()){const length=Math.hypot(n[0],n[1],n[2])||1;n[0]/=length;n[1]/=length;n[2]/=length;}
  const data=new Float32Array(faces.length*30);let i=0;
- for(const [a,b,c,h,m] of faces){
-  const color=naturalColor(h,m,mythic);
-  for(const p of [a,b,c]){
-   data.set([...p,...unit(normals.get(key(p,h,m))),...color,clamp(m,0,1)],i);i+=10;
+ for(let j=0;j<faces.length;j++){
+  const [a,b,c,h,m]=faces[j],color=naturalColor(h,m,mythic),metal=clamp(m,0,1);
+  const points=[a,b,c],refs=faceNormals[j];
+  for(let k=0;k<3;k++){const p=points[k],n=refs[k];
+   data[i++]=p[0];data[i++]=p[1];data[i++]=p[2];
+   data[i++]=n[0];data[i++]=n[1];data[i++]=n[2];
+   data[i++]=color[0];data[i++]=color[1];data[i++]=color[2];data[i++]=metal;
   }
  }
  return data;
@@ -86,36 +94,45 @@ function compile(gl,type,source){
 export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=360;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
- let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null;
+ let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
  const buffers=new Map();
  try{
   gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
   if(!gl)return null;
   vs=compile(gl,gl.VERTEX_SHADER,VERTEX);fs=compile(gl,gl.FRAGMENT_SHADER,FRAGMENT);
-  program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+  program=gl.createProgram();if(!program)throw Error('program unavailable');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
   gl.deleteShader(vs);vs=null;gl.deleteShader(fs);fs=null;
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('program unavailable');
   gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   const shadow=[];for(let i=0;i<32;i++){const v=a=>[.43*Math.cos(a),.84*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
   shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
- }catch{
-  if(gl){if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);if(program)gl.deleteProgram(program);if(shadowBuffer)gl.deleteBuffer(shadowBuffer)}
-  return null;
- }
- const attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
- const uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
+  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow'].map(n=>[n,gl.getUniformLocation(program,n)]));
+ }catch{dispose();return null;}
+
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
- function dispose(){if(closed)return;closed=true;cancel();for(const b of buffers.values())gl.deleteBuffer(b.buffer);buffers.clear();if(shadowBuffer)gl.deleteBuffer(shadowBuffer);gl.deleteProgram(program);try{gl.getExtension("WEBGL_lose_context")?.loseContext()}catch{}}
+ function release(fn){try{fn()}catch{}}
+ function dispose(){if(closed)return;closed=true;cancel();
+  if(gl){for(const b of buffers.values())release(()=>gl.deleteBuffer(b.buffer));
+   if(shadowBuffer)release(()=>gl.deleteBuffer(shadowBuffer));if(vs)release(()=>gl.deleteShader(vs));if(fs)release(()=>gl.deleteShader(fs));if(program)release(()=>gl.deleteProgram(program));
+   release(()=>{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext()});}
+  buffers.clear();meshBytes=0;last=null;
+ }
+ function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,drawFrames,frameScheduled:!!frame});}
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){
   const id=String(card?.id??card?.name),key=JSON.stringify([id,card?.rarity,insectSpecies(card),pose]);
   if(buffers.has(key)){const b=buffers.get(key);buffers.delete(key);buffers.set(key,b);return b;}
-  const data=stageVertexData(card,pose);if(!data.length)throw Error('model unavailable');
+  const data=stageVertexData(card,pose);if(!data.length||data.byteLength>STAGE_GPU_MESH_BYTES)throw Error('model unavailable');
+  // Evict before allocating; cap both count and actual GPU vertex bytes.
+  while(buffers.size&&(buffers.size>=STAGE_MESH_LIMIT||meshBytes+data.byteLength>STAGE_GPU_MESH_BYTES)){
+   const oldest=buffers.keys().next().value,b=buffers.get(oldest);gl.deleteBuffer(b.buffer);buffers.delete(oldest);meshBytes-=b.bytes;
+  }
   const buffer=gl.createBuffer();if(!buffer)throw Error('buffer unavailable');
-  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  if(buffers.size>=STAGE_MESH_LIMIT){const oldest=buffers.keys().next().value;gl.deleteBuffer(buffers.get(oldest).buffer);buffers.delete(oldest);}
-  const result={buffer,count:data.length/10};buffers.set(key,result);return result;
+  try{gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);}
+  catch(e){release(()=>gl.deleteBuffer(buffer));throw e;}
+  const result={buffer,count:data.length/10,bytes:data.byteLength};buffers.set(key,result);meshBytes+=result.bytes;peakMeshBytes=Math.max(peakMeshBytes,meshBytes);return result;
  }
  function attributes(buffer){
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -147,7 +164,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    drawShadow(left);drawShadow(right);gl.depthMask(true);gl.disable(gl.BLEND);
    drawModel(player,left);drawModel(cpu,right);
    if(assist)drawModel(assist,solo3dPose('assist',last.phase,last.event,t,assist));
-   return true;
+   drawFrames++;lastFrameAt=performance.now();return true;
   }catch{fallback();return false;}
  }
  const animating=()=>!reducedMotion&&last?.phase==='impact'&&!!last.event?.outcome;
@@ -158,7 +175,9 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const tick=now=>{
    frame=0;if(closed||token!==session)return;
    if(suspended||document.hidden){pause();return;}
-   const t=progress(now);if(draw(t)&&t<1)frame=requestAnimationFrame(tick);
+   const t=progress(now);
+   if(t<1&&now-lastFrameAt<STAGE_FRAME_INTERVAL-1){frame=requestAnimationFrame(tick);return;}
+   if(draw(t)&&t<1)frame=requestAnimationFrame(tick);
   };
   frame=requestAnimationFrame(tick);
  }
@@ -183,5 +202,5 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  // No idle animation loop. Initial model upload validates the fallback path.
  if(!present('ready')){dispose();return null;}
- return {canvas,present,refresh,pause,resume,dispose};
+ return {canvas,present,refresh,pause,resume,dispose,metrics};
 }

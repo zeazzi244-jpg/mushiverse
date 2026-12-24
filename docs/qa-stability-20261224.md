@@ -82,3 +82,27 @@ cover each resource failure; shared fallback assertions were preserved. No
 protected HTML or sound file modified. Shared branch itself is untouched.
 
 Third verification: d5c659f release suite 851/851 and real Chromium 3D/1v1/MP3/friend checks passed (run 51517853966). The remaining shop fixture required native keychain mock and multiple SDK auth listeners; d4aa86f passed 32 viewport/locale combinations and correct funding/source checks, but the fixture only called the last registered auth listener on sign-out. Model a Set of subscriptions, dispatch sign-out to all listeners and keep real application assertions. Shared 2067602 brings a driver-cleanup catch/finally in retained training view; import its exact protected HTML blob (no direct edit), update obsolete source assertion and include the supplied bundle regression. Full CI pending.
+
+
+d058a21 exact CI run 51518762103: 855/855 unit/release tests, all iPhone
+CSS-width browser cases, WebGL/background/fallback, audio, friends, all
+four views, 32 locale/width shop cases and mocked sign-out passed.
+
+Owner instructed at 14:37 JST: prioritize actual owner-only 3D TestFlight
+and create an integration PR. The private branch keeps card art as a
+fallback and the 3D option at pre-battle. GPU budget: <=8 cached meshes,
+<=4 MiB vertex-buffer payload (not total app/GPU memory), 30 rendered
+frames/s maximum during short impact only, zero idle RAF, background
+pause and disposal, partial GPU allocation recovery. Shared 7cd75ba
+bundle-check and validation workflow integrated without overriding protected
+source. Exact push QA must pass before manual signing; Apple preflight,
+internal-only export and Account Holder-only assignment must still pass.
+No signing artifacts or API credentials are published. No public release.
+Physical iPhone visual, heat, memory and motion feel remain unverified.
+
+Gacha decision at 14:36 JST: carry over provable history only, LR qualifies
+for both guarantees with the existing 0.01% and 3-card limit. Do not guess
+unorderable history. Implementation remains isolated/undelivered; production
+migration, refund, balances, pricing, and real draws are not authorized.
+The newest priority is a no-purchase owner-only 3D device test; this is
+not a production release candidate or a claim that account pity is fixed.

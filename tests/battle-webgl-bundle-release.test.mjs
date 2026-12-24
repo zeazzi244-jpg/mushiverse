@@ -15,3 +15,10 @@ test('built web bundle contains WebGL module after build',()=>{
  const path=new URL('../www/js/battle-webgl-model.mjs',import.meta.url);
  assert.ok(existsSync(path),'Run npm run build:web before release tests; WebGL module must ship in www/js');
 });
+
+test('release build refuses missing formal battle dependencies before signing',()=>{
+ for(const asset of ['battle-v2.html','js/battle-webgl-model.mjs','js/battle-insect-mesh.mjs','js/battle-sfx.mjs','js/battle-special-signatures.mjs']){
+  assert.ok(build.includes("'"+asset+"'"),'missing mandatory dependency: '+asset);
+ }
+ assert.ok(build.includes('Release bundle is missing formal 3D battle dependency:'));
+});
