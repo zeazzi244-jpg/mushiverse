@@ -341,7 +341,7 @@ function soundVolume(){
   if(window.localStorage?.getItem('mushiverse-battle-mute')==='true')return 0;
   const raw=window.localStorage?.getItem('mushiverse-battle-volume');
   return raw==null ? .75 : Math.min(1,Math.max(0,Number(raw)||0));
- } catch{return 0}
+ } catch{return .75} // Storage can be unavailable in iOS private/embedded contexts.
 }
 function stopSound(){window.mushiverseBattleV2Sfx?.stop()}
 function syncMusic(){if(soundEnabled&&soundReady&&!trainingOpen&&!selectionOpen&&!document.hidden&&state?.phase!=='ready'&&!state?.ended&&soundVolume()>0)window.mushiverseBattleV2Sfx?.music?.(soundVolume());}
