@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry.mjs';
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
-import {pilotCuticleColor,pilotOcclusion} from '../js/solo-pilot-cuticle.mjs';
+import {pilotCuticleColor,pilotOcclusion,pilotAtlasData,pilotAtlasIdentity} from '../js/solo-pilot-cuticle.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
@@ -148,7 +148,7 @@ test('the authored pilot shell pigments retain distinct mapped source-art variat
 });
 
 test('offline Blender occlusion only applies to exact pilot vertex topology and all poses retain it',()=>{
- const pilots=[['神威クワガタ','AI-093',25476],['嵐峰角ヴォルネ','mv-classic-094',25752]];
+ const pilots=[['神威クワガタ','AI-093',25512],['嵐峰角ヴォルネ','mv-classic-094',26052]];
  for(const [name,id,count] of pilots){
   const card={name,id:name,catalogueId:id,rarity:'SSR'};
   const sample=pilotOcclusion(card,count);
@@ -158,5 +158,17 @@ test('offline Blender occlusion only applies to exact pilot vertex topology and 
   assert.ok(Math.min(...vals)<.90&&Math.max(...vals)<=1&&Math.min(...vals)>=.62);
   for(const pose of ['idle','strike','knockout'])assert.equal(stageVertexData(card,pose).length/10,count);
  }
- assert.equal(pilotOcclusion({id:'黒皇クワガタ'},25476),null);
+ assert.equal(pilotOcclusion({id:'黒皇クワガタ'},25512),null);
+});
+
+test('only the two pilot model IDs resolve their four-region UV source atlases',()=>{
+ const a={id:'神威クワガタ'},b={id:'嵐峰角ヴォルネ'};
+ assert.equal(pilotAtlasIdentity(a),'AI-093');assert.equal(pilotAtlasIdentity(b),'mv-classic-094');
+ for(const c of [a,b]){
+  const d=pilotAtlasData(c);assert.equal(d.length,128*128*3);
+  const parts=new Set();for(const [x,y] of [[20,20],[80,20],[20,80],[80,80]])parts.add([...d.slice((y*128+x)*3,(y*128+x)*3+3)].join(','));
+  assert.ok(parts.size>=3);
+ }
+ assert.notDeepEqual(pilotAtlasData(a),pilotAtlasData(b));
+ assert.equal(pilotAtlasData({id:'黒皇クワガタ'}),null);
 });

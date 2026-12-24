@@ -37,6 +37,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
           WebGLRenderingContext.prototype.drawArrays=function(...args){
             const ret=original.apply(this,args);
             if(this.canvas.classList.contains('solo3dCanvas')&&args[2]>96&&activePair){
+              // Both model and full silhouette shadow draws reuse the same mesh
+              // vertex count. Only the explicit opaque model pass counts here.
+              const program=this.getParameter(this.CURRENT_PROGRAM),shadow=this.getUniformLocation(program,'uShadow');
+              if(shadow!==null&&this.getUniform(program,shadow)!==0)return ret;
               // Read after each model draw; shadows are translucent, models opaque.
               const w=this.drawingBufferWidth,h=this.drawingBufferHeight,b=new Uint8Array(w*h*4);this.readPixels(0,0,w,h,this.RGBA,this.UNSIGNED_BYTE,b);
               let left=0,right=0;for(let i=3;i<b.length;i+=4)if(b[i]>=250){const x=((i-3)/4)%w;if(x<w/2)left++;else right++;}
@@ -61,7 +65,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             }
             if((i+2)%40===0)sheets.push(sheet.toDataURL('image/jpeg',.88).split(',')[1]);
           }
-          const measure=stage=>{const m=stage.metrics();peakBytes=Math.max(peakBytes,m.peakMeshBytes);peakMeshes=Math.max(peakMeshes,m.meshCount);if(m.peakMeshBytes>STAGE_GPU_MESH_BYTES||m.meshCount>STAGE_MESH_LIMIT)throw Error('GPU budget exceeded');};
+          const measure=stage=>{const m=stage.metrics();peakBytes=Math.max(peakBytes,m.peakMeshBytes);peakMeshes=Math.max(peakMeshes,m.meshCount);if(m.peakMeshBytes>STAGE_GPU_MESH_BYTES||m.meshCount>STAGE_MESH_LIMIT||m.pilotTextureCount>2||m.pilotTextureBytes>98304)throw Error('GPU budget exceeded');};
           try{
             for(let i=0;i<cards.length;i+=2){
               const [a,b]=cards.slice(i,i+2);sample=[];activePair=[a.catalogueId,b.catalogueId];

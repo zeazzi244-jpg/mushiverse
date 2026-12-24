@@ -97,7 +97,7 @@ export function soloAnatomy(card,pose='idle'){
   function carapace(profile,h,m=.94,slices=24,split=false){
    const smooth=profile.flatMap((p,i)=>{if(i===profile.length-1)return [p];const q=profile[i+1],a=profile[Math.max(0,i-1)],b=profile[Math.min(profile.length-1,i+2)];const t=.5;return [p,p.map((v,k)=>k===0?(v+q[k])*.5:Math.max(.005,.5*((2*v)+(-a[k]+q[k])*t+(2*a[k]-5*v+4*q[k]-b[k])*t*t+(-a[k]+3*v-3*q[k]+b[k])*t*t*t)))];});
    const rings=smooth.map(([y,rx,low,high])=>Array.from({length:slices},(_,j)=>{
-    const a=j*tau/slices,cs=Math.cos(a),sn=Math.sin(a),ridge=1+.022*Math.cos(a*6);
+    const a=j*tau/slices,cs=Math.cos(a),sn=Math.sin(a),ridge=1+.018*Math.cos(a*6)+.008*Math.sin(y*42+cs*13)*Math.sin(y*21-a*3);
     return [rx*cs*ridge,y,z+(sn>=0?high:low)*sn-(split&&sn>0?.019*Math.exp(-cs*cs*38):0)];
    }));
    for(let i=0;i<rings.length-1;i++)for(let k=0;k<slices;k++){
@@ -107,7 +107,7 @@ export function soloAnatomy(card,pose='idle'){
   }
   const width=kamui?.255:.287;
   const rear=[[-.87,.025,.022,.018],[-.79,width*(kamui?.45:.56),.095,.10],[-.65,width*(kamui?.79:.89),.136,kamui?.17:.194],[-.43,width,.153,kamui?.219:.245],[-.22,width*1.02,.164,kamui?.238:.26],[-.08,width*.89,.14,.205],[.025,width*.68,.102,.127],[.06,.055,.035,.03]];
-  carapace(rear,shellHue,.96,28,true);
+  carapace(rear,shellHue,.96,24,true);
   // Separate dark ventral abdominal segments. Fine edges catch light on the
   // plates without making the entire insect luminous.
   for(let i=0;i<5;i++){
@@ -131,20 +131,30 @@ export function soloAnatomy(card,pose='idle'){
    }
   }
   const collar=kamui?width*1.03:width*1.08;
-  carapace([[-.055,collar*.62,.09,.105],[.015,collar*.95,.11,.17],[.105,collar*1.12,.125,.21],[.205,collar,.13,.215],[.28,collar*.78,.104,.16],[.335,collar*.53,.07,.08]],deep,.96,24);
+  carapace([[-.055,collar*.62,.09,.105],[.015,collar*.95,.11,.17],[.105,collar*1.12,.125,.21],[.205,collar,.13,.215],[.28,collar*.78,.104,.16],[.335,collar*.53,.07,.08]],deep,.96,20);
   // Scutellum and sculpted shoulder flange, deliberately unlike egg geometry.
   for(const sign of [-1,1]){
    tube([[sign*.05,-.035,z+.105],[sign*collar*.98,.022,z+.085],[sign*collar*1.14,.105,z+.045],[sign*collar*.94,.22,z+.085],[sign*.11,.30,z+.13]],[.007,.015,.019,.012,.005],edge,.94,8);
    tube([[sign*.018,.04,z+.17],[sign*.09,.12,z+.224],[sign*.15,.21,z+.194]],[.006,.013,.004],kamui?gold:295,.94,7);
   }
   // Wide, flattened head with angular cheeks, tiny eyes and segmented jaws.
-  carapace([[.29,.095,.06,.075],[.345,.176,.08,.125],[.44,.192,.085,.138],[.515,.157,.065,.124],[.57,.113,.042,.068]],deep,.95,24);
+  carapace([[.29,.113,.064,.085],[.345,.185,.083,.13],[.44,.215,.095,.145],[.515,.172,.075,.135],[.57,.124,.044,.085]],deep,.95,20);
   for(const sign of [-1,1]){
-   const ey=[sign*.171,.44,z+.057];shell(ey,[.046,.049,.046],black,.81,0,8,12);
+   const ey=[sign*.195,.44,z+.06];shell(ey,[.041,.052,.035],black,.69,sign*.18,6,10);
+   // Raised margins and multiple clypeal ridges frame the eyes.
+   tube([[sign*.143,.391,z+.099],[sign*.206,.421,z+.085],[sign*.204,.48,z+.072],[sign*.149,.525,z+.112]],[.008,.011,.010,.004],deep,.95,6);
+   tube([[sign*.03,.465,z+.134],[sign*.07,.53,z+.130],[sign*.055,.56,z+.092]],[.006,.012,.005],edge,.94,6);
+   if(kamui){
+    tube([[sign*.045,.359,z+.126],[sign*.101,.404,z+.145],[sign*.128,.455,z+.142],[sign*.094,.47,z+.137]],[.004,.007,.007,.002],gold,.92,5);
+    tube([[sign*.115,.11,z+.212],[sign*.142,.17,z+.209],[sign*.113,.202,z+.206],[sign*.067,.197,z+.207]],[.004,.006,.006,.002],gold,.92,5);
+   }else {
+    // Volne's rough cuticle pits/ridges and bristled frons, not round toy eyes.
+    for(let j=0;j<3;j++){const a=[sign*(.043+j*.034),.41+j*.029,z+.130];tube([a,[a[0]+sign*.031,a[1]+.031,a[2]+.020]],[.005,.0016],deep,.92,5);}
+   }
    tube([[sign*.083,.35,z+.111],[sign*.162,.42,z+.118],[sign*.115,.54,z+.107]],[.007,.012,.006],edge,.94,7);
    const ant=[[sign*.15,.48,z+.035],[sign*.26,.49,z+.025],[sign*.36,.58,z+.12],[sign*.43,.61,z+.13]];
    tube(ant,[.013,.010,.008,.006],black,.45,7);
-   for(let q=0;q<5;q++){const a=[sign*(.35+.016*q),.572+.009*q,z+.11+.005*q];tube([a,[a[0]+sign*.035,a[1]+.008,a[2]+.045]],[.008,.003],edge,.62,5);}
+   for(let q=0;q<5;q++){const a=[sign*(.35+.016*q),.572+.009*q,z+.11+.005*q];tube([a,[a[0]+sign*.027,a[1]+.010,a[2]+.031],[a[0]+sign*.035,a[1]+.014,a[2]+.043]],[.008,.006,.002],deep,.72,5);}
    // Custom mandibles: Kamui's crescent blades curl inward, Volne's
    // are longer branching antlers, with an open tip rather than a copy.
    const open=strike*.055,root=[sign*.087,.55,z+.075],jaw=kamui?
@@ -186,8 +196,8 @@ export function soloAnatomy(card,pose='idle'){
    if(!kamui){
     // Dark brown thoracic setae on the Volne artwork. Small, static mesh
     // bristles, not a particle system.
-    for(let j=0;j<12;j++){
-     const yy=-.09+j*.034,xx=sign*(.18+.06*Math.sin(j*.7)),zz=z-.055-.024*Math.sin(j*1.8);
+    for(let j=0;j<16;j++){
+     const yy=-.09+j*.023,xx=sign*(.18+.06*Math.sin(j*.7)),zz=z-.055-.024*Math.sin(j*1.8);
      tube([[xx,yy,zz],[xx+sign*.052,yy-.017,zz-.072]],[.0035,.001],28,.31,4);
     }
    }

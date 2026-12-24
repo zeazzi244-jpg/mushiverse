@@ -3,7 +3,7 @@
 import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 import {modelPalette} from './solo-model-palettes.mjs';
-import {pilotCuticleColor,pilotOcclusion} from './solo-pilot-cuticle.mjs';
+import {pilotCuticleColor,pilotOcclusion,pilotAtlasIdentity,pilotAtlasData,PILOT_ATLAS_SIZE} from './solo-pilot-cuticle.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
@@ -118,7 +118,7 @@ vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
 if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
 else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;uniform mediump float uShadow;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
+const FRAGMENT=`precision mediump float;uniform mediump float uShadow;uniform mediump float uPilotKind;uniform sampler2D uPilotAtlas;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
 void main(){if(uShadow<0.){gl_FragColor=vec4(.012,.010,.008,-uShadow);return;}if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
 vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
 vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
@@ -144,7 +144,28 @@ if(vMetal>.9){
  vec3 spectrum=mix(vec3(.08,.24,.61),vec3(.65,.12,.72),smoothstep(.1,.85,cosV+.14*stria));
  vec3 metalTint=vColor.r>vColor.b*1.2?vec3(.87,.57,.20):spectrum;
  float golden=step(vColor.b*1.2,vColor.r);
- vec3 diffuseLinear=pow(max(vColor,vec3(.022)),vec3(2.2));
+ vec3 pigment=vColor;
+ if(uPilotKind>.5&&golden<.5){
+  float xx=vLocal.x/(uPilotKind<1.5?.94:1.02),yy=vLocal.y/(uPilotKind<1.5?1.:1.04);
+  vec2 cell=vec2(0.),uv=vec2(.5);float weight=0.;
+  // Individual art-directed surface regions, not a camera-facing card image.
+  if(vMetal>.955&&vMetal<.965&&yy<.06){
+   float t=clamp((.06-yy)/.93,0.,1.);
+   float w=(uPilotKind<1.5?.255:.287)*max(.12,sin(3.14159*(.10+.83*t)));
+   uv=vec2(clamp(xx/(w*2.)+.5,0.,1.),t);weight=smoothstep(.28,.40,vLocal.z)*.78;
+  }else if(vMetal>.955&&vMetal<.965&&yy<.34){
+   cell=vec2(1.,0.);uv=vec2(clamp(xx/.57+.5,0.,1.),clamp((.33-yy)/.38,0.,1.));weight=.82;
+  }else if(vMetal>.945&&vMetal<.955&&yy>.28&&yy<.59&&abs(xx)<.22){
+   cell=vec2(0.,1.);uv=vec2(clamp(xx/.39+.5,0.,1.),clamp((.57-yy)/.29,0.,1.));weight=.83;
+  }else if(vMetal>.965&&yy>.55){
+   cell=vec2(1.,1.);uv=vec2(clamp((vLocal.z-.28)*1.5+.2,0.,1.),clamp((yy-.55)/.65,0.,1.));weight=.77;
+  }else if(abs(xx)>.25&&vMetal>.9){
+   cell=vec2(1.,1.);uv=vec2(clamp(vLocal.z*3.,0.,1.),fract(abs(xx)*2.3+yy*.4));weight=.47;
+  }
+  vec2 sampleUV=(cell+mix(vec2(.015),vec2(.985),uv))*.5;
+  pigment=mix(pigment,texture2D(uPilotAtlas,sampleUV).rgb,weight);
+ }
+ vec3 diffuseLinear=pow(max(pigment,vec3(.022)),vec3(2.2));
  vec3 studio=mix(vec3(.74,.82,.94),vec3(.94,.78,.42),golden);
  vec3 direct=diffuseLinear*(.45+diffuse*.88)*grainFine*ground;
  vec3 reflec=studio*(.10*broad+.13*fill+.20*sharp)+metalTint*(.065*fresnel+.032*broad);
@@ -162,8 +183,8 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  player=resolveSoloModelCard(player);cpu=resolveSoloModelCard(cpu);if(assist)assist=resolveSoloModelCard(assist);
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=360;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
- let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
- const buffers=new Map();
+ let gl,program,vs,fs,shadowBuffer=null,neutralTexture=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
+ const buffers=new Map(),pilotTextures=new Map();
  try{
   gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false})
     ||canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:false});
@@ -176,18 +197,19 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const shadow=[];for(let i=0;i<32;i++){const v=a=>[.53*Math.cos(a),.97*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
   shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
   attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
-  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow','uPilotKind','uPilotAtlas'].map(n=>[n,gl.getUniformLocation(program,n)]));
  }catch{dispose();return null;}
 
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
  function release(fn){try{fn()}catch{}}
  function dispose(){if(closed)return;closed=true;cancel();
   if(gl){for(const b of buffers.values())release(()=>gl.deleteBuffer(b.buffer));
+   for(const tex of pilotTextures.values())release(()=>gl.deleteTexture(tex));pilotTextures.clear();if(neutralTexture)release(()=>gl.deleteTexture(neutralTexture));
    if(shadowBuffer)release(()=>gl.deleteBuffer(shadowBuffer));if(vs)release(()=>gl.deleteShader(vs));if(fs)release(()=>gl.deleteShader(fs));if(program)release(()=>gl.deleteProgram(program));
    release(()=>{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext()});}
   buffers.clear();meshBytes=0;last=null;
  }
- function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,drawFrames,frameScheduled:!!frame});}
+ function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:pilotTextures.size*PILOT_ATLAS_SIZE*PILOT_ATLAS_SIZE*3,drawFrames,frameScheduled:!!frame});}
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){
@@ -218,8 +240,34 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const name=String(card?.name??card?.id);if(!['神威クワガタ','嵐峰角ヴォルネ'].includes(name))return;
   const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.11,.38-pose.z*.22));gl.drawArrays(gl.TRIANGLES,0,b.count);
  }
+ function bindPilotMaterial(card){
+  const id=pilotAtlasIdentity(card);
+  if(!id){
+   gl.uniform1f(uniform.uPilotKind,0);
+   if(gl.createTexture){
+    gl.activeTexture(gl.TEXTURE0);
+    if(!neutralTexture){neutralTexture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,neutralTexture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));}
+    else gl.bindTexture(gl.TEXTURE_2D,neutralTexture);
+    gl.uniform1i(uniform.uPilotAtlas,0);
+   }
+   return;
+  }
+  gl.activeTexture(gl.TEXTURE0);let texture=pilotTextures.get(id);
+  if(!texture){
+   const pixels=pilotAtlasData(card);
+   texture=gl.createTexture();if(!texture||!pixels)throw Error('pilot material unavailable');
+   pilotTextures.set(id,texture);gl.bindTexture(gl.TEXTURE_2D,texture);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,PILOT_ATLAS_SIZE,PILOT_ATLAS_SIZE,0,gl.RGB,gl.UNSIGNED_BYTE,pixels);
+  }
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.uniform1i(uniform.uPilotAtlas,0);gl.uniform1f(uniform.uPilotKind,id==='AI-093'?1:2);
+ }
  function drawModel(card,pose){
-  const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);
+  const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);bindPilotMaterial(card);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);
  }
  function draw(t=1){
   if(closed||!last)return false;
