@@ -23,7 +23,7 @@ class Element {
  querySelectorAll(selector){return all(this,n=>selector.split(',').some(part=>part.trim().startsWith('.')?n.className?.split(' ').includes(part.trim().slice(1)):part.trim().startsWith('#')?n.id===part.trim().slice(1):n.tagName===part.trim()));}
 }
 function all(root,match){return [...(match(root)?[root]:[]),...root.children.flatMap(c=>all(c,match))];}
-test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 10-second lock and one-KO result',async()=>{
+test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 20-second lock and one-KO result',async()=>{
  const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
  const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
  const events=new Map(),window={user:{id:'fixture'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
@@ -81,7 +81,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.ok(preloadedArt);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
   advance(2000);assert.equal(root.querySelector('.soloIntro').textContent,'BATTLE');
-  advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  advance(1000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/20/);
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').parent.className,'rpsArena');
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').getAttribute('role'),'timer');
   assert.equal(all(dialog,n=>n.dataset.art==='true').length,2);
@@ -93,7 +93,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
-  selected();assert.equal(currentHand().disabled,true);advance(7000);
+  selected();assert.equal(currentHand().disabled,true);advance(17000);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/3/);
   assert.ok(root.querySelector('#mvBattleV1ChoiceTimer').classList.contains('mvBattleV1TimeLow'));
   advance(2999);
@@ -103,9 +103,9 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
   assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,1);
   advance(550);
-  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/20/);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
-  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(JSON.parse(data.get(key)).coins,73);
   const progress=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));assert.equal(progress.wins,1);assert.equal(progress.xp,30);assert.equal(progress.cards['甲虫'].xp,20);assert.match(root.querySelector('.soloXpResult').textContent,/30 XP/);
@@ -118,7 +118,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelectorAll('.soloCompare')[1].textContent,/BOSS/);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'BOSS READY');
   advance(3000);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/BOSS CLEAR/);
   assert.equal(JSON.parse(data.get(key)).coins,76);
   const grown=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
@@ -137,7 +137,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   floor1.click();assert.equal(dialog.open,true);assert.match(root.querySelector('.soloStoryInfo').textContent,/1\/100/);
   root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
   root.querySelector('.rpsPrimary').click();advance(3000);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(20_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/1階クリア/);
   const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,81);assert.deepEqual(afterStory.cards,cards);
   assert.deepEqual(afterStory.storyProgress.cleared,['forest-01']);
@@ -215,14 +215,14 @@ test('both hands and charged specials are visible on their own side without reve
   assert.equal(pickedCPU().length,0);assert.equal(playerSkill().disabled,true);
   for(let i=0;i<10;i++){
    hand('paper').click();assert.equal(pickedCPU().length,0,'CPU hand hidden even after player locks');
-   advance(10000);assert.equal(pickedCPU().length,1);assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
+   advance(20000);assert.equal(pickedCPU().length,1);assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
   }
   assert.equal(playerSkill().dataset.ready,'true');assert.equal(playerSkill().disabled,false);assert.equal(cpuSkill().dataset.ready,'true');assert.equal(pickedCPU().length,0);
-  hand('rock').click();advance(10000);
+  hand('rock').click();advance(20000);
   assert.equal(cpuSkill().dataset.fired,'true');assert.equal(pickedCPU()[0].dataset.special,'true');assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
   assert.equal(cpuSkill().dataset.ready,'false');assert.equal(pickedCPU().length,0);
   playerSkill().click();assert.equal(playerSkill().getAttribute('aria-pressed'),'true');hand('scissors').click();
-  assert.equal(pickedCPU().length,0);advance(10000);
+  assert.equal(pickedCPU().length,0);advance(20000);
   assert.equal(playerSkill().dataset.fired,'true');assert.equal(hand('scissors').dataset.special,'true');
  }finally{
   for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
@@ -254,9 +254,9 @@ test('support collection and single optional slot share story unlocks and activa
   equipped('centipede').click();root.querySelector('.rpsPrimary').click();advance(3000);
   assert.match(root.querySelector('.soloSupportBattleState').textContent,/ムカデ.*発動待ち/);
   const chosen=()=>all(root,n=>n.dataset.hand==='scissors')[0].click();
-  chosen();advance(10000);
+  chosen();advance(20000);
   assert.equal(root.querySelector('.soloSupportBattleState').dataset.activated,'true');assert.match(root.querySelector('.soloSupportBattleState').textContent,/毒牙/);
-  advance(550);chosen();advance(10000);
+  advance(550);chosen();advance(20000);
   assert.equal(root.querySelector('.soloSupportBattleState').dataset.activated,'false');assert.match(root.querySelector('.soloSupportBattleState').textContent,/使用済み/);
   assert.deepEqual(JSON.parse(data.get(key)),{coins:70,cards,storyProgress:{cleared:['forest-01']}});
   window.user={id:'another'};for(const fn of events.get('mushiverse:profile-account')||[])fn();
