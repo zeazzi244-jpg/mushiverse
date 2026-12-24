@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+
 const html=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
-test('opening training or card selection stops audio, returning to an existing battle resumes it',()=>{
+
+test('training and selection stop audio, while returning to an active battle resumes it',()=>{
  const start=html.indexOf('function setView(view){');
  const end=html.indexOf('function setTraining(',start);
- assert.ok(start>=0&&end>start);
+ assert.ok(start>=0&&end>start,'view transition handler must exist');
  const view=html.slice(start,end);
- assert.ok(view.includes('if(trainingOpen||selectionOpen)stopSound()'));
- assert.ok(view.includes('else if(hasBattle)syncMusic()'));
+ assert.match(view,/trainingOpen\s*=\s*view==='training'/);
+ assert.match(view,/selectionOpen\s*=\s*view==='selection'/);
+ assert.match(view,/if\s*\(trainingOpen\s*\|\|\s*selectionOpen\)\s*\{\s*stopSound\(\)/);
+ assert.match(view,/else\s*\{\s*if\s*\(hasBattle\)\s*syncMusic\(\)/);
 });
