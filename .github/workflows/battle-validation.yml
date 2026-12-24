@@ -1,7 +1,7 @@
 name: Battle first validation
 on:
   push:
-    branches: [dev/battle-first-navigation]
+    branches: [dev/battle-first-navigation, dev/battle-rebuild-v2-20261222]
   pull_request:
     paths:
       - 'js/battle-*.mjs'
