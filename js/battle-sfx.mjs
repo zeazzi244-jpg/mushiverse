@@ -61,7 +61,7 @@ export function battleSfx(kind,offset=0,level=1){
 }
 function playSound(ctx,kind,offset=0,level=1){
   if(ctx.state!=='running'||document.hidden)return;
-  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*(window.localStorage?2.1:1);if(!gain)return;
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
   const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
