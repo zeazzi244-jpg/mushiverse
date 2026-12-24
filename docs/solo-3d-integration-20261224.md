@@ -32,3 +32,13 @@ shared support mechanics before integration.
    use the existing owner-only TestFlight workflow on the authorized shared
    branch. Do not widen the signing workflow's branch/audience guard or submit
    to public App Store review. Keep all user data and IAP untouched.
+
+## Verified baseline and remaining gates
+The shared base had 722 passes and 27 failures (749 tests); the private
+branch adds six passing tests (728/755, the same 27 failures). The failures
+include existing sound-event compatibility and legacy simulated-DOM tests
+against the parallel team's reserved files. They must be resolved by the
+parallel owner, not by editing the reserved files here. The dedicated WebGL
+and mobile browser suite passed (including context loss, KO and LR assist).
+A browser screenshot is not proof of real-device performance or visual
+quality; the initial procedural geometry is deliberately optional.

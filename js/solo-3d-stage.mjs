@@ -38,7 +38,7 @@ export function stageVertexData(card,pose='idle'){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,base={x:-sign*1.10,y:0,z:.18,scale:.76,facing:sign,tilt:0,yaw:0,pose:'idle'};
+ const sign=side==='player'?1:-1,base={x:-sign*1.10,y:0,z:.18,scale:.86,facing:sign,tilt:0,yaw:0,pose:'idle'};
  if(side==='assist')return {x:-1.62,y:.73,z:.47,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  if(phase==='result')return event===side?{...base,pose:'victory'}:{...base,pose:'knockout',tilt:sign*.58,z:.12};
  if(phase!=='impact'||!event?.outcome)return base;
@@ -90,7 +90,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  const attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
  const uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect'].map(n=>[n,gl.getUniformLocation(program,n)]));
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
- function dispose(){if(closed)return;closed=true;cancel();for(const b of buffers.values())gl.deleteBuffer(b.buffer);buffers.clear();gl.deleteProgram(program);}
+ function dispose(){if(closed)return;closed=true;cancel();for(const b of buffers.values())gl.deleteBuffer(b.buffer);buffers.clear();gl.deleteProgram(program);try{gl.getExtension("WEBGL_lose_context")?.loseContext()}catch{}}
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){

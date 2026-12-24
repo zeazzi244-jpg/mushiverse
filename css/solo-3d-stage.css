@@ -15,7 +15,7 @@
  content:"";display:block;position:absolute;inset:0;z-index:0;pointer-events:none;
  background:radial-gradient(ellipse 24% 7% at 25% 64%,#000b,transparent 93%),radial-gradient(ellipse 24% 7% at 75% 64%,#000b,transparent 93%);
 }
-.mvBattleV1Playing .solo3dCanvas{position:absolute;inset:0;width:100%;height:calc(100% - 34px);object-fit:contain;z-index:1;pointer-events:none}
+.mvBattleV1Playing .solo3dCanvas{position:absolute;inset:0;width:100%;height:calc(100% - 34px);object-fit:contain;object-position:center 70%;z-index:1;pointer-events:none}
 .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsCard{
  width:100%;max-width:none;max-height:none;min-height:0;height:100%;margin:0;aspect-ratio:auto;background:none;border:0;box-shadow:none;overflow:visible;z-index:2;pointer-events:none;transform:none;
 }
