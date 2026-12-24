@@ -393,10 +393,11 @@ function renderArt(id,card){
    model.canvas.addEventListener('webglcontextlost',()=>{
     if(activeBattleModels.get(id)!==model)return;
     model.dispose();activeBattleModels.delete(id);
-    delete node.dataset.card;
+    // Keep the identity key so subsequent renders do not repeatedly recreate
+    // WebGL on a device that has just lost its graphics context.
     // A lost iOS WebGL context must not leave an invisible fighter.
     const imgSrc=cardImage(card);
-    if(imgSrc){const img=document.createElement('img');img.alt=card.name;img.src=imgSrc;node.replaceChildren(img);}
+    if(imgSrc){const img=document.createElement('img');img.alt=card.name;img.decoding='async';img.addEventListener('error',()=>{if(node.dataset.card===key){const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label)}},{once:true});node.replaceChildren(img);img.src=imgSrc;}
     else{const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label);}
    },{once:true});
    return;
