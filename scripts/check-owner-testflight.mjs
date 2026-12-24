@@ -44,7 +44,7 @@ export async function verifyOwnerGroups(get=apple){
   // No personal identifiers, group IDs or email addresses are printed.
   return {internal:groups.filter(g=>g.attributes.isInternalGroup).map(g=>g.id),safe:safe.map(x=>x.id),target:(safe.find(x=>x.automatic)||safe[0]).id};
 }
-export async function assignOwnerBuild(version,get=apple){
+export async function assignOwnerBuild(version,get=apple,{sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
   if(!/^\d+$/.test(version??''))throw Error('Missing build identity.');
   const builds=await all('builds',{'filter[app]':APP_ID,'filter[version]':version,'fields[builds]':'version,processingState,buildAudienceType,expired'},get);
   const build=builds[0];
@@ -67,12 +67,29 @@ export async function assignOwnerBuild(version,get=apple){
     }
     return {assigned,target};
   }
-  const state=await assignment();
-  if(!state.assigned){
-    await get('betaGroups/'+state.target+'/relationships/builds','POST',{data:[{type:'builds',id:build.id}]});
-    if(!(await assignment()).assigned)throw Error('Account Holder build assignment not confirmed.');
+  // Processing can be VALID before automatic group membership is visible.
+  // Read-only checks may retry briefly; unsafe/unverifiable audience still
+  // fails closed. Never re-upload or issue a second assignment POST.
+  const transient=e=>/HTTP (422|429|5[0-9]{2})$/.test(String(e?.message));
+  async function readState(){
+    for(let attempt=0;attempt<6;attempt++){
+      try{return await assignment();}catch(e){if(!transient(e)||attempt===5)throw e;await sleep(10000);}
+    }
   }
-  return true;
+  let state=await readState();
+  if(state.assigned)return true;
+  // First give automatic membership time to appear, with the audience fully
+  // re-verified on each read. This also prevents a duplicate link POST.
+  await sleep(10000);state=await readState();if(state.assigned)return true;
+  let postError=null;
+  try{await get('betaGroups/'+state.target+'/relationships/builds','POST',{data:[{type:'builds',id:build.id}]});}
+  catch(e){if(!transient(e))throw e;postError=e;}
+  for(let attempt=0;attempt<6;attempt++){
+    state=await readState();if(state.assigned)return true;
+    if(attempt<5)await sleep(10000);
+  }
+  if(postError)throw postError;
+  throw Error('Account Holder build assignment not confirmed.');
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   try {

@@ -51,7 +51,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(dialog.locator('.soloRosterRow')).to_have_count(2)
             dialog.locator('.soloRosterRow').first.tap()
             expect(dialog.locator('.soloCompare')).to_have_count(2)
-            expect(dialog.locator('.solo3dChoice[data-mode=3d]')).to_have_attribute('aria-pressed','true')
+            expect(dialog.locator('.solo3dChoice[data-mode="3d"]')).to_have_attribute('aria-pressed','true')
             dialog.locator('.solo3dChoice[data-mode=art]').tap()
             dialog.locator('.rpsPrimary').tap()
             expect(dialog.locator('.soloIntro')).to_have_text('READY')

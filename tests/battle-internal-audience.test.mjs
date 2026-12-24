@@ -25,7 +25,7 @@ function fixture(extra=false, expired=false){
 test('owner-only distribution confirms existing membership and assigns an eligible build once',async()=>{
   const {get,writes}=fixture();
   await verifyOwnerGroups(get);assert.equal(writes.length,0);
-  await assignOwnerBuild('123',get);await assignOwnerBuild('123',get);
+  await assignOwnerBuild('123',get,{sleep:async()=>{}});await assignOwnerBuild('123',get,{sleep:async()=>{}});
   assert.deepEqual(writes,['betaGroups/group/relationships/builds']);
 });
 test('a shared automatic group, expired build or unreadable audience prevents assignment',async()=>{
@@ -33,4 +33,19 @@ test('a shared automatic group, expired build or unreadable audience prevents as
     await assert.rejects(assignOwnerBuild('123',f.get));assert.equal(f.writes.length,0);
   }
   await assert.rejects(verifyOwnerGroups(async()=>{throw Error('HTTP 403');}));
+});
+
+test('Apple 422 after one assignment write only succeeds when the owner-only relationship is subsequently verified',async()=>{
+ const f=fixture();let reads=0;
+ const get=async(path,method,data)=>{
+  if(method==='POST'){await f.get(path,method,data);throw Error('HTTP 422');}
+  if(path.startsWith('betaGroups/group/relationships/builds?')&&++reads===3)return {data:[]};
+  return f.get(path,method,data);
+ };
+ assert.equal(await assignOwnerBuild('123',get,{sleep:async()=>{}}),true);assert.equal(f.writes.length,1);
+});
+test('unconfirmed relationship after 422 is never treated as successful or written twice',async()=>{
+ const f=fixture();let writes=0;
+ const get=async(path,method,data)=>{if(method==='POST'){writes++;throw Error('HTTP 422');}return f.get(path,method,data);};
+ await assert.rejects(assignOwnerBuild('123',get,{sleep:async()=>{}}),/HTTP 422/);assert.equal(writes,1);
 });
