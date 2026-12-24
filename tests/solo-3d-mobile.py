@@ -16,7 +16,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
     url=f"http://127.0.0.1:{server.server_port}"
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=environ.get("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
-        for width,height,unsupported in [(428,926,False),(320,568,False),(428,926,True)]:
+        for width,height,unsupported,assist in [(428,926,False,False),(320,568,False,True),(428,926,True,False)]:
             page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,is_mobile=True,has_touch=True,reduced_motion="reduce")
             page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
             page.add_init_script("""localStorage.setItem('mushiverse-language-v1','ja');
@@ -32,6 +32,7 @@ return result;}
             page.goto(url,wait_until="domcontentloaded")
             page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function'")
             page.evaluate("""()=>{window.user={id:'3d-fixture'};Math.random=()=>.99;const cards=window.mushiverseGachaCatalogue.slice(0,2).map(([name,rarity])=>({name,rarity}));localStorage.setItem('mushiverse-v77-game:user:3d-fixture',JSON.stringify({coins:70,cards}));}""")
+            if assist: page.evaluate('window.mushiverseHasDuelSeraph=()=>true')
             page.clock.install()
             page.locator("#mvBattleNav").tap()
             d=page.locator(".mvBattleV1Dialog")
@@ -42,6 +43,8 @@ return result;}
             expect(d.locator('.solo3dChoice[data-mode="art"]')).to_have_attribute("aria-pressed","true")
             d.locator('.solo3dChoice[data-mode="3d"]').tap()
             expect(d.locator('.solo3dChoice[data-mode="3d"]')).to_have_attribute("aria-pressed","true")
+            if assist: d.locator(".soloAssist input").check()
+
             # Pause the virtual clock; slow software WebGL/screenshot work
             # otherwise advances real time into the next round before assertion.
             pause_time=datetime.fromtimestamp((page.evaluate('Date.now()')+1000)/1000,timezone.utc)
@@ -62,6 +65,13 @@ return result;}
                 expect(arena.locator(".solo3dCanvas")).to_have_count(1)
                 expect(arena.locator(".rpsCard img")).to_have_count(0)
                 assert arena.locator(".solo3dCanvas").evaluate("e=>getComputedStyle(e).position")=="absolute"
+                assert arena.locator(".rpsCard").evaluate_all("els=>els.every(e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(e).backgroundImage==='none')"),"3D overlays must be transparent"
+                if assist:
+                    expect(arena.locator(".solo3dAssist")).to_be_visible()
+                    expect(arena).to_have_attribute("data-mythic","true")
+                else:
+                    expect(arena.locator(".solo3dAssist")).to_have_count(0)
+
 
                 assert page.evaluate("window.__stageDraws")>=2
                 # Capture rasterization immediately during drawArrays because
@@ -79,14 +89,25 @@ return result;}
             if not unsupported:
                 expect(arena).to_have_attribute("data-visual-mode","3d")
                 page.screenshot(path=str(out/f"impact-{width}.png"))
-                # Simulate actual context loss; same settled turn must remain.
-                page.evaluate("""()=>{const gl=document.querySelector('.solo3dCanvas').getContext('webgl');gl.getExtension('WEBGL_lose_context').loseContext();}""")
-                page.clock.run_for(5)
-                expect(arena).to_have_attribute("data-visual-mode","art",timeout=5000)
-                expect(d.locator(".solo3dFallback")).to_be_visible()
+                if assist:
+                    # Simulate context loss without changing the settled turn.
+                    page.evaluate("""()=>{const gl=document.querySelector('.solo3dCanvas').getContext('webgl');gl.getExtension('WEBGL_lose_context').loseContext();}""")
+                    page.clock.run_for(5)
+                    expect(arena).to_have_attribute("data-visual-mode","art",timeout=5000)
+                    expect(d.locator(".solo3dFallback")).to_be_visible()
             page.clock.run_for(550)
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins===70")
+            if not unsupported and not assist:
+                for _ in range(20):
+                    if d.locator(".rpsResult").count():break
+                    d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
+                    page.clock.run_for(10000)
+                    page.clock.run_for(550)
+                expect(d.locator(".rpsResult")).to_be_visible()
+                expect(arena).to_have_attribute("data-visual-mode","3d")
+                expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
+                page.screenshot(path=str(out/"ko-428.png"))
             d.locator(".mvBattleV1Top button").last.evaluate('e=>e.click()')
             expect(d).not_to_be_visible()
             page.close()

@@ -4,28 +4,28 @@
 .solo3dOptions small{font-size:.73rem;line-height:1.35}
 .solo3dChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .solo3dChoice[aria-pressed=true]{border-color:#e6c67f!important;background:#254832!important}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d]{
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{
  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;
  align-items:stretch;justify-items:stretch;min-height:clamp(148px,48vw,220px);aspect-ratio:2/1;
  padding:0 0 38px;overflow:hidden;border:1px solid #9e9e7a;border-radius:10px;
  background:radial-gradient(ellipse at 22% 65%,#2c423342,transparent 53%),linear-gradient(180deg,#102b22aa,#14282022 41%,#1d2016 79%),url('battle/forest-arena.svg') center/cover;
  box-shadow:inset 0 0 18px #0009;
 }
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d]::before{
- content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"]::before{
+ content:"";display:block;position:absolute;inset:0;z-index:0;pointer-events:none;
  background:radial-gradient(ellipse 24% 7% at 25% 64%,#000b,transparent 93%),radial-gradient(ellipse 24% 7% at 75% 64%,#000b,transparent 93%);
 }
 .mvBattleV1Playing .solo3dCanvas{position:absolute;inset:0;width:100%;height:calc(100% - 34px);object-fit:contain;z-index:1;pointer-events:none}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .rpsCard{
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsCard{
  width:100%;max-width:none;max-height:none;min-height:0;height:100%;margin:0;aspect-ratio:auto;background:none;border:0;box-shadow:none;overflow:visible;z-index:2;pointer-events:none;transform:none;
 }
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .rpsCard :is(.mvSharedCardArt,.soloArtMissing){visibility:hidden}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .rpsCard::after{display:none}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .rpsDamage{bottom:10%;z-index:5}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .rpsImpact{top:32%;z-index:5}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .soloVersusBadge{top:42%}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d] .soloRoundTimer{bottom:4px}
-.mvBattleV1Playing .rpsArena[data-visual-mode=3d][data-mythic=true]{
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsCard :is(.mvSharedCardArt,.soloArtMissing){visibility:hidden}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsCard::after{display:none}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsDamage{bottom:10%;z-index:5}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsImpact{top:32%;z-index:5}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:42%}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer{bottom:4px}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"][data-mythic=true]{
  border-color:#fff2cc;box-shadow:inset 0 0 18px #efdf9d77,0 0 12px #fff1bf44;
 }
 .mvBattleV1Playing .solo3dAssist{
@@ -34,9 +34,19 @@
 }
 .solo3dFallback{font-size:.72rem;color:#ffe3b0;line-height:1.3;margin:0}
 @media(max-height:600px){
- .mvBattleV1Playing .rpsArena[data-visual-mode=3d]{min-height:130px;aspect-ratio:2.1}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{min-height:130px;aspect-ratio:2.1}
  .mvBattleV1Playing .solo3dCanvas{height:calc(100% - 30px)}
 }
 @media(prefers-reduced-motion:reduce){
- .mvBattleV1Playing .rpsArena[data-visual-mode=3d] :is(.rpsCard,.solo3dCanvas){animation:none!important}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] :is(.rpsCard,.solo3dCanvas){animation:none!important}
+}
+
+/* On a tall phone, use the arena instead of two large blank margins.
+   Smaller phones keep the compact fixed-ratio arena and can scroll. */
+@media(min-height:721px){
+ .mvBattleV1Dialog.soloBattleFocus:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Body:not([data-phase=result]){
+  height:100dvh;align-content:stretch;grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ }
+ .mvBattleV1Playing:not([data-phase=result]) .rpsCenter:has(.rpsArena[data-visual-mode="3d"]){min-height:0;overflow:hidden}
+ .mvBattleV1Playing:not([data-phase=result]) .rpsArena[data-visual-mode="3d"]{flex:1 1 auto;aspect-ratio:auto;min-height:180px}
 }
