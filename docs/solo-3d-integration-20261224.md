@@ -42,3 +42,15 @@ parallel owner, not by editing the reserved files here. The dedicated WebGL
 and mobile browser suite passed (including context loss, KO and LR assist).
 A browser screenshot is not proof of real-device performance or visual
 quality; the initial procedural geometry is deliberately optional.
+
+## Owner-selected soundtrack (2026-12-24)
+The formal solo battle uses the owner's saved
+MUSHIVERSE_Battle_Mindgame_Heavy_Bass.mp3 (38.448 seconds), packaged unchanged
+as assets/audio/battle-mindgame-heavy-bass.mp3, SHA-256
+4a2856fa2b2977695278657feda3e4932ce6a52a7725df877965a14503a1b4cc.
+It loops from the battle-start gesture, does not start during selection, and
+pauses on mute/background; result/close/account switch reset playback.
+Existing battle sound effects and gacha Bubble Pop remain separate. No changes
+to the parallel team's reserved files, any purchase settings, or production
+data. Verify actual sound on the owner's iPhone after the approved integration
+and internal build; Chromium playback can verify decode/state only.

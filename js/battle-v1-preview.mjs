@@ -2,7 +2,7 @@ import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
-import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
+import {battleSfx,stopBattleSfx,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
@@ -10,6 +10,7 @@ import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPr
 
 import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
 import {createSolo3dStage} from './solo-3d-stage.mjs';
+import {createSoloBattleTrack} from './solo-battle-track.mjs';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
 const growthKey=()=> 'mushiverse-solo-growth-v1:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -43,6 +44,9 @@ export function mountBattleV1Preview(){
  const dialog=make('dialog',undefined,'mvBattleV1Dialog');
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
  const duelArtCache=new Map();
+ const track=createSoloBattleTrack({volume:()=>{try{const raw=localStorage.getItem('mushiverse-battle-volume');return raw===null?.55:Number(raw)*.72;}catch{return .55;}}});
+ const startBattleMusic=()=>track.start();
+ const stopBattleMusic=()=>track.stop({reset:true});
  // The 3D presentation is opt-in during the quality gate. Real card art
  // remains the default and automatic fallback on unsupported iPhones.
  let scene3d=null,visualMode='art',visualFallback=false;
@@ -59,8 +63,8 @@ export function mountBattleV1Preview(){
  const valid=()=>dialog.open&&accountKey===walletKey();
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
- function stopAudio(suspend=true){stopBattleSfx({suspend});}
- function cleanup(suspendAudio=true){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function stopAudio(suspend=true){track.stop();stopBattleSfx({suspend});}
+ function cleanup(suspendAudio=true){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});

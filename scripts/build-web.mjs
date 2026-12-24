@@ -76,7 +76,7 @@ for (const name of readdirSync(root)) {
 if (!existsSync(join(staging, 'index.html'))) throw new Error('Release bundle has no index.html');
 // Fail the build before shipping a blank or unstyled native WebView.
 // These are required local startup assets, not optional network resources.
-const requiredAssets = ['index.html', 'css/adventure-ui.css'];
+const requiredAssets = ['index.html', 'css/adventure-ui.css', 'assets/audio/battle-mindgame-heavy-bass.mp3', 'js/solo-battle-track.mjs'];
 for (const relative of requiredAssets) {
   const target = join(staging, relative);
   if (!existsSync(target) || !lstatSync(target).isFile()) {
