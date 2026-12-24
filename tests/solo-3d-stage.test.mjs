@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry.mjs';
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
+import {pilotCuticleColor} from '../js/solo-pilot-cuticle.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
@@ -135,4 +136,13 @@ test('pilot beetles use separate sculpted carapaces, serrated jaw silhouettes an
    assert.notDeepEqual(idle,strike);
    assert.ok(strike.byteLength<1024*1024);
  }
+});
+
+test('the authored pilot shell pigments retain distinct mapped source-art variation without texturing other cards',()=>{
+ const base=[.18,.055,.33],kamui={id:'神威クワガタ'},volne={id:'嵐峰角ヴォルネ'};
+ const pigments=card=>new Set(Array.from({length:16},(_,i)=>pilotCuticleColor(card,[(i%4-1.5)*.07,-.13-Math.floor(i/4)*.17,.48],card===kamui?271:282,.96,base).map(v=>Math.round(v*255)).join(',')));
+ assert.ok(pigments(kamui).size>10&&pigments(volne).size>10);
+ assert.notDeepEqual([...pigments(kamui)],[...pigments(volne)]);
+ assert.deepEqual(pilotCuticleColor({id:'黒皇クワガタ'},[0,-.3,.5],271,.96,base),base);
+ assert.deepEqual(pilotCuticleColor(kamui,[0,-.3,.5],271,.8,base),base);
 });

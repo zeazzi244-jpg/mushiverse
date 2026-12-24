@@ -95,17 +95,18 @@ export function soloAnatomy(card,pose='idle'){
   // Rounded cross sections with a deliberately tapered rear and irregular
   // shoulders. The top and underside have different radii, not sphere shapes.
   function carapace(profile,h,m=.94,slices=24,split=false){
-   const rings=profile.map(([y,rx,low,high])=>Array.from({length:slices},(_,j)=>{
+   const smooth=profile.flatMap((p,i)=>{if(i===profile.length-1)return [p];const q=profile[i+1],a=profile[Math.max(0,i-1)],b=profile[Math.min(profile.length-1,i+2)];const t=.5;return [p,p.map((v,k)=>k===0?(v+q[k])*.5:Math.max(.005,.5*((2*v)+(-a[k]+q[k])*t+(2*a[k]-5*v+4*q[k]-b[k])*t*t+(-a[k]+3*v-3*q[k]+b[k])*t*t*t)))];});
+   const rings=smooth.map(([y,rx,low,high])=>Array.from({length:slices},(_,j)=>{
     const a=j*tau/slices,cs=Math.cos(a),sn=Math.sin(a),ridge=1+.022*Math.cos(a*6);
     return [rx*cs*ridge,y,z+(sn>=0?high:low)*sn-(split&&sn>0?.019*Math.exp(-cs*cs*38):0)];
    }));
    for(let i=0;i<rings.length-1;i++)for(let k=0;k<slices;k++){
     const j=(k+1)%slices;face(rings[i][k],rings[i+1][k],rings[i][j],h,m);face(rings[i][j],rings[i+1][k],rings[i+1][j],h,m);
    }
-   for(const i of [0,rings.length-1])for(let k=0;k<slices;k++){const a=rings[i][k],b=rings[i][(k+1)%slices],c=[0,profile[i][0],z];if(i===0)face(c,a,b,h,m);else face(c,b,a,h,m);}
+   for(const i of [0,rings.length-1])for(let k=0;k<slices;k++){const a=rings[i][k],b=rings[i][(k+1)%slices],c=[0,smooth[i][0],z];if(i===0)face(c,a,b,h,m);else face(c,b,a,h,m);}
   }
   const width=kamui?.255:.287;
-  const rear=[[-.87,.025,.022,.018],[-.79,width*.45,.095,.10],[-.65,width*.79,.136,.17],[-.43,width,.153,.219],[-.22,width*1.02,.164,.238],[-.08,width*.89,.14,.205],[.025,width*.68,.102,.127],[.06,.055,.035,.03]];
+  const rear=[[-.87,.025,.022,.018],[-.79,width*(kamui?.45:.56),.095,.10],[-.65,width*(kamui?.79:.89),.136,kamui?.17:.194],[-.43,width,.153,kamui?.219:.245],[-.22,width*1.02,.164,kamui?.238:.26],[-.08,width*.89,.14,.205],[.025,width*.68,.102,.127],[.06,.055,.035,.03]];
   carapace(rear,shellHue,.96,28,true);
   // Separate dark ventral abdominal segments. Fine edges catch light on the
   // plates without making the entire insect luminous.
@@ -114,14 +115,14 @@ export function soloAnatomy(card,pose='idle'){
    tube([[-rx,yy,z-.047],[0,yy-.025,z-.153],[rx,yy,z-.047]],[.009,.011,.009],black,.57,6);
   }
   const seam=rear.map(([y,rx,lo,hi])=>[0,y,z+hi-.017]);
-  tube(seam,seam.map((_,i)=>i===0||i===seam.length-1?.004:.010),edge,.92,7);
+  tube(seam,seam.map((_,i)=>i===0||i===seam.length-1?.003:.0065),edge,.92,7);
   for(const sign of [-1,1]){
    const lip=rear.map(([y,rx,lo,hi])=>[sign*rx*.99,y,z+.015]);
    tube(lip,lip.map((_,i)=>i===0||i===lip.length-1?.003:.010),edge,.94,7);
    // longitudinal shell ribs integrated into the domed surface.
    for(const ratio of [.28,.58,.80]){
-    const ridge=rear.slice(1,-1).map(([y,rx,lo,hi])=>[sign*rx*ratio,y,z+hi*Math.sqrt(1-ratio*ratio)+.003]);
-    tube(ridge,ridge.map((_,i)=>i===0||i===ridge.length-1?.0025:.004),deep,.95,5);
+    const ridge=rear.slice(1,-1).map(([y,rx,lo,hi])=>[sign*rx*ratio,y,z+hi*Math.sqrt(1-ratio*ratio)+.008]);
+    tube(ridge,ridge.map((_,i)=>i===0||i===ridge.length-1?.0015:.0025),deep,.95,5);
    }
    // engraved chevron flourishes on Kamui; Volne has cool irregular striae.
    for(let q=0;q<3;q++){
@@ -150,7 +151,13 @@ export function soloAnatomy(card,pose='idle'){
     [root,[sign*(.24-open),.65,z+.16],[sign*(.38-open),.79,z+.25],[sign*(.43-open),.925,z+.33],[sign*(.36-open),1.07,z+.38],[sign*(.23-open),1.14,z+.42],[sign*(.09-open),1.16,z+.45+strike*.07]]:
     [root,[sign*(.21-open),.68,z+.16],[sign*(.34-open),.83,z+.28],[sign*(.43-open),.98,z+.39],[sign*(.52-open),1.11,z+.51],[sign*(.56-open),1.19,z+.58+strike*.07]];
    const radii=kamui?[.084,.087,.069,.060,.045,.028,.003]:[.075,.081,.065,.050,.035,.003];
-   tube(jaw,radii,deep,.98,12,.67);
+   const jawCurve=[],jawRadii=[];
+   for(let i=0;i<jaw.length;i++){
+    jawCurve.push(jaw[i]);jawRadii.push(radii[i]);if(i===jaw.length-1)break;
+    const a=jaw[Math.max(0,i-1)],b=jaw[i],c=jaw[i+1],d=jaw[Math.min(jaw.length-1,i+2)];
+    jawCurve.push(b.map((v,k)=>(-a[k]+9*v+9*c[k]-d[k])/16));jawRadii.push((radii[i]+radii[i+1])*.5);
+   }
+   tube(jawCurve,jawRadii,deep,.98,12,.67);
    // Blade ridges trace the outside edge and catch gold or pale lilac light.
    tube(jaw.map((p,i)=>[p[0]+sign*radii[i]*.47,p[1],p[2]+radii[i]*.40]),radii.map(r=>r*.12+.001),edge,.96,7,.8);
    for(let i=1;i<jaw.length-1;i++){
@@ -168,12 +175,12 @@ export function soloAnatomy(card,pose='idle'){
     const toe=[ankle[0]+sign*.062,ankle[1]+(j===0?-.048:.04),.018+fold*.10];
     const coxa=add(root,mul(sub(knee,root),.20)),mid=add(root,mul(sub(knee,root),.58));
     tube([root,coxa,mid,knee],[.035,.067,.058,.024],deep,.95,11,.80);
-    shell(knee,[.042,.036,.037],edge,.88,0,6,10);
+    shell(knee,[.033,.034,.030],deep,.92,0,6,10);
     const shin=add(knee,mul(sub(ankle,knee),.38));
     tube([knee,shin,ankle],[.030,.036,.012],deep,.94,10,.77);
-    for(let q=1;q<5;q++){const a=add(knee,mul(sub(ankle,knee),q/5));tube([a,[a[0]+sign*(.079-q*.009),a[1]-.017,a[2]-.026]],[.018,.0018],deep,.92,6,.8);}
+    for(let q=1;q<6;q++){const a=add(knee,mul(sub(ankle,knee),q/6));tube([a,[a[0]+sign*(.094-q*.009),a[1]-.033,a[2]-.026]],[.017,.0017],deep,.92,6,.8);}
     const t1=add(ankle,mul(sub(toe,ankle),.42));
-    tube([ankle,t1,toe],[.015,.015,.008],edge,.79,8);
+    tube([ankle,t1,toe],[.015,.015,.008],deep,.86,8);
     for(const claw of [-1,1])tube([toe,[toe[0]+sign*.030,toe[1]+claw*.022,toe[2]+.018],[toe[0]+sign*.047,toe[1]+claw*.039,.003+fold*.10]],[.009,.006,.0019],black,.66,7);
    }
    if(!kamui){

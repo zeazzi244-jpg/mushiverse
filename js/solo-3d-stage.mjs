@@ -3,6 +3,7 @@
 import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 import {modelPalette} from './solo-model-palettes.mjs';
+import {pilotCuticleColor} from './solo-pilot-cuticle.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
@@ -25,7 +26,7 @@ export function naturalColor(h,metal,mythic,palette=null){
  if(h===-1)return [.027,.028,.038];
  if(mythic)return [.83,.80,.65];
  // High-metal materials are reserved for the two custom sculpt pilots.
- if(metal>=.9){if(h===44)return [.67,.39,.095];if(h===295)return [.28,.115,.39];if(h===286)return [.40,.23,.56];if(h===282)return [.16,.048,.30];if(h===278)return [.083,.031,.16];if(h===271)return [.18,.055,.33];if(h===265)return [.072,.027,.14];}
+ if(metal>=.9){if(h===44)return [.49,.28,.085];if(h===295)return [.28,.115,.39];if(h===286)return [.40,.23,.56];if(h===282)return [.16,.048,.30];if(h===278)return [.083,.031,.16];if(h===271)return [.18,.055,.33];if(h===265)return [.072,.027,.14];}
  const hue=((h%360)+360)%360,s=metal>.65?.28:.24,l=metal>.65?.23:.30;
  const f=n=>{const k=(n+hue/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};
  const generic=[f(0),f(8),f(4)];
@@ -64,7 +65,7 @@ export function stageVertexData(card,pose='idle'){
   for(let k=0;k<3;k++){const p=points[k],n=refs[k];
    data[i++]=p[0];data[i++]=p[1];data[i++]=p[2];
    data[i++]=n[0];data[i++]=n[1];data[i++]=n[2];
-   data[i++]=color[0];data[i++]=color[1];data[i++]=color[2];data[i++]=metal;
+   const pigment=m===.96&&(h===271||h===282)?pilotCuticleColor(card,p,h,m,color):color;data[i++]=pigment[0];data[i++]=pigment[1];data[i++]=pigment[2];data[i++]=metal;
   }
  }
  return data;
@@ -138,12 +139,12 @@ if(vMetal>.9){
  float sharp=pow(max(dot(n,normalize(light+view)),0.),74.);
  float fill=pow(max(dot(n,normalize(vec3(.8,.25,.7))),0.),21.);
  float stria=.5+.5*sin(vLocal.y*27.+vLocal.x*12.+sin(vLocal.y*58.)*.5);
- float grainFine=.75+.25*grain;
+ float grainFine=.81+.19*grain;
  vec3 spectrum=mix(vec3(.08,.24,.61),vec3(.65,.12,.72),smoothstep(.1,.85,cosV+.14*stria));
  vec3 metalTint=vColor.r>vColor.b*1.2?vec3(.87,.57,.20):spectrum;
  float golden=step(vColor.b*1.2,vColor.r);
  color=vColor*(.72+diffuse*.85)*grainFine*ground+
-  metalTint*(.20*broad+.20*fill+.34*fresnel)*(.65+.35*stria)+
+  metalTint*(.12*broad+.14*fill+.22*fresnel)*(.65+.35*stria)+
   mix(vec3(.71,.77,.91),vec3(.94,.82,.48),golden)*sharp*.69;
  color+=metalTint*max(0.,pits-.84)*.12;
 }
