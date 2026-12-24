@@ -13,7 +13,7 @@
   };
   // LR draws, when available, use part of the N allocation.
   const paidRates = {
-    ja: '1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はNと開催中のLRの合計です。10連でも各回の条件は同じです。特定カードの獲得は保証されません。',
+    ja: 'LR排出率：0〜0.01%（旧端末保存コインは0%、アカウント保存コインは排出ON・在庫ありの場合0.01%）。1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はNと開催中のLRの合計です。10連でも各回の条件は同じです。特定カードの獲得は保証されません。',
     en: 'Per card: SSR 0.1%, SR 1.9%, R 18%. The remaining 80% covers N and any available LR. The same rates apply to each of ten draws. No specific card is guaranteed.',
     ko: '카드 1장당 SSR 0.1%, SR 1.9%, R 18%입니다. 나머지 80%는 N과 발행 가능한 LR을 합한 확률입니다. 10회 뽑기도 매회 같은 조건이며 특정 카드는 보장되지 않습니다.',
     'zh-Hans': '每张卡的概率：SSR 0.1%、SR 1.9%、R 18%。其余80%为N与当前可抽取的LR合计概率。十连抽每次条件相同，不保证获得特定卡牌。',
