@@ -2,8 +2,8 @@
 // Actual mesh vertices, depth buffer, per-face lighting and camera rotation.
 import {insectMesh,insectSpecies} from './battle-insect-mesh.mjs';
 const vertex=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;
-uniform mat4 uMvp;uniform mat3 uRot;varying vec3 vColor;
-void main(){vec3 n=normalize(uRot*aNormal);float light=.35+.65*max(dot(n,normalize(vec3(-.4,.65,.7))),0.0);vColor=aColor*light;gl_Position=uMvp*vec4(aPos,1.0);}`;
+uniform mat4 uMvp;uniform mat3 uRot;uniform vec3 uOffset;uniform float uScale;varying vec3 vColor;
+void main(){vec3 n=normalize(uRot*aNormal);float light=.35+.65*max(dot(n,normalize(vec3(-.4,.65,.7))),0.0);vColor=aColor*light;gl_Position=uMvp*vec4(aPos*uScale+uOffset,1.0);}`;
 const fragment=`precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.0);}`;
 function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);return null}return s}
 function matrix(angle,side){const c=Math.cos(angle),s=Math.sin(angle),d=side==='player'?1:-1;
@@ -20,16 +20,17 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
  const vbo=gl.createBuffer();const attrs=['aPos','aNormal','aColor'].map(name=>gl.getAttribLocation(program,name));
- const uMvp=gl.getUniformLocation(program,'uMvp'),uRot=gl.getUniformLocation(program,'uRot');
- let count=0,pose='idle',raf=0,active=true,start=performance.now();
+ const uMvp=gl.getUniformLocation(program,'uMvp'),uRot=gl.getUniformLocation(program,'uRot'),uOffset=gl.getUniformLocation(program,'uOffset'),uScale=gl.getUniformLocation(program,'uScale');
+ let count=0,pose='idle',raf=0,active=true,start=performance.now(),actionStart=0,actionDuration=0,actionType='idle';
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
  function updatePose(next){if(!active||next===pose&&count)return;pose=next;const data=bufferFor(card,pose);count=data.length/9;gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
  for(let i=0;i<3;i++){if(attrs[i]<0)continue;gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12)}draw()}
- function draw(){if(!active||document.hidden)return;const t=reduceMotion?0:(performance.now()-start)*.00032;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(uMvp,false,matrix(t+.25,side));gl.uniformMatrix3fv(uRot,false,rotation(t));gl.drawArrays(gl.TRIANGLES,0,count)}
+ function draw(){if(!active||document.hidden)return;const now=performance.now(),t=reduceMotion?0:(now-start)*.00032;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(uMvp,false,matrix(t+.25,side));gl.uniformMatrix3fv(uRot,false,rotation(t));const progress=actionDuration?Math.min(1,(now-actionStart)/actionDuration):1;const pulse=Math.sin(progress*Math.PI);const motion=reduceMotion?0:pulse;const sideSign=side==='player'?1:-1;gl.uniform3f(uOffset,sideSign*motion*(actionType==='strike'?.18:actionType==='recoil'?-.10:0),0,motion*(actionType==='strike'?.08:actionType==='recoil'?-.06:0));gl.uniform1f(uScale,1+motion*(actionType==='strike'?.12:actionType==='recoil'?-.08:0));if(progress>=1)actionDuration=0;gl.drawArrays(gl.TRIANGLES,0,count)}
  function loop(){raf=0;if(!active||document.hidden)return;draw();if(!reduceMotion)raf=requestAnimationFrame(loop)}
  function resume(){if(active&&!document.hidden&&!raf)raf=requestAnimationFrame(loop)}
+ function animateAction(kind,duration=700){if(!active)return;actionType=kind;actionStart=performance.now();actionDuration=Math.max(1,duration);resume();draw()}
  function dispose(){active=false;cancelAnimationFrame(raf);gl.deleteBuffer(vbo);gl.deleteProgram(program)}
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();active=false;cancelAnimationFrame(raf)});
  updatePose('idle');resume();
- return {canvas,updatePose,dispose,resume};
+ return {canvas,updatePose,animateAction,dispose,resume};
 }
