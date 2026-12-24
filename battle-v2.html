@@ -409,9 +409,12 @@ function playEffects(dealt,taken,special,rarity){
  const damage=Math.max(dealt,taken);arena.dataset.impactStrength=damage>=30?'heavy':'normal';
  if(dealt>0){arena.classList.add('attack-by-player','hit-enemy');arena.dataset.attackStyle=window.mushiverseAttackStyleFor?.(current())||'charge';}
  if(taken>0)arena.classList.add('attack-by-enemy','hit-player');
+ // Both fighters can attack in the same RPS round. Do not overwrite the
+ // player's strike with recoil, or omit the opponent's strike.
  if(dealt>0)activeBattleModels.get('part')?.animateAction(special?'toss':'strike',special?1100:650);
- if(taken>0)activeBattleModels.get('part')?.animateAction('recoil',650);
- if(dealt>0)activeBattleModels.get('eart')?.animateAction(special?'lifted':'recoil',special?1100:650);
+ else if(taken>0)activeBattleModels.get('part')?.animateAction('recoil',650);
+ if(taken>0)activeBattleModels.get('eart')?.animateAction('strike',650);
+ else if(dealt>0)activeBattleModels.get('eart')?.animateAction(special?'lifted':'recoil',special?1100:650);
  if(special&&dealt>0){arena.classList.add('special-effect','mv-special-impact');arena.dataset.specialMotion=signature(current()).motion;}
  if(special&&rarity==='LR')arena.classList.add('platinum');
  effectTimer=setTimeout(clearEffects,special?1180:1000);
