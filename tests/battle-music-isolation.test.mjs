@@ -15,12 +15,11 @@ test('battle soundtrack is not controlled by gacha mute or tap sound settings', 
 });
 
 test('battle start calls music sync after a player gesture', () => {
-  assert.match(battle, /function beginBattle\(\)[\s\S]*?playCue\('select',true\);syncMusic\(\)/);
-  assert.match(battle, /startBattleMusic,stopBattleMusic/);
+  assert.match(battle, /function beginBattle\\(\\)[\\s\\S]*?playCue\\('battle-start',true\\);syncMusic\\(\\)/);\n  assert.match(battle, /startBattleMusic,stopBattleMusic/);
 });
 
 test('battle finish and exit stop battle music', () => {
-  assert.match(battle, /function finish\(msg\)\{window\.mushiverseBattleV2Sfx\?\.stopMusic\?\.\(\)/);
+  assert.match(battle, /function finish\\(msg\\)\\{clearEffects\\(\\);window\\.mushiverseBattleV2Sfx\\?\\.stopMusic\\?\\.\\(\\)/);
   assert.match(battle, /function stopSound\(\)\{window\.mushiverseBattleV2Sfx\?\.stop\(\)\}/);
   assert.match(audio, /export function stopBattleMusic\(\)/);
 });
