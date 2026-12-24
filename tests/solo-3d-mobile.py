@@ -83,6 +83,16 @@ return result;}
                 assert arena.bounding_box()["height"]>=120
                 hands=d.locator(".soloDuelHands").bounding_box()
                 assert hands["y"]+hands["height"]<=height+1,(width,hands)
+            if not unsupported and not assist:
+                # Backgrounded WebView may re-render for preference/account
+                # events. This is not context loss and must keep the 3D mode.
+                page.evaluate("""()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));document.dispatchEvent(new Event('mushiverse:language-changed'));}""")
+                page.clock.run_for(3000)
+                expect(arena).to_have_attribute("data-visual-mode","3d")
+                expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+                page.evaluate("""()=>{Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'));}""")
+                expect(arena).to_have_attribute("data-visual-mode","3d")
+                expect(d.locator(".solo3dFallback")).to_have_count(0)
             d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
             page.clock.run_for(10000)
             expect(d.locator(".rpsRoundReadout")).to_be_visible()
@@ -108,6 +118,14 @@ return result;}
                 expect(arena).to_have_attribute("data-visual-mode","3d")
                 expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
                 page.screenshot(path=str(out/"ko-428.png"))
+                won_balance=page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins")
+                d.locator(".rpsResult .rpsPrimary").evaluate("e=>e.click()")
+                expect(d.locator(".soloIntro")).to_have_text("READY")
+                page.clock.run_for(3000)
+                expect(arena).to_have_attribute("data-visual-mode","3d")
+                expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+                assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins")==won_balance
+
             d.locator(".mvBattleV1Top button").last.evaluate('e=>e.click()')
             expect(d).not_to_be_visible()
             page.close()

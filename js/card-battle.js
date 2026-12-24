@@ -473,6 +473,7 @@
         if((window.user?.id??null)!==account)return;
         if(typeof window.mushiverseOpenBattlePreview!=='function')throw Error('Battle unavailable');
         const raw=readCards(), localCounts=new Map();
+        if(!Array.isArray(raw))throw Error('Battle ownership unavailable');
         for(const card of raw)if(card?.name)localCounts.set(card.name,(localCounts.get(card.name)||0)+1);
         const wallet=account?(window.mushiverseDuelCards?.()||new Map()):new Map();
         const walletCounts=account?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
@@ -494,13 +495,18 @@
         if(!opponents.length)throw Error('Battle catalogue unavailable');
         const stillOwned=name=>{
           if((window.user?.id??null)!==account)return false;
-          return readCards().some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true);
+          try{const cards=readCards();return Array.isArray(cards)&&(cards.some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true));}catch{return false;}
         };
         window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,
           storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,locale,music,difficulty,
           returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});
+        translateSoloEntry();
       }catch{
-        entry.textContent=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';
+        const message=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';
+        entry.textContent=message;
+        // The real Home/Battle nav opens a hidden collection entry; report
+        // startup errors on the current screen, not only that hidden button.
+        try{window.toast?.(message);}catch{}
       }finally{entry.disabled=false;soloOpening=false;}
     }
     window.mushiverseOpenStoryBattle=stageId=>openSolo(stageId);

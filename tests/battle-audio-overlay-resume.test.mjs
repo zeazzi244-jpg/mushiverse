@@ -7,6 +7,6 @@ test('opening training or card selection stops audio, returning to an existing b
  const end=html.indexOf('function setTraining(',start);
  assert.ok(start>=0&&end>start);
  const view=html.slice(start,end);
- assert.ok(view.includes('if(trainingOpen||selectionOpen)stopSound()'));
- assert.ok(view.includes('else if(hasBattle)syncMusic()'));
+ assert.match(view,/if\(trainingOpen\|\|selectionOpen\)\{?stopSound\(\)/);
+ assert.match(view,/else\s*\{?if\(hasBattle\)syncMusic\(\)/);
 });

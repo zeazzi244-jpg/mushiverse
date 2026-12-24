@@ -52,7 +52,7 @@ test('finite rendering uses one canvas, bounded mesh cache, depth, and disposes 
   const stage=createSolo3dStage({player:beetle,cpu:{...beetle,id:'対戦相手'},assist:{id:'アルバセラフ',rarity:'LR',species:'butterfly'}});
   assert.ok(stage);assert.equal(draws,5);assert.equal(queued.size,0,'no idle RAF');
   stage.present('impact',{outcome:1,skillUsed:true},720);assert.equal(queued.size,1);assert.ok(live.size<=9);
-  stage.pause();assert.equal(queued.size,0);stage.resume();assert.equal(queued.size,0);
+  stage.pause();assert.equal(queued.size,0);stage.resume();assert.equal(queued.size,1,'resume continues the interrupted action');
   stage.dispose();assert.equal(live.size,0);assert.equal(disposed,1);assert.equal(queued.size,0);
  }finally{for(const [k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
 });

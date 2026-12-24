@@ -27,6 +27,15 @@ jobs:
           python3 tests/solo-3d-mobile.py
           python3 tests/solo-battle-track-mobile.py
           python3 tests/follow-lists-mobile.py
+      - name: Offline four-screen, gacha and shop regression (fixtures only)
+        run: |
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          failed=0
+          for test in offline-training-module-mobile home-legibility-mobile gacha-draw-mobile gacha-crank-mobile coin-shop-mobile catalogue-mobile compact-mobile; do
+            echo "Running $test"
+            python3 "tests/$test.py" || failed=1
+          done
+          exit "$failed"
       - name: Store private development screenshots
         if: always()
         uses: actions/upload-artifact@v4

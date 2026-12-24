@@ -1,6 +1,6 @@
 /* Compact Home-only notice and one reciprocal-friend count. */
 #mvHomeNews{margin-top:8px;padding:7px 9px;background:#101f18;border:1px solid #557a64;border-radius:9px;color:#f5fff7}
-#mvHomeNews summary{cursor:pointer;min-height:36px;display:list-item;align-content:center;font-size:.95rem;font-weight:800;color:#fff}
+#mvHomeNews summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;font-size:.95rem;font-weight:800;color:#fff}
 #mvHomeNews strong{display:block;margin-top:6px;color:#f5fff7}
 #profile .mvSectionIntro #mvHomeNews p{display:block!important;margin:4px 0 7px!important;line-height:1.4;font-size:.83rem;color:#d6e9dd!important}
 #mvHomeNews [hidden],#mvFriendStat[hidden]{display:none!important}
@@ -11,8 +11,11 @@
 #mvFriendDialog p{color:#ddebdf}
 #mvFriendDialog ul{list-style:none;padding:0;margin:0}
 #mvFriendDialog li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid #3d5b4a}
-#mvFriendDialog li span{overflow-wrap:anywhere;min-width:0}
-#mvFriendDialog button{min-height:44px;max-width:52%;border:1px solid #7cb696;background:#23573c;color:white;border-radius:8px;padding:6px 10px;font-weight:700}
+#mvFriendDialog .mvFriendPeer{min-width:0;overflow-wrap:anywhere}
+#mvFriendDialog .mvFriendPeer small{display:block;color:#ffdfa1;font-size:.8rem;line-height:1.35}
+#mvFriendDialog .mvFriendPeer small:empty{display:none}
+#mvFriendDialog>p:empty{display:none}
+#mvFriendDialog button{min-height:44px;max-width:52%;flex-shrink:0;overflow-wrap:anywhere;border:1px solid #7cb696;background:#23573c;color:white;border-radius:8px;padding:6px 10px;font-weight:700}
 #mvFriendDialog button:focus-visible,#mvHomeNews summary:focus-visible{outline:2px solid #ffe1a0;outline-offset:2px}
 
 #profile #mv86Stats:has(#mvFriendStat){grid-template-columns:repeat(2,minmax(0,1fr))}

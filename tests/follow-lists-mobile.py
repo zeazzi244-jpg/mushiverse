@@ -17,8 +17,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.add_init_script("localStorage.setItem(\'mushiverse-language-v1\',\'ja\')")
             page.goto(url,wait_until="domcontentloaded")
             page.wait_for_selector("#mvFriendStat",state="attached")
-            page.evaluate("""()=>{window.user={id:'owner-a'};window.friendWrites=[];const edges=[['owner-a','mutual'],['mutual','owner-a'],['incoming','owner-a'],['owner-a','outgoing']];const names={mutual:'Moss Beetle',incoming:'Forest Moth',outgoing:'Golden Horn',candidate:'New Beetle'};
-window.db={auth:{async getUser(){return {data:{user:{id:'owner-a'}}}}},async rpc(name,args){if(name!=='my_follow_list_v1')return {data:[],error:null};return {data:edges.filter(([a,b])=>args.direction==='followers'?b==='owner-a':a==='owner-a').map(([a,b])=>{const id=a==='owner-a'?b:a;return {peer_id:id,display_name:names[id]}})}},from(table){if(table==='user_follows')return {insert:async row=>{window.friendWrites.push(row);edges.push([row.follower_id,row.followed_id]);return {error:null}}};return {select:()=>({ilike:()=>({limit:async()=>({data:[{user_id:'candidate',display_name:names.candidate}],error:null})})})}}};document.dispatchEvent(new Event('mushiverse:profile-account'));}""")
+            page.evaluate("""()=>{window.user={id:'owner-a'};window.friendWrites=[];window.friendReads=[];const edges=[['owner-a','mutual'],['mutual','owner-a'],['incoming','owner-a'],['owner-a','outgoing']];const names={mutual:'Moss Beetle',incoming:'Forest Moth',outgoing:'Golden Horn',candidate:'New Beetle'};
+window.db={auth:{async getUser(){return {data:{user:{id:'owner-a'}}}}},async rpc(name,args){if(name!=='my_follow_list_v1')return {data:[],error:null};window.friendReads.push(args.direction);return {data:edges.filter(([a,b])=>args.direction==='followers'?b==='owner-a':a==='owner-a').map(([a,b])=>{const id=a==='owner-a'?b:a;return {peer_id:id,display_name:names[id]}})}},from(table){if(table==='user_follows')return {insert:async row=>{window.friendWrites.push(row);edges.push([row.follower_id,row.followed_id]);return {error:null}}};return {select:()=>({ilike:()=>({limit:async()=>({data:[{user_id:'candidate',display_name:names.candidate},...Array.from({length:19},(_,i)=>({user_id:'candidate-'+i,display_name:'New Insect '+i}))],error:null})})})}}};document.dispatchEvent(new Event('mushiverse:profile-account'));}""")
             news=page.locator("#mvHomeNews");expect(news).to_be_visible();news.locator("summary").tap();expect(news).to_contain_text("フレンドについて")
             friend=page.locator("#mvFriendStat");expect(friend).to_contain_text("1")
             expect(page.locator("#mv109Followers,#mv86Following")).to_have_count(0)
@@ -27,7 +27,18 @@ window.db={auth:{async getUser(){return {data:{user:{id:'owner-a'}}}}},async rpc
             d.locator("li").filter(has_text="Forest Moth").get_by_role("button",name="承認する").tap()
             expect(d.locator("h3").first).to_have_text("フレンド 2")
             assert page.evaluate("friendWrites.length===1 && friendWrites[0].follower_id==='owner-a' && friendWrites[0].followed_id==='incoming'")
-            d.locator("input[type=search]").fill("New");d.get_by_role("button",name="検索",exact=True).tap();expect(d.get_by_text("New Beetle",exact=True)).to_be_visible()
+            reads_before=page.evaluate("friendReads.length")
+            d.locator("input[type=search]").fill("New")
+            d.get_by_role("button",name="検索",exact=True).tap()
+            expect(d.get_by_text("New Beetle",exact=True)).to_be_visible()
+            expect(d.get_by_role("button",name="フレンド申請",exact=True)).to_have_count(20)
+            assert page.evaluate("friendReads.length")-reads_before==2
+            for lang,request in [("en","Add friend"),("ko","친구 요청"),("zh-Hans","添加好友"),("zh-Hant","新增好友"),("es","Añadir amigo"),("fr","Ajouter"),("de","Freund hinzufügen"),("ja","フレンド申請")]:
+                page.evaluate("(lang)=>{localStorage.setItem('mushiverse-language-v1',lang);document.dispatchEvent(new Event('mushiverse:language-changed'));}",lang)
+                expect(d.get_by_role("button",name=request,exact=True)).to_have_count(20)
+                assert d.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            assert page.evaluate("friendReads.length")-reads_before==2
+            assert d.get_by_role("button",name="フレンド申請",exact=True).first.bounding_box()["height"]>=44
             d.locator("li").filter(has_text="New Beetle").get_by_role("button",name="フレンド申請").tap()
             expect(d.locator("h3").last).to_have_text("申請中 2")
             assert page.evaluate("friendWrites.length===2")

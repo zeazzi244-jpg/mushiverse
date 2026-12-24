@@ -29,6 +29,16 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             expect(page.locator("#mv128Settings")).to_be_hidden()
             expect(page.locator("#profile>.mvSectionIntro")).to_be_visible()
             assert page.locator("nav.nav button:visible").count()==4
+            assert page.locator("nav.nav button:visible").evaluate_all("nodes=>nodes.map(e=>e.id||e.dataset.tab)")==["profile","mvBattleNav","gacha","collection"]
+            expect(page.locator('nav [data-tab="profile"]')).to_have_attribute("aria-current","page")
+            expect(page.locator('#mvBattleNav')).to_have_attribute("aria-haspopup","dialog")
+            if width==428:
+                for lang,battle_label in [("en","Battle"),("ko","배틀"),("zh-Hans","对战"),("zh-Hant","對戰"),("es","Combate"),("fr","Combat"),("de","Kampf"),("ja","バトル")]:
+                    page.locator("#globalLanguage").evaluate("(e,lang)=>{e.value=lang;e.dispatchEvent(new Event('change',{bubbles:true}));}",lang)
+                    expect(page.locator("#mvBattleNav")).to_have_attribute("aria-label",battle_label)
+                    assert page.evaluate("document.body.classList.contains('lang-en')")==(lang!="ja")
+                    assert page.locator("nav.nav button:visible").evaluate_all("nodes=>nodes.every(e=>getComputedStyle(e,'::after').content==='none'&&e.getBoundingClientRect().height>=44)")
+            
             page.evaluate("window.scrollTo(0,0)")
             b=hud.bounding_box()
             assert b["y"]>=46 and b["height"]<=160 and b["x"]>=0 and b["x"]+b["width"]<=width+1,(width,b)
@@ -55,9 +65,11 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             expect(page.locator("#authArea")).to_be_visible()
             page.locator("#mv86AdvancedToggle").tap();expect(settings).to_be_hidden()
             page.locator('nav [data-tab="gacha"]').tap()
+            expect(page.locator('nav [data-tab="gacha"]')).to_have_attribute('aria-current','page')
             expect(page.locator("#mv116Hud .mv116HudIdentity")).to_be_hidden()
             # Avoid actual gacha purchases or draws; switch to cards/home only.
             page.locator('nav [data-tab="collection"]').tap()
+            expect(page.locator('nav [data-tab="collection"]')).to_have_attribute('aria-current','page')
             expect(page.locator("#mv116Hud .mv116HudIdentity")).to_be_hidden()
             assert page.locator("nav.nav button:visible").count()==4
             page.locator('nav [data-tab="profile"]').tap();expect(page.locator("#mv116Hud .mv116HudIdentity")).to_be_visible()

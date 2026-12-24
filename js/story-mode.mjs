@@ -72,6 +72,8 @@ export function settleStoryVictory(storage,key,{stageId,battleId,winner,manualTu
  storyCompletionRequest(stageId,battleId);
  const raw=JSON.parse(storage.getItem(key)??'{}');
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Invalid wallet');
+ if(raw.storyProgress!=null&&(!raw.storyProgress||typeof raw.storyProgress!=='object'||Array.isArray(raw.storyProgress)||
+    ('cleared' in raw.storyProgress&&!Array.isArray(raw.storyProgress.cleared))||('settled' in raw.storyProgress&&!Array.isArray(raw.storyProgress.settled))))throw Error('Invalid saved story progression');
  const progress=normalizeStoryProgress(raw.storyProgress);
  if(progress.settled.includes(battleId))return null;
  const state=storyStageStatus(stage,progress,xp);

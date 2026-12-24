@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, cpSync, copyFileSync, rmSync, lstatSync, renameSync } from 'node:fs';
 import { join, extname, basename, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { validateBundledModuleGraph } from './validate-web-module-graph.mjs';
 
 const root = process.cwd();
 const entry = join(root, 'index.html');
@@ -10,8 +11,9 @@ const out = join(root, 'www');
 const staging = join(root, 'www-build-staging');
 const allowedExtensions = new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.m4a','.aac','.ogg','.mp4','.webm','.webmanifest']);
 const excluded = new Set(['node_modules','ios','android','www','www-build-staging','www-build-previous','.git','.github','scripts']);
-// Keep experimental 3D previews in source control, out of the signed app.
-const developmentOnly = new Set([join(root,'battle-3d-prototype.html'),join(root,'js','battle-webgl-model.mjs')]);
+// Keep the standalone experimental page out of release. The retained training
+// page now imports its renderer, so the dependency must be packaged locally.
+const developmentOnly = new Set([join(root,'battle-3d-prototype.html')]);
 const publicFolders = new Set(['assets','images','img','css','js','fonts','media','audio','sounds','video']);
 
 function allowedName(name) {
@@ -146,6 +148,9 @@ for (const match of html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+\.(?:mjs|js|c
     }
   }
 }
+
+// Check the full module graph, including the retained training page.
+validateBundledModuleGraph(staging);
 
 // Catch missing local media before shipping the offline iOS bundle. A missing
 // sound or animation can otherwise fail silently in WKWebView.

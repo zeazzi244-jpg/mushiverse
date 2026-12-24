@@ -1,0 +1,4 @@
+/* Legacy English pseudo-labels predate the actual eight-language nav translator.
+   Show only its real translated text, not duplicated or wrong-language CSS content. */
+html body[data-game-mode="gacha-battle"] nav.nav>button::after{content:none!important;display:none!important}
+html body[data-game-mode="gacha-battle"] nav.nav>button:not([hidden]){font-size:11px!important;line-height:1.2;letter-spacing:normal!important;min-height:56px!important}

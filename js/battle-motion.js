@@ -50,3 +50,20 @@ export function animateStrike(attacker,defender,direction,special,species='charg
     defender.animate(frames.defender,{duration:Math.round(duration*.55),delay:Math.round(duration*.2),easing:'ease-out'});
   }catch{/* Motion is optional; the battle must remain playable. */}
 }
+
+// Use only the cues already defined by the shared sound module. The formal
+// solo route previously emitted the unsupported "hit" identifier.
+export function officialBattleAudioCues(event,{durationMs=event?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS,reduced=false,assisted=false}={}){
+ if(!event)return [];
+ const impactDelay=reduced?0:Math.max(.06,Math.min(.35,durationMs*.42/1000));
+ const cues=[{kind:'rps-reveal',delay:0,level:.85}];
+ if(event.automatic)cues.push({kind:'timeout',delay:0,level:.9});
+ if(!event.outcome)cues.push({kind:'tie',delay:impactDelay,level:1});
+ else{
+  cues.push({kind:event.skillUsed?'special':event.outcome===1?'hit-dealt':'hit-received',delay:impactDelay,level:1.5});
+  if(assisted&&event.outcome===1)cues.push({kind:'assist',delay:impactDelay+.03,level:.85});
+ }
+ if(event.knockout)cues.push({kind:'ko',delay:impactDelay+.08,level:1.3});
+ if(event.winner)cues.push({kind:event.winner==='player'?'win':'loss',delay:Math.max(impactDelay+.18,durationMs/1000+.05),level:1});
+ return cues;
+}

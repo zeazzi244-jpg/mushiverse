@@ -86,7 +86,7 @@ function compile(gl,type,source){
 export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=360;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
- let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0;
+ let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null;
  const buffers=new Map();
  try{
   gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
@@ -132,8 +132,11 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);
  }
  function draw(t=1){
-  if(closed||suspended||document.hidden||!last)return false;
+  if(closed||!last)return false;
+  // Background/suspended means intentionally not drawing, not a failure.
+  if(suspended||document.hidden)return true;
   try{
+   if(gl.isContextLost?.()){fallback();return false;}
    gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.uniform1f(uniform.uAspect,canvas.width/canvas.height);
    // A single canvas / context draws only both active insects and, if already
@@ -147,18 +150,37 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    return true;
   }catch{fallback();return false;}
  }
+ const animating=()=>!reducedMotion&&last?.phase==='impact'&&!!last.event?.outcome;
+ function progress(at=performance.now()){return animating()?heldProgress??clamp((at-actionStart)/actionDuration,0,1):1;}
+ function schedule(){
+  if(closed||suspended||document.hidden||frame||!animating()||progress()>=1)return;
+  const token=session;
+  const tick=now=>{
+   frame=0;if(closed||token!==session)return;
+   if(suspended||document.hidden){pause();return;}
+   const t=progress(now);if(draw(t)&&t<1)frame=requestAnimationFrame(tick);
+  };
+  frame=requestAnimationFrame(tick);
+ }
  function present(phase,event=null,duration=900){
   if(closed)return false;
-  if(last?.phase===phase&&last?.event===event)return draw(phase==='impact'&&!reducedMotion?clamp((performance.now()-actionStart)/actionDuration,0,1):1);
-  cancel();last={phase,event};actionDuration=Math.max(1,Math.min(1800,duration));actionStart=performance.now();
-  if(reducedMotion||phase!=='impact'||!event?.outcome)return draw(1);
-  const token=session;if(!draw(0))return false;
-  const tick=now=>{frame=0;if(closed||suspended||document.hidden||token!==session)return;const t=clamp((now-actionStart)/actionDuration,0,1);if(draw(t)&&t<1)frame=requestAnimationFrame(tick);};
-  frame=requestAnimationFrame(tick);return true;
+  if(last?.phase===phase&&last?.event===event){
+   if(suspended||document.hidden)return true;
+   if(heldProgress!==null)return resume();
+   const ok=draw(progress());if(ok)schedule();return ok;
+  }
+  cancel();last={phase,event};actionDuration=Math.max(1,Math.min(1800,duration));actionStart=performance.now();heldProgress=null;
+  if(suspended||document.hidden){heldProgress=animating()?0:1;return true;}
+  const ok=draw(progress());if(ok)schedule();return ok;
  }
- function refresh(){return draw(last?.phase==='impact'&&!reducedMotion&&!suspended?clamp((performance.now()-actionStart)/actionDuration,0,1):1);}
- function pause(){suspended=true;cancel();}
- function resume(){if(closed)return false;suspended=false;return draw(1);}
+ function refresh(){if(closed)return false;if(suspended||document.hidden)return true;return draw(progress());}
+ function pause(){if(closed||suspended)return;heldProgress=progress();suspended=true;cancel();}
+ function resume(){
+  if(closed)return false;if(document.hidden)return true;
+  suspended=false;
+  if(heldProgress!==null){actionStart=performance.now()-heldProgress*actionDuration;heldProgress=null;}
+  const ok=draw(progress());if(ok)schedule();return ok;
+ }
  // No idle animation loop. Initial model upload validates the fallback path.
  if(!present('ready')){dispose();return null;}
  return {canvas,present,refresh,pause,resume,dispose};

@@ -34,12 +34,13 @@ function getContext(){
     return context;
   }catch{return null;}
 }
-function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false}={}){
+function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false}={}){
   const start=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
   osc.type=type;osc.frequency.setValueAtTime(Math.max(30,frequency),start);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30,end),start+duration);
   gain.gain.setValueAtTime(.0001,start);
   gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+.012);
+  if(pluck)gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.18),start+Math.min(duration*.62,.12));
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
   osc.connect(gain);gain.connect(ctx.destination);
   voices.add(osc);if(music)musicVoices.add(osc);
@@ -111,7 +112,7 @@ export function startBattleMusic(requestedVolume=volume()){
       try{
         const hz=battleMelody[step%battleMelody.length];
         // Plucked-guitar-like lead: quick attack, falling pitch and a short tail.
-        tone(ctx,{frequency:hz,end:hz*.992,duration:.205,type:'sawtooth',volume:.026*amplitude,music:true});
+        tone(ctx,{frequency:hz,end:hz*.992,duration:.205,type:'sawtooth',volume:.026*amplitude,music:true,pluck:true});
         tone(ctx,{frequency:hz*2,end:hz*1.98,duration:.095,type:'triangle',volume:.009*amplitude,music:true});
         if(step%4===0)tone(ctx,{frequency:battleBass[Math.floor(step/4)%battleBass.length],duration:.52,type:'sine',volume:.05*amplitude,music:true});
         if(step%2===0)tone(ctx,{frequency:step%4===0?118:190,end:54,duration:.07,type:'triangle',volume:.022*amplitude,music:true});

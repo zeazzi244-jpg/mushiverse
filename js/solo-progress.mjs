@@ -33,3 +33,17 @@ export function awardSoloProgress(saved,{winner,boss=false,cardName,eligible=fal
 export function readSoloProgress(storage,key){
  try{return normalizeSoloProgress(JSON.parse(storage.getItem(key)??'{}'));}catch{return normalizeSoloProgress(null);}
 }
+
+// Display may show an empty fallback when storage is unavailable, but a
+// reward must never overwrite an existing unreadable progression record.
+export function readSoloProgressForWrite(storage,key){
+ const source=storage.getItem(key);
+ if(source===null)return normalizeSoloProgress(null);
+ const raw=JSON.parse(source);
+ const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ const validNumbers=(v,keys)=>keys.every(k=>!(k in v)||(Number.isSafeInteger(v[k])&&v[k]>=0));
+ if(!object(raw)||!validNumbers(raw,['xp','matches','wins','bossWins','streak','bestStreak']))throw Error('Invalid saved battle progression');
+ if('cards' in raw&&(!object(raw.cards)||Object.values(raw.cards).some(v=>!object(v)||!validNumbers(v,['xp','wins','matches']))))throw Error('Invalid saved battle mastery');
+ if('titles' in raw&&(!Array.isArray(raw.titles)||raw.titles.some(v=>typeof v!=='string')))throw Error('Invalid saved battle titles');
+ return normalizeSoloProgress(raw);
+}

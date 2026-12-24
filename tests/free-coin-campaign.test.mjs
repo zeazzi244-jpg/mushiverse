@@ -4,11 +4,11 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const html=readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('function empty(){return {coins:0'),html.indexOf('function save(){try{localStorage.setItem(storageKey(),JSON.stringify(state))'));
+const source=html.slice(html.indexOf('function empty(){return {coins:0'),html.indexOf('function save(){'));
 function fixture(metadata,initial,fail=false){
   const context={window:{user:metadata===null?null:{id:'account',app_metadata:metadata}},BONUS_DAYS:365,storageKey:()=> 'user:account',localStorage:{getItem:()=>JSON.stringify(initial)},save:()=>!fail};
   const run=code=>runInNewContext(code,context);
-  run('let state;'+source+'\nstate=read()');
+  run('let state,walletReadable=false,walletSnapshot=null;'+source+'\nstate=read()');
   return {run};
 }
 test('campaign credits the existing free wallet once without altering cards or earlier grant',()=>{

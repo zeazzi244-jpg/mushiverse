@@ -3,8 +3,11 @@
   const SERVICE = 'paid-gacha-wallet';
   const STORAGE = 'mushiverse-paid-draw-pending:';
   const byID = id => document.getElementById(id);
-  const kids = () => document.body.classList.contains('mv128Kids') ||
-    localStorage.getItem('mushiverse-display-mode-v1') === 'kids';
+  const kids = () => {
+    if(document.body.classList.contains('mv128Kids'))return true;
+    try{return localStorage.getItem('mushiverse-display-mode-v1') === 'kids';}
+    catch{return true;} // Cannot establish purchase eligibility: fail closed.
+  };
   let busy = false, account = '', balance = 0, page = 0, hasMore = false, draws = [], drawsEnabled = false, refundHeld = false;
 
   let freeBalance=0, paidBalance=0, paidAvailable=false, statusKnown=false, bonusClaimed=false, bonusDay=0;
@@ -42,13 +45,19 @@
   }
 
   function pendingKey() { return STORAGE + account; }
+  function parsePending(raw) {
+    const value=JSON.parse(raw);
+    if(!value||typeof value.id!=='string'||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(value.id)||![1,10].includes(value.count))
+      throw Error('Invalid pending draw'); // Never discard an uncertain receipt and spend again.
+    return value;
+  }
   function pendingRead() {
     const key = pendingKey();
     const saved = localStorage.getItem(key);
-    if (saved !== null) return JSON.parse(saved);
+    if (saved !== null) return parsePending(saved);
     const legacy = sessionStorage.getItem(key);
     if (legacy === null) return null;
-    const pending = JSON.parse(legacy);
+    const pending = parsePending(legacy);
     localStorage.setItem(key, legacy);
     sessionStorage.removeItem(key);
     return pending;
@@ -70,10 +79,12 @@
 
   async function sessionUser() {
     if (!window.db?.auth?.getSession || kids()) return null;
-    const {data,error} = await window.db.auth.getSession();
-    if(error || !data?.session?.user?.id || !data.session.access_token ||
-       window.user?.id !== data.session.user.id) return null;
-    return data.session.user;
+    try{
+      const {data,error} = await window.db.auth.getSession();
+      if(error || !data?.session?.user?.id || !data.session.access_token ||
+         window.user?.id !== data.session.user.id || data.session.user.is_anonymous===true) return null;
+      return data.session.user;
+    }catch{return null;} // SDK storage/network errors must not leak stale state or spend coins.
   }
 
   async function invoke(body) {
@@ -438,6 +449,16 @@
   ]
 };
 
+  const accountPityCopy={
+    ja:'30連SR以上・100連SSRの保証は端末保存コイン専用です。アカウント保存コインの抽選には現在その保証がありません。',
+    en:'The 30-draw SR+ and 100-draw SSR guarantees apply only to on-device coins. Account coin draws currently have no such guarantee.',
+    ko:'30회 SR 이상·100회 SSR 확정은 기기에 저장된 코인 전용입니다. 계정 코인 뽑기는 현재 해당 보장이 없습니다.',
+    'zh-Hans':'30次SR以上、100次SSR保底仅适用于设备金币。账号金币抽卡目前无此保底。',
+    'zh-Hant':'30次SR以上、100次SSR保底僅適用於裝置金幣。帳號金幣抽卡目前無此保底。',
+    es:'Las garantías SR+ a las 30 tiradas y SSR a las 100 solo se aplican a monedas del dispositivo. Las monedas de la cuenta no tienen actualmente esa garantía.',
+    fr:'Les garanties SR+ à 30 tirages et SSR à 100 ne concernent que les pièces de l’appareil. Les tirages avec les pièces du compte ne les ont pas actuellement.',
+    de:'Die SR+-Garantie bei 30 und SSR bei 100 Ziehungen gilt nur für Gerätemünzen. Kontomünzen haben derzeit keine solche Garantie.'
+  };
   const sourceCopy={
     ja:['ガチャ','ムシコイン（LR対象）','旧端末コイン（LR対象外）','ムシコインで','旧端末コインを使う。アルバセラフは排出されません。'],
     en:['Gacha','MUSHI COIN (LR eligible)','Legacy coins (no LR)','MUSHI COIN:','Uses legacy coins. ALBA SERAPH cannot drop.'],
@@ -589,7 +610,7 @@
     const heading = byID('mvPaidTitle');
     if (heading) heading.textContent = ['抽選の詳細','Draw details','추첨 정보','抽取详情','抽取詳情','Detalles','Détails','Ziehungsdetails'][['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'].indexOf(lang)]||'Draw details';
     const description = byID('mvPaidIntro');
-    if (description) description.textContent = intro;
+    if (description) description.textContent = intro+' '+accountPityCopy[lang];
     const oddsLabel=byID('mvOneOddsSummary');if(oddsLabel)oddsLabel.textContent=oddsSummary[lang]||oddsSummary.en;
     const state = !statusKnown ? paused : refundHeld ? held : '';
     byID('mvPaidCoinBalance').textContent = balance.toLocaleString(lang) + ' ' + coins + (state ? ' · ' + state : '');
@@ -705,7 +726,7 @@
       pending={id:window.crypto.randomUUID(),count};
       try { pendingSave(pending); } catch { message('抽選IDを保存できません。もう一度お試しください。'); return; }
     }
-    if(![1,10].includes(pending.count) || typeof pending.id!=='string') { pendingSave(null);return; }
+    if(![1,10].includes(pending.count) || typeof pending.id!=='string') { message('未完了の抽選IDを確認できません。データを保持して再確認してください。');return; }
     missingReceipt=null;
     busy=true;render();
     try {

@@ -58,11 +58,15 @@
  }
  const make=(tag,txt)=>{const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;return e;};
  const actionButton=(txt,fn)=>{const b=make('button',txt);b.type='button';b.addEventListener('click',fn);return b;};
- const kids=()=>document.body.classList.contains('mv128Kids');
+ const kids=()=>{if(document.body.classList.contains('mv128Kids'))return true;try{return localStorage.getItem('mushiverse-display-mode-v1')==='kids';}catch{return false;}};
  const owner=()=>window.user?.id||null;
  const visible=id=>Boolean(id&&window.mushiverseIsLocallyBlocked?.(id)===false);
  const words=()=>labels[window.globalPreferredLanguage?.()||document.documentElement.lang]||labels.en;
- let stats,friendCount,dialog,body,heading,close,searchForm,searchInput,searchButton,searchResults,rev=0,searchRev=0,cache=null,cacheOwner=null,lastKids=false;
+ let stats,friendCount,dialog,body,heading,close,searchForm,searchInput,searchButton,searchResults,searchStatus,rev=0,searchRev=0,sessionEpoch=0,cache=null,cacheOwner=null,lastKids=false,refreshFlight=null;
+ let searchEntries=[],searchSnapshot=null,searchSnapshotOwner=null,searchMessage=null;
+ const actionErrors=new Set(),activeActions=new Set();
+ const focusKeys=new WeakMap(),focusTargets=new Map();
+ let publicPaint=null;
  const searchWords=()=>({ja:['フレンドを探す','表示名で検索','検索','該当する公開ユーザーはいません'],en:['Find friends','Search public name','Search','No public users found'],ko:['친구 찾기','공개 이름 검색','검색','검색 결과 없음'],'zh-Hans':['查找好友','搜索公开名称','搜索','没有公开用户'],'zh-Hant':['尋找好友','搜尋公開名稱','搜尋','沒有公開使用者'],es:['Buscar amigos','Nombre público','Buscar','Sin resultados'],fr:['Trouver des amis','Nom public','Rechercher','Aucun résultat'],de:['Freunde finden','Öffentlicher Name','Suchen','Keine Ergebnisse']}[window.globalPreferredLanguage?.()||document.documentElement.lang]||['Find friends','Search public name','Search','No public users found']);
  const validOwner=id=>id&&owner()===id&&!kids();
  function redraw(){
@@ -73,7 +77,11 @@
   heading.textContent=t[0];close.textContent=t[8];
   const st=searchWords();searchInput.placeholder=st[1];searchInput.setAttribute('aria-label',st[1]);searchButton.textContent=st[2];
   window.mushiverseHomeNews?.update({visible:Boolean(validOwner(cacheOwner)&&cache),incoming:cache?.incoming.length||0});
-  if(dialog.open)paintList();
+  if(dialog.open){
+   const previous=focusKeys.get(document.activeElement);focusTargets.clear();paintList();paintSearch();
+   const target=focusTargets.get(previous);if(target?.isConnected&&!target.disabled)target.focus({preventScroll:true});
+  }
+  publicPaint?.();
  }
  function paintList(){
   body.replaceChildren();const t=words();
@@ -86,50 +94,113 @@
    const list=make('ul');
    for(const r of cache[kind]){
     const li=make('li'),name=make('span',r.name||t[12]);
-    li.append(name);const b=actionButton(txt,async()=>{
-     if(verb==='remove'&&!window.confirm(words()[16]))return;
-     b.disabled=true;
-     try{if(!await change(window.db,id,r.id,verb,visible,()=>validOwner(id)&&dialog.open)){if(validOwner(id)&&dialog.open)name.textContent=words()[10];return;}await refresh();}
-     catch{if(validOwner(id)&&dialog.open)name.textContent=words()[10];}
-     finally{b.disabled=false;}
-    });li.append(b);list.append(li);
+    const status=make('small');status.setAttribute('role','status');if(actionErrors.has(actionKey(id,r.id)))status.textContent=t[10];const named=make('div');named.className='mvFriendPeer';named.append(name,status);li.append(named);
+    const db=window.db,epoch=sessionEpoch;
+    const b=actionButton(txt,()=>{});li.append(b);list.append(li);rememberFocus(b,'list',id,r.id);
+    wireAction(b,status,id,r.id,verb,()=>epoch===sessionEpoch&&window.db===db&&validOwner(id)&&dialog.open&&b.isConnected,db);
+
    }
    body.append(list);
   }
  }
- async function refresh(){
-  if(!stats)return;
-  const id=owner(),r=++rev;
+ // Refreshes from navigation, online, and profile lifecycle may arrive in the
+ // same tick. Share the in-flight read; force a new snapshot after a mutation.
+ function refresh({force=false}={}){
+  if(!stats)return Promise.resolve(null);
+  const id=owner(),db=window.db,epoch=sessionEpoch;
+  if(!validOwner(id)){rev++;cache=null;cacheOwner=id;redraw();if(dialog.open)dialog.close();return Promise.resolve(null);}
+  if(!force&&refreshFlight?.id===id&&refreshFlight.db===db&&refreshFlight.epoch===epoch)return refreshFlight.promise;
+  const r=++rev;
   if(cacheOwner!==id){cache=null;cacheOwner=id;}
-  if(!validOwner(id)){cache=null;redraw();if(dialog.open)dialog.close();return;}
-  try{
-   const result=await read(window.db,id,visible,()=>r===rev&&validOwner(id));
-   if(r===rev&&validOwner(id))cache=result;
-  }catch{if(r===rev&&validOwner(id))cache=null;}
-  if(r===rev)redraw();
+  const valid=()=>r===rev&&epoch===sessionEpoch&&window.db===db&&validOwner(id);
+  const flight={id,db,epoch,promise:null};refreshFlight=flight;
+  flight.promise=(async()=>{
+   let result=null;
+   try{result=await read(db,id,visible,valid);}catch{}
+   if(!valid())return null;
+   cache=result;
+   if(searchSnapshotOwner===id){searchSnapshot=result;if(result&&searchEntries.length&&searchMessage==='error')searchMessage=null;}
+   redraw();return result;
+  })().finally(()=>{if(refreshFlight===flight)refreshFlight=null;});
+  return flight.promise;
  }
  function open(){if(kids()||!owner())return;if(!dialog.open)dialog.showModal();paintList();void refresh();}
- async function search(){
-  const id=owner(),query=searchInput.value.trim(),r=++searchRev;
+ function clearSearch({clearInput=false}={}){
+  searchRev++;searchEntries=[];searchSnapshot=null;searchSnapshotOwner=null;searchMessage=null;
+  if(clearInput)searchInput.value='';
+  searchResults.replaceChildren();searchStatus.textContent='';
+ }
+ function paintSearch(){
+  if(!dialog?.open)return;
   searchResults.replaceChildren();
+  const id=owner(),t=words(),db=window.db;
+  if(!validOwner(id)||searchSnapshotOwner!==id){searchStatus.textContent='';return;}
+  searchStatus.textContent=searchMessage==='empty'?searchWords()[3]:searchMessage==='error'?t[10]:'';
+  if(!searchEntries.length||!searchSnapshot)return;
+  const list=make('ul'),r=searchRev,epoch=sessionEpoch;
+  for(const entry of searchEntries){
+   const peer=entry.user_id;if(peer===id||!visible(peer))continue;
+   const li=make('li'),named=make('div'),name=make('span',String(entry.display_name)),status=make('small');
+   named.className='mvFriendPeer';status.setAttribute('role','status');if(actionErrors.has(actionKey(id,peer)))status.textContent=t[10];
+   named.append(name,status);
+   const b=actionButton('',()=>{});li.append(named,b);list.append(li);rememberFocus(b,'search',id,peer);
+   bindState(b,status,id,peer,searchSnapshot,()=>r===searchRev&&epoch===sessionEpoch&&window.db===db&&validOwner(id)&&dialog.open&&b.isConnected&&visible(peer),db);
+  }
+  searchResults.append(list);
+ }
+ async function search(){
+  clearSearch();
+  const id=owner(),db=window.db,query=searchInput.value.trim(),r=searchRev,epoch=sessionEpoch;
   if(query.length<2||query.length>30||kids()||!id)return;
-  const valid=()=>r===searchRev&&validOwner(id)&&dialog.open;
+  const valid=()=>r===searchRev&&epoch===sessionEpoch&&window.db===db&&validOwner(id)&&dialog.open;
+  searchSnapshotOwner=id;
   try{
-   if(!await verify(window.db,id,valid))return;
+   if(!await verify(db,id,valid)){if(valid()){searchMessage='error';paintSearch();}return;}
    // Only the voluntarily public ranking display names, never email/login IDs.
    const escaped=query.replace(/[\\%_]/g,'\\$&');
-   const {data,error}=await window.db.from('gacha_collection_leaderboard').select('user_id,display_name').ilike('display_name','%'+escaped+'%').limit(20);
+   const {data,error}=await db.from('gacha_collection_leaderboard').select('user_id,display_name').ilike('display_name','%'+escaped+'%').limit(20);
    if(!valid())return;
    if(error||!Array.isArray(data))throw Error('search-unavailable');
-   const list=make('ul'),t=words(),bindings=[];
-   for(const entry of data){
-    const peer=entry?.user_id;if(peer===id||!visible(peer)||!entry.display_name)continue;
-    const li=make('li'),name=make('span',String(entry.display_name)),b=actionButton(t[4],()=>{});
-    // Reuse the same verified public-profile request/accept action.
-    b.hidden=true;li.append(name,b);list.append(li);bindings.push([entry,b]);
+   const seen=new Set();
+   searchEntries=data.filter(entry=>{
+    const peer=entry?.user_id;if(peer===id||!visible(peer)||!entry.display_name||seen.has(peer))return false;
+    seen.add(peer);return true;
+   });
+   if(!searchEntries.length){searchMessage='empty';paintSearch();return;}
+   // One verified relationship snapshot for the whole result list (not one
+   // per hit). Subsequent changes always re-validate against live owner edges.
+   const snapshot=await refresh();
+   if(!valid())return;
+   searchSnapshot=cacheOwner===id?cache:snapshot;
+   if(!searchSnapshot){searchMessage='error';}
+   paintSearch();
+  }catch{if(valid()){searchMessage='error';paintSearch();}}
+ }
+ function actionKey(id,peer){return JSON.stringify([id,peer]);}
+ function rememberFocus(button,kind,id,peer){const key=kind+actionKey(id,peer);focusKeys.set(button,key);focusTargets.set(key,button);}
+ function wireAction(button,status,id,peer,action,valid,db,onError=()=>{},onSuccess=()=>{}){
+  const key=actionKey(id,peer);
+  button.disabled=activeActions.has(key);
+  button.onclick=async()=>{
+   if(!valid()||button.disabled||activeActions.has(key))return;
+   if(action==='remove'&&!window.confirm(words()[16]))return;
+   activeActions.add(key);actionErrors.delete(key);button.disabled=true;status.textContent='';
+   try{
+    if(!await change(db,id,peer,action,visible,valid)){if(valid()){actionErrors.add(key);onError();status.textContent=words()[10];}return;}
+    const fresh=await refresh({force:true});
+    if(valid())onSuccess(fresh);
+   }catch{if(valid()){actionErrors.add(key);onError();status.textContent=words()[10];}}
+   finally{activeActions.delete(key);button.disabled=false;
+    // A refresh may have replaced the action's button while the operation
+    // was pending. Rebind the new controls from the last verified snapshot.
+    if(stats&&validOwner(id)&&window.db===db)redraw();
    }
-   searchResults.append(list.childElementCount?list:make('p',searchWords()[3]));for(const [entry,b] of bindings)void publicProfile(dialog,entry,make('span'),b);
-  }catch{if(valid())searchResults.append(make('p',words()[10]));}
+  };
+ }
+ function bindState(button,status,id,peer,snapshot,valid,db,onError=()=>{},onSuccess=()=>{}){
+  const t=words(),s=state(snapshot,peer),action={none:'request',incoming:'accept',outgoing:'cancel',friend:'remove'}[s];
+  button.textContent={none:t[4],incoming:t[5],outgoing:t[6],friend:t[7]}[s];button.hidden=false;
+  wireAction(button,status,id,peer,action,valid,db,onError,onSuccess);
  }
  function mount(){
   const host=document.getElementById('mv86Stats'),intro=document.querySelector('#profile>.mvSectionIntro');
@@ -137,35 +208,39 @@
   // Remove only legacy visual counters, never the underlying connections.
   for(const id of ['mv109Followers','mv86Following'])document.getElementById(id)?.parentElement?.remove();
   friendCount=make('b','—');friendCount.id='mvFriendCount';stats=actionButton('',open);stats.id='mvFriendStat';stats.className='mvFollowStat';stats.append(friendCount,make('small'));stats.setAttribute('aria-haspopup','dialog');host.append(stats);
-  dialog=make('dialog');dialog.id='mvFriendDialog';heading=make('h2');heading.id='mvFriendTitle';dialog.setAttribute('aria-labelledby',heading.id);close=actionButton('',()=>dialog.close());body=make('div');body.setAttribute('role','status');searchForm=make('form');searchInput=make('input');searchInput.type='search';searchInput.maxLength=30;searchButton=make('button');searchButton.type='submit';searchResults=make('div');searchForm.append(searchInput,searchButton);searchForm.addEventListener('submit',e=>{e.preventDefault();void search();});dialog.append(heading,close,searchForm,searchResults,body);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{searchRev++;searchResults.replaceChildren();searchInput.value='';body.replaceChildren();if(!stats.hidden&&!stats.disabled&&document.body.dataset.screen==='profile')stats.focus();});
+  dialog=make('dialog');dialog.id='mvFriendDialog';heading=make('h2');heading.id='mvFriendTitle';dialog.setAttribute('aria-labelledby',heading.id);close=actionButton('',()=>dialog.close());body=make('div');searchForm=make('form');searchInput=make('input');searchInput.type='search';searchInput.maxLength=30;searchButton=make('button');searchButton.type='submit';searchResults=make('div');searchStatus=make('p');searchStatus.setAttribute('role','status');searchForm.append(searchInput,searchButton);searchForm.addEventListener('submit',e=>{e.preventDefault();void search();});searchInput.addEventListener('input',()=>clearSearch());dialog.append(heading,close,searchForm,searchStatus,searchResults,body);document.body.append(dialog);
+  dialog.addEventListener('close',()=>{if(dialog.open)return;focusTargets.clear();clearSearch({clearInput:true});body.replaceChildren();if(!stats.hidden&&!stats.disabled&&document.body.dataset.screen==='profile')stats.focus();});
   window.mushiverseHomeNews?.mount();
-  document.addEventListener('mushiverse:profile-account',()=>{rev++;cache=null;cacheOwner=null;if(dialog.open)dialog.close();redraw();void refresh();});
+  function invalidate(){
+   rev++;sessionEpoch++;cache=null;cacheOwner=null;refreshFlight=null;publicPaint=null;actionErrors.clear();focusTargets.clear();clearSearch({clearInput:true});body.replaceChildren();
+   if(dialog.open)dialog.close();
+   const publicDialog=document.getElementById('mv105PublicProfile');
+   if(publicDialog?.open)publicDialog.close();
+  }
+  document.addEventListener('mushiverse:profile-account',()=>{invalidate();redraw();void refresh();});
   document.addEventListener('mushiverse:language-changed',redraw);
   document.addEventListener('mushiverse:home-opened',()=>void refresh());
-  lastKids=kids();new MutationObserver(()=>{const now=kids();if(now!==lastKids){lastKids=now;if(now){rev++;searchRev++;cache=null;if(dialog.open)dialog.close();redraw();}else{redraw();void refresh();}}if(dialog.open&&document.body.dataset.screen!=='profile')dialog.close();}).observe(document.body,{attributes:true,attributeFilter:['class','data-screen']});
+  lastKids=kids();new MutationObserver(()=>{const now=kids();if(now!==lastKids){lastKids=now;if(now){invalidate();redraw();}else{redraw();void refresh();}}if(dialog.open&&document.body.dataset.screen!=='profile')dialog.close();}).observe(document.body,{attributes:true,attributeFilter:['class','data-screen']});
   redraw();void refresh();
  }
  async function publicProfile(dialogNode,entry,output,button){
-  const id=owner(),peer=entry?.user_id;
-  const valid=()=>validOwner(id)&&dialogNode.open&&button.isConnected&&visible(peer)&&peer!==id;
+  const id=owner(),peer=entry?.user_id,db=window.db,epoch=sessionEpoch;
+  const valid=()=>epoch===sessionEpoch&&window.db===db&&validOwner(id)&&dialogNode.open&&button.isConnected&&visible(peer)&&peer!==id;
   button.hidden=true;
   if(!valid()){output.textContent='';return;}
-  const t=words();
   try{
-   const result=await read(window.db,id,visible,valid);
+   const result=await read(db,id,visible,valid);
    if(!result||!valid())return;
-   const s=state(result,peer),action={none:'request',incoming:'accept',outgoing:'cancel',friend:'remove'}[s];
-   output.textContent={none:'',incoming:t[2],outgoing:t[3],friend:t[0]}[s];
-   button.textContent={none:t[4],incoming:t[5],outgoing:t[6],friend:t[7]}[s];button.hidden=false;
-   button.onclick=async()=>{
-    if(!valid())return;if(action==='remove'&&!window.confirm(words()[16]))return;
-    button.disabled=true;
-    try{if(await change(window.db,id,peer,action,visible,valid)){await refresh();if(valid())await publicProfile(dialogNode,entry,output,button);}else if(valid())output.textContent=t[10];}
-    catch{if(valid())output.textContent=t[10];}
-    finally{button.disabled=false;}
+   let lastSnapshot=result;
+   const paint=snapshot=>{
+    if(!valid())return;lastSnapshot=snapshot;
+    if(!snapshot){output.textContent=words()[10];button.hidden=true;return;}
+    const t=words(),s=state(snapshot,peer);
+    output.textContent=actionErrors.has(actionKey(id,peer))?t[10]:{none:'',incoming:t[2],outgoing:t[3],friend:t[0]}[s];
+    bindState(button,output,id,peer,snapshot,valid,db,()=>{},paint);
    };
-  }catch{if(valid())output.textContent=t[10];}
+   publicPaint=()=>{if(valid())paint(lastSnapshot);};paint(result);
+  }catch{if(valid())output.textContent=words()[10];}
  }
  window.mushiverseFriends=Object.freeze({mount,refresh,open,publicProfile,group,read,change,state});
 })();

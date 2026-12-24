@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBattleModel} from '../js/battle-webgl-model.mjs';
+import {createSolo3dStage} from '../js/solo-3d-stage.mjs';
+const card={id:'双隆角ヴァルト',species:'rhinoceros-beetle',rarity:'R'};
+function fixture({compile=true}={}){
+ let draws=0,contexts=0,disposed=0,seq=0,now=0,lost=false;const jobs=new Map(),listeners=new Map(),buffers=new Set(),shaders=new Set(),programs=new Set();
+ const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,DEPTH_TEST:5,CULL_FACE:6,BLEND:7,SRC_ALPHA:8,ONE_MINUS_SRC_ALPHA:9,ARRAY_BUFFER:10,STATIC_DRAW:11,FLOAT:12,TRIANGLES:13,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
+  createShader:()=>{const x={};shaders.add(x);return x},shaderSource(){},compileShader(){},getShaderParameter:()=>compile,deleteShader(x){shaders.delete(x)},createProgram:()=>{const x={};programs.add(x);return x},attachShader(){},linkProgram(){},getProgramParameter:()=>true,useProgram(){},enable(){},disable(){},blendFunc(){},depthMask(){},
+  getAttribLocation:()=>1,getUniformLocation:()=>1,createBuffer(){const x={};buffers.add(x);return x},deleteBuffer(x){buffers.delete(x)},bindBuffer(){},bufferData(){},enableVertexAttribArray(){},vertexAttribPointer(){},viewport(){},clearColor(){},clear(){},uniformMatrix4fv(){},uniformMatrix3fv(){},uniform3f(){},uniform1f(){},drawArrays(){draws++},deleteProgram(x){programs.delete(x)},isContextLost:()=>lost,getExtension:()=>({loseContext(){disposed++}})};
+ const canvas={setAttribute(){},getContext(){contexts++;return gl},addEventListener(k,cb){listeners.set(k,cb)},dispatchEvent(e){listeners.get(e.type)?.(e)}};
+ const old={document:globalThis.document,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,performance:globalThis.performance};
+ globalThis.document={hidden:false,createElement:()=>canvas};globalThis.requestAnimationFrame=fn=>{jobs.set(++seq,fn);return seq};globalThis.cancelAnimationFrame=id=>jobs.delete(id);
+ Object.defineProperty(globalThis,'performance',{configurable:true,value:{now:()=>now}});
+ return {jobs,buffers,shaders,programs,draws:()=>draws,contexts:()=>contexts,disposed:()=>disposed,lose:()=>{lost=true},advance(ms){now+=ms;for(const [id,cb] of [...jobs]){jobs.delete(id);cb(now)}},restore(){for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v})}}};
+}
+test('retained WebGL model does not run an idle RAF; animation terminates and disposes GPU resources',()=>{
+ const f=fixture();
+ try{
+  const model=createBattleModel(card,'player');assert.ok(model);assert.equal(f.jobs.size,0);
+  model.animateAction('toss',700);assert.equal(f.jobs.size,1);f.advance(350);assert.equal(f.jobs.size,1);f.advance(350);assert.equal(f.jobs.size,0);
+  model.dispose();model.dispose();assert.equal(f.buffers.size,0);assert.equal(f.programs.size,0);assert.equal(f.disposed(),1);
+ }finally{f.restore()}
+});
+test('shader compilation failure rejects WebGL without leaving shaders/buffers/context active',()=>{
+ const f=fixture({compile:false});
+ try{assert.equal(createBattleModel(card,'player'),null);assert.equal(f.shaders.size,0);assert.equal(f.buffers.size,0);assert.equal(f.disposed(),1);}finally{f.restore()}
+});
+test('formal stage survives background re-render without fallback and resumes the same action',()=>{
+ const f=fixture();let fallback=0;
+ try{
+  const stage=createSolo3dStage({player:card,cpu:{...card,id:'相手'},onFallback:()=>fallback++});assert.ok(stage);
+  const event={outcome:1,skillUsed:true};stage.present('impact',event,900);f.advance(200);assert.equal(f.jobs.size,1);
+  document.hidden=true;stage.pause();const before=f.draws();f.advance(9000);
+  assert.equal(stage.present('impact',event,900),true);assert.equal(stage.refresh(),true);assert.equal(f.draws(),before);assert.equal(fallback,0);
+  document.hidden=false;assert.equal(stage.resume(),true);assert.equal(f.jobs.size,1);f.advance(700);assert.equal(f.jobs.size,0);
+  f.lose();assert.equal(stage.present('play'),false);assert.equal(fallback,1);assert.equal(f.buffers.size,0);
+ }finally{f.restore()}
+});

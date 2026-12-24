@@ -3,21 +3,26 @@ export const SOLO_BATTLE_TRACK = new URL('../assets/audio/battle-mindgame-heavy-
 export function createSoloBattleTrack({factory=src=>new Audio(src),volume=()=>.55}={}){
  let player=null,pending=null,active=false,epoch=0;
  function syncVolume(){
-  if(!player)return;
-  try{const value=Number(volume());player.volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):.55;}catch{}
+  let level=.55;
+  try{const value=Number(volume());if(Number.isFinite(value))level=Math.max(0,Math.min(1,value));}catch{}
+  try{if(player)player.volume=level;}catch{}
+  return level;
  }
  function start(){
   active=true;
   try{
    if(!player){player=factory(SOLO_BATTLE_TRACK);player.preload='auto';player.loop=true;}
-   syncVolume();
+   // iOS may ignore programmatic media volume; zero must not start playback.
+   if(syncVolume()<=0){stop();return;}
    if(pending||!player.paused)return;
    const token=++epoch;
    // play() remains synchronous with the initiating user gesture on iOS.
    const attempt=player.play();
    if(attempt?.then){
     pending=Promise.resolve(attempt).catch(()=>{}).finally(()=>{
-     if(token===epoch){pending=null;if(!active)player?.pause();}
+     if(token===epoch)pending=null;
+     // A delayed play() completion after mute/close must not restart audio.
+     if(!active)try{player?.pause();}catch{}
     });
    }
   }catch{pending=null;}

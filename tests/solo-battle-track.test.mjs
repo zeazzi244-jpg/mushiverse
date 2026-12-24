@@ -28,3 +28,14 @@ test('offline bundle includes exact owner-selected MP3 and independent gacha son
  assert.equal(hash(path),'4a2856fa2b2977695278657feda3e4932ce6a52a7725df877965a14503a1b4cc');
  assert.equal(hash('www/'+path),hash(path));assert.equal(hash('www/assets/audio/gacha-bubble-pop.mp3'),hash('assets/audio/gacha-bubble-pop.mp3'));
 });
+test('zero volume does not call play even when iOS ignores the element volume property',async()=>{
+ let plays=0;const media={paused:true,play(){plays++;return Promise.resolve()},pause(){}};
+ Object.defineProperty(media,'volume',{set(){throw new Error('not supported')}});
+ const track=createSoloBattleTrack({factory:()=>media,volume:()=>0});track.start();await flush();
+ assert.equal(plays,0);
+});
+test('a late play promise after close cannot revive muted audio',async()=>{
+ let finish,pauses=0;const media={paused:true,play(){return new Promise(resolve=>{finish=()=>{this.paused=false;resolve()}})},pause(){this.paused=true;pauses++}};
+ const track=createSoloBattleTrack({factory:()=>media});track.start();track.stop({reset:true});finish();await flush();
+ assert.equal(media.paused,true);assert.ok(pauses>=2);
+});

@@ -138,6 +138,16 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   const progress=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));assert.equal(progress.wins,1);assert.equal(progress.xp,30);assert.equal(progress.cards['甲虫'].xp,20);assert.match(root.querySelector('.soloXpResult').textContent,/30 XP/);
   assert.deepEqual(JSON.parse(data.get(key)).cards,cards);
   advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,73);assert.equal(JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture')).wins,1);
+  // One manual round plus unattended automatic wins cannot farm local coins.
+  root.querySelector('.rpsResult').querySelector('.rpsPrimary').click();
+  advance(3000);selected();advance(10000);advance(550);
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){
+   Math.random=()=>.5;advance(10000);Math.random=()=>.99;advance(550);
+  }
+  assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
+  assert.match(root.querySelector('.rpsResult').textContent,/自動対戦は報酬なし/);
+  assert.equal(JSON.parse(data.get(key)).coins,73);
+  assert.equal(JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture')).wins,1);
   // From the actual result/selection flow, a boss battle grants only existing coins + local practice XP.
   all(dialog,n=>n.tagName==='button'&&n.textContent==='カードを選び直す')[0].click();
   all(dialog,n=>n.tagName==='button'&&n.textContent==='ボス戦')[0].click();
@@ -254,4 +264,16 @@ test('both hands and charged specials are visible on their own side without reve
  }finally{
   for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
  }
+});
+
+test('formal entry reports import/open failure on current screen and resets label after retry',()=>{
+ const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
+ const document={getElementById:id=>root.querySelector('#'+id),createElement:t=>new Element(t),addEventListener(){}};
+ let count=0,errors=[];const window={user:{id:'fixture'},toast:m=>errors.push(m),mushiverseOpenBattlePreview:()=>{if(++count===1)throw Error('fixture')},};
+ const localStorage={getItem:()=>null};
+ runInNewContext(readFileSync('js/card-battle.js','utf8'),{window,document,localStorage,Option:Element,console});
+ const cards=[{name:'甲虫',rarity:'N'},{name:'乙虫',rarity:'SR'}];
+ window.mushiverseBattle.mount(anchor,[['甲虫','N'],['乙虫','SR'],['未所持虫','N']],()=>cards,()=> 'ja',{singleOnly:true});
+ const entry=document.getElementById('mvDuelOpen');entry.click();assert.equal(errors.length,1);assert.match(errors[0],/バトルを開けません/);assert.equal(entry.disabled,false);
+ entry.click();assert.equal(count,2);assert.equal(entry.disabled,false);assert.doesNotMatch(entry.textContent,/開けません/);
 });

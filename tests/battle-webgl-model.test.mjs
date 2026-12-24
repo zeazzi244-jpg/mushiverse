@@ -14,7 +14,7 @@ test('battle page uses WebGL and retains fallback',()=>{
 });
 test('WebGL animation respects background and reduced motion',()=>{
  assert.match(renderer,/if\(!active\|\|document\.hidden\)return/);
- assert.match(renderer,/if\(!reduceMotion\)raf=requestAnimationFrame\(loop\)/);
+ assert.match(renderer,/if\(active&&!reduceMotion&&actionDuration>0\)raf=requestAnimationFrame\(loop\)/);
  assert.match(page,/model\?\.dispose\(\)/);
 });
 
