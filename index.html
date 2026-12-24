@@ -4396,6 +4396,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <link rel="stylesheet" href="css/follow-lists.css">
 <script src="js/public-follow-counts.js"></script>
 <script src="js/follow-lists.js"></script>
+<script src="js/home-news.js"></script>
+<script src="js/friend-home.js"></script>
 <script id="mv86Script">
 (function(){'use strict';
 const $=id=>document.getElementById(id);
@@ -4411,7 +4413,7 @@ function initProfile(){
  const card=document.createElement('section');card.id='mv86ProfileCard';
  card.innerHTML='<div id="mv86Cover"><div class="mvProfileActions"><button type="button" id="mv86ProfileEdit" aria-expanded="false" aria-controls="mv86ProfileEditor">プロフィール編集</button><button id="mv86CoverButton" type="button">背景を変更</button></div><div class="mvProfileIdentity"><img id="mv86Avatar" alt="プロフィール画像"><h2 id="mv86Name">昆虫採集家</h2><p id="mv86Username" hidden></p></div></div><div id="mv86ProfileBody"><p id="mv86Bio"></p><section id="mvFirstSteps" aria-labelledby="mvFirstStepsTitle"><h3 id="mvFirstStepsTitle">最初のカードを手に入れよう</h3><p id="mvFirstStepsBody">ガチャでカードを集め、チームを編成してバトルに挑戦しましょう。</p><div class="mvFirstStepActions"><button type="button" id="mvExploreGuide" class="btn">カードを見る</button><button type="button" id="mvStartSignIn" class="btn outline">登録・ログイン</button></div></section><div id="mv86Stats"><div><b id="mv86Posts">0</b><small>所持カード</small></div><div><b id="mv109Followers">0</b><small>フォロワー</small></div><div><b id="mv86Following">0</b><small>フォロー</small></div><div><b id="mv86Species">0</b><small>収集した種類</small></div><div><b id="mv86CardRate">0%</b><small>カード収集率</small></div></div><div id="mv86ProfileEditor" hidden><form id="mv86UsernameForm"><label for="mv86EditUsername">ユーザー名</label><input id="mv86EditUsername" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="mv86UsernameHelp" placeholder="例 mushi_123"><small id="mv86UsernameHelp">半角英数字と _ で3〜24文字。英字は小文字で登録されます。</small><button type="submit" id="mv86SaveUsername" class="btn">ユーザー名を保存</button><p id="mv86UsernameStatus" role="status"></p></form><label>表示名<input id="mv86EditName" type="text" maxlength="30" placeholder="表示名"></label><label>自己紹介<textarea id="mv86EditBio" rows="3" maxlength="160" placeholder="好きなカードやバトルのこと"></textarea></label><label>プロフィール写真<input id="mv86AvatarFile" type="file" accept="image/*"></label><label><input id="mv86RemoveAvatar" type="checkbox"> プロフィール写真を削除</label><label>カバー写真<input id="mv86CoverFile" type="file" accept="image/*"></label><label><input id="mv86RemoveCover" type="checkbox"> カバー写真を削除</label><button type="button" id="mv86ImportLegacy" hidden>以前の端末プロフィールを読み込む</button><button type="button" id="mv86SaveProfile" class="btn">保存する</button><button type="button" id="mv86CancelProfile">キャンセル</button><p id="mv86ProfileStatus" role="status"></p><p style="font-size:11px">表示名・自己紹介・写真はこの端末内に保存されます。</p></div></div>';
  const hero=root.querySelector('.mvSectionIntro');if(hero)hero.after(card);else root.prepend(card);
- window.mushiverseFollowLists?.mount({hidden:id=>window.mushiverseIsLocallyBlocked?.(id)!==false,locale:window.globalPreferredLanguage});
+ window.mushiverseFriends?.mount();
  const toggle=document.createElement('button');toggle.id='mv86AdvancedToggle';toggle.type='button';toggle.textContent='⚙️ 設定・その他の機能を表示';card.after(toggle);
  toggle.setAttribute('aria-expanded','false');
  toggle.addEventListener('click',()=>{
@@ -4566,20 +4568,7 @@ function initProfile(){
   }catch(e){$('mv86ProfileStatus').textContent=e.message}
   finally{button.disabled=false}
  };
- let request=0,statsOwner;
- async function refreshFollowers(){
-  const id=window.user?.id,client=window.db,current=++request;
-  if(statsOwner!==id){statsOwner=id;for(const key of ['mv109Followers','mv86Following'])$(key).textContent='0';}
-  if(!id||!client||document.body.classList.contains('mv128Kids'))return;
-  try{
-   const results=await Promise.all([
-    client.from('user_follows').select('follower_id',{count:'exact',head:true}).eq('followed_id',id),
-    client.from('user_follows').select('followed_id',{count:'exact',head:true}).eq('follower_id',id)
-   ]);
-   if(current!==request||id!==window.user?.id)return;
-   for(const [offset,key] of [[0,'mv109Followers'],[1,'mv86Following']])if(!results[offset].error)$(key).textContent=results[offset].count??0;
-  }catch(e){console.warn('MUSHIVERSE follow refresh',e?.name||'Error')}
- }
+ async function refreshFollowers(){await window.mushiverseFriends?.refresh();}
  document.addEventListener('mushiverse:profile-account',()=>{
   if(!editor.hidden)closeEditor();
   usernameOwner=undefined;savedUsername='';usernameInput.value='';usernameBusy=false;showUsername();
@@ -5127,27 +5116,10 @@ async function openPublicProfile(entry){
  const rank=document.createElement('p');rank.textContent='🏆 ガチャカード収集 '+window.mushiverseCatalogueRankingScore(entry);
  
  const note=document.createElement('p');note.textContent='ランキング参加者の公開情報だけを表示します。';note.style.fontSize='12px';
- const social=document.createElement('p');social.id='mv107Social';social.textContent='フォロー情報を確認中…';
- const follow=document.createElement('button');follow.type='button';follow.textContent='フォローする';follow.hidden=true;
+ const social=document.createElement('p');social.id='mv107Social';social.textContent='';
+ const follow=document.createElement('button');follow.type='button';follow.textContent='フレンド申請';follow.hidden=true;
  dialog.append(close,heading,rank,social,follow,note);if(!dialog.open)dialog.showModal();
- const current=getUser(),sb=window.db;
- if(sb?.from&&entry.user_id){
-  const load=async()=>{
-   const [counts,mine]=await Promise.all([
-    window.mushiversePublicFollowCounts(sb,entry.user_id).catch(()=>null),
-    current?.id?sb.from('user_follows').select('follower_id').eq('follower_id',current.id).eq('followed_id',entry.user_id).maybeSingle():Promise.resolve({data:null})
-   ]);
-   if(!dialog.open)return;
-   social.textContent=counts?'フォロワー '+counts.followers+'人 ・ フォロー中 '+counts.following+'人':'フォロー情報は取得できません';
-   const followed=!!mine.data;follow.textContent=followed?'フォロー解除':'フォローする';follow.hidden=!current?.id||current.id===entry.user_id;
-   follow.onclick=async()=>{
-    follow.disabled=true;
-    const result=followed?await sb.from('user_follows').delete().eq('follower_id',current.id).eq('followed_id',entry.user_id):await sb.from('user_follows').insert({follower_id:current.id,followed_id:entry.user_id});
-    follow.disabled=false;
-    if(result.error){social.textContent='操作できませんでした。もう一度お試しください';return}load();
-   };
-  };load();
- }
+ void window.mushiverseFriends?.publicProfile(dialog,entry,social,follow);
 
 }
 async function publish(){
@@ -5236,7 +5208,7 @@ async function refresh(){
  output.append(list);
 }
 function init(){
- const parent=document.getElementById('mvMembershipStatus');if(!parent||document.getElementById('mvFollowDialog')||document.getElementById('mv108Follows'))return;
+ const parent=document.getElementById('mvMembershipStatus');if(!parent||document.body.dataset.gameMode==='gacha-battle'||document.getElementById('mvFriendDialog')||document.getElementById('mvFollowDialog')||document.getElementById('mv108Follows'))return;
  const panel=document.createElement('section');panel.id='mv108Follows';panel.innerHTML='<h3>👥 フォロー中のユーザー</h3><button type="button" id="mv108FollowsRefresh">一覧を更新</button><div id="mv108FollowsList" role="status"></div>';
  parent.append(panel);document.getElementById('mv108FollowsRefresh').addEventListener('click',refresh);refresh();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
@@ -5601,4 +5573,4 @@ html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><link rel="stylesheet" href="css/home-legibility-hotfix.css"></body></html>
+</style><link rel="stylesheet" href="css/home-legibility-hotfix.css"><link rel="stylesheet" href="css/friend-home.css"></body></html>

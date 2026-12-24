@@ -17,7 +17,7 @@ jobs:
       - name: Build local iOS bundle and validate solo tests
         run: |
           npm run build:web
-          node --test tests/solo-3d-stage.test.mjs tests/solo-battle-track.test.mjs tests/battle-solo-entry-runtime.test.mjs tests/battle-solo-rules.test.mjs tests/release-bundle-privacy.test.mjs
+          node --test tests/solo-3d-stage.test.mjs tests/solo-battle-track.test.mjs tests/friend-home.test.mjs tests/battle-solo-entry-runtime.test.mjs tests/battle-solo-rules.test.mjs tests/release-bundle-privacy.test.mjs
           npm run ios:check
       - name: Render iPhone-size official battle including WebGL fallback
         run: |
@@ -27,6 +27,7 @@ jobs:
           python3 tests/battle-first-mobile.py
           python3 tests/solo-3d-mobile.py
           python3 tests/solo-battle-track-mobile.py
+          python3 tests/follow-lists-mobile.py
       - name: Store private development screenshots
         if: always()
         uses: actions/upload-artifact@v4
