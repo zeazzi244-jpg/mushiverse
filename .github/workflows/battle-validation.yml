@@ -26,10 +26,10 @@ jobs:
           node --check js/battle-modes-engine.mjs
           node --check js/battle-modes-adapter.mjs
           node --check js/battle-v1-preview.mjs
-      - name: Battle rules, adapter and seeded balance tests
-        run: node --test tests/battle-*.test.mjs
       - name: Build offline iPhone web bundle
         run: npm run build:web
+      - name: Battle rules, adapter and seeded balance tests
+        run: node --test tests/battle-*.test.mjs
       - name: Confirm battle preview assets are bundled
         run: |
           test -s www/js/battle-modes-engine.mjs
