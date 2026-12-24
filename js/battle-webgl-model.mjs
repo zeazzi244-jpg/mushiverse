@@ -18,9 +18,13 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
  if(!gl)return null;
  const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
  if(!vs||!fs){if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);return null;}
- const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+ const program=gl.createProgram();
+ if(!program){gl.deleteShader(vs);gl.deleteShader(fs);return null;}
+ gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}
- const vbo=gl.createBuffer();const attrs=['aPos','aNormal','aColor'].map(name=>gl.getAttribLocation(program,name));
+ const vbo=gl.createBuffer();
+ if(!vbo){gl.deleteProgram(program);return null;}
+ const attrs=['aPos','aNormal','aColor'].map(name=>gl.getAttribLocation(program,name));
  const uMvp=gl.getUniformLocation(program,'uMvp'),uRot=gl.getUniformLocation(program,'uRot'),uOffset=gl.getUniformLocation(program,'uOffset'),uScale=gl.getUniformLocation(program,'uScale');
  let count=0,pose='idle',raf=0,active=true,start=performance.now(),actionStart=0,actionDuration=0,actionType='idle';
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
