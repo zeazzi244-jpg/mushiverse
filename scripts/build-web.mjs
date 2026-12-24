@@ -85,6 +85,21 @@ for (const relative of requiredAssets) {
     throw new Error('Release bundle is missing required startup asset: ' + relative);
   }
 }
+// The formal battle imports these modules at runtime. A missing dependency
+// silently leaves iOS users with static card images instead of 3D fighters.
+const battleRuntimeAssets = [
+  'battle-v2.html',
+  'js/battle-webgl-model.mjs',
+  'js/battle-insect-mesh.mjs',
+  'js/battle-sfx.mjs',
+  'js/battle-special-signatures.mjs',
+];
+for (const relative of battleRuntimeAssets) {
+  const target = join(staging, relative);
+  if (!existsSync(target) || !lstatSync(target).isFile() || lstatSync(target).size === 0) {
+    throw new Error('Release bundle is missing formal 3D battle dependency: ' + relative);
+  }
+}
 // Every tier and the cabinet must be available offline in Capacitor.
 const gachaImages = [
   'assets/gacha/forest-machine.webp',
