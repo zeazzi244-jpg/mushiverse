@@ -71,8 +71,10 @@
   async function sessionUser() {
     if (!window.db?.auth?.getSession || kids()) return null;
     const {data,error} = await window.db.auth.getSession();
-    if(error || !data?.session?.user?.id || !data.session.access_token ||
-       window.user?.id !== data.session.user.id) return null;
+    if(error || !data?.session?.user?.id || !data.session.access_token) return null;
+    // The profile bootstrap can lag behind a restored Supabase session.
+    // Never show a wallet for a different account; retry after profile sync.
+    if(window.user?.id !== data.session.user.id) return null;
     return data.session.user;
   }
 
@@ -627,7 +629,17 @@
     const epoch=accountEpoch;
     const user=await sessionUser();
     if (busy || epoch!==accountEpoch) return;
-    if(!user) { resetAccountView(); return; }
+    if(!user) {
+      resetAccountView();
+      // Distinguish a temporarily unsynchronised profile from a signed-out
+      // account. This is display-only: never query another user's wallet.
+      try {
+        const {data}=await window.db?.auth?.getSession?.() ?? {};
+        if(data?.session?.user?.id && window.user?.id !== data.session.user.id)
+          message('ログイン情報を同期中です。改善しない場合はログインし直して「残高を更新」を押してください。');
+      } catch {/* Keep the signed-out view if session lookup fails. */}
+      return;
+    }
     if(!isCurrent(user.id,epoch)) return;
     if(account !== user.id) { starterOffer=null; missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
@@ -829,6 +841,12 @@
   document.addEventListener('click',event=>{
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
+  // A restored session may become available after the initial mount.
+  // Refresh on authentication changes without relaxing the owner check.
+  window.db?.auth?.onAuthStateChange?.((_event,_session)=>{
+    if(busy) refreshAfterSwitch=true;
+    else void refresh();
+  });
   document.addEventListener('mushiverse:language-changed',render);
   document.addEventListener('mushiverse:gacha-result-closed',render);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
