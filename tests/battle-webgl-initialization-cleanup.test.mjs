@@ -8,3 +8,8 @@ test('failed shader compilation releases any successful shader',()=>{
 test('failed program linking releases the incomplete program',()=>{
  assert.ok(model.includes('if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}'));
 });
+
+test('null GPU program and vertex buffer allocation safely release resources',()=>{
+ assert.ok(model.includes('if(!program){gl.deleteShader(vs);gl.deleteShader(fs);return null;}'));
+ assert.ok(model.includes('if(!vbo){gl.deleteProgram(program);return null;}'));
+});
