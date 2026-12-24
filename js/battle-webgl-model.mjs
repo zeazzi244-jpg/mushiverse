@@ -25,7 +25,13 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
  function updatePose(next){if(!active||next===pose&&count)return;pose=next;const data=bufferFor(card,pose);count=data.length/9;gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
  for(let i=0;i<3;i++){if(attrs[i]<0)continue;gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,gl.FLOAT,false,36,i*12)}draw()}
- function draw(){if(!active||document.hidden)return;const now=performance.now(),t=reduceMotion?0:(now-start)*.00032;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(uMvp,false,matrix(t+.25,side));gl.uniformMatrix3fv(uRot,false,rotation(t));const progress=actionDuration?Math.min(1,(now-actionStart)/actionDuration):1;const pulse=Math.sin(progress*Math.PI);const motion=reduceMotion?0:pulse;const sideSign=side==='player'?1:-1;gl.uniform3f(uOffset,sideSign*motion*(actionType==='strike'?.18:actionType==='recoil'?-.10:0),0,motion*(actionType==='strike'?.08:actionType==='recoil'?-.06:0));gl.uniform1f(uScale,1+motion*(actionType==='strike'?.12:actionType==='recoil'?-.08:0));if(progress>=1)actionDuration=0;gl.drawArrays(gl.TRIANGLES,0,count)}
+ function draw(){if(!active||document.hidden)return;const now=performance.now(),t=reduceMotion?0:(now-start)*.00032;gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(uMvp,false,matrix(t+.25,side));gl.uniformMatrix3fv(uRot,false,rotation(t));const progress=actionDuration?Math.min(1,(now-actionStart)/actionDuration):1;const pulse=Math.sin(progress*Math.PI),motion=reduceMotion?0:pulse,sideSign=side==='player'?1:-1;
+ // A horn toss has a visible wind-up, lift, and landing rather than a flat sprite translation.
+ const toss=actionType==='toss',lift=actionType==='lifted';
+ const horizontal=toss?sideSign*.23*motion:lift?-sideSign*.13*motion:sideSign*motion*(actionType==='strike'?.18:actionType==='recoil'?-.10:0);
+ const vertical=toss?.10*motion:lift?.48*Math.pow(motion,.8):motion*(actionType==='strike'?.08:actionType==='recoil'?-.06:0);
+ gl.uniform3f(uOffset,horizontal,0,vertical);
+ gl.uniform1f(uScale,1+motion*(toss?.15:lift?-.06:actionType==='strike'?.12:actionType==='recoil'?-.08:0));if(progress>=1)actionDuration=0;gl.drawArrays(gl.TRIANGLES,0,count)}
  function loop(){raf=0;if(!active||document.hidden)return;draw();if(!reduceMotion)raf=requestAnimationFrame(loop)}
  function resume(){if(active&&!document.hidden&&!raf)raf=requestAnimationFrame(loop)}
  function animateAction(kind,duration=700){if(!active)return;actionType=kind;actionStart=performance.now();actionDuration=Math.max(1,duration);resume();draw()}
