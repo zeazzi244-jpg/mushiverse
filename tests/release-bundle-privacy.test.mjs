@@ -7,6 +7,8 @@ import { join, relative, extname } from 'node:path';
 // Only distributable assets belong inside the offline iOS WebView bundle.
 test('release bundle contains no private files, source maps or symlinks', () => {
   assert.ok(existsSync('www/index.html'), 'Run npm run build:web first');
+  assert.ok(!existsSync('www/battle-3d-prototype.html'),'experimental demo must remain out of the signed app');
+  assert.ok(!existsSync('www/js/battle-webgl-model.mjs'),'unapproved prototype renderer must remain out of the signed app');
   const allowed = new Set(['.html','.js','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
   const browserModules = new Set([
     'js/battle-v1-preview.mjs','js/battle-modes-adapter.mjs','js/battle-modes-engine.mjs','js/battle-insect-mesh.mjs',

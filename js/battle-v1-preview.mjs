@@ -2,7 +2,7 @@ import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
-import {battleSfx,stopBattleSfx} from './battle-sfx.mjs';
+import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
@@ -52,18 +52,17 @@ export function mountBattleV1Preview(){
  const matchupLabel=estimate=>estimate.advantage==='favorable'?tr('有利','Favorable'):estimate.advantage==='unfavorable'?tr('不利','Unfavorable'):tr('互角','Even');
  const titleFor=t=>t==='boss'?tr('ボス撃破','Boss slayer'):t==='streak3'?tr('3連勝','3-win streak'):tr('5連勝','5-win streak');
  const valid=()=>dialog.open&&accountKey===walletKey();
- const sound=()=>window.mushiverseDuelSound;
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
- function stopAudio(){sound()?.stop();stopBattleSfx();}
- function cleanup(){stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function stopAudio(suspend=true){stopBattleSfx({suspend});}
+ function cleanup(suspendAudio=true){stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();}
-  else if(valid()){if(audio&&game&&phase!=='result')sound()?.start();render();beginClock();}
+  else if(valid()){if(audio&&game&&phase!=='result')startBattleMusic();render();beginClock();}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;render();beginClock();}
@@ -88,7 +87,7 @@ export function mountBattleV1Preview(){
   if(phase==='play'){resolve();return;}
   if(phase==='impact'){
    impact=null;
-   if(game.winner){phase='result';sound()?.stop();render();resultAudioTimer=setTimeout(()=>{resultAudioTimer=null;if(phase==='result')stopBattleSfx();},1100);}
+   if(game.winner){phase='result';stopBattleMusic();render();resultAudioTimer=setTimeout(()=>{resultAudioTimer=null;if(phase==='result')stopBattleSfx();},1100);}
    else enter('play',SOLO_TURN_MS);
   }
  }
@@ -103,11 +102,11 @@ export function mountBattleV1Preview(){
    notice=tr('所持情報が変わりました。別のカードを選んでね。','Ownership changed. Choose another card.');render();return;
   }
   if(assist&&config.canAssist&&!config.canAssist()){assist=false;config={...config,assistOwned:false};}
-  cleanup();
+  cleanup(false); // Keep the audio context unlocked by this Start tap.
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
-  if(audio){sound()?.start();battleSfx('select');}
+  if(audio){startBattleMusic();battleSfx('select');}
   enter('ready',READY_MS);dialog.scrollTop=0;
  }
  function back(){cleanup();selected=null;opponent=null;demo=false;render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
@@ -306,7 +305,7 @@ export function mountBattleV1Preview(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):phase==='prep'?tr('バトル準備','Battle setup'):w.title));
-  if(game||phase==='prep'){const mute=button(undefined,()=>{audio=!audio;if(audio&&phase!=='result'){if(game)sound()?.start();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
+  if(game||phase==='prep'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){if(game)startBattleMusic();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const player=game.player[0],cpu=game.cpu[0];
@@ -404,7 +403,7 @@ export function mountBattleV1Preview(){
   const enemyHands=make('div',undefined,'soloFoeHands');
   enemyHands.setAttribute('role','group');enemyHands.setAttribute('aria-label',tr('相手のじゃんけん（結果は同時公開）','Opponent hands (revealed together)'));
   for(const value of HANDS){
-   const key=button(w[value],()=>{if(phase!=='play'||hand||now()>=deadline)return;if(audio)battleSfx('select');hand=lockSoloHand(hand,value);render();});
+   const key=button(w[value],()=>{if(phase!=='play'||hand||now()>=deadline)return;if(audio){startBattleMusic();battleSfx('select');}hand=lockSoloHand(hand,value);render();});
    key.prepend(battleHandArt(value));key.dataset.hand=value;key.disabled=phase!=='play'||!!hand;
    const picked=(impact?.playerHand??hand)===value;
    key.setAttribute('aria-pressed',String(picked));key.dataset.revealed=String(!!impact&&picked);
@@ -463,7 +462,7 @@ export function mountBattleV1Preview(){
   if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;return;}
   boss=storyStage?.boss===true;
   difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
-  audio=!!options.music;tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));render();dialog.scrollTop=0;
+  audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));render();dialog.scrollTop=0;
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }

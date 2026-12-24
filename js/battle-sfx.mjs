@@ -14,11 +14,22 @@ function volume(){
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
  }catch{return 0}
 }
+// The battle switch is independent of the gacha/ambient sound settings.
+export function battleAudioEnabled(){return volume()>0;}
+export function setBattleAudioEnabled(enabled){
+ try{
+  const storage=window.localStorage;
+  if(!storage)return;
+  storage.setItem('mushiverse-battle-mute',String(!enabled));
+  // Turning the battle sound on explicitly restores a usable volume if it was zero.
+  if(enabled&&storage.getItem('mushiverse-battle-volume')!==null&&!volume())storage.setItem('mushiverse-battle-volume','0.75');
+ }catch{}
+}
 function getContext(){
   const Constructor=window.AudioContext||window.webkitAudioContext;
   if(!Constructor||document.hidden||!volume())return null;
   try{
-    if(!context)context=new Constructor();
+    if(!context||context.state==='closed')context=new Constructor();
     return context;
   }catch{return null;}
 }
@@ -37,12 +48,12 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
 export function battleSfx(kind,offset=0,level=1){
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation;
-  if(ctx.state==='suspended'){
+  if(ctx.state!=='running'){
     ctx.resume().then(()=>{
       if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset,level);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
-      if(requestedGeneration!==generation&&ctx.state==='running')ctx.suspend().catch(()=>{});
+      if(requestedGeneration!==generation&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!voices.size)ctx.suspend().catch(()=>{});
     }).catch(()=>{});
     return;
   }
@@ -66,10 +77,14 @@ function playSound(ctx,kind,offset=0,level=1){
 const battleMelody=[330,392,440,494,440,392,330,294,330,392,523,494,440,392,349,294,
   262,330,392,440,392,330,294,262,294,349,440,494,440,349,330,294];
 const battleBass=[82.41,98,110,73.42,82.41,65.41,73.42,82.41];
-export function startBattleMusic(volume=.75){
-  if(musicTimer!==null||musicPending||!(volume>0)||document.hidden)return;
+export function startBattleMusic(requestedVolume=volume()){
+  if(musicPending||!(requestedVolume>0)||document.hidden)return;
   const ctx=getContext();if(!ctx)return;
-  const amplitude=Math.min(1,Math.max(0,volume)),generation=musicGeneration;
+  if(musicTimer!==null){
+    if(ctx.state==='running')return;
+    stopBattleMusic(); // iOS can interrupt a context without suspending the page.
+  }
+  const amplitude=Math.min(1,Math.max(0,requestedVolume)),generation=musicGeneration;
   const start=()=>{
     if(generation!==musicGeneration){if(!musicPending&&musicTimer===null&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return}
     musicPending=false;if(document.hidden||ctx.state!=='running'||musicTimer!==null)return;
@@ -86,17 +101,17 @@ export function startBattleMusic(volume=.75){
     };
     beat();musicTimer=setInterval(beat,270);
   };
-  if(ctx.state==='suspended'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
+  if(ctx.state!=='running'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
 }
 export function stopBattleMusic(){
   musicGeneration++;musicPending=false;if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
   for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
 }
-export function stopBattleSfx(){
+export function stopBattleSfx({suspend=true}={}){
   generation++;stopBattleMusic();
   // Cancel pending scheduled notes before suspending: muted sounds must not
   // unexpectedly replay when the next battle resumes the AudioContext.
   for(const osc of voices){try{osc.stop();}catch{/* already stopped */}}
   voices.clear();
-  if(context&&context.state==='running')context.suspend().catch(()=>{});
+  if(suspend&&context&&context.state==='running')context.suspend().catch(()=>{});
 }

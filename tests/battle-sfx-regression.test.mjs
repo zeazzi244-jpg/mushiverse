@@ -90,3 +90,33 @@ test('battle music has a soft repeating instrumental loop and stops queued tones
  stopBattleSfx();assert.equal(fake.state,'suspended');
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
 });
+
+test('battle sound can recover from an iOS interrupted context and ignores unrelated mute settings',async()=>{
+ const prevW=globalThis.window,prevD=globalThis.document,prevI=globalThis.setInterval,prevC=globalThis.clearInterval;
+ const prefs=new Map([['mushiverse-gacha-mute','true'],['mushiverse-tap-sounds-enabled','false'],['mushiverse-screen-ambience','false']]);
+ const localStorage={getItem:k=>prefs.get(k)??null,setItem:(k,v)=>prefs.set(k,v)};
+ const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
+ let interval=0,starts=0,resumes=0;
+ const fake={state:'interrupted',currentTime:0,destination:{},
+  createOscillator(){return {frequency:param(),connect(){},disconnect(){},start(){starts++},stop(){}};},
+  createGain(){return {gain:param(),connect(){},disconnect(){}};},
+  resume(){resumes++;this.state='running';return Promise.resolve();},
+  suspend(){this.state='suspended';return Promise.resolve();}
+ };
+ try{
+  globalThis.window={localStorage,AudioContext:class{constructor(){return fake}}};
+  globalThis.document={hidden:false};globalThis.setInterval=()=>++interval;globalThis.clearInterval=()=>{};
+  const {startBattleMusic,stopBattleSfx,battleAudioEnabled,setBattleAudioEnabled}=await import('../js/battle-sfx.mjs?ios-interruption');
+  assert.equal(battleAudioEnabled(),true);
+  startBattleMusic();await Promise.resolve();assert.equal(resumes,1);assert.ok(starts>0);
+  fake.state='interrupted';startBattleMusic();await Promise.resolve();assert.equal(resumes,2);assert.equal(interval,2);
+  setBattleAudioEnabled(false);stopBattleSfx();assert.equal(battleAudioEnabled(),false);
+  startBattleMusic();await Promise.resolve();assert.equal(interval,2);
+  setBattleAudioEnabled(true);assert.equal(battleAudioEnabled(),true);
+  startBattleMusic();await Promise.resolve();assert.equal(interval,3);
+  stopBattleSfx();
+  assert.equal(prefs.get('mushiverse-gacha-mute'),'true');
+  assert.equal(prefs.get('mushiverse-tap-sounds-enabled'),'false');
+  assert.equal(prefs.get('mushiverse-screen-ambience'),'false');
+ }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
+});

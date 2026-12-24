@@ -205,7 +205,7 @@ test('compact prep pauses play and returning from training posts an authenticate
 test('battle plays louder effects on actual gestures and respects mute and training exit',()=>{
  const h=harness(),n=h.nodes,w=h.window;const heard=[];let stops=0;
  w.mushiverseBattleV2Sfx={play:(...args)=>heard.push(args),stop:()=>stops++};
- w.localStorage={getItem:key=>key==='mushiverse-gacha-volume'?'1':null};
+ w.localStorage={getItem:key=>key==='mushiverse-battle-volume'?'1':null};
  h.tick();assert.equal(heard.length,0);
  h.buttons[2].onclick();assert.equal(heard[0][0],'select');assert.equal(heard[0][2],2.2);
  for(let i=0;i<9;i++)h.tick();assert.ok(heard.some(row=>row[0]==='hit'));
@@ -213,7 +213,9 @@ test('battle plays louder effects on actual gestures and respects mute and train
  h.buttons[2].onclick();assert.equal(heard.length,before);
  n.get('soundToggle').onclick();assert.equal(heard.at(-1)[0],'select');
  w.localStorage.getItem=key=>key==='mushiverse-gacha-mute'?'true':null;
- const after=heard.length;h.buttons[2].onclick();assert.equal(heard.length,after);
+ const after=heard.length;h.buttons[2].onclick();assert.ok(heard.length>after,'gacha mute must not disable battle audio');
+ w.localStorage.getItem=key=>key==='mushiverse-battle-mute'?'true':null;
+ const muted=heard.length;h.buttons[2].onclick();assert.equal(heard.length,muted,'battle mute still disables battle audio');
  n.get('openTraining').onclick();assert.ok(stops>1);
 });
 
