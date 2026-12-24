@@ -171,6 +171,19 @@ body:is(.forceReduce,.mvGachaEco) #mv88Reveal :is(.mvWoodPrelude::after,.mvDelux
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#b484e3; --shellShade:#543378; --shellGlow:#be73ffbf }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#f2c464; --shellShade:#8b510f; --shellGlow:#ffda6cbd }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-signal="confirmed"] { border-color:#fff1b9 }
+#mv88Reveal .mv88CapsuleOrb[data-capsule-tone="LR"] {
+ --shell:#f9f6ff; --shellShade:#9faacb; --shellGlow:#f8efffff;
+ border-color:#fff;box-shadow:inset 2px 2px 7px #fff,inset -5px -7px 12px #7587a0a6,0 0 24px #ffffffd9,0 0 46px #e1caffb5;
+}
+#mv88Reveal[data-phase="2"] .mv88CapsuleOrb[data-capsule-signal="confirmed"] {
+ animation:mvGuaranteedCapsuleCharge .85s ease-in-out infinite alternate;
+}
+@keyframes mvGuaranteedCapsuleCharge {
+ from{transform:scale(1);filter:brightness(1)}
+ to{transform:scale(1.09);filter:brightness(1.6)}
+}
+@media(prefers-reduced-motion:reduce){#mv88Reveal[data-phase="2"] .mv88CapsuleOrb[data-capsule-signal="confirmed"]{animation:none!important}}
+
 /* One visual pass for every settled rarity. Only the final phase exposes rank,
    except the existing, valid SSR confirmation. Nothing here controls a draw. */
 #mv88Reveal .mv88RankBurst{--spark:#e7ffef;--ring:#a6d5c178;--reach:clamp(60px,25vw,112px);position:absolute;inset:0;z-index:6;display:grid;place-items:center;isolation:isolate;pointer-events:none}
