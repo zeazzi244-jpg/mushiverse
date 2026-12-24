@@ -13,3 +13,9 @@ test('WebGL context loss replaces the invisible 3D model with a card image or la
  assert.ok(lossHandler.includes("img.addEventListener('error'"),'broken fallback images must show text');
  assert.ok(battle.includes("label.className='art-fallback'"));
 });
+
+test('WebGL context-loss fallback survives driver errors during cleanup',()=>{
+ const handler=battle.split("model.canvas.addEventListener('webglcontextlost',()=>{")[1]?.split('},{once:true})')[0];
+ assert.ok(handler?.includes('try{model.dispose()}catch{}finally{activeBattleModels.delete(id)}'));
+ assert.ok(handler.includes('const imgSrc=cardImage(card)'));
+});
