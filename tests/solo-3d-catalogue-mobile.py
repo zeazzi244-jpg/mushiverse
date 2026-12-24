@@ -27,6 +27,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         result=page.evaluate('''async()=>{
           const {createSolo3dStage,resolveSoloModelCard,soloModelScale,STAGE_GPU_MESH_BYTES,STAGE_MESH_LIMIT}=await import('/js/solo-3d-stage.mjs');
           const {modelFamily}=await import('/js/solo-insect-geometry.mjs');
+          const {createSoloSoftwareStage,SOFTWARE_SPRITE_LIMIT}=await import('/js/solo-3d-software.mjs');
           const {createSoloBattle,resolveSoloRound}=await import('/js/solo-battle.mjs');
           const cards=window.mushiverseGachaCatalogue.map(([id,rarity])=>resolveSoloModelCard({id,rarity}));
           const ids=new Set(cards.map(c=>c.catalogueId));
@@ -43,7 +44,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             }
             return ret;
           };
-          const report=[];let peakBytes=0,peakMeshes=0;
+          const report=[];let peakBytes=0,peakMeshes=0,softwareCount=0,peakSprites=0;
           const measure=stage=>{const m=stage.metrics();peakBytes=Math.max(peakBytes,m.peakMeshBytes);peakMeshes=Math.max(peakMeshes,m.meshCount);if(m.peakMeshBytes>STAGE_GPU_MESH_BYTES||m.meshCount>STAGE_MESH_LIMIT)throw Error('GPU budget exceeded');};
           try{
             for(let i=0;i<cards.length;i+=2){
@@ -58,6 +59,16 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                 const settled=resolveSoloRound(fight,'rock','scissors');if(settled.turn!==1||settled.history.at(-1).outcome!==1)throw Error('combat did not settle');
                 report.push({id:a.catalogueId,name:a.name,family:modelFamily(a),scale:soloModelScale(a),pixels:sample[0][0],side:'player'},{id:b.catalogueId,name:b.name,family:modelFamily(b),scale:soloModelScale(b),pixels:sample[1][1]-sample[0][1],side:'cpu'});
               }finally{stage.dispose();stage.canvas.remove();activePair=null;}
+              // Same exact fighters and IDs in the software-projected mesh path (not card art).
+              const cpuStage=createSoloSoftwareStage({player:fight.player[0],cpu:fight.cpu[0],reducedMotion:true});
+              if(!cpuStage)throw Error('software stage failed '+a.catalogueId+','+b.catalogueId);
+              try{
+                const c=cpuStage.canvas,px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let left=0,right=0;
+                for(let z=3;z<px.length;z+=4)if(px[z]>=250){if(((z-3)/4)%c.width<c.width/2)left++;else right++;}
+                if(Math.min(left,right)<100)throw Error('software model invisible '+a.catalogueId+','+b.catalogueId);
+                const m=cpuStage.metrics();peakSprites=Math.max(peakSprites,m.peakSprites);if(m.spriteCount>SOFTWARE_SPRITE_LIMIT)throw Error('software budget exceeded');
+                report.at(-2).softwarePixels=left;report.at(-1).softwarePixels=right;softwareCount+=2;
+              }finally{cpuStage.dispose();}
               // Let the driver release the lost context before allocating another.
               await new Promise(r=>setTimeout(r,0));
             }
@@ -66,11 +77,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             if(!assist||sample.length!==3||sample[2][0]+sample[2][1]-sample[1][0]-sample[1][1]<30)throw Error('LR support did not visibly draw');
             try{measure(assist);}finally{assist.dispose();activePair=null;}
           }finally{WebGLRenderingContext.prototype.drawArrays=original;}
-          return {rendered:report.length,ordinaryIds:ids.size,peakGpuVertexBytes:peakBytes,peakMeshCount:peakMeshes,lrAssistRendered:true,report};
+          return {rendered:report.length,softwareRendered:softwareCount,ordinaryIds:ids.size,peakGpuVertexBytes:peakBytes,peakMeshCount:peakMeshes,peakSoftwareSprites:peakSprites,lrAssistRendered:true,report};
         }''')
-        assert result['rendered']==400 and result['ordinaryIds']==400 and result['lrAssistRendered']
+        assert result['rendered']==400 and result['softwareRendered']==400 and result['ordinaryIds']==400 and result['lrAssistRendered']
         assert len({row['id'] for row in result['report']})==400
         assert all(row['family']!='generic' and row['pixels']>=100 for row in result['report'])
         (out/'catalogue-400-render-audit.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
         print(f"Actual WebGL: {result['rendered']}/400 distinct catalogue IDs visible; LR assist separately visible; peak vertex payload {result['peakGpuVertexBytes']} bytes, {result['peakMeshCount']} meshes. Real iPhone frame rate / visual quality not established.")
+        print(f"Actual software projection: {result['softwareRendered']}/400 distinct catalogue IDs visible, peak cached sprites {result['peakSoftwareSprites']}.")
         browser.close()

@@ -1,0 +1,8 @@
+# iPhone 3D recovery
+
+14641 already uses the regular 1v1 entry and defaults to its WebGL renderer. In that build, initializing or losing WebGL switches to card artwork. The owner reports seeing card artwork, but the installed build and the precise device failure are not yet established. Do not claim that hardware WebGL has been diagnosed without a device observation.
+
+- Both shaders now declare matching varying precision; context setup can retry a simpler non-antialiased WebGL context before giving up.
+- The second renderer projects the same depth-sorted model triangles through a Canvas2D raster path. It uses no card-art assets, preserves family scale, attack/KO poses, and the existing game state. It caches up to eight rendered pose sprites, limits software motion to roughly 8fps, and stops/disposes on background/close; no permanent idle animation. It is lower-detail than the hardware renderer, not the same GPU performance or visual fidelity.
+- The official entry prefers WebGL, switches to the software model if WebGL fails or is lost, and uses card artwork only if both rendering methods are unavailable or card art was explicitly selected. A 3D / 3D Lite label makes the active renderer apparent. The same round and existing wallet/reward rules are preserved.
+- The offline browser suite forcibly denies WebGL, denies both contexts, and simulates losing the GPU in a settled battle. The full 400-ID audit tries both real WebGL and depth-sorted software meshes; physical WKWebView FPS, performance, artwork quality, installation and the owner's reported issue still require device verification.

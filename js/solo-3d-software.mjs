@@ -1,0 +1,82 @@
+// WebGL-independent recovery for the official battle. Rasterizes the actual
+// same procedural 3D mesh in model-space rather than substituting card art.
+// Only pose sprites are cached, not 400 meshes or images. The CPU path is
+// intentionally lower-detail/8fps motion; prefer hardware where available.
+import {stageVertexData,solo3dPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS} from './solo-3d-stage.mjs';
+import {insectSpecies} from './battle-insect-mesh.mjs';
+export const SOFTWARE_SPRITE_LIMIT=8,SOFTWARE_FRAME_INTERVAL=125;
+const SW=320,SH=224,OX=SW/2,OY=SH*.70,PPU=100;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const light=[-.30,-.65,.92],ln=Math.hypot(...light);
+// Exactly the side-on orthographic projection of the GPU renderer, expressed
+// in pixels. The depth-sort draws the far triangles before near triangles.
+export function projectSoftwareMesh(data,facing=1){
+ const triangles=[];
+ for(let i=0;i<data.length;i+=30){
+  const xy=[],depths=[];
+  for(let j=0;j<3;j++){
+   const p=i+j*10,x=facing*data[p+1],y=-facing*data[p],z=data[p+2];
+   xy.push(OX+x*PPU,OY-(z*.94+y*.34)*PPU);depths.push(y*.94-z*.34);
+  }
+  const nx=facing*(data[i+4]+data[i+14]+data[i+24]),ny=-facing*(data[i+3]+data[i+13]+data[i+23]),nz=data[i+5]+data[i+15]+data[i+25];
+  const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
+  const brightness=.64+.95*diffuse,metal=data[i+9],shine=metal*.06*diffuse;
+  const color=[6,7,8].map(k=>Math.round(clamp(data[i+k]*brightness+shine,0,1)*255));
+  triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});
+ }
+ triangles.sort((a,b)=>b.depth-a.depth);return triangles;
+}
+function sprite(card,pose,facing){
+ const c=document.createElement('canvas');c.width=SW;c.height=SH;
+ const ctx=c.getContext('2d',{alpha:true});if(!ctx)throw Error('model canvas unavailable');
+ const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing);
+ if(!triangles.length)throw Error('empty model');
+ for(const {xy,fill} of triangles){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(xy[0],xy[1]);ctx.lineTo(xy[2],xy[3]);ctx.lineTo(xy[4],xy[5]);ctx.closePath();ctx.fill();}
+ return c;
+}
+export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
+ player=resolveSoloModelCard(player);cpu=resolveSoloModelCard(cpu);if(assist)assist=resolveSoloModelCard(assist);
+ let canvas,ctx;
+ try{canvas=document.createElement('canvas');canvas.width=640;canvas.height=320;canvas.className='solo3dCanvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','昆虫3D対戦（軽量描画）');ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;}
+ catch{return null;}
+ const cache=new Map(),ppu=canvas.width*.44/2;let frame=0,closed=false,suspended=false,last=null,started=0,duration=1,held=null,drawnAt=-Infinity,serial=0,drawFrames=0,peakSprites=0;
+ function cancel(){serial++;if(frame)cancelAnimationFrame(frame);frame=0;}
+ function dispose(){if(closed)return;closed=true;cancel();for(const c of cache.values()){c.width=0;c.height=0;}cache.clear();canvas.width=0;canvas.height=0;last=null;}
+ function fail(){if(!closed){dispose();onFallback();}return false;}
+ function getSprite(card,pose){
+  const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing]);
+  if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
+  const s=sprite(card,pose.pose,pose.facing);
+  while(cache.size>=SOFTWARE_SPRITE_LIMIT){const oldest=cache.keys().next().value,c=cache.get(oldest);cache.delete(oldest);c.width=0;c.height=0;}
+  cache.set(key,s);peakSprites=Math.max(peakSprites,cache.size);return s;
+ }
+ function xy(p){return [canvas.width/2+p.x*ppu,canvas.height/2-(p.z*.94+p.y*.34-.17)*ppu];}
+ function shadow(p){const [x,y]=xy({...p,z:0});ctx.fillStyle='rgba(7,11,6,.32)';ctx.beginPath();ctx.ellipse(x,y,ppu*.62*p.scale,ppu*.14*p.scale,0,0,Math.PI*2);ctx.fill();}
+ function model(card,p){const s=getSprite(card,p),[x,y]=xy(p),scale=ppu/PPU*p.scale;ctx.save();try{ctx.translate(x,y);ctx.rotate(p.tilt);ctx.scale(scale,scale);ctx.drawImage(s,-OX,-OY);}finally{ctx.restore();}}
+ function draw(t){
+  if(closed||!last)return false;if(suspended||document.hidden)return true;
+  try{ctx.clearRect(0,0,canvas.width,canvas.height);const left=solo3dPose('player',last.phase,last.event,t,player),right=solo3dPose('cpu',last.phase,last.event,t,cpu);
+   shadow(left);shadow(right);if(assist)model(assist,solo3dPose('assist',last.phase,last.event,t,assist));model(player,left);model(cpu,right);drawFrames++;drawnAt=performance.now();return true;
+  }catch{return fail();}
+ }
+ const animating=()=>!reducedMotion&&(last?.phase==='play'||last?.phase==='impact'&&!!last.event?.outcome);
+ const progress=(now=performance.now())=>animating()?held??clamp((now-started)/duration,0,1):1;
+ function schedule(){if(closed||suspended||document.hidden||frame||!animating()||progress()>=1)return;const token=serial;
+  frame=requestAnimationFrame(function tick(now){frame=0;if(closed||token!==serial)return;if(suspended||document.hidden){pause();return;}
+   const t=progress(now);if(t<1&&now-drawnAt<SOFTWARE_FRAME_INTERVAL-1){frame=requestAnimationFrame(tick);return;}
+   if(draw(t)&&t<1)frame=requestAnimationFrame(tick);
+  });
+ }
+ function present(phase,event=null,ms=900){if(closed)return false;
+  if(last?.phase===phase&&last.event===event){if(suspended||document.hidden)return true;if(held!==null)return resume();const ok=draw(progress());if(ok)schedule();return ok;}
+  cancel();last={phase,event};started=performance.now();duration=phase==='play'?STAGE_IDLE_PULSE_MS:Math.max(1,Math.min(1800,ms));held=null;
+  if(suspended||document.hidden){held=animating()?0:1;return true;}
+  const ok=draw(progress());if(ok)schedule();return ok;
+ }
+ function pause(){if(closed||suspended)return;held=progress();suspended=true;cancel();}
+ function resume(){if(closed)return false;if(document.hidden)return true;suspended=false;if(held!==null){started=performance.now()-held*duration;held=null;}const ok=draw(progress());if(ok)schedule();return ok;}
+ function refresh(){return draw(progress());}
+ const metrics=()=>Object.freeze({spriteCount:cache.size,peakSprites,estimatedRgbaBytes:cache.size*SW*SH*4,drawFrames,frameScheduled:!!frame});
+ if(!present('ready')){dispose();return null;}
+ return {canvas,engine:'software',present,refresh,pause,resume,dispose,metrics};
+}

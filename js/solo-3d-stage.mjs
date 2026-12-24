@@ -98,11 +98,11 @@ export function solo3dPose(side,phase,event,t=1,card={}){
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;
 uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uAspect;
-varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
+varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
 gl_Position=vec4(world.x*.44,(world.z*.94+world.y*.34-.17)*.44*uAspect,(world.y*.94-world.z*.34)*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;uniform float uShadow;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
+const FRAGMENT=`precision mediump float;uniform float uShadow;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;
 void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.94,.34));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
 // Fine deterministic shell grain; no texture downloads.
 float grain=fract(sin(dot(floor(vWorld*240.),vec3(12.9898,78.233,37.719)))*43758.5453);
@@ -122,7 +122,8 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
  const buffers=new Map();
  try{
-  gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
+  gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false})
+    ||canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:false});
   if(!gl)return null;
   vs=compile(gl,gl.VERTEX_SHADER,VERTEX);fs=compile(gl,gl.FRAGMENT_SHADER,FRAGMENT);
   program=gl.createProgram();if(!program)throw Error('program unavailable');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
@@ -228,5 +229,5 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  // No perpetual idle loop. Initial model upload validates the fallback path.
  if(!present('ready')){dispose();return null;}
- return {canvas,present,refresh,pause,resume,dispose,metrics};
+ return {canvas,engine:'webgl',present,refresh,pause,resume,dispose,metrics};
 }

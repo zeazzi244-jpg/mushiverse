@@ -16,7 +16,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
     url=f"http://127.0.0.1:{server.server_port}"
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=environ.get("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
-        for width,height,unsupported,assist in [(428,926,False,False),(320,568,False,True),(428,926,True,False)]:
+        for width,height,backend,assist in [(428,926,"webgl",False),(320,568,"webgl",True),(428,926,"software",False),(428,926,"art",False)]:
+            unsupported=backend!="webgl"
             page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,is_mobile=True,has_touch=True,reduced_motion="reduce")
             page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
             # Mock the SDK at the actual initialization entry, not merely
@@ -36,6 +37,8 @@ return result;}
 """)
             if unsupported:
                 page.add_init_script("""const real=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl')return null;return real.call(this,type,...args)}""")
+                if backend=="art":
+                    page.add_init_script("""const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='2d'&&this.classList.contains('solo3dCanvas'))return null;return real.call(this,type,...args)}""")
             page.goto(url,wait_until="domcontentloaded")
             page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function'")
             page.wait_for_function("window.user?.id==='3d-fixture'")
@@ -64,13 +67,14 @@ return result;}
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
             arena=d.locator(".rpsArena")
-            if unsupported:
+            if backend=="art":
                 expect(arena).to_have_attribute("data-visual-mode","art")
                 expect(d.locator(".solo3dFallback")).to_be_visible()
                 expect(d.locator(".rpsCard img")).to_have_count(2)
                 assert page.evaluate("window.__stageDraws") == 0
             else:
                 expect(arena).to_have_attribute("data-visual-mode","3d")
+                expect(arena).to_have_attribute("data-renderer",backend)
                 expect(arena.locator(".solo3dCanvas")).to_have_count(1)
                 expect(arena.locator(".rpsCard img")).to_have_count(0)
                 assert arena.locator(".solo3dCanvas").evaluate("e=>getComputedStyle(e).position")=="absolute"
@@ -82,13 +86,19 @@ return result;}
                     expect(arena.locator(".solo3dAssist")).to_have_count(0)
 
 
-                assert page.evaluate("window.__stageDraws")>=2
-                # Capture rasterization immediately during drawArrays because
-                # the production stage uses preserveDrawingBuffer=false.
-                pixels=page.evaluate("window.__stagePixels")
-                assert len(pixels)==2 and pixels[0]>100 and pixels[1]>pixels[0]+100,pixels
-                print("WebGL",width,"draws",page.evaluate("window.__stageDraws"),"alpha pixels",pixels)
-                page.screenshot(path=str(out/f"battle-{width}.png"))
+                if backend=="webgl":
+                    assert page.evaluate("window.__stageDraws")>=2
+                    # Capture rasterization immediately during drawArrays because
+                    # the production stage uses preserveDrawingBuffer=false.
+                    pixels=page.evaluate("window.__stagePixels")
+                    assert len(pixels)==2 and pixels[0]>100 and pixels[1]>pixels[0]+100,pixels
+                    print("WebGL",width,"draws",page.evaluate("window.__stageDraws"),"alpha pixels",pixels)
+                else:
+                    assert page.evaluate("window.__stageDraws")==0
+                    pixels=arena.locator('.solo3dCanvas').evaluate("""c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=0,r=0;for(let i=3;i<a.length;i+=4)if(a[i]>=250){if(((i-3)/4)%c.width<c.width/2)l++;else r++;}return [l,r];}""")
+                    assert min(pixels)>100,pixels
+                    print("Software mesh",width,"opaque left/right pixels",pixels)
+                page.screenshot(path=str(out/f"battle-{width}-{backend}.png"))
                 assert arena.bounding_box()["height"]>=120
                 # Actual 3D arcade layout: HUD above arena, timer within it,
                 # full-sized hand targets below, no card frames on the models.
@@ -100,7 +110,7 @@ return result;}
                 assert d.locator(".mvBattleV1Hands button").evaluate_all("els=>els.every(e=>e.getBoundingClientRect().width>=44&&e.getBoundingClientRect().height>=44)")
                 hands=d.locator(".soloDuelHands").bounding_box()
                 assert hands["y"]+hands["height"]<=height+1,(width,hands)
-            if not unsupported and not assist:
+            if backend!="art" and not assist:
                 # Backgrounded WebView may re-render for preference/account
                 # events. This is not context loss and must keep the 3D mode.
                 page.evaluate("""()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));document.dispatchEvent(new Event('mushiverse:language-changed'));}""")
@@ -110,7 +120,7 @@ return result;}
                 page.evaluate("""()=>{Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'));}""")
                 expect(arena).to_have_attribute("data-visual-mode","3d")
                 assert page.evaluate("window.user?.id")== "3d-fixture"
-                expect(d.locator(".solo3dFallback")).to_have_count(0)
+                if backend=="webgl":expect(d.locator(".solo3dFallback")).to_have_count(0)
             d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_have_count(0)
             try:
@@ -118,19 +128,21 @@ return result;}
             except Exception:
                 print("Timer diagnostics:",page.evaluate("({now:Date.now(),hidden:document.hidden,owner:window.user?.id,log:__battleTimerLog.slice(-30)})"),page_errors)
                 raise
-            if not unsupported:
+            if backend!="art":
                 expect(arena).to_have_attribute("data-visual-mode","3d")
-                page.screenshot(path=str(out/f"impact-{width}.png"))
+                page.screenshot(path=str(out/f"impact-{width}-{backend}.png"))
                 if assist:
                     # Simulate context loss without changing the settled turn.
                     page.evaluate("""()=>{const gl=document.querySelector('.solo3dCanvas').getContext('webgl');gl.getExtension('WEBGL_lose_context').loseContext();}""")
                     page.clock.run_for(5)
-                    expect(arena).to_have_attribute("data-visual-mode","art",timeout=5000)
-                    expect(d.locator(".solo3dFallback")).to_be_visible()
+                    expect(arena).to_have_attribute("data-renderer","software",timeout=5000)
+                    expect(arena).to_have_attribute("data-visual-mode","3d")
+                    expect(arena.locator(".rpsCard img")).to_have_count(0)
+                    expect(d.locator(".soloRendererTag")).to_contain_text("3D")
             page.clock.run_for(550)
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins===70")
-            if not unsupported and not assist:
+            if backend!="art" and not assist:
                 for _ in range(20):
                     if d.locator(".rpsResult").count():break
                     d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
@@ -139,7 +151,7 @@ return result;}
                 expect(d.locator(".rpsResult")).to_be_visible()
                 expect(arena).to_have_attribute("data-visual-mode","3d")
                 expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
-                page.screenshot(path=str(out/"ko-428.png"))
+                page.screenshot(path=str(out/f"ko-428-{backend}.png"))
                 won_balance=page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins")
                 d.locator(".rpsResult .rpsPrimary").evaluate("e=>e.click()")
                 expect(d.locator(".soloIntro")).to_have_text("READY")
@@ -152,4 +164,4 @@ return result;}
             expect(d).not_to_be_visible()
             page.close()
         browser.close()
-print("iPhone CSS 428/320 3D, no-WebGL/context-loss fallback, 1v1 controls and local coin isolation passed.")
+print("iPhone CSS 428/320 3D, no-WebGL software mesh/context-loss recovery and final canvas-unavailable card fallback, 1v1 controls and local coin isolation passed.")
