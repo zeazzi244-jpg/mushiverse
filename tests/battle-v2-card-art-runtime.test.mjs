@@ -10,7 +10,8 @@ function harness(random=.99,mode='',autoBegin=true){
  const node=tag=>({tag,dataset:{},style:{},children:[],attributes:{},value:'0',open:false,
   classList:{add(){},remove(){},toggle(){}},
   append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},
-  setAttribute(k,v){this.attributes[k]=v}, addEventListener(e,f){this[e]=f}});
+  setAttribute(k,v){this.attributes[k]=v}, addEventListener(e,f){this[e]=f},
+  querySelectorAll(){return []},querySelector(){return null}});
  for(const m of html.matchAll(/id="([^"]+)"/g))nodes.set(m[1],node(m[1]));
  const buttons=['rock','paper','scissors'].map(move=>Object.assign(node('button'),{dataset:{move}}));
  const location=new URL('https://local.test/battle-v2.html'+mode);
