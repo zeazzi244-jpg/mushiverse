@@ -28,6 +28,8 @@ jobs:
           node --check js/battle-v1-preview.mjs
       - name: Build offline iPhone web bundle
         run: npm run build:web
+      - name: iOS offline release preflight (no signing or upload)
+        run: npm run ios:check
       - name: Battle rules, adapter and seeded balance tests
         run: node --test tests/battle-*.test.mjs
       - name: Confirm battle preview assets are bundled
