@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
 from threading import Thread
@@ -9,35 +9,30 @@ Thread(target=server.serve_forever,daemon=True).start()
 url='http://127.0.0.1:'+str(server.server_port)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
- page=b.new_page(viewport={'width':375,'height':667},is_mobile=True,has_touch=True,reduced_motion='reduce')
+ page=b.new_page(locale='ja-JP',viewport={'width':375,'height':667},is_mobile=True,has_touch=True,reduced_motion='reduce')
  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
+ # Use one mocked client for startup and later foreground/account reads.
+ page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body="""
+window.supabase={createClient(){return {auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},async getSession(){return {data:{session:fixture.user?{user:fixture.user,access_token:'test'}:null},error:null}},async getUser(){return {data:{user:fixture.user},error:null}}},functions:{async invoke(name,{body}){if(name!=='paid-gacha-wallet')return {error:'offline'};
+fixture.calls.push([name,body.action]);if(body.action==='legendary_status')return {data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:true}}};if(body.action!=='unified_status')throw Error('Unexpected wallet action');return {data:{ok:true,balance:fixture.amount,free_balance:0,paid_balance:fixture.amount,paid_draws_enabled:true,draws:[],draws_enabled:true}};}},async rpc(){return {data:[],error:null}}};}};
+"""))
  page.set_default_timeout(3500)
  failures=[]
  page.on('pageerror',lambda e: failures.append(e.stack[:380]))
  page.add_init_script("""
- window.fixture={open:0,impacts:0,amount:100,calls:[]};
+ localStorage.setItem('mushiverse-language-v1','ja');
+ window.fixture={open:0,impacts:0,amount:100,calls:[],user:{id:'fixture'}};
+ localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify({coins:1000000,cards:[]}));
  window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
    MushiverseCoins:{async openShop(){fixture.open++},async closeShop(){},async addListener(name,cb){fixture[name]=cb}},
    MushiverseHaptics:{async impact(){fixture.impacts++}}
  }};
  """)
  page.goto(url,wait_until='domcontentloaded')
- page.evaluate("""()=>{
-   window.user={id:'fixture'};
-   localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify({coins:1000000,cards:[]}));
-   window.db={auth:{getSession:async()=>({data:{session:{access_token:'test',user:{id:'fixture'}}}})},
-    functions:{invoke:async(name,{body})=>{
-      if(name!=='paid-gacha-wallet')return {error:'offline'};
-      fixture.calls.push([name,body.action]);
-      if(body.action==='legendary_status')return {data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:true}}};
-      if(body.action!=='unified_status')throw Error('Unexpected wallet action');
-      return {data:{ok:true,balance:fixture.amount,free_balance:0,paid_balance:fixture.amount,paid_draws_enabled:true,draws:[],draws_enabled:true}};
-    }}};
-   document.dispatchEvent(new Event('mushiverse:profile-account'));
-   window.dispatchEvent(new Event('pageshow'));
- }""")
- page.wait_for_function("document.querySelector('#mv116Paid')?.textContent.includes('1,000,100')")
- assert page.locator('#mv116Paid').text_content()=='ムシコイン 1,000,100'
+ page.wait_for_function("window.user?.id==='fixture'")
+ page.evaluate("document.dispatchEvent(new Event('mushiverse:profile-account'));window.dispatchEvent(new Event('pageshow'))")
+ expect(page.locator('#mv116Paid')).to_have_text('ムシコイン 1,000,100',timeout=7000)
+ assert page.evaluate("window.globalPreferredLanguage()")== 'ja'
  assert page.locator('#mv116Coins').is_hidden()
  assert page.locator('#mv116Free').text_content()==''
  page.wait_for_function("document.querySelector('#mv116Coins')?.textContent==='1,000,000'")
@@ -122,7 +117,7 @@ with sync_playwright() as pw:
  assert page.locator('#mvGachaMode').count()==0
  assert page.locator('#mvPaidCoinPanel').is_hidden()
  assert page.locator('#mv86GachaMount').is_visible()
- page.evaluate("document.body.classList.remove('mv128Kids');window.user=null;document.dispatchEvent(new Event('mushiverse:profile-account'))")
+ page.evaluate("document.body.classList.remove('mv128Kids');fixture.user=null;window.user=null;document.dispatchEvent(new Event('mushiverse:profile-account'))")
  page.locator('#mv77CoinsPlus').tap()
  page.wait_for_selector('#mvShopNotice:not(:empty)')
  assert page.evaluate('fixture.open')==3

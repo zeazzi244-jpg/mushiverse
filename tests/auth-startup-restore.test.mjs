@@ -10,15 +10,15 @@ const source = html.slice(start, end);
 const signedIn = { data: { session: { user: { id: 'synthetic-user' } } }, error: null };
 const signedOut = { data: { session: null }, error: null };
 function harness(getSession, online = false) {
-  let callback, loaded = 0;
+  let callback, loaded = 0, transitions=0;
   const timers = [];
   const c = { window: {}, user: null, authRestorePending: true, syncedBillingPlan: null,
     db: { auth: { onAuthStateChange(fn) { callback = fn; }, getSession } }, navigator: { onLine: online },
-    authUI() {}, document: { dispatchEvent() {} }, Event: class {}, $: () => null,
+    authUI() {}, document: { dispatchEvent() { transitions++; } }, Event: class {}, $: () => null,
     authText: x => x, console: { warn() {} }, setTimeout(fn) { timers.push(fn); },
     load: async () => { loaded++; }, syncBillingGuard: async () => {}, syncBillingPlan: async () => {}, render() {}, handleBillingReturn: async () => {} };
   vm.createContext(c); vm.runInContext(source, c);
-  return { run: () => vm.runInContext('syncStartupBackend()', c), event: (e, s) => callback(e, s), c, timers, loaded: () => loaded };
+  return { run: () => vm.runInContext('syncStartupBackend()', c), event: (e, s) => callback(e, s), c, timers, loaded: () => loaded, transitions:()=>transitions };
 }
 test('offline startup restores SDK session without calling protected network reads', async () => {
   const h = harness(async () => signedIn); await h.run();
@@ -43,4 +43,10 @@ test('explicit sign-out wins over stale in-flight result', async () => {
 });
 test('missing session resolves to guest, not a saved account identifier', async () => {
   const h = harness(async () => signedOut); await h.run(); assert.equal(h.c.window.user, null);
+});
+
+test('startup reconciles a stale exposed user and always notifies owner-scoped screens',async()=>{
+ const h=harness(async()=>signedOut);await h.run();const before=h.transitions();
+ h.c.window.user={id:'formerly-visible'};await h.run();
+ assert.equal(h.c.window.user,null);assert.equal(h.transitions(),before+1);
 });

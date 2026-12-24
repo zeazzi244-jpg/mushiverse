@@ -19,6 +19,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         for width,height,unsupported,assist in [(428,926,False,False),(320,568,False,True),(428,926,True,False)]:
             page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,is_mobile=True,has_touch=True,reduced_motion="reduce")
             page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
+            # Mock the SDK at the actual initialization entry, not merely
+            # window.user. Foreground resync reads the closure-owned client.
+            page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body="""
+window.supabase={createClient(){const user={id:'3d-fixture',email:'fixture@example.invalid'};
+const session={user,access_token:'fixture-only'};
+return {auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}},async getSession(){return {data:{session},error:null}},async getUser(){return {data:{user},error:null}}},functions:{async invoke(){return {error:'fixture offline'}}},async rpc(){return {data:[],error:null}}};}};
+"""))
             page.add_init_script("""localStorage.setItem('mushiverse-language-v1','ja');
 localStorage.setItem('mushiverse-battle-mute','true');
 localStorage.setItem('mushiverse-screen-ambience','false');
@@ -31,7 +38,8 @@ return result;}
                 page.add_init_script("""const real=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl')return null;return real.call(this,type,...args)}""")
             page.goto(url,wait_until="domcontentloaded")
             page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function'")
-            page.evaluate("""()=>{window.user={id:'3d-fixture'};Math.random=()=>.99;const cards=window.mushiverseGachaCatalogue.slice(0,2).map(([name,rarity])=>({name,rarity}));localStorage.setItem('mushiverse-v77-game:user:3d-fixture',JSON.stringify({coins:70,cards}));}""")
+            page.wait_for_function("window.user?.id==='3d-fixture'")
+            page.evaluate("""()=>{Math.random=()=>.99;const cards=window.mushiverseGachaCatalogue.slice(0,2).map(([name,rarity])=>({name,rarity}));localStorage.setItem('mushiverse-v77-game:user:3d-fixture',JSON.stringify({coins:70,cards}));}""")
             if assist: page.evaluate('window.mushiverseHasDuelSeraph=()=>true')
             page.clock.install()
             page_errors=[]
@@ -95,13 +103,14 @@ return result;}
                 expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
                 page.evaluate("""()=>{Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'));}""")
                 expect(arena).to_have_attribute("data-visual-mode","3d")
+                assert page.evaluate("window.user?.id")== "3d-fixture"
                 expect(d.locator(".solo3dFallback")).to_have_count(0)
             d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
             page.clock.run_for(10000)
             try:
                 expect(d.locator(".rpsRoundReadout")).to_be_visible()
             except Exception:
-                print("Timer diagnostics:",page.evaluate("({now:Date.now(),hidden:document.hidden,log:__battleTimerLog.slice(-30)})"),page_errors)
+                print("Timer diagnostics:",page.evaluate("({now:Date.now(),hidden:document.hidden,owner:window.user?.id,log:__battleTimerLog.slice(-30)})"),page_errors)
                 raise
             if not unsupported:
                 expect(arena).to_have_attribute("data-visual-mode","3d")

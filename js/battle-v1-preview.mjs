@@ -77,7 +77,7 @@ export function mountBattleV1Preview(){
  function enter(next,ms){stopClock();phase=next;remaining=ms;lastTickSeconds=null;render();beginClock();}
  function updateClock(){
   timer=null;
-  if(!valid()||!game){stopClock();return;}
+  if(!valid()||!game){stopClock();if(dialog.open&&game&&!valid())dialog.close();return;}
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();return;}
   const ms=Math.max(0,deadline-now());
   if(ms===0){

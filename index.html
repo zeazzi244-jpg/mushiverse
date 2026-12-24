@@ -2160,7 +2160,7 @@ document.addEventListener('click',async e=>{
 });
 let backendSync=null,authSubscribed=false,authRevision=0,backendResyncRequested=false;
 function applyStartupUser(next){
-  const changed=user?.id!==next?.id||typeof window.user==='undefined';
+  const changed=user?.id!==next?.id||window.user?.id!==next?.id||typeof window.user==='undefined';
   user=next;window.user=user;
   const wasPending=authRestorePending;authRestorePending=false;
   if(changed||wasPending){syncedBillingPlan=null;authUI();if(changed)document.dispatchEvent(new Event('mushiverse:profile-account'))}
