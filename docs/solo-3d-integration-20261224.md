@@ -1,0 +1,34 @@
+# Formal solo 3D quality gate (private development branch)
+
+Base: d3fe71ae9c75f72314467448a41a276ea6049d4f.
+Branch: dev/rikuto2-solo-3d-foundation-20261224.
+The existing battle rules and catalogue remain authoritative. This branch
+does not edit battle-v2.html, battle-3d-prototype.html, or js/battle-sfx.mjs.
+No production release, purchase or migrated user state.
+
+## Test the 3D path
+Choose one owned card → opponent comparison → 3D（試作） → battle start.
+Card art remains the default until visual quality is accepted; unsupported
+WebGL/context loss fall back during the same turn. The prototype is not copied
+into the signed client. The new renderer is part of the official solo route.
+The 400 models are generated from existing anatomical families with smooth
+surface normals and distinct identity proportions; this is a first model pass,
+not 400 individually sculpted photoreal models. No new paid assets.
+
+The existing ALBA SERAPH assist can appear at reduced size outside the combat
+slots; its eligibility and passive effects are unchanged. It alone gets the
+platinum stage accent. The six planned support cards require approved art and
+shared support mechanics before integration.
+
+## Integration & signing
+1. Compare this branch with the current shared branch; do not replace the
+   parallel team's three reserved files. Recheck the official solo entry,
+   model module, and conflict-free CSS. Retest the full suite.
+2. In the private branch run npm run test:release and the dedicated
+   Solo 3D regression workflow. It checks 428×926 and 320×568 browser viewports,
+   real WebGL, fallback/context loss, and no wallet mutation. Device testing
+   is still required; screenshots are not iPhone hardware performance evidence.
+3. Only after the user approves visual readiness and the merged source passes,
+   use the existing owner-only TestFlight workflow on the authorized shared
+   branch. Do not widen the signing workflow's branch/audience guard or submit
+   to public App Store review. Keep all user data and IAP untouched.

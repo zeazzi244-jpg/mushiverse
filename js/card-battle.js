@@ -457,6 +457,51 @@
     panel.append(header,numbers,rule);
     return panel;
   }
+  function mountSoloEntry(entry,species,readCards,locale){
+    let soloOpening=false;
+    const music=true,difficulty=1;
+    async function openSolo(storyStageId=null){
+      if(soloOpening)return;
+      soloOpening=true;
+      const account=window.user?.id??null;
+      entry.disabled=true;
+      try{
+        if(typeof window.mushiverseOpenBattlePreview!=='function'){
+          const module=await import('./battle-v1-preview.mjs');
+          module.mountBattleV1Preview();
+        }
+        if((window.user?.id??null)!==account)return;
+        if(typeof window.mushiverseOpenBattlePreview!=='function')throw Error('Battle unavailable');
+        const raw=readCards(), localCounts=new Map();
+        for(const card of raw)if(card?.name)localCounts.set(card.name,(localCounts.get(card.name)||0)+1);
+        const wallet=account?(window.mushiverseDuelCards?.()||new Map()):new Map();
+        const walletCounts=account?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
+        const hasSeraph=!!account&&window.mushiverseHasDuelSeraph?.()===true;
+        const roster=pool(species,raw,hasSeraph,3,wallet).filter(c=>!c.loan&&c.name!==seraph)
+          .map(c=>({...c,copies:(localCounts.get(c.name)||0)+(walletCounts.get(c.name)||0)}));
+        const opponents=species.filter(([name,rarity])=>name!==seraph&&rarity!=='LR')
+          .map(([name,rarity])=>({name,rarity,stats:ratings(name),copies:1,loan:true}));
+        if(!opponents.length)throw Error('Battle catalogue unavailable');
+        const stillOwned=name=>{
+          if((window.user?.id??null)!==account)return false;
+          return readCards().some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true);
+        };
+        window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,
+          storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,locale,music,difficulty,
+          returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});
+      }catch{
+        entry.textContent=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';
+      }finally{entry.disabled=false;soloOpening=false;}
+    }
+    window.mushiverseOpenStoryBattle=stageId=>openSolo(stageId);
+    entry.onclick=()=>openSolo();
+    function translateSoloEntry(){
+      const lang=locale(),words=labels[languages.indexOf(lang)]||labels[1];
+      entry.lang=lang;entry.textContent=words[0]+'  ·  CPU';
+    }
+    document.addEventListener('mushiverse:language-changed',translateSoloEntry);
+    translateSoloEntry();
+  }
   function mount(anchor, species, readCards, locale, {allowFive=true,singleOnly=false}={}) {
     if (!anchor || species.length < 3 || document.getElementById('mvDuelOpen')) return;
     const el = (tag, text, cls) => {
@@ -469,6 +514,7 @@
     entry.type = 'button';
     entry.id = 'mvDuelOpen';
     anchor.after(entry);
+    if(singleOnly){mountSoloEntry(entry,species,readCards,locale);return;}
     const dialog = el('dialog');
     dialog.id = 'mvDuel';
     dialog.setAttribute('aria-labelledby','mvDuelTitle');
@@ -1004,43 +1050,7 @@
         if (dialog.open) title.focus({preventScroll:true});
       }
     }
-    let soloOpening=false;
-    async function openSolo(storyStageId=null){
-      if(soloOpening)return;
-      soloOpening=true;
-      const account=window.user?.id??null;
-      entry.disabled=true;
-      try{
-        if(typeof window.mushiverseOpenBattlePreview!=='function'){
-          const module=await import('./battle-v1-preview.mjs');
-          module.mountBattleV1Preview();
-        }
-        if((window.user?.id??null)!==account)return;
-        if(typeof window.mushiverseOpenBattlePreview!=='function')throw Error('Battle unavailable');
-        const raw=readCards(), localCounts=new Map();
-        for(const card of raw)if(card?.name)localCounts.set(card.name,(localCounts.get(card.name)||0)+1);
-        const wallet=account?(window.mushiverseDuelCards?.()||new Map()):new Map();
-        const walletCounts=account?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
-        const hasSeraph=!!account&&window.mushiverseHasDuelSeraph?.()===true;
-        const roster=pool(species,raw,hasSeraph,3,wallet).filter(c=>!c.loan&&c.name!==seraph)
-          .map(c=>({...c,copies:(localCounts.get(c.name)||0)+(walletCounts.get(c.name)||0)}));
-        const opponents=species.filter(([name,rarity])=>name!==seraph&&rarity!=='LR')
-          .map(([name,rarity])=>({name,rarity,stats:ratings(name),copies:1,loan:true}));
-        if(!opponents.length)throw Error('Battle catalogue unavailable');
-        const stillOwned=name=>{
-          if((window.user?.id??null)!==account)return false;
-          return readCards().some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true);
-        };
-        window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,
-          storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,locale,music,difficulty,
-          returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});
-      }catch{
-        entry.textContent=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';
-      }finally{entry.disabled=false;soloOpening=false;}
-    }
-    if(singleOnly)window.mushiverseOpenStoryBattle=stageId=>openSolo(stageId);
     entry.onclick=()=>{
-      if(singleOnly){openSolo();return;}
       if (dialog.open) return;
       dailyDate=null;
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();

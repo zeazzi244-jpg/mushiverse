@@ -1,0 +1,86 @@
+"""Real headless Chromium/WebGL on iPhone CSS viewports. All network traffic is local."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from os import environ
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+
+out=Path("test-artifacts/solo3d");out.mkdir(parents=True,exist_ok=True)
+with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as server:
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=f"http://127.0.0.1:{server.server_port}"
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=environ.get("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        for width,height,unsupported in [(428,926,False),(320,568,False),(428,926,True)]:
+            page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1,is_mobile=True,has_touch=True,reduced_motion="reduce")
+            page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
+            page.add_init_script("""localStorage.setItem('mushiverse-language-v1','ja');
+localStorage.setItem('mushiverse-battle-mute','true');
+localStorage.setItem('mushiverse-screen-ambience','false');
+window.__stageDraws=0;window.__stagePixels=[];const original=WebGLRenderingContext.prototype.drawArrays;
+WebGLRenderingContext.prototype.drawArrays=function(...args){window.__stageDraws++;const result=original.apply(this,args);
+if(this.canvas.classList.contains('solo3dCanvas')&&window.__stagePixels.length<2){const b=new Uint8Array(this.drawingBufferWidth*this.drawingBufferHeight*4);this.readPixels(0,0,this.drawingBufferWidth,this.drawingBufferHeight,this.RGBA,this.UNSIGNED_BYTE,b);let n=0;for(let i=3;i<b.length;i+=4)if(b[i])n++;window.__stagePixels.push(n);}
+return result;}
+""")
+            if unsupported:
+                page.add_init_script("""const real=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl')return null;return real.call(this,type,...args)}""")
+            page.goto(url,wait_until="domcontentloaded")
+            page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function'")
+            page.evaluate("""()=>{window.user={id:'3d-fixture'};Math.random=()=>.99;const cards=window.mushiverseGachaCatalogue.slice(0,2).map(([name,rarity])=>({name,rarity}));localStorage.setItem('mushiverse-v77-game:user:3d-fixture',JSON.stringify({coins:70,cards}));}""")
+            page.clock.install()
+            page.locator("#mvBattleNav").tap()
+            d=page.locator(".mvBattleV1Dialog")
+            expect(d).to_be_visible()
+            expect(page.locator("#mvDuel")).to_have_count(0)
+            d.locator('[data-tutorial-skip="true"]').tap()
+            d.locator(".soloRosterRow").first.tap()
+            expect(d.locator('.solo3dChoice[data-mode="art"]')).to_have_attribute("aria-pressed","true")
+            d.locator('.solo3dChoice[data-mode="3d"]').tap()
+            expect(d.locator('.solo3dChoice[data-mode="3d"]')).to_have_attribute("aria-pressed","true")
+            d.locator(".rpsPrimary").tap()
+            expect(d.locator(".soloIntro")).to_have_text("READY")
+            page.clock.run_for(3000)
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+            expect(d.locator(".mvBattleV1Panel")).to_have_count(2)
+            arena=d.locator(".rpsArena")
+            if unsupported:
+                expect(arena).to_have_attribute("data-visual-mode","art")
+                expect(d.locator(".solo3dFallback")).to_be_visible()
+                expect(d.locator(".rpsCard img")).to_have_count(2)
+                assert page.evaluate("window.__stageDraws") == 0
+            else:
+                expect(arena).to_have_attribute("data-visual-mode","3d")
+                expect(arena.locator(".solo3dCanvas")).to_have_count(1)
+                assert page.evaluate("window.__stageDraws")>=2
+                # Capture rasterization immediately during drawArrays because
+                # the production stage uses preserveDrawingBuffer=false.
+                pixels=page.evaluate("window.__stagePixels")
+                assert len(pixels)==2 and pixels[0]>100 and pixels[1]>pixels[0]+100,pixels
+                print("WebGL",width,"draws",page.evaluate("window.__stageDraws"),"alpha pixels",pixels)
+                page.screenshot(path=str(out/f"battle-{width}.png"))
+                assert arena.bounding_box()["height"]>=120
+                hands=d.locator(".soloDuelHands").bounding_box()
+                assert hands["y"]+hands["height"]<=height+1,(width,hands)
+            d.locator('[data-hand="scissors"]').tap()
+            page.clock.run_for(10000)
+            expect(d.locator(".rpsRoundReadout")).to_be_visible()
+            if not unsupported:
+                expect(arena).to_have_attribute("data-visual-mode","3d")
+                page.screenshot(path=str(out/f"impact-{width}.png"))
+                # Simulate actual context loss; same settled turn must remain.
+                page.evaluate("""()=>{const gl=document.querySelector('.solo3dCanvas').getContext('webgl');gl.getExtension('WEBGL_lose_context').loseContext();}""")
+                page.clock.run_for(5)
+                expect(arena).to_have_attribute("data-visual-mode","art",timeout=5000)
+                expect(d.locator(".solo3dFallback")).to_be_visible()
+            page.clock.run_for(550)
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+            assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins===70")
+            d.locator(".mvBattleV1Top button").last.tap()
+            expect(d).not_to_be_visible()
+            page.close()
+        browser.close()
+print("iPhone CSS 428/320 3D, no-WebGL/context-loss fallback, 1v1 controls and local coin isolation passed.")

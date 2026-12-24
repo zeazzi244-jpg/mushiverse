@@ -1,0 +1,36 @@
+name: Solo 3D regression (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-solo-3d-foundation-20261224]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build local iOS bundle and validate solo tests
+        run: |
+          npm run build:web
+          node --test tests/solo-3d-stage.test.mjs tests/battle-solo-entry-runtime.test.mjs tests/battle-solo-rules.test.mjs tests/release-bundle-privacy.test.mjs
+          npm run ios:check
+      - name: Render iPhone-size official battle including WebGL fallback
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/battle-first-mobile.py
+          python3 tests/solo-3d-mobile.py
+      - name: Store private development screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solo-3d-mobile
+          path: test-artifacts/solo3d/
+          if-no-files-found: ignore
+          retention-days: 3

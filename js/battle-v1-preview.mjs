@@ -9,6 +9,7 @@ import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-t
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
 
 import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
+import {createSolo3dStage} from './solo-3d-stage.mjs';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
 const growthKey=()=> 'mushiverse-solo-growth-v1:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -42,6 +43,13 @@ export function mountBattleV1Preview(){
  const dialog=make('dialog',undefined,'mvBattleV1Dialog');
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
  const duelArtCache=new Map();
+ // The 3D presentation is opt-in during the quality gate. Real card art
+ // remains the default and automatic fallback on unsupported iPhones.
+ let scene3d=null,visualMode='art',visualFallback=false;
+ function disposeScene(){scene3d?.dispose();scene3d=null;}
+ if(document.head&&!document.getElementById('mvSolo3dCss')){
+  const link=make('link');link.id='mvSolo3dCss';link.rel='stylesheet';link.href=new URL('../css/solo-3d-stage.css',import.meta.url).href;document.head.append(link);
+ }
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
@@ -55,14 +63,14 @@ export function mountBattleV1Preview(){
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
  function stopAudio(suspend=true){stopBattleSfx({suspend});}
- function cleanup(suspendAudio=true){stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function cleanup(suspendAudio=true){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
-  if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();}
-  else if(valid()){if(audio&&game&&phase!=='result')startBattleMusic();render();beginClock();}
+  if(document.hidden){scene3d?.pause();if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();}
+  else if(valid()){scene3d?.resume();if(audio&&game&&phase!=='result')startBattleMusic();render();beginClock();}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;render();beginClock();}
@@ -220,6 +228,13 @@ export function mountBattleV1Preview(){
     const label=make('label',undefined,'soloAssist');const toggle=make('input');toggle.type='checkbox';toggle.checked=assist;
     toggle.addEventListener('change',()=>{assist=toggle.checked;render();});label.append(toggle,make('span','LR アルバセラフ · '+tr('攻撃×2・防御×3（助っ人）','Attack ×2 · Defense ×3 (assist)')));body.append(label);
    }
+   const display=make('section',undefined,'solo3dOptions');
+   display.append(make('small',tr('バトルの表示','Battle view')));
+   const options=make('div',undefined,'solo3dChoices');
+   for(const [mode,label] of [['art',tr('イラスト','Card art')],['3d',tr('3D（試作）','3D preview')]]){
+    const choose=button(label,()=>{visualMode=mode;visualFallback=false;render();},'solo3dChoice');choose.dataset.mode=mode;choose.setAttribute('aria-pressed',String(visualMode===mode));options.append(choose);
+   }
+   display.append(options,make('small',tr('3Dは試作版です。端末に合わない場合はイラストに戻ります。','3D is a preview; unsupported devices use card art.')));body.append(display);
    if(!opponent)body.append(make('p',tr('対戦相手を選べませんでした。カードを選び直してね。','No opponent available. Choose another card.'),'soloNotice'));
    const ready=button(tr('③ バトル開始','3. Start battle'),start,'rpsPrimary');ready.disabled=!opponent||!storyAvailable();body.append(ready);
    body.append(button(tr('← カードをえらび直す','← Choose another card'),back,'soloBack'));
@@ -291,8 +306,7 @@ export function mountBattleV1Preview(){
  }
  function fighter(card,side,hit,w,pose='idle'){
   const node=make('div',undefined,'rpsCard');node.dataset.side=side;node.dataset.rarity=card.rarity;
-  // Quality gate: the released duel uses the actual catalogue illustration
-  // exclusively. Do not expose the experimental mesh renderer to players.
+  // The same accessible card and damage overlays are kept as the fallback.
   node.dataset.art='true';
   const art=duelArt(card,side);
   if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
@@ -314,6 +328,24 @@ export function mountBattleV1Preview(){
   body.append(status);
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(player,'player',w),hud(cpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
+  if(visualMode==='3d'){
+   if(!scene3d){
+    let candidate;
+    candidate=createSolo3dStage({player,cpu,assist:game.assist?{id:SERAPH,rarity:'LR',species:'butterfly'}:null,reducedMotion:quietMotion(),onFallback:()=>{
+     // Initial shader failures fall through synchronously, while context loss
+     // on the active scene safely rerenders the same turn as card art.
+     if(scene3d&&scene3d===candidate){visualMode='art';visualFallback=true;scene3d=null;queueMicrotask(()=>{if(valid()&&game)render();});}
+    }});
+    scene3d=candidate;if(!scene3d){visualMode='art';visualFallback=true;}
+   }
+   if(scene3d){
+    const event=phase==='result'?game.winner:impact;
+    if(scene3d.present(phase,event,quietMotion()?550:impact?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)){
+     arena.dataset.visualMode='3d';arena.append(scene3d.canvas);
+     if(game.assist){arena.dataset.mythic='true';const ally=make('span',tr('LR アルバセラフ · 助っ人','LR Alba Seraph · Assist'),'solo3dAssist');arena.append(ally);}
+    }else{disposeScene();visualMode='art';visualFallback=true;}
+   }
+  }
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
   const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):target===side?(impact.knockout?'knockout':'recoil'):target?(impact.skillUsed?'special':'strike'):'idle';
   const left=fighter(player,'player',target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
@@ -329,7 +361,7 @@ export function mountBattleV1Preview(){
 
   if(game.assist){
    arena.dataset.assist='true';
-   if(phase==='ready'||phase==='battle'){
+   if(arena.dataset.visualMode==='art'&&(phase==='ready'||phase==='battle')){
     const aura=make('div',undefined,'soloMythicAura');
     try{const avatar=window.mushiverseCardArt?.(SERAPH,'LR',true);if(avatar)aura.append(avatar);}catch{}
     aura.append(make('span','ALBA SERAPH · ASSIST'));arena.append(aura);
@@ -342,9 +374,10 @@ export function mountBattleV1Preview(){
    if(impact.knockout)arena.dataset.knockout='true';
    const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
    if(impact.skillUsed){const banner=make('strong',lang()==='ja'?move.name:move.en,'rpsSpecialBanner');arena.append(banner);}
-   animateStrike(target==='cpu'?left:right,target==='cpu'?right:left,target==='cpu'?1:-1,impact.skillUsed,move.choreography);
+   if(arena.dataset.visualMode==='art')animateStrike(target==='cpu'?left:right,target==='cpu'?right:left,target==='cpu'?1:-1,impact.skillUsed,move.choreography);
   }
   middle.append(arena);
+  if(visualFallback){const fallback=make('p',tr('3D表示を利用できないためカード画像で対戦しています。','3D unavailable; continuing with card art.'),'solo3dFallback');fallback.setAttribute('role','status');middle.append(fallback);}
   if(game.assist)middle.append(make('p',tr('アルバセラフの加護：攻撃×2・防御×3','Alba Seraph assist: attack ×2 · defense ×3'),'soloAssistNotice'));
   if(impact){
    const readout=make('p',undefined,'rpsRoundReadout');readout.setAttribute('role','status');
@@ -455,7 +488,7 @@ export function mountBattleV1Preview(){
  }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
-  cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
+  cleanup();visualMode='art';visualFallback=false;config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
