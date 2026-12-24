@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import {createBattleModel} from '../js/battle-webgl-model.mjs';
 import {createSolo3dStage} from '../js/solo-3d-stage.mjs';
 const card={id:'双隆角ヴァルト',species:'rhinoceros-beetle',rarity:'R'};
-function fixture({compile=true}={}){
- let draws=0,contexts=0,disposed=0,seq=0,now=0,lost=false;const jobs=new Map(),listeners=new Map(),buffers=new Set(),shaders=new Set(),programs=new Set();
+function fixture({compile=true,link=true,program=true,buffer=true,failAttribute=false}={}){
+ let draws=0,contexts=0,disposed=0,seq=0,now=0,lost=false;const jobs=new Map(),listeners=new Map(),docListeners=new Map(),buffers=new Set(),shaders=new Set(),programs=new Set();
  const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,DEPTH_TEST:5,CULL_FACE:6,BLEND:7,SRC_ALPHA:8,ONE_MINUS_SRC_ALPHA:9,ARRAY_BUFFER:10,STATIC_DRAW:11,FLOAT:12,TRIANGLES:13,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
-  createShader:()=>{const x={};shaders.add(x);return x},shaderSource(){},compileShader(){},getShaderParameter:()=>compile,deleteShader(x){shaders.delete(x)},createProgram:()=>{const x={};programs.add(x);return x},attachShader(){},linkProgram(){},getProgramParameter:()=>true,useProgram(){},enable(){},disable(){},blendFunc(){},depthMask(){},
-  getAttribLocation:()=>1,getUniformLocation:()=>1,createBuffer(){const x={};buffers.add(x);return x},deleteBuffer(x){buffers.delete(x)},bindBuffer(){},bufferData(){},enableVertexAttribArray(){},vertexAttribPointer(){},viewport(){},clearColor(){},clear(){},uniformMatrix4fv(){},uniformMatrix3fv(){},uniform3f(){},uniform1f(){},drawArrays(){draws++},deleteProgram(x){programs.delete(x)},isContextLost:()=>lost,getExtension:()=>({loseContext(){disposed++}})};
+  createShader:()=>{const x={};shaders.add(x);return x},shaderSource(){},compileShader(){},getShaderParameter:()=>typeof compile==='function'?compile():compile,deleteShader(x){shaders.delete(x)},createProgram:()=>{if(!program)return null;const x={};programs.add(x);return x},attachShader(){},linkProgram(){},getProgramParameter:()=>link,useProgram(){},enable(){},disable(){},blendFunc(){},depthMask(){},
+  getAttribLocation:()=>{if(failAttribute)throw Error('attribute');return 1},getUniformLocation:()=>1,createBuffer(){if(!buffer)return null;const x={};buffers.add(x);return x},deleteBuffer(x){buffers.delete(x)},bindBuffer(){},bufferData(){},enableVertexAttribArray(){},vertexAttribPointer(){},viewport(){},clearColor(){},clear(){},uniformMatrix4fv(){},uniformMatrix3fv(){},uniform3f(){},uniform1f(){},drawArrays(){draws++},deleteProgram(x){programs.delete(x)},isContextLost:()=>lost,getExtension:()=>({loseContext(){disposed++}})};
  const canvas={setAttribute(){},getContext(){contexts++;return gl},addEventListener(k,cb){listeners.set(k,cb)},dispatchEvent(e){listeners.get(e.type)?.(e)}};
  const old={document:globalThis.document,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,performance:globalThis.performance};
- globalThis.document={hidden:false,createElement:()=>canvas};globalThis.requestAnimationFrame=fn=>{jobs.set(++seq,fn);return seq};globalThis.cancelAnimationFrame=id=>jobs.delete(id);
+ globalThis.document={hidden:false,createElement:()=>canvas,addEventListener(k,cb){docListeners.set(k,cb)},removeEventListener(k,cb){if(docListeners.get(k)===cb)docListeners.delete(k)}};globalThis.requestAnimationFrame=fn=>{jobs.set(++seq,fn);return seq};globalThis.cancelAnimationFrame=id=>jobs.delete(id);
  Object.defineProperty(globalThis,'performance',{configurable:true,value:{now:()=>now}});
- return {jobs,buffers,shaders,programs,draws:()=>draws,contexts:()=>contexts,disposed:()=>disposed,lose:()=>{lost=true},advance(ms){now+=ms;for(const [id,cb] of [...jobs]){jobs.delete(id);cb(now)}},restore(){for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v})}}};
+ return {jobs,buffers,shaders,programs,docListeners,visibility(hidden){document.hidden=hidden;docListeners.get('visibilitychange')?.()},draws:()=>draws,contexts:()=>contexts,disposed:()=>disposed,lose:()=>{lost=true},advance(ms){now+=ms;for(const [id,cb] of [...jobs]){jobs.delete(id);cb(now)}},restore(){for(const [k,v] of Object.entries(old)){if(v===undefined)delete globalThis[k];else Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v})}}};
 }
 test('retained WebGL model does not run an idle RAF; animation terminates and disposes GPU resources',()=>{
  const f=fixture();
@@ -36,4 +36,20 @@ test('formal stage survives background re-render without fallback and resumes th
   document.hidden=false;assert.equal(stage.resume(),true);assert.equal(f.jobs.size,1);f.advance(700);assert.equal(f.jobs.size,0);
   f.lose();assert.equal(stage.present('play'),false);assert.equal(fallback,1);assert.equal(f.buffers.size,0);
  }finally{f.restore()}
+});
+
+test('retained model redraws on foreground, stops hidden RAF and removes visibility listener',()=>{
+ const f=fixture();try{const model=createBattleModel(card,'player');assert.ok(model);assert.equal(f.docListeners.size,1);
+ model.animateAction('toss',700);f.visibility(true);assert.equal(f.jobs.size,0);const draws=f.draws();f.advance(100);assert.equal(f.draws(),draws);
+ f.visibility(false);assert.ok(f.draws()>draws);assert.equal(f.jobs.size,1);f.advance(700);assert.equal(f.jobs.size,0);
+ model.dispose();assert.equal(f.docListeners.size,0);f.visibility(false);assert.equal(f.jobs.size,0);
+ }finally{f.restore()}
+});
+test('retained WebGL releases every resource on partial initialization failures',()=>{
+ let calls=0;
+ for(const options of [{compile:()=>++calls===1},{link:false},{program:false},{buffer:false},{failAttribute:true}]){
+  const f=fixture(options);try{
+   assert.equal(createBattleModel(card,'player'),null);assert.equal(f.shaders.size,0);assert.equal(f.buffers.size,0);assert.equal(f.programs.size,0);assert.equal(f.docListeners.size,0);assert.equal(f.disposed(),1);
+  }finally{f.restore()}
+ }
 });

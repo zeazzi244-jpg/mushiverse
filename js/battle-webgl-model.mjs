@@ -5,7 +5,7 @@ const vertex=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;
 uniform mat4 uMvp;uniform mat3 uRot;uniform vec3 uOffset;uniform float uScale;varying vec3 vColor;
 void main(){vec3 n=normalize(uRot*aNormal);float light=.35+.65*max(dot(n,normalize(vec3(-.4,.65,.7))),0.0);vColor=aColor*light;gl_Position=uMvp*vec4(aPos*uScale+uOffset,1.0);}`;
 const fragment=`precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.0);}`;
-function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);return null}return s}
+function shader(gl,type,source){const s=gl.createShader(type);if(!s)return null;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);return null}return s}
 function matrix(angle,side){const c=Math.cos(angle),s=Math.sin(angle),d=side==='player'?1:-1;
 // Orbit around the beetle, then look down slightly. Keep the model centered.
 return new Float32Array([c*d*.55,-s*.55,0,0,s*.48,c*.48,.73,0,s*.52,c*.52,-.68,0,0,-.1,0,1])}
@@ -14,10 +14,10 @@ function rgb(h,metal){const sat=.27+.2*metal,light=.32+.12*metal;const f=n=>{con
 function bufferFor(card,pose){const data=[];for(const [a,b,c,h,m] of insectMesh(card,insectSpecies(card),pose)){const ab=b.map((v,i)=>v-a[i]),ac=c.map((v,i)=>v-a[i]);const n=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]];const length=Math.hypot(...n)||1;const color=rgb(h,m);for(const p of [a,b,c])data.push(...p,...n.map(v=>v/length),...color)}return new Float32Array(data)}
 export function createBattleModel(card,side,{reduceMotion=false}={}){
  const canvas=document.createElement('canvas');canvas.width=320;canvas.height=252;canvas.className='rpsInsectModel';canvas.setAttribute('aria-hidden','true');
- let gl,vs,fs,program,vbo,disposed=false,active=true,raf=0;
+ let gl,vs,fs,program,vbo,disposed=false,active=true,raf=0,attrs,uMvp,uRot,uOffset,uScale;
  function cancel(){if(raf)cancelAnimationFrame(raf);raf=0;}
  function dispose(){
-  if(disposed)return;disposed=true;active=false;cancel();
+  if(disposed)return;disposed=true;active=false;cancel();document.removeEventListener?.('visibilitychange',onVisibilityChange);
   if(gl){try{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);if(vbo)gl.deleteBuffer(vbo);if(program)gl.deleteProgram(program);}catch{}
    try{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext();}catch{}}
  }
@@ -30,11 +30,11 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
   gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);vs=null;gl.deleteShader(fs);fs=null;
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){dispose();return null;}
   vbo=gl.createBuffer();if(!vbo){dispose();return null;}
+  attrs=['aPos','aNormal','aColor'].map(name=>gl.getAttribLocation(program,name));
+  uMvp=gl.getUniformLocation(program,'uMvp');uRot=gl.getUniformLocation(program,'uRot');uOffset=gl.getUniformLocation(program,'uOffset');uScale=gl.getUniformLocation(program,'uScale');
+  gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
  }catch{dispose();return null;}
- const attrs=['aPos','aNormal','aColor'].map(name=>gl.getAttribLocation(program,name));
- const uMvp=gl.getUniformLocation(program,'uMvp'),uRot=gl.getUniformLocation(program,'uRot'),uOffset=gl.getUniformLocation(program,'uOffset'),uScale=gl.getUniformLocation(program,'uScale');
  let count=0,pose='idle',actionStart=0,actionDuration=0,actionType='idle';
- gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
  function fail(){if(disposed)return;dispose();try{canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}));}catch{}}
  function updatePose(next){
   if(!active||next===pose&&count)return;pose=next;
@@ -62,7 +62,8 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
  function loop(){raf=0;if(!active||document.hidden)return;draw();if(active&&!reduceMotion&&actionDuration>0)raf=requestAnimationFrame(loop)}
  function resume(){if(!active||document.hidden)return;draw();if(active&&!reduceMotion&&actionDuration>0&&!raf)raf=requestAnimationFrame(loop)}
  function animateAction(kind,duration=700){if(!active)return;actionType=kind;actionStart=performance.now();actionDuration=Math.max(1,Math.min(1800,duration));resume();}
+ function onVisibilityChange(){if(document.hidden)cancel();else resume();}
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispose();});
- updatePose('idle');if(!active)return null;resume();
+ updatePose('idle');if(!active)return null;document.addEventListener?.('visibilitychange',onVisibilityChange);resume();
  return {canvas,updatePose,animateAction,dispose,resume};
 }

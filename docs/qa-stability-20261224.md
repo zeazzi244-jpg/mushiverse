@@ -64,3 +64,19 @@ resolved until it passes. Obsolete 30-second/team compact browser test was
 rewritten to the actually shipped 1v1/10-second route with unchanged wallet
 after close and reload. Broader browser tests now run independently so one
 failure cannot hide results for the other screens.
+
+
+Second verification: 849/849 local tests passed; local iOS assets checked.
+Previous CI showed the foreground test's synthetic window.user disappeared
+while the real startup SDK restored a guest session. Browser fixtures now
+replace the SDK at its actual initialization point and verify account
+continuity; no production auth bypass was introduced. The separate shop
+fixture uses one SDK mock and logs exact localized text. These changes
+require a fresh browser CI result; local Chromium binary was unavailable.
+
+Shared 0164db5 renderer changes reviewed against common beb4c27. The overlapping
+private implementation already releases partial shader/program/buffer resources.
+It now also cancels hidden RAF and redraws on foreground, removes the listener
+on loss/disposal, and handles attribute/uniform setup failures. Behavior tests
+cover each resource failure; shared fallback assertions were preserved. No
+protected HTML or sound file modified. Shared branch itself is untouched.
