@@ -34,6 +34,9 @@ return result;}
             page.evaluate("""()=>{window.user={id:'3d-fixture'};Math.random=()=>.99;const cards=window.mushiverseGachaCatalogue.slice(0,2).map(([name,rarity])=>({name,rarity}));localStorage.setItem('mushiverse-v77-game:user:3d-fixture',JSON.stringify({coins:70,cards}));}""")
             if assist: page.evaluate('window.mushiverseHasDuelSeraph=()=>true')
             page.clock.install()
+            page_errors=[]
+            page.on('pageerror',lambda e:page_errors.append(str(e)))
+            page.evaluate('''()=>{window.__battleTimerLog=[];const t=window.setTimeout,c=window.clearTimeout;window.setTimeout=function(fn,ms,...args){if(fn?.name==='updateClock'){const id=t(()=>{window.__battleTimerLog.push(['tick',Date.now(),document.hidden]);fn()},ms,...args);window.__battleTimerLog.push(['set',Date.now(),ms,id]);return id}return t(fn,ms,...args)};window.clearTimeout=function(id){return c(id)}}''')
             page.locator("#mvBattleNav").tap()
             d=page.locator(".mvBattleV1Dialog")
             expect(d).to_be_visible()
@@ -95,7 +98,11 @@ return result;}
                 expect(d.locator(".solo3dFallback")).to_have_count(0)
             d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
             page.clock.run_for(10000)
-            expect(d.locator(".rpsRoundReadout")).to_be_visible()
+            try:
+                expect(d.locator(".rpsRoundReadout")).to_be_visible()
+            except Exception:
+                print("Timer diagnostics:",page.evaluate("({now:Date.now(),hidden:document.hidden,log:__battleTimerLog.slice(-30)})"),page_errors)
+                raise
             if not unsupported:
                 expect(arena).to_have_attribute("data-visual-mode","3d")
                 page.screenshot(path=str(out/f"impact-{width}.png"))

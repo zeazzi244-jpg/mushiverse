@@ -30,9 +30,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
         assert page.locator("#globalLanguage").is_visible()
         assert page.locator("#mv90Stats").evaluate("e=>getComputedStyle(e).color") == "rgb(245, 242, 252)"
         hud = page.locator("#mv116Hud")
-        original = hud.evaluate("e=>parseFloat(getComputedStyle(e).paddingTop)")
+        original = hud.evaluate("e=>e.getBoundingClientRect().top")
         page.evaluate("document.documentElement.style.setProperty('--safe-top','59px')")
-        padded = hud.evaluate("e=>parseFloat(getComputedStyle(e).paddingTop)")
+        padded = hud.evaluate("e=>e.getBoundingClientRect().top")
         assert abs(padded - original - 59) < .1
         assert page.locator(".mv116HudCoin").evaluate("e=>e.getBoundingClientRect().top >= 59")
         page.evaluate("document.documentElement.style.removeProperty('--safe-top')")

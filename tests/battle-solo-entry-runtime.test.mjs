@@ -117,6 +117,13 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(root.querySelectorAll('.soloVersusBadge').length,1);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'same decoded art reused from prep');
   for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
+  // The in-progress 10-second timer must survive a backgrounded
+  // re-render, not restart or permanently stop.
+  document.hidden=true;for(const cb of events.get('visibilitychange')||[])cb();
+  for(const cb of events.get('mushiverse:language-changed')||[])cb();
+  advance(3000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  document.hidden=false;for(const cb of events.get('visibilitychange')||[])cb();
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
   selected();assert.equal(currentHand().disabled,true);advance(7000);

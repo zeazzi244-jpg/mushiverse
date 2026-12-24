@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - name: Build local iOS bundle and run full release suite
+        id: release_build
         run: |
           npm run test:release
           npm run ios:check
@@ -23,11 +24,14 @@ jobs:
           python3 -m pip install --disable-pip-version-check playwright==1.62.0
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
           test -x "$CHROMIUM"
-          python3 tests/battle-first-mobile.py
-          python3 tests/solo-3d-mobile.py
-          python3 tests/solo-battle-track-mobile.py
-          python3 tests/follow-lists-mobile.py
+          failed=0
+          for test in battle-first-mobile solo-3d-mobile solo-battle-track-mobile follow-lists-mobile; do
+            echo "Running $test"
+            python3 "tests/$test.py" || failed=1
+          done
+          exit "$failed"
       - name: Offline four-screen, gacha and shop regression (fixtures only)
+        if: ${{ always() && steps.release_build.outcome == 'success' }}
         run: |
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
           failed=0

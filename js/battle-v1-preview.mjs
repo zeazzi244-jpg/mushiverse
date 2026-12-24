@@ -70,25 +70,37 @@ export function mountBattleV1Preview(){
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
-  if(document.hidden){scene3d?.pause();if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();}
-  else if(valid()){scene3d?.resume();if(audio&&game&&phase!=='result')startBattleMusic();render();beginClock();}
+  if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();try{scene3d?.pause();}finally{stopAudio();}}
+  else if(valid()){try{scene3d?.resume();if(audio&&game&&phase!=='result')startBattleMusic();render();}finally{beginClock();}}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;lastTickSeconds=null;render();beginClock();}
  function updateClock(){
-  if(!valid()||document.hidden||!game){stopClock();return;}
+  timer=null;
+  if(!valid()||!game){stopClock();return;}
+  if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();return;}
   const ms=Math.max(0,deadline-now());
-  const el=body.querySelector('#mvBattleV1ChoiceTimer');
-  const seconds=Math.ceil(ms/1000);
-  if(el){el.textContent=words().seconds.replace('{n}',seconds);el.classList.toggle('mvBattleV1TimeLow',ms<=3000);}
-  if(phase==='play'){if(audio&&lastTickSeconds!==null&&seconds<lastTickSeconds)battleSfx('countdown',0,.85);lastTickSeconds=seconds;}
-  if(ms===0){advance();return;}
+  if(ms===0){
+   if(phase==='play'&&lastTickSeconds!==0){lastTickSeconds=0;try{if(audio)battleSfx('countdown',0,.85);}catch{}}
+   advance();return;
+  }
+  // Schedule first: a failed optional DOM/audio update must not stop a round.
   timer=setTimeout(updateClock,Math.min(ms,(ms%1000)||1000));
+  const seconds=Math.ceil(ms/1000);
+  try{
+   const el=body.querySelector('#mvBattleV1ChoiceTimer');
+   if(el){el.textContent=words().seconds.replace('{n}',seconds);el.classList.toggle('mvBattleV1TimeLow',ms<=3000);}
+   if(phase==='play'){if(audio&&lastTickSeconds!==null&&seconds<lastTickSeconds)battleSfx('countdown',0,.85);lastTickSeconds=seconds;}
+  }catch{/* Optional visual/audio feedback must not stop the clock. */
+  }
  }
  function beginClock(){
-  if(deadline||!valid()||document.hidden||!game||!['ready','battle','play','impact'].includes(phase))return;
-  if(phase==='play'&&!cpuHand)cpuHand=chooseCpuHand(game,Math.random,difficulty);
-  deadline=now()+remaining;updateClock();
+  if(!valid()||document.hidden||!game||!['ready','battle','play','impact'].includes(phase))return;
+  if(!deadline){
+   if(phase==='play'&&!cpuHand)cpuHand=chooseCpuHand(game,Math.random,difficulty);
+   deadline=now()+remaining;
+  }
+  if(timer===null)updateClock();
  }
  function advance(){
   stopClock();
@@ -444,7 +456,7 @@ export function mountBattleV1Preview(){
   const enemyHands=make('div',undefined,'soloFoeHands');
   enemyHands.setAttribute('role','group');enemyHands.setAttribute('aria-label',tr('相手のじゃんけん（結果は同時公開）','Opponent hands (revealed together)'));
   for(const value of HANDS){
-   const key=button(w[value],()=>{if(phase!=='play'||hand||now()>=deadline)return;if(audio){startBattleMusic();battleSfx('rps-'+value); }hand=lockSoloHand(hand,value);render();});
+   const key=button(w[value],()=>{if(phase!=='play'||hand||now()>=deadline)return;if(audio){startBattleMusic();battleSfx('rps-'+value); }hand=lockSoloHand(hand,value);try{render();}finally{beginClock();}});
    key.prepend(battleHandArt(value));key.dataset.hand=value;key.disabled=phase!=='play'||!!hand;
    const picked=(impact?.playerHand??hand)===value;
    key.setAttribute('aria-pressed',String(picked));key.dataset.revealed=String(!!impact&&picked);

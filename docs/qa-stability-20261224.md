@@ -46,3 +46,21 @@ fallback in catalog; not 400 individually sculpted/art-approved assets.
 Additional six support insects still require art and mechanic approval.
 No signing/distribution until owner approves a release candidate and major
 server guarantee gap is handled explicitly.
+
+Additional audit risk (not counted as a reproduced bug): old paid and new
+unified draw endpoints may not share a single idempotency namespace. Existing
+per-table IDs prevent replay within an individual route but do not prove
+cross-route protection. No evidence of actual double debits was obtained
+because production data was not accessed. See
+docs/shared-gacha-guarantee-design-20261224.md for exact history ordering,
+backfill limits, atomic counters, LR cap and isolation requirements.
+
+A first integrated run passed all 848 release tests but the new real-browser
+background/re-render scenario exposed a stopped countdown. The clock now
+schedules before optional DOM/sound, restores a missing timer when foregrounding
+and rechecks the timer after hand selection. The VM fixture exercises pause
+and continuation. Rerun full CI; do not mark this device-size regression
+resolved until it passes. Obsolete 30-second/team compact browser test was
+rewritten to the actually shipped 1v1/10-second route with unchanged wallet
+after close and reload. Broader browser tests now run independently so one
+failure cannot hide results for the other screens.
