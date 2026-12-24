@@ -7,12 +7,12 @@ let musicTimer=null,musicPending=false,musicGeneration=0;
 function volume(){
  try{
   const storage=window.localStorage;
-  if(!storage)return 1;
+  if(!storage)return .75; // Match the battle UI default when storage is unavailable.
   // Battle audio has its own on-screen mute control. Gacha mute and tap-effect preferences must not silence battle BGM.
   if(storage.getItem('mushiverse-battle-mute')==='true')return 0;
   const raw=storage.getItem('mushiverse-battle-volume');
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
- }catch{return 0}
+ }catch{return .75} // Restricted iOS storage should not silently mute WebAudio.
 }
 // The battle switch is independent of the gacha/ambient sound settings.
 export function battleAudioEnabled(){return volume()>0;}
@@ -26,9 +26,10 @@ export function setBattleAudioEnabled(enabled){
  }catch{}
 }
 function getContext(){
-  const Constructor=window.AudioContext||window.webkitAudioContext;
-  if(!Constructor||document.hidden||!volume())return null;
+  if(document.hidden||!volume())return null;
   try{
+    const Constructor=window.AudioContext||window.webkitAudioContext;
+    if(!Constructor)return null;
     if(!context||context.state==='closed')context=new Constructor();
     return context;
   }catch{return null;}
@@ -61,7 +62,7 @@ export function battleSfx(kind,offset=0,level=1){
 }
 function playSound(ctx,kind,offset=0,level=1){
   if(ctx.state!=='running'||document.hidden)return;
-  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*(window.localStorage?2.1:1);if(!gain)return;
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
   const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
@@ -74,7 +75,16 @@ function playSound(ctx,kind,offset=0,level=1){
     else if(kind==='timeout'){play({frequency:470,end:170,duration:.28,type:'sawtooth',volume:.055});}
     else if(kind==='assist'){play({frequency:560,end:840,duration:.15,type:'sine',volume:.048});play({frequency:780,end:1140,duration:.16,volume:.04,delay:.11});}
     else if(kind==='special-ready'){play({frequency:590,end:780,duration:.15,volume:.04});play({frequency:880,end:1180,duration:.22,volume:.055,delay:.14});}
+    else if(kind==='special-thunder'){play({frequency:1050,end:170,duration:.19,type:'sawtooth',volume:.065});play({frequency:110,end:45,duration:.24,type:'triangle',volume:.075,delay:.07});}
+    else if(kind==='special-slash'){play({frequency:1300,end:350,duration:.11,type:'triangle',volume:.06});play({frequency:1550,end:310,duration:.12,type:'sawtooth',volume:.045,delay:.14});}
+    else if(kind==='special-quake'){play({frequency:125,end:38,duration:.36,type:'triangle',volume:.095});play({frequency:85,end:40,duration:.22,type:'sawtooth',volume:.05,delay:.075});}
+    else if(kind==='special-cyclone'){play({frequency:310,end:940,duration:.33,type:'sine',volume:.052});play({frequency:920,end:280,duration:.25,type:'triangle',volume:.055,delay:.13});}
+    else if(kind==='special-flare'){play({frequency:230,end:970,duration:.29,type:'sawtooth',volume:.055});play({frequency:980,end:180,duration:.23,type:'triangle',volume:.075,delay:.19});}
+    else if(kind==='special-starlight'){play({frequency:760,end:1420,duration:.27,type:'sine',volume:.065});play({frequency:1170,end:390,duration:.32,type:'triangle',volume:.06,delay:.17});}
     else if(kind==='special'){play({frequency:190,end:640,duration:.27,type:'sawtooth',volume:.065});play({frequency:820,end:170,duration:.3,volume:.075,delay:.16});}
+    else if(kind==='hit-dealt'){play({frequency:215,end:76,duration:.16,type:'sawtooth',volume:.085});play({frequency:115,end:48,duration:.21,type:'triangle',volume:.065,delay:.035});}
+    else if(kind==='hit-received'){play({frequency:165,end:62,duration:.2,type:'square',volume:.067});play({frequency:88,end:40,duration:.25,type:'triangle',volume:.052,delay:.045});}
+    else if(kind==='tie'){play({frequency:370,end:355,duration:.1,type:'sine',volume:.04});play({frequency:440,end:420,duration:.11,type:'sine',volume:.035,delay:.11});}
     else if(kind==='ko'){play({frequency:350,end:90,duration:.3,volume:.08});play({frequency:180,end:55,duration:.34,type:'sawtooth',volume:.05,delay:.08});}
     else if(kind==='win'){[440,554,659,880].forEach((frequency,i)=>play({frequency,end:frequency*1.02,duration:.18,delay:i*.11,volume:.045}));}
     else if(kind==='loss'){[340,260,180].forEach((frequency,i)=>play({frequency,end:frequency*.7,duration:.2,delay:i*.13,volume:.045}));}
@@ -100,7 +110,9 @@ export function startBattleMusic(requestedVolume=volume()){
       if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
       try{
         const hz=battleMelody[step%battleMelody.length];
-        tone(ctx,{frequency:hz,duration:.225,type:'triangle',volume:.038*amplitude,music:true});
+        // Plucked-guitar-like lead: quick attack, falling pitch and a short tail.
+        tone(ctx,{frequency:hz,end:hz*.992,duration:.205,type:'sawtooth',volume:.026*amplitude,music:true});
+        tone(ctx,{frequency:hz*2,end:hz*1.98,duration:.095,type:'triangle',volume:.009*amplitude,music:true});
         if(step%4===0)tone(ctx,{frequency:battleBass[Math.floor(step/4)%battleBass.length],duration:.52,type:'sine',volume:.05*amplitude,music:true});
         if(step%2===0)tone(ctx,{frequency:step%4===0?118:190,end:54,duration:.07,type:'triangle',volume:.022*amplitude,music:true});
         step++;

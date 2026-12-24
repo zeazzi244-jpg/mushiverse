@@ -6,7 +6,24 @@ const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,k)=
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const unit=a=>mul(a,1/(Math.hypot(...a)||1));
 export const MODEL_FAMILIES=Object.freeze(['stag','rhino','mantis','dragonfly','butterfly','moth','bee','cicada','grasshopper','longhorn','ladybird','beetle','waterstrider','waterbug','generic']);
+// The ambiguous archived fantasy names were checked against their actual
+// bundled card portraits. The family/color choices below are presentation
+// metadata only, separate from the immutable catalogue.
+const ARCHIVED_ART=Object.freeze({
+ 'アオシズクムシ':{family:'beetle',hue:146},'モリカゲムシ':{family:'mantis',hue:86,leaf:true},
+ 'ミドリツノムシ':{family:'stag',hue:99},'キリハネムシ':{family:'butterfly',hue:79,leaf:true},
+ 'ヤマホシムシ':{family:'beetle',hue:211,spots:true},'角雫ピュリア':{family:'stag',hue:345},
+ 'アサツユコモレビムシ':{family:'butterfly',hue:72},'糸角セレーヌ':{family:'longhorn',hue:43},
+ '星譜ルシオン':{family:'longhorn',hue:32},'ヨルシズクムシ':{family:'moth',hue:220},
+ '蜜金リンデル':{family:'beetle',hue:42},'ムラサキツノムシ':{family:'rhino',hue:275},
+ '蒼刻の角アンセラ':{family:'longhorn',hue:204,spots:true},'ヒスイハネムシ':{family:'moth',hue:154},
+ '金紋シェルヴァ':{family:'butterfly',hue:39},'弧月リュネット':{family:'dragonfly',hue:45},
+ '紫電オオツノ':{family:'stag',hue:275},'緋晶ハネムシ':{family:'butterfly',hue:358},
+ '天雷オオツノ':{family:'stag',hue:43}
+});
+const artFor=card=>ARCHIVED_ART[String(card?.id??card?.name??'')]||ARCHIVED_ART[insectSpecies(card)];
 export function modelFamily(card){
+ const art=artFor(card);if(art)return art.family;
  const species=insectSpecies(card),s=species+' '+String(card?.id??card?.name??'');
  if(/stag|クワ|鍬形|双顎|鋸顎|鋸弧顎|弧顎/i.test(s))return 'stag';
  if(/rhinoceros|カブト|兜|三頂角|双隆角|巨鋭角/i.test(s))return 'rhino';
@@ -25,11 +42,11 @@ export function modelFamily(card){
  return 'generic';
 }
 export function soloAnatomy(card,pose='idle'){
- const family=modelFamily(card),mythic=insectVisualTier(card)==='mythic-cinematic';
+ const art=artFor(card),family=modelFamily(card),mythic=insectVisualTier(card)==='mythic-cinematic';
  const identity=String(card?.id??card?.name??''),seed=[...identity].reduce((n,c)=>(Math.imul(n,31)+c.codePointAt(0))>>>0,17);
  const w=.89+(seed%13)*.017,l=.91+((seed>>>8)%15)*.013;
  const unique=.97+(seed/0xffffffff)*.06;
- const color=mythic?44:family==='mantis'||family==='grasshopper'?78+seed%32:family==='ladybird'?8+seed%12:family==='bee'?35+seed%15:family==='dragonfly'?156+seed%100:family==='butterfly'||family==='moth'?(seed%320):[19,23,28,42,82,122,174,204][seed%8]+seed%8;
+ const color=mythic?44:art?.hue??(family==='mantis'||family==='grasshopper'?78+seed%32:family==='ladybird'?8+seed%12:family==='bee'?35+seed%15:family==='dragonfly'?156+seed%100:family==='butterfly'||family==='moth'?(seed%320):[19,23,28,42,82,122,174,204][seed%8]+seed%8);
  const wing=['butterfly','moth','dragonfly','bee','cicada'].includes(family),leap=family==='grasshopper',mantis=family==='mantis',armored=['stag','rhino','beetle','longhorn','ladybird','waterbug','generic'].includes(family);
  const strike=pose==='special'?1:pose==='strike'?.72:pose==='windup'?-.28:0;
  const crouch=pose==='landing'?.065:pose==='windup'?.04:0;
@@ -71,9 +88,9 @@ export function soloAnatomy(card,pose='idle'){
    shell([sign*radius*.50,-.30,bodyZ+.06],[radius*.58,abdLen*.99,.20],color+(sign===1?2:0),.91,sign*.025,10,16);
    // Fine elytral ridges: longhorn and beetle silhouettes have a visible seam.
    for(const offset of [.22,.48])tube([[sign*radius*offset,-.63,bodyZ+.14],[sign*radius*offset,-.38,bodyZ+.25],[sign*radius*offset,-.06,bodyZ+.18]],[.006,.007,.005],color,.42,6);
-   if(family==='ladybird')for(const y of [-.53,-.32,-.08]){
+   if(family==='ladybird'||art?.spots)for(const y of [-.53,-.32,-.08]){
     const z=bodyZ+.06+.20*Math.sqrt(Math.max(.1,1-((y+.3)/abdLen)**2));
-    shell([sign*radius*.47,y,z],[.052,.061,.010],-1,.14,0,4,10);
+    shell([sign*radius*.47,y,z],[.052,.061,.010],art?.spots?43:-1,.14,0,4,10);
    }
   }
   shell([0,.18,bodyZ+.015],[radius*.96,.28,.20],color,.86,0,10,16);
@@ -82,6 +99,7 @@ export function soloAnatomy(card,pose='idle'){
  }else if(family==='dragonfly'||mantis){
   for(let i=0;i<8;i++){const radius=(mantis?.118:.073)*(1-i*.065);shell([0,-.10-i*.105,bodyZ+.04],[radius,.082,radius*.82],color+i*.8,.69,0,5,10);}
   shell([0,.24,bodyZ+.10],[mantis?.125:.145,.29,.13],color,.77);
+  if(art?.leaf)for(const sign of [-1,1]){shell([sign*.16,-.26,bodyZ+.07],[.14,.35,.022],color,.35,sign*.38);tube([[sign*.05,-.01,bodyZ+.10],[sign*.18,-.38,bodyZ+.10]],[.008,.002],color,.50,6);}
  }else if(family==='grasshopper'){
   shell([0,-.29,bodyZ+.02],[.17,.52,.14],color,.68);
   for(const sign of [-1,1])shell([sign*.067,-.30,bodyZ+.09],[.085,.44,.10],color+5,.81,sign*.045);
@@ -100,7 +118,7 @@ export function soloAnatomy(card,pose='idle'){
   if(family==='butterfly')shell([sign*.27,headY+antennaLength,headZ+.06],[.017,.030,.019],-1,.4,0,4,8);
   for(let i=0;i<3;i++){
    const y=-.35+i*.25,root=[sign*(armored?.14:.08),y,bodyZ-.025];
-   const kneeX=sign*((family==='waterstrider'?.72:mantis&&i===2?.38:.48)+(i===0&&leap?.08:0)-fold*.22),kneeY=y+.11+(i===2?strike*.09:0),kneeZ=mantis&&i===2?bodyZ+.25:.20;
+   const kneeX=sign*((family==='waterstrider'?.72:mantis&&i===2?.38:.48)+(i===0&&leap?.08:0)-fold*.22),kneeY=y+.11+(i===2?strike*.09:0),kneeZ=mantis&&i===2?bodyZ+.25:.14;
    const footX=sign*((family==='waterstrider'?.96:leap&&i===0?.80:.66)+i*.02-fold*.35),footY=y-.14+(i===2?strike*.15:0),footZ=.027+fold*.10;
    const knee=[kneeX,kneeY,kneeZ],ankle=[footX,footY,footZ+.025],toe=[footX+sign*.055,footY+.065,footZ];
    if((mantis||family==='waterbug')&&i===2){
@@ -125,20 +143,36 @@ export function soloAnatomy(card,pose='idle'){
   tube([[0,.53,headZ+.12],[0,.77,headZ+.23+strike*.08]],[.060,.008],color,.91);
  }
  if(wing){
-  // Layered wings with vein geometry, not featureless ellipsoids. Each
-  // family has its own silhouette and each identity has its own proportions.
+  // Rounded, curved wing membranes. Build concentric rings (not flat
+  // quadrilaterals), with colored perimeter bands and radial vein tubes.
   const isBroad=family==='butterfly'||family==='moth',isDragon=family==='dragonfly';
   for(const sign of [-1,1])for(let k=0;k<(family==='bee'||family==='cicada'?1:2);k++){
-   const root=[sign*.07,.11-k*.20,bodyZ+.17],span=isBroad?(k===0?.65:.48):isDragon?.83:.49;
-   const flap=(.08+Math.max(0,strike)*.18)*(k===0?1:.6),tip=[sign*span,root[1]+(isBroad?.23-k*.25:-.20),root[2]+flap];
-   const back=[sign*(span*.72),root[1]-(isBroad?.35:.40),root[2]+flap*.45],front=[sign*(span*.57),root[1]+(isBroad?.42:.09),root[2]+flap*.75];
-   const mid=add(root,mul(sub(tip,root),.55));const corners=[root,front,tip,back];
-   for(let i=0;i<corners.length;i++){
-    const a=corners[i],b=corners[(i+1)%corners.length],h=isBroad?(color+(i===1||i===2?18:0))%360:185;
-    face(mid,a,b,h,mythic?.98:isBroad?.55:.35);face(mid,b,a,h,mythic?.98:isBroad?.55:.35);
-    if(i>0)tube([root,mid,a],[.008,.006,.003],mythic?44:isBroad?(color+16)%360:176,.45,5);
+   const root=[sign*.065,.14-k*.24,bodyZ+.14],span=isBroad?(art?.leaf?(k===0?.82:.55):(k===0?.72:.52)):isDragon?.87:.56;
+   const length=isBroad?(k===0?.32:.25):isDragon?.085:.14,flap=isBroad?.28+Math.max(0,strike)*.23:.07+Math.max(0,strike)*.14;
+   const center=[root[0]+sign*span*.50,root[1]+(isBroad?.11-k*.14:-.10),root[2]+flap*.45];
+   const at=(theta,r)=>{
+    const shape=art?.leaf?1+.10*Math.sin(theta*5):1+.045*Math.sin(theta*3+seed%9);
+    const x=center[0]+sign*span*.52*Math.cos(theta)*r*shape;
+    const y=center[1]+length*Math.sin(theta)*r*shape+(isDragon?-.20:0)*Math.cos(theta)*r;
+    const z=root[2]+flap*(.5+.5*Math.cos(theta)*r)+.045*(1-r*r);
+    return [x,y,z];
+   };
+   const n=24,steps=4;
+   for(let j=0;j<steps;j++)for(let i=0;i<n;i++){
+    const a=i*tau/n,b=(i+1)*tau/n,r0=j/steps,r1=(j+1)/steps;
+    const v0=at(a,r0),v1=at(a,r1),v2=at(b,r1),v3=at(b,r0);
+    const h=mythic?44:isBroad?(j===steps-1&&!art?.leaf?-1:(color+((i+seed)%5===0?18:0))%360):185+((i+seed)%3)*2;
+    const m=mythic?.85:isBroad?.48:.20;
+    if(sign===1){face(v0,v1,v2,h,m);if(j)face(v0,v2,v3,h,m);}
+    else{face(v0,v2,v1,h,m);if(j)face(v0,v3,v2,h,m);}
    }
-   if(isBroad&&!mythic)shell([tip[0]*.81,tip[1]*.8+root[1]*.2,tip[2]+.009],[.060,.085,.009],-1,.22,sign*.3,4,10);
+   for(let i=0;i<7;i++){
+    const theta=(i/7)*tau,mid=at(theta,.55),tip=at(theta,.96);
+    tube([root,center,mid,tip],[.008,.007,.005,.0025],mythic?44:isBroad?(color+12)%360:176,.42,5);
+   }
+   if(isBroad&&!mythic&&!art?.leaf){
+    const p=at(.45,.62);shell([p[0],p[1],p[2]+.008],[.043,.061,.009],-1,.22,sign*.3,4,10);
+   }
   }
  }
  // Stable per-identity proportions retain uniqueness even within a family.

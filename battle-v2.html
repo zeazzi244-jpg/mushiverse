@@ -223,6 +223,94 @@ h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.13rem;letter-spaci
 @media(prefers-reduced-motion:reduce){#clock.tick-pop,#clock.final-count.tick-pop{animation:none}}
 
 .mv-damage-pop{position:absolute;z-index:12;top:39%;left:50%;transform:translate(-50%,-50%);font-weight:1000;font-size:clamp(1.65rem,7vw,3rem);color:#ffe3a0;text-shadow:0 3px 2px #000,0 0 13px #f84;pointer-events:none;animation:mvDamageRise .85s ease-out forwards}.mv-damage-pop.received{color:#ff8888;left:26%}.mv-damage-pop.dealt{left:74%}@keyframes mvDamageRise{0%{opacity:0;translate:0 16px;scale:.7}24%{opacity:1;scale:1.18}100%{opacity:0;translate:0 -45px;scale:1}}@media(prefers-reduced-motion:reduce){.mv-damage-pop{animation:none;opacity:1}}
+
+/* HP severity is visible without relying on numbers or sound. */
+.hp.medium{border-color:#dca749}
+.hp.critical{border-color:#ff6258;animation:mvCriticalHp 1.1s ease-in-out infinite}
+@keyframes mvCriticalHp{50%{box-shadow:0 0 13px #ff433b99}}
+@media(prefers-reduced-motion:reduce){.hp.critical{animation:none}}
+
+/* Special readiness is obvious at a glance, with a static fallback. */
+#special.special-ready{background:linear-gradient(115deg,#a24b0d,#f6c64e 45%,#8c2b12);color:#170b00;border:2px solid #fff0a3;font-weight:1000;box-shadow:0 0 16px #ffbe45aa,inset 0 0 10px #fff8b266;animation:mvSpecialReady 1.15s ease-in-out infinite alternate}
+@keyframes mvSpecialReady{to{box-shadow:0 0 29px #ffd964,inset 0 0 18px #fff6ba;filter:brightness(1.16)}}
+#special.special-ready:disabled{opacity:.75}
+@media(prefers-reduced-motion:reduce){#special.special-ready{animation:none}}
+
+#arena.mv-ko-win,#arena.mv-ko-loss{position:relative;isolation:isolate}
+.mv-ko-banner{position:absolute;z-index:18;left:50%;top:48%;width:max-content;max-width:95%;transform:translate(-50%,-50%);padding:.2em .55em;border-radius:10px;background:#080808dd;border:2px solid #ffd577;color:#fff1ae;font-size:clamp(1.5rem,7vw,3.2rem);font-weight:1000;letter-spacing:.05em;text-shadow:0 2px 3px #000,0 0 12px #ffbd41;pointer-events:none;animation:mvKoReveal .6s cubic-bezier(.1,.8,.2,1) both}
+#arena.mv-ko-loss .mv-ko-banner{border-color:#f57a7a;color:#ffc2c2;text-shadow:0 0 12px #ff5555}
+@keyframes mvKoReveal{0%{opacity:0;scale:1.65}65%{opacity:1;scale:.94}100%{opacity:1;scale:1}}
+@media(prefers-reduced-motion:reduce){.mv-ko-banner{animation:none}}
+
+/* Six original, lightweight special-attack motions on the battle art. */
+#arena.special-effect[data-special-motion=thunder] .fighter:not(.enemy) .art{animation:mvThunderCharge .7s ease-out}
+#arena.special-effect[data-special-motion=slash] .fighter:not(.enemy) .art{animation:mvDoubleSlash .7s ease-out}
+#arena.special-effect[data-special-motion=quake] .fighter:not(.enemy) .art{animation:mvQuake .7s ease-out}
+#arena.special-effect[data-special-motion=cyclone] .fighter:not(.enemy) .art{animation:mvCyclone .7s ease-out}
+#arena.special-effect[data-special-motion=flare] .fighter:not(.enemy) .art{animation:mvFlare .7s ease-out}
+#arena.special-effect[data-special-motion=starlight] .fighter:not(.enemy) .art{animation:mvStarlight .7s ease-out}
+@keyframes mvThunderCharge{35%{transform:translateX(15px) scale(1.1);filter:brightness(2) drop-shadow(0 0 12px #a5e8ff)}70%{transform:translateX(2px)}}
+@keyframes mvDoubleSlash{20%{transform:translate(12px,-7px) rotate(9deg)}45%{transform:translate(-9px,7px) rotate(-9deg)}75%{transform:translate(12px,-3px)}}
+@keyframes mvQuake{25%{transform:translateY(-13px)}50%{transform:translateY(6px) scale(1.08)}70%{transform:translateY(-4px)}}
+@keyframes mvCyclone{45%{transform:rotate(16deg) scale(1.1);filter:drop-shadow(0 0 14px #65f9af)}75%{transform:rotate(-10deg)}}
+@keyframes mvFlare{35%{transform:translate(12px,-15px) scale(1.1);filter:drop-shadow(0 0 14px #ff7339)}75%{transform:translate(5px,3px)}}
+@keyframes mvStarlight{45%{transform:scale(1.2);filter:brightness(2.4) drop-shadow(0 0 18px #fff6cc)}75%{transform:scale(.96)}}
+@media(prefers-reduced-motion:reduce){#arena.special-effect[data-special-motion] .fighter:not(.enemy) .art{animation:none}}
+
+/* A brief, readable named-attack windup precedes the actual impact. */
+#arena.mv-special-windup{position:relative;isolation:isolate}
+#arena.mv-special-windup .fighter:not(.enemy) .art{filter:brightness(1.4) drop-shadow(0 0 12px #f8db70);transform:scale(1.055)}
+.mv-special-name{position:absolute;z-index:17;left:50%;top:44%;transform:translate(-50%,-50%);width:max-content;max-width:96%;padding:.2em .5em;border:2px solid #ffdf8a;border-radius:9px;background:#100b07e8;color:#fff4c5;font-size:clamp(1rem,5.1vw,2rem);font-weight:1000;letter-spacing:.03em;text-align:center;text-shadow:0 0 12px #ffb32d;pointer-events:none;animation:mvSpecialName .25s ease-out both}
+@keyframes mvSpecialName{from{opacity:0;scale:.72}to{opacity:1;scale:1}}
+@media(prefers-reduced-motion:reduce){.mv-special-name{animation:none}#arena.mv-special-windup .fighter:not(.enemy) .art{transform:none}}
+
+/* Signature-specific impact energy is a separate overlay, never a card asset. */
+#arena.special-effect{position:relative;isolation:isolate}
+#arena.special-effect::before{content:'';position:absolute;z-index:9;left:74%;top:42%;width:68px;height:68px;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);border:5px solid var(--signature-glow,#fff2ae);box-shadow:0 0 22px var(--signature-glow,#fff2ae),inset 0 0 18px var(--signature-glow,#fff2ae);animation:mvSignatureBurst .7s ease-out forwards}
+#arena.special-effect[data-special-motion=thunder]{--signature-glow:#7fd8ff}
+#arena.special-effect[data-special-motion=slash]{--signature-glow:#e5a2ff}
+#arena.special-effect[data-special-motion=quake]{--signature-glow:#e6a36a}
+#arena.special-effect[data-special-motion=cyclone]{--signature-glow:#6df3b0}
+#arena.special-effect[data-special-motion=flare]{--signature-glow:#ff784b}
+#arena.special-effect[data-special-motion=starlight]{--signature-glow:#fff3b1}
+#arena.special-effect[data-special-motion=slash]::before{border-radius:8%;width:85px;height:10px;rotate:-28deg}
+#arena.special-effect[data-special-motion=quake]::before{border-radius:4%;width:95px;height:22px;top:62%}
+#arena.special-effect[data-special-motion=cyclone]::before{border-style:dashed;width:90px;height:90px}
+#arena.special-effect[data-special-motion=flare]::before{border-radius:60% 20% 60% 20%;width:85px;height:85px}
+#arena.special-effect[data-special-motion=starlight]::before{border-width:8px;width:50px;height:50px}
+@keyframes mvSignatureBurst{0%{opacity:0;scale:.35}30%{opacity:1;scale:1.25}100%{opacity:0;scale:2}}
+@media(prefers-reduced-motion:reduce){#arena.special-effect::before{animation:none;opacity:1;scale:1}}
+
+/* Anatomy-inspired 2D motion placeholders for future insect 3D rigs. */
+#arena.attack-by-player:not(.special-effect)[data-attack-style=horn] .fighter:not(.enemy) .art{animation:mvHornAttack .55s ease-out}
+#arena.attack-by-player:not(.special-effect)[data-attack-style=jaw] .fighter:not(.enemy) .art{animation:mvJawAttack .55s ease-out}
+#arena.attack-by-player:not(.special-effect)[data-attack-style=wing] .fighter:not(.enemy) .art{animation:mvWingAttack .55s ease-out}
+#arena.attack-by-player:not(.special-effect)[data-attack-style=charge] .fighter:not(.enemy) .art{animation:mvChargeAttack .55s ease-out}
+@keyframes mvHornAttack{25%{transform:translateY(7px) rotate(-8deg)}55%{transform:translate(12px,-9px) rotate(9deg)}}
+@keyframes mvJawAttack{22%{transform:scaleX(.87)}45%{transform:translateX(12px) scaleX(1.12)}70%{transform:scaleX(.9)}}
+@keyframes mvWingAttack{25%{transform:translateY(-14px) rotate(-7deg)}55%{transform:translate(13px,-8px) rotate(7deg)}75%{transform:translateY(-5px)}}
+@keyframes mvChargeAttack{28%{transform:translateX(-6px)}57%{transform:translateX(14px) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){#arena.attack-by-player[data-attack-style] .fighter:not(.enemy) .art{animation:none}}
+
+/* Target recoil -> airborne knockback -> grounded recovery, no extra game-state mutations. */
+#arena.hit-enemy .fighter.enemy .art{animation:mvEnemyKnockback .86s cubic-bezier(.18,.7,.3,1) both}
+#arena.hit-player .fighter:not(.enemy) .art{animation:mvPlayerKnockback .86s cubic-bezier(.18,.7,.3,1) both}
+#arena.hit-enemy[data-impact-strength=heavy] .fighter.enemy .art{animation-name:mvEnemyHeavyKnockback}
+#arena.hit-player[data-impact-strength=heavy] .fighter:not(.enemy) .art{animation-name:mvPlayerHeavyKnockback}
+@keyframes mvEnemyKnockback{0%{transform:translate(0,0) rotate(0)}16%{transform:translate(10px,-6px) rotate(7deg)}40%{transform:translate(18px,-12px) rotate(13deg)}66%{transform:translate(14px,4px) rotate(-5deg)}82%{transform:translate(5px,-3px) rotate(3deg)}100%{transform:translate(0,0) rotate(0)}}
+@keyframes mvPlayerKnockback{0%{transform:translate(0,0) rotate(0)}16%{transform:translate(-10px,-6px) rotate(-7deg)}40%{transform:translate(-18px,-12px) rotate(-13deg)}66%{transform:translate(-14px,4px) rotate(5deg)}82%{transform:translate(-5px,-3px) rotate(-3deg)}100%{transform:translate(0,0) rotate(0)}}
+@keyframes mvEnemyHeavyKnockback{0%{transform:translate(0,0)}18%{transform:translate(18px,-12px) rotate(12deg)}43%{transform:translate(32px,-20px) rotate(20deg)}68%{transform:translate(23px,7px) rotate(-8deg)}84%{transform:translate(8px,-5px)}100%{transform:translate(0,0)}}
+@keyframes mvPlayerHeavyKnockback{0%{transform:translate(0,0)}18%{transform:translate(-18px,-12px) rotate(-12deg)}43%{transform:translate(-32px,-20px) rotate(-20deg)}68%{transform:translate(-23px,7px) rotate(8deg)}84%{transform:translate(-8px,-5px)}100%{transform:translate(0,0)}}
+@media(prefers-reduced-motion:reduce){#arena.hit-enemy .fighter.enemy .art,#arena.hit-player .fighter:not(.enemy) .art{animation:none}}
+
+/* Signature attacks have a stronger, short-lived camera jolt and target recoil. */
+#arena.mv-special-impact{animation:mvSpecialCameraJolt .55s ease-out}
+#arena.mv-special-impact.hit-enemy .fighter.enemy .art{animation:mvSpecialEnemyLaunch .95s cubic-bezier(.2,.6,.3,1) both}
+#arena.mv-special-impact.hit-player .fighter:not(.enemy) .art{animation:mvSpecialPlayerLaunch .95s cubic-bezier(.2,.6,.3,1) both}
+@keyframes mvSpecialCameraJolt{0%,100%{transform:translate(0,0)}14%{transform:translate(-5px,3px)}28%{transform:translate(6px,-4px)}42%{transform:translate(-4px,2px)}58%{transform:translate(3px,-2px)}76%{transform:translate(-1px,1px)}}
+@keyframes mvSpecialEnemyLaunch{0%{transform:translate(0,0) rotate(0)}15%{transform:translate(12px,-9px) rotate(8deg)}38%{transform:translate(42px,-30px) rotate(24deg)}64%{transform:translate(28px,8px) rotate(-9deg)}83%{transform:translate(9px,-5px) rotate(4deg)}100%{transform:translate(0,0) rotate(0)}}
+@keyframes mvSpecialPlayerLaunch{0%{transform:translate(0,0) rotate(0)}15%{transform:translate(-12px,-9px) rotate(-8deg)}38%{transform:translate(-42px,-30px) rotate(-24deg)}64%{transform:translate(-28px,8px) rotate(9deg)}83%{transform:translate(-9px,-5px) rotate(-4deg)}100%{transform:translate(0,0) rotate(0)}}
+@media(prefers-reduced-motion:reduce){#arena.mv-special-impact,#arena.mv-special-impact .fighter .art{animation:none!important}}
 </style></head>
 <body><main id="battleScreen"><h1 class="battle-title">むしバトル</h1><div class="meta"><span id="turn">1かい目</span><button type="button" id="soundToggle" class="sound-toggle" aria-pressed="true">🔊 音</button></div><div class="battle-board"><div class="arena" id="arena"><section class="fighter"><div class="fighter-label">じぶん <span class="rarity-badge" id="playerRarity" aria-label="自分のレア度"></span></div><div class="name" id="pname"></div><div class="small" id="playerStrength"></div><div class="art" id="part" aria-label="自分の昆虫カード"></div><div class="hp-number" id="playerHpText" aria-live="polite">たいりょく</div><div class="hp" id="playerHpBar" role="progressbar" aria-label="自分の体力" aria-valuemin="0"><div class="fill" id="php"></div></div><div class="stats" id="pstats"></div></section><section class="fighter enemy"><div class="fighter-label">あいて <span class="rarity-badge" id="enemyRarity" aria-label="相手のレア度"></span></div><div class="name" id="ename"></div><div class="small" id="enemyStrength"></div><div class="art" id="eart" aria-label="相手の昆虫カード"></div><div class="hp-number" id="enemyHpText" aria-live="polite">たいりょく</div><div class="hp" id="enemyHpBar" role="progressbar" aria-label="相手の体力" aria-valuemin="0"><div class="fill" id="ehp"></div></div><div class="stats" id="estats"></div></section><div class="intro-panel" id="introPanel" hidden>よーい！<strong id="introCount">3</strong></div><div class="arena-count" id="countLabel"><small>のこり</small><span id="clock" role="timer" aria-label="残り10秒">10</span></div><div class="hand-reveal" id="hands" hidden><span id="playerHand"></span> VS <span id="enemyHand"></span></div></div><section class="ready-panel" id="readyPanel" aria-label="対戦前のステータス比較"><h2>バトル前のステータス</h2><div class="matchup-grid"><section class="matchup-card"><strong>じぶん</strong><div id="previewPlayerName" class="matchup-name"></div><div id="previewPlayerPower" class="matchup-power"></div><dl><div><dt>体力</dt><dd id="previewPlayerHp"></dd></div><div><dt>攻撃力</dt><dd id="previewPlayerAttack"></dd></div><div><dt>防御力</dt><dd id="previewPlayerDefense"></dd></div></dl></section><section class="matchup-card enemy"><strong>あいて</strong><div id="previewEnemyName" class="matchup-name"></div><div id="previewEnemyPower" class="matchup-power"></div><dl><div><dt>体力</dt><dd id="previewEnemyHp"></dd></div><div><dt>攻撃力</dt><dd id="previewEnemyAttack"></dd></div><div><dt>防御力</dt><dd id="previewEnemyDefense"></dd></div></dl></section></div><p id="previewAssist" class="small" hidden>アルバセラフの加護を攻撃・防御に反映中（強さはカード本来の値）</p><button type="button" id="beginBattle">バトル開始！</button></section><div class="status" role="status" aria-live="polite" id="message">じゃんけんの手をえらぼう！</div><div class="controls"><button data-move="rock">✊ グー</button><button data-move="scissors">✌️ チョキ</button><button data-move="paper">✋ パー</button></div></div><button class="special" id="special">⚡ ひっさつわざ（あと3勝）</button><div class="assist-banner" id="assistBanner" hidden><img src="assets/cards/albaseraph.webp" alt=""><span>アルバセラフの加護　こうげき×2・まもり×3</span></div><button type="button" id="replay" hidden>もう一度バトル</button><details class="battle-prep" id="battlePrep"><summary>編成・カード強化</summary><div class="deck" id="deck"></div><button type="button" class="training-open" id="openTraining">⬆ カード強化</button><button type="button" class="training-open" id="openSelection">編成を変更</button><button class="restart" id="restart">やりなおす</button></details><details class="help"><summary>あそびかた</summary><p>バトル開始を押すと3秒のよーいの後にスタート。10秒のあいだに手をえらぼう。カウントが0になったら、おたがいの手を出すよ。じゃんけんで勝つと相手にダメージ。あいこはダメージなし。3回勝つとひっさつわざが使えるよ。レア度が高いほど体力・こうげき・ひっさつわざが強いよ。じゃんけんで逆転もできる！</p><p>2枚編成の練習対戦。アルバセラフは助っ人専用。その他のサポートカードは今後追加予定。コイン・カード消費や本番データ更新はありません。</p></details></main>
 <main class="selection-screen" id="selectionScreen" hidden><h1>ムシカードを選ぼう</h1><p class="small">戦う昆虫を2体選んでね。</p><details class="editor" id="editor" open><summary>所持カードから選ぶ</summary><p class="small" id="editorStatus">所持カードを読み込み中…</p><div class="selection-grid"><div class="selection-slot" id="firstSlot"><button type="button" id="pickFirst" class="slot-pick" aria-pressed="true">1ばんめ</button><select id="mainCard" aria-label="1ばんめ" hidden></select><div class="art" id="firstPreview" hidden></div><p class="small" id="firstInfo"></p></div><div class="selection-slot" id="secondSlot"><button type="button" id="pickSecond" class="slot-pick" aria-pressed="false">2ばんめ</button><select id="reserveCard" aria-label="2ばんめ" hidden></select><div class="art" id="secondPreview" hidden></div><p class="small" id="secondInfo"></p></div></div><div class="selection-filters"><input id="selectionSearch" type="search" aria-label="カードの名前で検索" placeholder="名前で検索"><select id="selectionSort" aria-label="並び順"><option value="catalogue">図鑑順</option><option value="strength">強さ順</option><option value="rarity">レア度順</option><option value="copies">枚数順</option></select></div><div id="selectionList" class="selection-list" role="group" aria-label="選べる所持カード"></div><label class="assist-option" id="assistOption" hidden><input type="checkbox" id="assistToggle"> LR アルバセラフを助っ人にする（攻撃×2・防御×3）</label><button id="applyDeck" disabled>この2枚で準備する</button></details><button type="button" id="demoBattle" hidden>お試し編成であそぶ</button><button type="button" id="selectionBack" hidden>← 対戦に戻る</button><button type="button" id="trainingFromSelection">カード強化を見る</button></main>
@@ -231,7 +319,7 @@ h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.13rem;letter-spaci
 <script src="js/gacha-archived-cards.js"></script>
 <script src="js/gacha-original-cards.js"></script>
 <script src="js/battle-card-strength.js"></script>
-<script type="module">import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic} from "./js/battle-sfx.mjs";window.mushiverseBattleV2Sfx={play:battleSfx,stop:stopBattleSfx,music:startBattleMusic,stopMusic:stopBattleMusic};</script>
+<script type="module">import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic} from "./js/battle-sfx.mjs";window.mushiverseBattleV2Sfx={play:battleSfx,stop:stopBattleSfx,music:startBattleMusic,stopMusic:stopBattleMusic};import {signatureFor,attackStyleFor} from "./js/battle-special-signatures.mjs";window.mushiverseSignatureFor=signatureFor;window.mushiverseAttackStyleFor=attackStyleFor;</script>
 <script>
 'use strict';
 const seraphName='創世の白蝶・アルバセラフ';
@@ -245,6 +333,7 @@ const el=id=>document.getElementById(id);
 let state,timer,effectTimer,roundTimer,impactTimer;let battleEpoch=0;
 const secondsPerRound=10;
 const handSymbols={rock:'✊',scissors:'✌️',paper:'✋'};
+function signature(card){return window.mushiverseSignatureFor?.(card)??{name:'雷角・天衝破',motion:'thunder',description:'角を振り上げて突進'}}
 let soundEnabled=true,soundReady=false;
 function soundVolume(){
  try {
@@ -252,17 +341,32 @@ function soundVolume(){
   if(window.localStorage?.getItem('mushiverse-battle-mute')==='true')return 0;
   const raw=window.localStorage?.getItem('mushiverse-battle-volume');
   return raw==null ? .75 : Math.min(1,Math.max(0,Number(raw)||0));
- } catch{return 0}
+ } catch{return .75} // Storage can be unavailable in iOS private/embedded contexts.
 }
 function stopSound(){window.mushiverseBattleV2Sfx?.stop()}
-function syncMusic(){try{if(window.localStorage?.getItem('mushiverse-screen-ambience')==='false')return}catch{return}if(soundEnabled&&soundReady&&!trainingOpen&&!selectionOpen&&!document.hidden&&state?.phase!=='ready'&&!state?.ended&&soundVolume()>0)window.mushiverseBattleV2Sfx?.music?.(soundVolume());}
+function syncMusic(){if(soundEnabled&&soundReady&&!trainingOpen&&!selectionOpen&&!document.hidden&&state?.phase!=='ready'&&!state?.ended&&soundVolume()>0)window.mushiverseBattleV2Sfx?.music?.(soundVolume());}
 function playCue(kind,gesture=false){
  if(gesture)soundReady=true;
  const volume=soundVolume();
- if(soundReady&&soundEnabled&&volume>0&&!document.hidden&&!trainingOpen)window.mushiverseBattleV2Sfx?.play(kind,0,2.2*volume);
+ if(soundReady&&soundEnabled&&volume>0&&!document.hidden&&!trainingOpen)window.mushiverseBattleV2Sfx?.play(kind,0,2.2); // Engine applies the stored volume once.
 }
-el('soundToggle').onclick=()=>{soundEnabled=!soundEnabled;el('soundToggle').setAttribute('aria-pressed',String(soundEnabled));el('soundToggle').textContent=soundEnabled?'🔊 音':'🔇 音';if(soundEnabled){playCue('select',true);syncMusic()}else stopSound()};
-document.addEventListener?.('visibilitychange',()=>{if(document.hidden)stopSound()});
+function updateSoundButton(){const button=el('soundToggle');button.setAttribute('aria-pressed',String(soundEnabled));button.textContent=soundEnabled?'🔊 音':'🔇 音';button.setAttribute('aria-label',soundEnabled?'バトルの音をオフにする':'バトルの音をオンにする')}
+function setBattleSound(enabled){
+ soundEnabled=Boolean(enabled);
+ try{window.localStorage?.setItem('mushiverse-battle-mute',String(!soundEnabled));
+ if(soundEnabled&&soundVolume()===0)window.localStorage?.setItem('mushiverse-battle-volume','0.75');}catch{}
+ updateSoundButton();
+ if(soundEnabled){playCue('select',true);syncMusic()}else stopSound();
+}
+try{soundEnabled=window.localStorage?.getItem('mushiverse-battle-mute')!=='true'}catch{soundEnabled=true}
+updateSoundButton();
+el('soundToggle').onclick=()=>setBattleSound(!soundEnabled);
+// iOS may interrupt WebAudio while the app is backgrounded. Resume only if
+// this battle was already unlocked by a player gesture and remains active.
+document.addEventListener?.('visibilitychange',()=>{
+ if(document.hidden){stopSound();return;}
+ if(soundReady&&soundEnabled&&!trainingOpen&&!selectionOpen&&state?.phase!=='ready'&&!state?.ended)syncMusic();
+});
 
 function cardImage(card){
  if(card.name==='創世の白蝶・アルバセラフ'&&card.rarity==='LR')return new URL('assets/cards/albaseraph.webp',location.href).href;
@@ -284,15 +388,22 @@ function renderArt(id,card){
  img.addEventListener('error',()=>{if(node.dataset.card===key)fallback();},{once:true});
  node.replaceChildren(img);img.src=src;
 }
-function clearEffects(){clearTimeout(effectTimer);el('arena').querySelectorAll('.mv-damage-pop').forEach(n=>n.remove());el('arena').classList.remove('attack-by-player','attack-by-enemy','hit-player','hit-enemy','special-effect','platinum')}
-function showDamagePopup(dealt,taken){const arena=el('arena');arena.querySelectorAll('.mv-damage-pop').forEach(n=>n.remove());const damage=dealt||taken;if(!damage)return;const pop=document.createElement('div');pop.className='mv-damage-pop '+(dealt?'dealt':'received');pop.textContent='−'+damage;pop.setAttribute('aria-hidden','true');arena.append(pop);effectTimer=setTimeout(()=>pop.remove(),950)}
+function clearEffects(){clearTimeout(effectTimer);el('arena').classList.remove('mv-special-windup','mv-special-impact');el('arena').querySelectorAll('.mv-special-name').forEach(n=>n.remove());delete el('arena').dataset.specialMotion;delete el('arena').dataset.attackStyle;delete el('arena').dataset.impactStrength;el('arena').classList.remove('mv-ko-win','mv-ko-loss');el('arena').querySelectorAll('.mv-ko-banner').forEach(n=>n.remove());el('arena').querySelectorAll('.mv-damage-pop').forEach(n=>n.remove());el('arena').classList.remove('attack-by-player','attack-by-enemy','hit-player','hit-enemy','special-effect','platinum')}
+function showSpecialWindup(card){
+ const arena=el('arena');arena.querySelectorAll('.mv-special-name').forEach(n=>n.remove());
+ const move=signature(card),banner=document.createElement('div');banner.className='mv-special-name';
+ banner.textContent=move.name;banner.setAttribute('role','status');banner.setAttribute('aria-label','必殺技 '+move.name);
+ arena.classList.add('mv-special-windup');arena.append(banner);
+}
+function showDamagePopup(dealt,taken){const arena=el('arena');arena.querySelectorAll('.mv-damage-pop').forEach(n=>n.remove());const damage=dealt||taken;if(!damage)return;const pop=document.createElement('div');pop.className='mv-damage-pop '+(dealt?'dealt':'received');pop.textContent='−'+damage;pop.setAttribute('aria-hidden','true');arena.append(pop);pop.addEventListener('animationend',()=>pop.remove(),{once:true})}
 function playEffects(dealt,taken,special,rarity){
  clearEffects();const arena=el('arena');void arena.offsetWidth;
- if(dealt>0)arena.classList.add('attack-by-player','hit-enemy');
+ const damage=Math.max(dealt,taken);arena.dataset.impactStrength=damage>=30?'heavy':'normal';
+ if(dealt>0){arena.classList.add('attack-by-player','hit-enemy');arena.dataset.attackStyle=window.mushiverseAttackStyleFor?.(current())||'charge';}
  if(taken>0)arena.classList.add('attack-by-enemy','hit-player');
- if(special)arena.classList.add('special-effect');
+ if(special&&dealt>0){arena.classList.add('special-effect','mv-special-impact');arena.dataset.specialMotion=signature(current()).motion;}
  if(special&&rarity==='LR')arena.classList.add('platinum');
- effectTimer=setTimeout(clearEffects,1000);
+ effectTimer=setTimeout(clearEffects,special?1180:1000);
 }
 let ownedCards=[],trainingOpen=false,selectionOpen=false,ownedLoaded=false,assistOwned=false,hasBattle=false,trainingReturn='selection';
 function renderTraining(){
@@ -316,6 +427,7 @@ function setView(view){
  trainingOpen=view==='training';selectionOpen=view==='selection';
  el('battleScreen').hidden=view!=='battle';el('trainingScreen').hidden=!trainingOpen;el('selectionScreen').hidden=!selectionOpen;
  if(trainingOpen||selectionOpen)stopSound();
+ else if(hasBattle)syncMusic(); // Resume an unlocked active battle after closing training/cards.
  if(trainingOpen)renderTraining();
  if(selectionOpen){el('editor').open=true;renderSelection()}
  else el('editor').open=false;
@@ -442,7 +554,7 @@ function tickRound(){
  if(state.seconds<=0){const choice=state.choice;resolve(choice?.move??'rock',!choice,choice?.special??false)}else renderClock();
 }
 function beginBattle(){
- if(state.phase!=='ready'||trainingOpen||selectionOpen||el('battlePrep').open||el('editor').open)return;
+ if(state.phase!=='ready'||trainingOpen||selectionOpen||el('battlePrep').open||el('editor').open||document.hidden)return;
  state.phase='intro';state.introSeconds=3;el('message').textContent='もうすぐバトル！';playCue('battle-start',true);syncMusic();render();
  clearInterval(timer);timer=setInterval(tickRound,1000);
 }
@@ -464,11 +576,11 @@ function renderMatchup(){
  el('previewAssist').hidden=!state.assist;
 }
 function renderClock(){renderMatchup();el('clock').classList.toggle('urgent',state.seconds<=5);el('clock').classList.toggle('final-count',state.seconds<=3&&state.seconds>0);el('clock').textContent=String(state.seconds);el('clock').setAttribute('aria-label','残り'+state.seconds+'秒');el('turn').textContent=state.turn+'かい目';el('readyPanel').hidden=state.phase!=='ready'||state.ended;el('introPanel').hidden=state.phase!=='intro'||state.ended;el('introCount').textContent=String(state.introSeconds);el('countLabel').hidden=state.phase!=='play'||state.busy||state.ended;el('hands').hidden=!state.busy}
-function choose(move,special=false){if(trainingOnly||state.ended||state.busy||state.phase!=='play'||trainingOpen||selectionOpen||el('battlePrep').open||el('editor').open||(!special&&!Object.prototype.hasOwnProperty.call(beats,move))||(special&&state.wins<3))return;state.choice={move,special};playCue(special?'special':'rps-'+move,true);syncMusic();el('message').textContent=special?'ひっさつわざをえらんだよ！':labels[move]+'をえらんだよ！';render()}
-function render(){const p=current();el('assistBanner').hidden=!state.assist;el('replay').hidden=!state.ended;for(const [id,card] of [['playerRarity',p],['enemyRarity',enemy]]){const badge=el(id);badge.textContent=card.rarity+' Lv.'+card.level;badge.dataset.rarity=card.rarity;}el('playerStrength').textContent='強さ '+strengthFromStats(p);el('enemyStrength').textContent='強さ '+strengthFromStats(enemy);el('pname').textContent=p.name;renderArt('part',p);el('ename').textContent=enemy.name;renderArt('eart',enemy);el('php').style.width=Math.max(0,100*state.playerHp[state.index]/p.hp)+'%';el('ehp').style.width=Math.max(0,100*state.enemyHp/enemy.hp)+'%';el('playerHpText').textContent='たいりょく '+state.playerHp[state.index]+' / '+p.hp;el('enemyHpText').textContent='たいりょく '+state.enemyHp+' / '+enemy.hp;el('playerHpText').setAttribute('aria-label','自分 HP '+state.playerHp[state.index]+' / '+p.hp);el('enemyHpText').setAttribute('aria-label','相手 HP '+state.enemyHp+' / '+enemy.hp);for(const [id,value,max] of [['playerHpBar',state.playerHp[state.index],p.hp],['enemyHpBar',state.enemyHp,enemy.hp]]){const bar=el(id);bar.setAttribute('aria-valuenow',String(value));bar.setAttribute('aria-valuemax',String(max));bar.classList.toggle('low',value/max<=.25);}el('pstats').textContent='HP '+state.playerHp[state.index]+'/'+p.hp+' | 攻撃 '+p.atk+' | 防御 '+p.def;el('estats').textContent='HP '+state.enemyHp+'/'+enemy.hp+' | 攻撃 '+enemy.atk+' | 防御 '+enemy.def;renderClock();el('deck').replaceChildren(...species.map((s,i)=>{const b=document.createElement('button');const title=document.createElement('span');title.textContent=(i===state.index?'出撃中':'控え')+' '+s.name+(state.playerHp[i]===0?' ×':'');const hp=document.createElement('span');hp.className='slot-hp';hp.textContent=state.playerHp[i]+' / '+s.hp;const track=document.createElement('span');track.className='slot-track';const fill=document.createElement('span');fill.className='slot-fill';fill.style.width=Math.max(0,100*state.playerHp[i]/s.hp)+'%';fill.classList.toggle('low',state.playerHp[i]/s.hp<=.25);track.append(fill);b.append(title,hp,track);b.setAttribute('aria-label',title.textContent+'、'+hp.textContent);b.className=i===state.index?'active':'';b.disabled=state.ended||state.busy||!!state.choice||state.playerHp[i]<=0;b.onclick=()=>{if(state.busy||state.ended||state.choice)return;state.index=i;render()};return b}));document.querySelectorAll('[data-move]').forEach(b=>{b.disabled=state.ended||state.busy||state.phase!=='play';b.setAttribute('aria-pressed',String(!state.choice?.special&&state.choice?.move===b.dataset.move))});el('special').setAttribute('aria-pressed',String(!!state.choice?.special));el('openTraining').disabled=state.busy;el('special').disabled=state.ended||state.busy||state.phase!=='play'||state.wins<3;el('special').textContent=state.wins>=3?'⚡ ひっさつわざ！':'⚡ ひっさつわざ（あと'+(3-state.wins)+'勝）'}
-function finish(msg){window.mushiverseBattleV2Sfx?.stopMusic?.();playCue('ko');playCue(state.enemyHp===0?'win':'loss');state.ended=true;state.busy=false;clearInterval(timer);el('message').textContent=msg;render()}
+function choose(move,special=false){if(trainingOnly||state.ended||state.busy||state.phase!=='play'||trainingOpen||selectionOpen||el('battlePrep').open||el('editor').open||(!special&&!Object.prototype.hasOwnProperty.call(beats,move))||(special&&state.wins<3))return;state.choice={move,special};playCue(special?'special-ready':'rps-'+move,true);syncMusic();el('message').textContent=special?'ひっさつわざをえらんだよ！':labels[move]+'をえらんだよ！';render()}
+function render(){const p=current();el('assistBanner').hidden=!state.assist;el('replay').hidden=!state.ended;for(const [id,card] of [['playerRarity',p],['enemyRarity',enemy]]){const badge=el(id);badge.textContent=card.rarity+' Lv.'+card.level;badge.dataset.rarity=card.rarity;}el('playerStrength').textContent='強さ '+strengthFromStats(p);el('enemyStrength').textContent='強さ '+strengthFromStats(enemy);el('pname').textContent=p.name;renderArt('part',p);el('ename').textContent=enemy.name;renderArt('eart',enemy);el('php').style.width=Math.max(0,100*state.playerHp[state.index]/p.hp)+'%';el('ehp').style.width=Math.max(0,100*state.enemyHp/enemy.hp)+'%';el('playerHpText').textContent='たいりょく '+state.playerHp[state.index]+' / '+p.hp;el('enemyHpText').textContent='たいりょく '+state.enemyHp+' / '+enemy.hp;el('playerHpText').setAttribute('aria-label','自分 HP '+state.playerHp[state.index]+' / '+p.hp);el('enemyHpText').setAttribute('aria-label','相手 HP '+state.enemyHp+' / '+enemy.hp);for(const [id,value,max] of [['playerHpBar',state.playerHp[state.index],p.hp],['enemyHpBar',state.enemyHp,enemy.hp]]){const bar=el(id);bar.setAttribute('aria-valuenow',String(value));bar.setAttribute('aria-valuemax',String(max));const ratio=max>0?value/max:0;bar.classList.toggle('low',ratio<=.25);bar.classList.toggle('medium',ratio>.25&&ratio<=.5);bar.classList.toggle('critical',ratio>0&&ratio<=.25);bar.querySelector('.fill').style.background=ratio<=.25?'linear-gradient(90deg,#ff745d,#df2525)':ratio<=.5?'linear-gradient(90deg,#ffe273,#e7a62c)':'linear-gradient(90deg,#72f081,#19aa4e)';}el('pstats').textContent='HP '+state.playerHp[state.index]+'/'+p.hp+' | 攻撃 '+p.atk+' | 防御 '+p.def;el('estats').textContent='HP '+state.enemyHp+'/'+enemy.hp+' | 攻撃 '+enemy.atk+' | 防御 '+enemy.def;renderClock();el('deck').replaceChildren(...species.map((s,i)=>{const b=document.createElement('button');const title=document.createElement('span');title.textContent=(i===state.index?'出撃中':'控え')+' '+s.name+(state.playerHp[i]===0?' ×':'');const hp=document.createElement('span');hp.className='slot-hp';hp.textContent=state.playerHp[i]+' / '+s.hp;const track=document.createElement('span');track.className='slot-track';const fill=document.createElement('span');fill.className='slot-fill';fill.style.width=Math.max(0,100*state.playerHp[i]/s.hp)+'%';fill.classList.toggle('low',state.playerHp[i]/s.hp<=.25);track.append(fill);b.append(title,hp,track);b.setAttribute('aria-label',title.textContent+'、'+hp.textContent);b.className=i===state.index?'active':'';b.disabled=state.ended||state.busy||!!state.choice||state.playerHp[i]<=0;b.onclick=()=>{if(state.busy||state.ended||state.choice)return;state.index=i;render()};return b}));document.querySelectorAll('[data-move]').forEach(b=>{b.disabled=state.ended||state.busy||state.phase!=='play';b.setAttribute('aria-pressed',String(!state.choice?.special&&state.choice?.move===b.dataset.move))});el('special').setAttribute('aria-pressed',String(!!state.choice?.special));el('openTraining').disabled=state.busy;el('special').disabled=state.ended||state.busy||state.phase!=='play'||state.wins<3;el('special').textContent=state.wins>=3?'⚡ '+signature(p).name+'！':'⚡ '+signature(p).name+'（あと'+(3-state.wins)+'勝）';el('special').classList.toggle('special-ready',state.wins>=3&&!state.ended);el('special').setAttribute('aria-label',state.wins>=3?'必殺技が使えます':'必殺技まであと'+(3-state.wins)+'勝')}
+function finish(msg){clearEffects();window.mushiverseBattleV2Sfx?.stopMusic?.();playCue('ko');playCue(state.enemyHp===0?'win':'loss');state.ended=true;state.busy=false;clearInterval(timer);el('message').textContent=msg;render();const arena=el('arena');arena.classList.remove('mv-ko-win','mv-ko-loss');void arena.offsetWidth;arena.classList.add(state.enemyHp===0?'mv-ko-win':'mv-ko-loss');const ko=document.createElement('div');ko.className='mv-ko-banner';ko.textContent=state.enemyHp===0?'K.O.  WIN!':'K.O.  LOSE';ko.setAttribute('role','status');arena.append(ko)}
 function gentleDamage(base,max,special=false){const floor=Math.ceil(max*(special ? .14 : .09));const cap=Math.floor(max*(special ? .30 : .22));return Math.max(1,Math.min(cap,Math.max(floor,Math.round(base*.8))))}
-function resolve(move,timeout=false,special=false){if(trainingOnly||state.ended||state.busy||(!special&&!timeout&&!Object.prototype.hasOwnProperty.call(beats,move))||(special&&state.wins<3))return;state.busy=true;const p=current(),power=effectiveStats(p);const moves=Object.keys(beats);const foe=moves[Math.floor(Math.random()*moves.length)];const won=beats[move]===foe;const tie=move===foe;let dealt=0,taken=0;if(timeout){taken=gentleDamage(enemy.atk-power.def+8,p.hp)}else if(special){dealt=gentleDamage(power.atk*2-enemy.def,enemy.hp,true);state.wins=0}else if(won){dealt=gentleDamage(power.atk-enemy.def+8,enemy.hp);state.wins=Math.min(3,state.wins+1)}else if(!tie){taken=gentleDamage(enemy.atk-power.def+8,p.hp)}dealt=Math.min(state.enemyHp,Math.max(0,Math.round(dealt)));taken=Math.min(state.playerHp[state.index],Math.max(0,Math.round(taken)));state.enemyHp-=dealt;state.playerHp[state.index]-=taken;const result=timeout?'じかん切れ！':special?'ひっさつわざ！':tie?'あいこ！':won?'じゃんけん勝ち！':'じゃんけん負け！';el('playerHand').textContent=timeout?'−':special?'⚡':handSymbols[move];el('enemyHand').textContent=handSymbols[foe];el('playerHand').setAttribute('aria-label',timeout?'時間切れ':special?'ひっさつわざ':labels[move]);el('enemyHand').setAttribute('aria-label',labels[foe]);const summary=(special||timeout?'':labels[move]+' × '+labels[foe]+'　')+result+(dealt?' あいてに '+dealt+' ダメージ':taken?' じぶんに '+taken+' ダメージ':' ダメージなし');el('message').textContent=summary;render();const epoch=battleEpoch;playCue('rps-reveal');if(timeout)playCue('timeout');if(!dealt&&!taken)playCue('tie');if(dealt||taken){impactTimer=setTimeout(()=>{if(epoch!==battleEpoch||state.ended)return;playEffects(dealt,taken,special,state.assist?'LR':p.rarity);showDamagePopup(dealt,taken);playCue(dealt?'hit-dealt':'hit-received');if(dealt&&state.assist)playCue('assist');},260)}if(state.wins===3&&won&&!special)playCue('special-ready');roundTimer=setTimeout(()=>{if(epoch!==battleEpoch)return;clearEffects();if(state.enemyHp===0){finish('勝利！ やったね！');return}if(state.playerHp.every(h=>h===0)){finish('敗北。またチャレンジしよう！');return}let swapped=false;if(state.playerHp[state.index]===0){state.index=state.playerHp.findIndex(h=>h>0);swapped=true}state.turn++;state.seconds=secondsPerRound;state.choice=null;state.busy=false;el('message').textContent=swapped?'次のむしに交代！ 手をえらぼう！':'グー・チョキ・パーをえらぼう！';render()},1200)}
+function resolve(move,timeout=false,special=false){if(trainingOnly||state.ended||state.busy||(!special&&!timeout&&!Object.prototype.hasOwnProperty.call(beats,move))||(special&&state.wins<3))return;state.busy=true;const p=current(),power=effectiveStats(p);const moves=Object.keys(beats);const foe=moves[Math.floor(Math.random()*moves.length)];const won=beats[move]===foe;const tie=move===foe;let dealt=0,taken=0;if(timeout){taken=gentleDamage(enemy.atk-power.def+8,p.hp)}else if(special){dealt=gentleDamage(power.atk*2-enemy.def,enemy.hp,true);state.wins=0}else if(won){dealt=gentleDamage(power.atk-enemy.def+8,enemy.hp);state.wins=Math.min(3,state.wins+1)}else if(!tie){taken=gentleDamage(enemy.atk-power.def+8,p.hp)}dealt=Math.min(state.enemyHp,Math.max(0,Math.round(dealt)));taken=Math.min(state.playerHp[state.index],Math.max(0,Math.round(taken)));/* HP changes on impact, not on the hand reveal. */const result=timeout?'じかん切れ！':special?signature(p).name+'！':tie?'あいこ！':won?'じゃんけん勝ち！':'じゃんけん負け！';el('playerHand').textContent=timeout?'−':special?'⚡':handSymbols[move];el('enemyHand').textContent=handSymbols[foe];el('playerHand').setAttribute('aria-label',timeout?'時間切れ':special?'ひっさつわざ':labels[move]);el('enemyHand').setAttribute('aria-label',labels[foe]);const summary=(special||timeout?'':labels[move]+' × '+labels[foe]+'　')+result+(dealt?' あいてに '+dealt+' ダメージ':taken?' じぶんに '+taken+' ダメージ':' ダメージなし');el('message').textContent=summary;render();const epoch=battleEpoch;playCue('rps-reveal');if(timeout)playCue('timeout');if(!dealt&&!taken)playCue('tie');if(special&&dealt)showSpecialWindup(p);if(dealt||taken){impactTimer=setTimeout(()=>{if(epoch!==battleEpoch||state.ended)return;state.enemyHp-=dealt;state.playerHp[state.index]-=taken;render();playEffects(dealt,taken,special,state.assist?'LR':p.rarity);showDamagePopup(dealt,taken);playCue(special?'special-'+signature(p).motion:(dealt?'hit-dealt':'hit-received'));if(dealt&&state.assist)playCue('assist');},260)}if(state.wins===3&&won&&!special)playCue('special-ready');roundTimer=setTimeout(()=>{if(epoch!==battleEpoch)return;clearEffects();if(state.enemyHp===0){finish('勝利！ やったね！');return}if(state.playerHp.every(h=>h===0)){finish('敗北。またチャレンジしよう！');return}let swapped=false;if(state.playerHp[state.index]===0){state.index=state.playerHp.findIndex(h=>h>0);swapped=true}state.turn++;state.seconds=secondsPerRound;state.choice=null;state.busy=false;el('message').textContent=swapped?'次のむしに交代！ 手をえらぼう！':'グー・チョキ・パーをえらぼう！';render()},special?1550:1200)}
 document.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>choose(b.dataset.move));el('special').onclick=()=>choose('rock',true);el('restart').onclick=()=>{el('battlePrep').open=false;el('editor').open=false;start()};el('replay').onclick=el('restart').onclick;start();setView(trainingOnly?'training':'selection');if(trainingOnly)el('closeTraining').textContent='カードへ戻る';
 if(window.parent!==window){
  try{

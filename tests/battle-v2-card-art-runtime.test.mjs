@@ -7,11 +7,22 @@ const html=readFileSync('battle-v2.html','utf8');
 const script=html.match(/<script>\s*('use strict';[\s\S]*?)<\/script>/)[1];
 function harness(random=.99,mode='',autoBegin=true){
  const nodes=new Map(),listeners=new Map(),parentEvents=new Map();
- const node=tag=>({tag,dataset:{},style:{},children:[],attributes:{},value:'0',open:false,
-  classList:{add(){},remove(){},toggle(){}},
-  append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},
-  setAttribute(k,v){this.attributes[k]=v}, addEventListener(e,f){this[e]=f}});
+ const node=tag=>{
+  const n={tag,dataset:{},style:{},children:[],attributes:{},value:'0',open:false,className:'',
+   classList:{add(){},remove(){},toggle(){}},
+   append(...c){for(const child of c){child.parent=this;this.children.push(child)}},
+   replaceChildren(...c){this.children=[];this.append(...c)},
+   remove(){if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this)},
+   querySelectorAll(selector){const match=child=>selector.startsWith('.')&&String(child.className||'').split(/\s+/).includes(selector.slice(1));return this.children.flatMap(child=>[...(match(child)?[child]:[]),...child.querySelectorAll(selector)])},
+   querySelector(selector){return this.querySelectorAll(selector)[0]||null;},
+   setAttribute(k,v){this.attributes[k]=v}, addEventListener(e,f){this[e]=f}};
+  return n;
+ };
  for(const m of html.matchAll(/id="([^"]+)"/g))nodes.set(m[1],node(m[1]));
+ // Mirror actual nested HP fill nodes used by the current renderer.
+ for(const [bar,fill] of [['playerHpBar','php'],['enemyHpBar','ehp']]){
+  const child=nodes.get(fill);child.className='fill';nodes.get(bar).append(child);
+ }
  const buttons=['rock','paper','scissors'].map(move=>Object.assign(node('button'),{dataset:{move}}));
  const location=new URL('https://local.test/battle-v2.html'+mode);
  let tick=()=>{},dismissed=false,seq=0;const timeouts=new Map();
@@ -80,7 +91,7 @@ test('beginner battle offers controls immediately after the instruction, hides d
  assert.match(n.get('special').textContent,/あと3勝/);
  for(let i=0;i<3;i++){h.buttons[2].onclick();h.countdown();h.settle()}
  assert.equal(n.get('special').disabled,false);
- assert.match(n.get('special').textContent,/ひっさつわざ！/);
+ assert.match(n.get('special').textContent,/！$/);assert.equal(n.get('special').attributes['aria-label'],'必殺技が使えます');
  const before=h.window.testState().enemyHp;n.get('special').onclick();h.countdown();h.settle();
  assert.ok(before-h.window.testState().enemyHp<=Math.floor(190*.30));
  assert.match(n.get('special').textContent,/あと3勝/);
@@ -89,18 +100,18 @@ test('draws are harmless, a win hurts only the opponent, and ordinary damage is 
  const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();tie.countdown();
  assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],125);assert.equal(s.wins,0);
  assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
- const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();
+ const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();assert.equal(w.enemyHp,190,'HP waits for impact');assert.match(win.nodes.get('message').textContent,/勝ち/);win.settle();
  assert.equal(w.enemyHp,190-Math.max(Math.ceil(190*.09),Math.round((26-17+8)*.8)));assert.equal(w.playerHp[0],125);
- assert.match(win.nodes.get('message').textContent,/勝ち/);
- const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();
+
+ const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();assert.equal(l.playerHp[0],125,'HP waits for impact');assert.match(loss.nodes.get('message').textContent,/負け/);loss.settle();
  assert.equal(l.enemyHp,190);assert.equal(l.playerHp[0],125-Math.min(Math.floor(125*.22),Math.round((44-10+8)*.8)));
- assert.match(loss.nodes.get('message').textContent,/負け/);
+
 });
 test('timer expiry remains a single loss and resets the clock',()=>{
  const h=harness(),s=h.window.testState();
- h.countdown();
+ h.countdown();assert.equal(s.playerHp[0],125,'timeout also waits for impact');assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();
  assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],98);
- assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);
+ assert.equal(s.turn,2);assert.equal(s.seconds,10);
 });
 
 
@@ -129,7 +140,7 @@ test('rarity determines stepped practice strength, visible for both cards and no
  ]}});
  n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();h.begin();
  const s=h.window.testState();assert.equal(s.playerHp[0],100);assert.equal(s.playerHp[1],260);
- assert.equal(n.get('playerRarity').textContent,'N Lv.1');h.buttons[2].onclick();h.countdown();
+ assert.equal(n.get('playerRarity').textContent,'N Lv.1');h.buttons[2].onclick();h.countdown();h.settle();
  assert.ok(s.enemyHp<190);assert.equal(s.playerHp[0],100);h.settle();
  n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'LR Lv.1');
 });
@@ -186,7 +197,7 @@ test('verified Alba Seraph is an optional assist and is never selectable as a co
  assert.equal(n.get('previewPlayerAttack').textContent,'52');assert.equal(n.get('previewPlayerDefense').textContent,'30');assert.equal(n.get('previewAssist').hidden,false);h.begin();
  assert.equal(w.testState().assist,true);assert.equal(n.get('assistBanner').hidden,false);
  const effective=w.testEffectiveStats({atk:26,def:10});assert.equal(effective.atk,52);assert.equal(effective.def,30);
- h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
+ h.buttons[2].onclick();h.countdown();h.settle();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
  h.settle();n.get('assistToggle').checked=false;n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
  n.get('assistToggle').checked=true;n.get('applyDeck').onclick();assert.equal(w.testState().assist,true);
  h.listeners.get('message')({...message,data:{...message.data,cards:cards.slice(1)}});assert.equal(w.testState().assist,false);assert.equal(n.get('assistBanner').hidden,true);
@@ -206,9 +217,9 @@ test('battle plays louder effects on actual gestures and respects mute and train
  const h=harness(),n=h.nodes,w=h.window;const heard=[];let stops=0;
  w.mushiverseBattleV2Sfx={play:(...args)=>heard.push(args),stop:()=>stops++};
  w.localStorage={getItem:key=>key==='mushiverse-battle-volume'?'1':null};
- h.tick();assert.equal(heard.length,0);
- h.buttons[2].onclick();assert.equal(heard[0][0],'select');assert.equal(heard[0][2],2.2);
- for(let i=0;i<9;i++)h.tick();assert.ok(heard.some(row=>row[0]==='hit'));
+ h.tick();assert.deepEqual(heard.map(r=>r[0]),['countdown']);assert.equal(heard[0][2],2.2);
+ h.buttons[2].onclick();assert.equal(heard.at(-1)[0],'rps-scissors');assert.equal(heard.at(-1)[2],2.2);
+ for(let i=0;i<9;i++)h.tick();h.settle();assert.ok(heard.some(row=>['hit','hit-dealt'].includes(row[0])));
  h.settle();n.get('soundToggle').onclick();assert.ok(stops>0);const before=heard.length;
  h.buttons[2].onclick();assert.equal(heard.length,before);
  n.get('soundToggle').onclick();assert.equal(heard.at(-1)[0],'select');

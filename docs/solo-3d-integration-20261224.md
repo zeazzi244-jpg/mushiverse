@@ -69,3 +69,14 @@ Moving projected ground shadows follow takeoff/impact/landing. KO maintains
 fallen pose rather than snapping back. Only a verified LR companion sees the
 mythic platinum burst on its player's special. Reduced motion is respected.
 Real-user visual acceptance and hardware frame-time/thermal checks remain gates.
+
+## Archived portrait review and final family counts
+The 19 ambiguous archived fantasy portraits were visually reviewed from
+their existing bundled card images (no new art or data replacement). Exact
+identity overrides now select appropriate anatomy and colors. New total:
+400/400 distinct procedural meshes on specific family templates; 0 generic
+fallbacks in the catalogue. Family counts: stag 41, rhino 30, mantis 26,
+dragonfly 34, butterfly 56, moth 21, bee 14, cicada 19, grasshopper 37,
+longhorn 22, ladybird 15, beetle 69, waterstrider 14, waterbug 2.
+This is not evidence that 400 individually authored semi-realistic models
+are complete. It is an automated generation/identity coverage result.

@@ -38,3 +38,19 @@ unverified release dates. No push notifications are sent.
 ## Release
 npm run test:release; npm run ios:check; isolated browser workflow; then real
 iPhone 12 Pro Max owner-only testing after explicit integration/signing approval.
+
+## Integration snapshot (private branch only)
+Shared snapshot a6eac8cd60a23107b57a6b01abd5f16265ec8872 was compared with the
+private branch at 360d2ea5: 28 shared paths, 24 private paths, zero overlap.
+The three reserved source files are inherited exactly from the shared snapshot,
+not directly authored here. Shared special-signature module added to the exact
+offline whitelist. Old VM fixtures now implement actual nested HP elements,
+transient DOM removal, and delayed damage semantics. Outdated static assertions
+track the current countdown, accessibility, reduced-motion and sound lifecycle
+without removing coverage. No production changes; only private integrated
+development tree is committed. Validate all tests and isolated GitHub Actions,
+then obtain owner-only signing approval separately.
+
+The tested integrated source passed all 810/810 release tests and
+npm run ios:check, without changing the shared branch or reserved source files.
+Full release tests now run in the isolated CI workflow before browser smoke.

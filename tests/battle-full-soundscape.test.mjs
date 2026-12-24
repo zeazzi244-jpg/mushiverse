@@ -15,5 +15,5 @@ test('formal battle route wires gesture and impact sounds',()=>{
 });
 test('battle audio remains opt-in and stops on hidden page',()=>{
  assert.match(battle,/if\(soundReady&&soundEnabled&&volume>0&&!document\.hidden/);
- assert.match(battle,/if\(document\.hidden\)stopSound\(\)/);
+ assert.match(battle,/if\(document\.hidden\)\{stopSound\(\);return;\}/);
 });

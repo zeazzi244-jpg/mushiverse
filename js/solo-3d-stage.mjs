@@ -40,7 +40,7 @@ export function stageVertexData(card,pose='idle'){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,family=modelFamily(card),base={x:-sign*1.10,y:0,z:0,scale:.86,facing:sign,tilt:0,yaw:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),base={x:-sign*1.17,y:0,z:0,scale:1.00,facing:sign,tilt:0,yaw:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
@@ -69,9 +69,9 @@ uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uT
 varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
-gl_Position=vec4(world.x*.45,(world.z*.84+world.y*.54-.20)*.45*uAspect,(world.y*.84-world.z*.54)*.38,1.0);}`;
+gl_Position=vec4(world.x*.44,(world.z*.84+world.y*.54-.20)*.44*uAspect,(world.y*.84-world.z*.54)*.38,1.0);}`;
 const FRAGMENT=`precision mediump float;uniform float uShadow;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
-void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.84,.54));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
+void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.84,.54));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
 // Fine deterministic shell grain; no texture downloads.
 float grain=fract(sin(dot(floor(vWorld*240.),vec3(12.9898,78.233,37.719)))*43758.5453);
 float micro=.89+.18*grain;

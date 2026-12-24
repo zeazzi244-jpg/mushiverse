@@ -7,7 +7,7 @@ test('formal battle has synchronized HP and hit feedback',()=>{
  assert.match(battle,/@keyframes mvHpImpact/);
  assert.match(battle,/@keyframes mvImpactJolt/);
  assert.match(battle,/@keyframes mvSpecialPulse/);
- assert.match(battle,/effectTimer=setTimeout\(clearEffects,1000\)/);
+ assert.match(battle,/effectTimer=setTimeout\(clearEffects,special\?1180:1000\)/);
 });
 test('impact feedback respects reduced motion',()=>{
  assert.match(battle,/@media\(prefers-reduced-motion:reduce\)/);

@@ -14,10 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build local iOS bundle and validate solo tests
+      - name: Build local iOS bundle and run full release suite
         run: |
-          npm run build:web
-          node --test tests/solo-3d-stage.test.mjs tests/solo-battle-track.test.mjs tests/friend-home.test.mjs tests/battle-solo-entry-runtime.test.mjs tests/battle-solo-rules.test.mjs tests/release-bundle-privacy.test.mjs
+          npm run test:release
           npm run ios:check
       - name: Render iPhone-size official battle including WebGL fallback
         run: |

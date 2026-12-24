@@ -19,7 +19,7 @@ test('all 400 named insects have unique finite real vertex data, without mutatin
   assert.ok(data.length>300&&data.length%30===0&&data.every(Number.isFinite),row.name);
   hashes.add(createHash('sha256').update(Buffer.from(data.buffer)).digest('hex'));
  }
- assert.equal(hashes.size,400);assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),400);console.log("400 catalogue geometry families:",JSON.stringify(counts));
+ assert.equal(hashes.size,400);assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),400);assert.equal(counts.generic??0,0,"all known catalogue identities use an art-reviewed family");console.log("400 catalogue geometry families:",JSON.stringify(counts));
 });
 test('real model-space charge, horn lift and KO land; the companion does not become a fighter',()=>{
  const hit={outcome:1,skillUsed:false,knockout:false};
