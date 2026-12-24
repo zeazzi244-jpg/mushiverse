@@ -8,17 +8,19 @@ function identity(card){const id=card?.catalogueId??card?.id,name=String(card?.n
 export function authoredPilotInfo(card){const id=identity(card),m=encoded[id];return m?Object.freeze({id,vertexCount:m.vertexCount,triangleCount:m.triangleCount,groupCount:Object.keys(m.pivots).length}):null;}
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function load(id){if(models.has(id))return models.get(id);const m=encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const out={m,v,ix};models.set(id,out);return out;}
-export function authoredPilotVertexData(card,pose='idle'){
+export function authoredPilotVertexData(card,pose='idle'){return buildPilotGeometry(card,pose,false);}
+export function authoredPilotIndexedData(card,pose='idle'){return buildPilotGeometry(card,pose,true);}
+function buildPilotGeometry(card,pose,indexed){
  const id=identity(card);if(!id)return null;const {m,v,ix}=load(id);
  // 3D joint groups: 1,2 mandibles; 3..8 six jointed legs. Geometry/
  // pigmentation is retained on the moving group; body plates stay rigid.
- const out=new Float32Array(m.triangleCount*30);let j=0;
+ const count=indexed?m.vertexCount:m.triangleCount*3,out=new Float32Array(count*(indexed?13:10));let j=0;
  const jawMotion=pose==='windup'?-.14:pose==='special'?.19:pose==='strike'?.12:pose==='knockout'?.12:0;
  const legMotion=pose==='windup'?-.04:pose==='special'?.09:pose==='strike'?.07:pose==='knockout'?.24:pose==='recoil'?.12:0;
- for(let a=0;a<m.triangleCount*3;a++){
-  const k=ix.getUint16(a*2,true)*STRIDE;
+ for(let a=0;a<count;a++){
+  const k=(indexed?a:ix.getUint16(a*2,true))*STRIDE;
   let x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000,z=v.getInt16(k+4,true)/10000,nx=v.getInt8(k+6)/127,ny=v.getInt8(k+7)/127,nz=v.getInt8(k+8)/127;
-  const group=v.getUint8(k+13),pivot=m.pivots[group];
+  const restX=x,restY=y,restZ=z,group=v.getUint8(k+13),pivot=m.pivots[group];
   if(pivot){
    const side=group===1||group>=3&&group<=5?-1:1;
    const angle=group<=2?side*jawMotion:side*legMotion*(group%3===1?-.8:1);
@@ -31,6 +33,29 @@ export function authoredPilotVertexData(card,pose='idle'){
   out[j++]=v.getUint8(k+9)/255;out[j++]=v.getUint8(k+10)/255;out[j++]=v.getUint8(k+11)/255;
   const metal=v.getUint8(k+12)/255;
   out[j++]=metal>.79?Math.min(.98,metal+.11):metal;
+  if(indexed){
+   // Match part-specific atlas chart to rest-space geometry before joints
+   // move. No camera-facing projection/sliding pigment during attack.
+   const clamp=(a,l,h)=>Math.min(h,Math.max(l,a));let u=.5,w=.5,cellX=0,cellY=0,weight=0;
+   const rgb=[v.getUint8(k+9),v.getUint8(k+10),v.getUint8(k+11)];
+   const gold=rgb[0]>rgb[2]*1.7&&rgb[0]>65;
+   if(!gold&&metal>.65){
+    if(group===1||group===2){
+      cellX=1;cellY=1;w=clamp((restY-.40)/.73,0,1);u=clamp((restZ-.25)*1.15+.23,0,1);weight=.63;
+    }else if(group===0&&restY<.04&&Math.abs(restX)<.36){
+      w=clamp((.04-restY)/.88,0,1);const width=.33*Math.max(.13,Math.sin(Math.PI*(.10+.85*w)));u=clamp(restX/(2*width)+.5,0,1);weight=.79;
+    }else if(group===0&&restY<.33&&Math.abs(restX)<.36){
+      cellX=1;u=clamp(restX/.63+.5,0,1);w=clamp((.33-restY)/.34,0,1);weight=.80;
+    }else if(group===0&&restY<.57&&Math.abs(restX)<.28){
+      cellY=1;u=clamp(restX/.52+.5,0,1);w=clamp((.52-restY)/.30,0,1);weight=.75;
+    }
+   }
+   out[j++]=(cellX+.015+.97*u)*.5;out[j++]=(cellY+.015+.97*w)*.5;out[j++]=weight;
+  }
  }
- return out;
+ if(!indexed)return out;
+ const indices=new Uint16Array(m.triangleCount*3);
+ for(let i=0;i<indices.length;i++)indices[i]=ix.getUint16(i*2,true);
+ return {data:out,indices,stride:13};
+
 }

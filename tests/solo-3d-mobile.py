@@ -30,10 +30,11 @@ return {auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}
             page.add_init_script("""localStorage.setItem('mushiverse-language-v1','ja');
 localStorage.setItem('mushiverse-battle-mute','true');
 localStorage.setItem('mushiverse-screen-ambience','false');
-window.__stageDraws=0;window.__stagePixels=[];const original=WebGLRenderingContext.prototype.drawArrays;
-WebGLRenderingContext.prototype.drawArrays=function(...args){window.__stageDraws++;const result=original.apply(this,args);
-if(this.canvas.classList.contains('solo3dCanvas')&&args[2]>96&&window.__stagePixels.length<2){const b=new Uint8Array(this.drawingBufferWidth*this.drawingBufferHeight*4);this.readPixels(0,0,this.drawingBufferWidth,this.drawingBufferHeight,this.RGBA,this.UNSIGNED_BYTE,b);let n=0;for(let i=3;i<b.length;i+=4)if(b[i])n++;window.__stagePixels.push(n);}
+window.__stageDraws=0;window.__stagePixels=[];const original=WebGLRenderingContext.prototype.drawArrays,indexed=WebGLRenderingContext.prototype.drawElements;
+function audit(fn,countArg,args){window.__stageDraws++;const result=fn.apply(this,args);
+if(this.canvas.classList.contains('solo3dCanvas')&&args[countArg]>96&&window.__stagePixels.length<2){const b=new Uint8Array(this.drawingBufferWidth*this.drawingBufferHeight*4);this.readPixels(0,0,this.drawingBufferWidth,this.drawingBufferHeight,this.RGBA,this.UNSIGNED_BYTE,b);let n=0;for(let i=3;i<b.length;i+=4)if(b[i])n++;window.__stagePixels.push(n);}
 return result;}
+WebGLRenderingContext.prototype.drawArrays=function(...args){return audit.call(this,original,2,args)};WebGLRenderingContext.prototype.drawElements=function(...args){return audit.call(this,indexed,1,args)};
 """)
             if unsupported:
                 page.add_init_script("""const real=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl')return null;return real.call(this,type,...args)}""")

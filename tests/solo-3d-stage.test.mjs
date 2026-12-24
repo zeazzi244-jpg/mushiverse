@@ -7,7 +7,7 @@ import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasData,pilotAtlasIdentity} from '../js/solo-pilot-cuticle.mjs';
-import {authoredPilotInfo,authoredPilotVertexData} from '../js/solo-sculpt-pilots.mjs';
+import {authoredPilotInfo,authoredPilotVertexData,authoredPilotIndexedData} from '../js/solo-sculpt-pilots.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
@@ -191,4 +191,38 @@ test('two genuine indexed Blender sculpts use unique closed 3D assets and articu
   assert.ok(zmin<.03&&zmax>.65,'volumetric model and tarsi reach ground');
  }
  assert.equal(authoredPilotVertexData({id:'黒皇クワガタ'}),null);
+});
+
+test('indexed authored pilot GPU path retains exact triangle geometry and rest UV across joint motion',()=>{
+ for(const card of [{id:'神威クワガタ'},{id:'嵐峰角ヴォルネ'}]){
+  const a=authoredPilotIndexedData(card),b=authoredPilotIndexedData(card,'strike'),e=authoredPilotVertexData(card);
+  assert.equal(a.stride,13);assert.equal(a.indices.length*10,e.length);
+  assert.ok(a.data.byteLength+a.indices.byteLength<300000);
+  assert.deepEqual(a.indices,b.indices);
+  for(let i=0;i<a.indices.length;i++){
+   const v=a.indices[i];assert.deepEqual([...a.data.slice(v*13,v*13+10)],[...e.slice(i*10,i*10+10)]);
+  }
+  for(let i=0;i<a.data.length;i+=13){
+   assert.deepEqual([...a.data.slice(i+10,i+13)],[...b.data.slice(i+10,i+13)]);
+   assert.ok(a.data[i+10]>=0&&a.data[i+10]<=1&&a.data[i+11]>=0&&a.data[i+11]<=1);
+  }
+  assert.notDeepEqual(a.data,b.data);
+ }
+});
+
+test('authored GPU uses bounded indexed meshes, two high-detail textures, and releases both index and vertex buffers',()=>{
+ const before={document:globalThis.document,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
+ const live=new Set(),tex=new Set();let indexed=0,arrays=0,uploaded=[];
+ const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,DEPTH_TEST:5,CULL_FACE:6,BLEND:7,SRC_ALPHA:8,ONE_MINUS_SRC_ALPHA:9,ARRAY_BUFFER:10,ELEMENT_ARRAY_BUFFER:11,STATIC_DRAW:12,FLOAT:13,TRIANGLES:14,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,TEXTURE_2D:35,TEXTURE0:36,TEXTURE_MIN_FILTER:37,TEXTURE_MAG_FILTER:38,TEXTURE_WRAP_S:39,TEXTURE_WRAP_T:40,LINEAR:41,CLAMP_TO_EDGE:42,RGB:43,RGBA:44,UNSIGNED_BYTE:45,UNSIGNED_SHORT:46,UNSIGNED_SHORT_5_6_5:47,NEAREST:48,
+ createShader(){return{}},shaderSource(){},compileShader(){},getShaderParameter(){return true},deleteShader(){},createProgram(){return{}},attachShader(){},linkProgram(){},getProgramParameter(){return true},useProgram(){},deleteProgram(){},enable(){},disable(){},blendFunc(){},depthMask(){},getAttribLocation(){return 1},getUniformLocation(){return 1},createBuffer(){const b={};live.add(b);return b},deleteBuffer(b){live.delete(b)},bindBuffer(){},bufferData(){},enableVertexAttribArray(){},disableVertexAttribArray(){},vertexAttribPointer(){},vertexAttrib3f(){},viewport(){},clearColor(){},clear(){},uniform3f(){},uniform1f(){},uniform1i(){},drawArrays(){arrays++},drawElements(){indexed++},
+ createTexture(){const t={};tex.add(t);return t},deleteTexture(t){tex.delete(t)},activeTexture(){},bindTexture(){},texParameteri(){},texImage2D(...a){uploaded.push([a[3],a[4],a[7],a[8].byteLength])}};
+ try{
+  globalThis.document={hidden:false,createElement:()=>({setAttribute(){},getContext:()=>gl,addEventListener(){}})};
+  globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};
+  const stage=createSolo3dStage({player:{id:'神威クワガタ',rarity:'SSR'},cpu:{id:'嵐峰角ヴォルネ',rarity:'SSR'},reducedMotion:true});
+  assert.ok(stage);assert.equal(indexed,4,'2 model and 2 cast shadow indexed draws');assert.equal(arrays,2);
+  assert.ok(stage.metrics().peakMeshBytes<600000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
+  assert.deepEqual(uploaded,[[256,256,47,131072],[256,256,47,131072]]);
+  stage.dispose();assert.equal(live.size,0);assert.equal(tex.size,0);
+ }finally{for(const [k,v] of Object.entries(before)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
 });

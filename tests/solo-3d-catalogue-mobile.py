@@ -32,11 +32,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
           const cards=window.mushiverseGachaCatalogue.map(([id,rarity])=>resolveSoloModelCard({id,rarity}));
           const ids=new Set(cards.map(c=>c.catalogueId));
           if(cards.length!==400||ids.size!==400||ids.has(undefined))throw Error('catalogue ID mismatch');
-          const original=WebGLRenderingContext.prototype.drawArrays;
+          const original=WebGLRenderingContext.prototype.drawArrays,originalIndexed=WebGLRenderingContext.prototype.drawElements;
           let sample=[],activePair=null,lastGpu=null;
-          WebGLRenderingContext.prototype.drawArrays=function(...args){
-            const ret=original.apply(this,args);
-            if(this.canvas.classList.contains('solo3dCanvas')&&args[2]>96&&activePair){
+          function auditDraw(fn,countArg,args){
+            const ret=fn.apply(this,args);
+            if(this.canvas.classList.contains('solo3dCanvas')&&args[countArg]>96&&activePair){
               // Both model and full silhouette shadow draws reuse the same mesh
               // vertex count. Only the explicit opaque model pass counts here.
               const program=this.getParameter(this.CURRENT_PROGRAM),shadow=this.getUniformLocation(program,'uShadow');
@@ -48,6 +48,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             }
             return ret;
           };
+          WebGLRenderingContext.prototype.drawArrays=function(...args){return auditDraw.call(this,original,2,args);};
+          WebGLRenderingContext.prototype.drawElements=function(...args){return auditDraw.call(this,originalIndexed,1,args);};
           const report=[];let peakBytes=0,peakMeshes=0,softwareCount=0,peakSprites=0;
           const artRows=new Map([...window.mushiverseClassicCards,...window.mushiverseOriginalCards,...window.mushiverseArchivedCards].map(c=>[c.id,c.photo??c.image]));
           const sheets=[];let sheet,sc;
@@ -65,7 +67,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             }
             if((i+2)%40===0)sheets.push(sheet.toDataURL('image/jpeg',.88).split(',')[1]);
           }
-          const measure=stage=>{const m=stage.metrics();peakBytes=Math.max(peakBytes,m.peakMeshBytes);peakMeshes=Math.max(peakMeshes,m.meshCount);if(m.peakMeshBytes>STAGE_GPU_MESH_BYTES||m.meshCount>STAGE_MESH_LIMIT||m.pilotTextureCount>2||m.pilotTextureBytes>98304)throw Error('GPU budget exceeded');};
+          const measure=stage=>{const m=stage.metrics();peakBytes=Math.max(peakBytes,m.peakMeshBytes);peakMeshes=Math.max(peakMeshes,m.meshCount);if(m.peakMeshBytes>STAGE_GPU_MESH_BYTES||m.meshCount>STAGE_MESH_LIMIT||m.pilotTextureCount>2||m.pilotTextureBytes>262144)throw Error('GPU budget exceeded');};
           try{
             for(let i=0;i<cards.length;i+=2){
               const [a,b]=cards.slice(i,i+2);sample=[];activePair=[a.catalogueId,b.catalogueId];
@@ -96,7 +98,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             const assist=createSolo3dStage({player:cards[0],cpu:cards[1],assist:{id:'アルバセラフ',rarity:'LR',species:'butterfly'},reducedMotion:true});
             if(!assist||sample.length!==3||sample[2][0]+sample[2][1]-sample[1][0]-sample[1][1]<30)throw Error('LR support did not visibly draw');
             try{measure(assist);}finally{assist.dispose();activePair=null;}
-          }finally{WebGLRenderingContext.prototype.drawArrays=original;}
+          }finally{WebGLRenderingContext.prototype.drawArrays=original;WebGLRenderingContext.prototype.drawElements=originalIndexed;}
           return {rendered:report.length,softwareRendered:softwareCount,ordinaryIds:ids.size,peakGpuVertexBytes:peakBytes,peakMeshCount:peakMeshes,peakSoftwareSprites:peakSprites,lrAssistRendered:true,report,sheets};
         }''')
         assert result['rendered']==400 and result['softwareRendered']==400 and result['ordinaryIds']==400 and result['lrAssistRendered']

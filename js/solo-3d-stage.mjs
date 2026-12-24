@@ -4,7 +4,9 @@ import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 import {modelPalette} from './solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasIdentity,pilotAtlasData,PILOT_ATLAS_SIZE} from './solo-pilot-cuticle.mjs';
-import {authoredPilotVertexData,authoredPilotInfo} from './solo-sculpt-pilots.mjs';
+import {authoredPilotVertexData,authoredPilotInfo,authoredPilotIndexedData} from './solo-sculpt-pilots.mjs';
+import detailKamui from './solo-detail-kamui.mjs';
+import detailVolne from './solo-detail-volne.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
@@ -113,16 +115,27 @@ export function solo3dPose(side,phase,event,t=1,card={}){
  }
  return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
-const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;
+const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;attribute vec3 aUV;
 uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uYaw;uniform float uAspect;uniform mediump float uShadow;
-varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
+varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec3 vAuthoredUV;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float a=cos(uYaw),b=sin(uYaw);q=vec3(a*q.x-b*q.y,b*q.x+a*q.y,q.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
-void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
+void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;vAuthoredUV=aUV;
 if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
 else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;uniform mediump float uShadow;uniform mediump float uPilotKind;uniform sampler2D uPilotAtlas;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
+const FRAGMENT=`precision mediump float;uniform mediump float uShadow;uniform mediump float uPilotKind;uniform sampler2D uPilotAtlas;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec3 vAuthoredUV;
 void main(){if(uShadow<0.){gl_FragColor=vec4(.012,.010,.008,-uShadow);return;}if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
 vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
+ // Fine sculpted chitin pits and hair-thin growth striae. Rest UV stays
+ // fixed as the articulated part moves; highlights follow perturbed normals.
+ if(uPilotKind>2.5&&vMetal>.58){
+   vec3 tangent=normalize(cross(n,abs(n.z)>.90?vec3(1.,0.,0.):vec3(0.,0.,1.)));
+   vec3 bitangent=cross(n,tangent);
+   vec2 d=vAuthoredUV.z>.05?vAuthoredUV.xy*256.:vLocal.xy*165.;
+   float ripple=sin(d.x*1.78+.55*sin(d.y*2.1))*cos(d.y*1.73);
+   float pit=sin(d.y*3.01+sin(d.x*2.4)*.65)*sin(d.x*2.35);
+   float longitudinal=sin(d.x*4.1+.25*sin(d.y*.8));
+   n=normalize(n+tangent*(ripple*.115+longitudinal*.048)+bitangent*pit*.10);
+ }
 vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
 float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);
 // Model-local microtexture stays fixed to the shell while the insect moves.
@@ -139,7 +152,7 @@ if(vMetal>.9){
  float cosV=clamp(dot(n,view),0.,1.);
  float fresnel=pow(1.-cosV,2.6);
  float broad=pow(max(dot(n,normalize(light+view)),0.),10.);
- float sharp=pow(max(dot(n,normalize(light+view)),0.),74.);
+ float sharp=pow(max(dot(n,normalize(light+view)),0.),uPilotKind>2.5?mix(28.,76.,grain):74.);
  float fill=pow(max(dot(n,normalize(vec3(.8,.25,.7))),0.),21.);
  float stria=.5+.5*sin(vLocal.y*27.+vLocal.x*12.+sin(vLocal.y*58.)*.5);
  float grainFine=.81+.19*grain;
@@ -147,7 +160,8 @@ if(vMetal>.9){
  vec3 metalTint=vColor.r>vColor.b*1.2?vec3(.87,.57,.20):spectrum;
  float golden=step(vColor.b*1.2,vColor.r);
  vec3 pigment=vColor;
- if(uPilotKind>.5&&golden<.5){
+ if(uPilotKind>2.5){pigment=mix(pigment,texture2D(uPilotAtlas,vAuthoredUV.xy).rgb,clamp(vAuthoredUV.z,0.,.85));}
+ else if(uPilotKind>.5&&golden<.5){
   float xx=vLocal.x/(uPilotKind<1.5?.94:1.02),yy=vLocal.y/(uPilotKind<1.5?1.:1.04);
   vec2 cell=vec2(0.),uv=vec2(.5);float weight=0.;
   // Individual art-directed surface regions, not a camera-facing card image.
@@ -198,39 +212,44 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   const shadow=[];for(let i=0;i<32;i++){const v=a=>[.53*Math.cos(a),.97*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
   shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
-  attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
+  attrs=['aPosition','aNormal','aColor','aMetal','aUV'].map(n=>gl.getAttribLocation(program,n));
   uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uYaw','uAspect','uShadow','uPilotKind','uPilotAtlas'].map(n=>[n,gl.getUniformLocation(program,n)]));
  }catch{dispose();return null;}
 
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
  function release(fn){try{fn()}catch{}}
  function dispose(){if(closed)return;closed=true;cancel();
-  if(gl){for(const b of buffers.values())release(()=>gl.deleteBuffer(b.buffer));
-   for(const tex of pilotTextures.values())release(()=>gl.deleteTexture(tex));pilotTextures.clear();if(neutralTexture)release(()=>gl.deleteTexture(neutralTexture));
+  if(gl){for(const b of buffers.values()){release(()=>gl.deleteBuffer(b.buffer));if(b.indexBuffer)release(()=>gl.deleteBuffer(b.indexBuffer));}
+   for(const tex of pilotTextures.values())release(()=>gl.deleteTexture(tex.texture));pilotTextures.clear();if(neutralTexture)release(()=>gl.deleteTexture(neutralTexture));
    if(shadowBuffer)release(()=>gl.deleteBuffer(shadowBuffer));if(vs)release(()=>gl.deleteShader(vs));if(fs)release(()=>gl.deleteShader(fs));if(program)release(()=>gl.deleteProgram(program));
    release(()=>{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext()});}
   buffers.clear();meshBytes=0;last=null;
  }
- function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:pilotTextures.size*PILOT_ATLAS_SIZE*PILOT_ATLAS_SIZE*3,drawFrames,frameScheduled:!!frame});}
+ function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:[...pilotTextures.values()].reduce((sum,t)=>sum+t.bytes,0),drawFrames,frameScheduled:!!frame});}
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){
   const id=String(card?.catalogueId??card?.id??card?.name),key=JSON.stringify([id,card?.rarity,insectSpecies(card),pose]);
   if(buffers.has(key)){const b=buffers.get(key);buffers.delete(key);buffers.set(key,b);return b;}
-  const data=stageVertexData(card,pose);if(!data.length||data.byteLength>STAGE_GPU_MESH_BYTES)throw Error('model unavailable');
-  // Evict before allocating; cap both count and actual GPU vertex bytes.
-  while(buffers.size&&(buffers.size>=STAGE_MESH_LIMIT||meshBytes+data.byteLength>STAGE_GPU_MESH_BYTES)){
-   const oldest=buffers.keys().next().value,b=buffers.get(oldest);gl.deleteBuffer(b.buffer);buffers.delete(oldest);meshBytes-=b.bytes;
+  const authored=authoredPilotIndexedData(card,pose),data=authored?authored.data:stageVertexData(card,pose),index=authored?.indices??null;
+  const bytes=data.byteLength+(index?.byteLength??0);if(!data.length||bytes>STAGE_GPU_MESH_BYTES)throw Error('model unavailable');
+  // Evict before allocating; cap total actual vertex+index payload.
+  while(buffers.size&&(buffers.size>=STAGE_MESH_LIMIT||meshBytes+bytes>STAGE_GPU_MESH_BYTES)){
+   const oldest=buffers.keys().next().value,b=buffers.get(oldest);gl.deleteBuffer(b.buffer);if(b.indexBuffer)gl.deleteBuffer(b.indexBuffer);buffers.delete(oldest);meshBytes-=b.bytes;
   }
-  const buffer=gl.createBuffer();if(!buffer)throw Error('buffer unavailable');
-  try{gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);}
-  catch(e){release(()=>gl.deleteBuffer(buffer));throw e;}
-  const result={buffer,count:data.length/10,bytes:data.byteLength};buffers.set(key,result);meshBytes+=result.bytes;peakMeshBytes=Math.max(peakMeshBytes,meshBytes);return result;
+  const buffer=gl.createBuffer();if(!buffer)throw Error('buffer unavailable');let indexBuffer=null;
+  try{gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+   if(index){indexBuffer=gl.createBuffer();if(!indexBuffer)throw Error('index buffer unavailable');gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,index,gl.STATIC_DRAW);}}
+  catch(e){release(()=>gl.deleteBuffer(buffer));if(indexBuffer)release(()=>gl.deleteBuffer(indexBuffer));throw e;}
+  const result={buffer,indexBuffer,count:index?index.length:data.length/10,stride:authored?13:10,bytes};buffers.set(key,result);meshBytes+=result.bytes;peakMeshBytes=Math.max(peakMeshBytes,meshBytes);return result;
  }
- function attributes(buffer){
+ function attributes(buffer,stride=10){
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  const offsets=[0,12,24,36];for(let i=0;i<attrs.length;i++){if(attrs[i]<0)continue;gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],i===3?1:3,gl.FLOAT,false,40,offsets[i]);}
+  const offsets=[0,12,24,36,40];for(let i=0;i<attrs.length;i++){if(attrs[i]<0)continue;
+   if(i===4&&stride===10){gl.disableVertexAttribArray?.(attrs[i]);gl.vertexAttrib3f?.(attrs[i],0,0,0);continue;}
+   gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],i===3?1:3,gl.FLOAT,false,stride*4,offsets[i]);}
  }
+ function drawMesh(b){if(b.indexBuffer){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.indexBuffer);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_SHORT,0);}else gl.drawArrays(gl.TRIANGLES,0,b.count);}
  function position(pose){
   gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);gl.uniform1f(uniform.uYaw,pose.yaw??0);
  }
@@ -240,10 +259,10 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  function castPilotShadow(card,pose){
   const name=String(card?.name??card?.id);if(!['神威クワガタ','嵐峰角ヴォルネ'].includes(name))return;
-  const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.11,.38-pose.z*.22));gl.drawArrays(gl.TRIANGLES,0,b.count);
+  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.11,.38-pose.z*.22));drawMesh(b);
  }
  function bindPilotMaterial(card){
-  const id=authoredPilotInfo(card)?null:pilotAtlasIdentity(card);
+  const id=pilotAtlasIdentity(card),authored=!!authoredPilotInfo(card);
   if(!id){
    gl.uniform1f(uniform.uPilotKind,0);
    if(gl.createTexture){
@@ -254,22 +273,23 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    }
    return;
   }
-  gl.activeTexture(gl.TEXTURE0);let texture=pilotTextures.get(id);
-  if(!texture){
-   const pixels=pilotAtlasData(card);
-   texture=gl.createTexture();if(!texture||!pixels)throw Error('pilot material unavailable');
-   pilotTextures.set(id,texture);gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.activeTexture(gl.TEXTURE0);let tex=pilotTextures.get(id);
+  if(!tex){
+   const raw=authored?Uint8Array.from(atob(id==='AI-093'?detailKamui:detailVolne),c=>c.charCodeAt(0)):null;
+   const pixels=authored?new Uint16Array(raw.buffer):pilotAtlasData(card),size=authored?256:PILOT_ATLAS_SIZE;
+   const texture=gl.createTexture();if(!texture||!pixels)throw Error('pilot material unavailable');
+   tex={texture,bytes:pixels.byteLength};pilotTextures.set(id,tex);gl.bindTexture(gl.TEXTURE_2D,texture);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,PILOT_ATLAS_SIZE,PILOT_ATLAS_SIZE,0,gl.RGB,gl.UNSIGNED_BYTE,pixels);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,size,size,0,gl.RGB,authored?gl.UNSIGNED_SHORT_5_6_5:gl.UNSIGNED_BYTE,pixels);
   }
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
-  gl.uniform1i(uniform.uPilotAtlas,0);gl.uniform1f(uniform.uPilotKind,id==='AI-093'?1:2);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex.texture);
+  gl.uniform1i(uniform.uPilotAtlas,0);gl.uniform1f(uniform.uPilotKind,(authored?2:0)+(id==='AI-093'?1:2));
  }
  function drawModel(card,pose){
-  const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);bindPilotMaterial(card);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);
+  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);bindPilotMaterial(card);gl.uniform1f(uniform.uShadow,0);drawMesh(b);
  }
  function draw(t=1){
   if(closed||!last)return false;
