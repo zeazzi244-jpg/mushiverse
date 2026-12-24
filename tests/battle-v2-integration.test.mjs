@@ -58,7 +58,7 @@ test('both fighters show live numeric HP and accessible progress bars',()=>{
  assert.match(battle,/相手 HP /);
  assert.match(battle,/aria-valuenow/);
  assert.match(battle,/aria-valuemax/);
- assert.match(battle,/value\/max<=\.25/);
+ assert.match(battle,/ratio>0&&ratio<=\.25/);
 });
 
 test('both active and reserve slots show current HP and visual gauges',()=>{
