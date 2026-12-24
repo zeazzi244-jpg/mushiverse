@@ -366,6 +366,8 @@ el('soundToggle').onclick=()=>setBattleSound(!soundEnabled);
 // this battle was already unlocked by a player gesture and remains active.
 document.addEventListener?.('visibilitychange',()=>{
  if(document.hidden){stopSound();return;}
+ // iOS may pause requestAnimationFrame while backgrounded; resume live 3D models.
+ for(const model of activeBattleModels.values())model.resume();
  if(soundReady&&soundEnabled&&!trainingOpen&&!selectionOpen&&state?.phase!=='ready'&&!state?.ended)syncMusic();
 });
 
