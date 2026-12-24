@@ -198,7 +198,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Upload IPA to App Store Connect for TestFlight
-        if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'
+        if: env.REVIEW_CANDIDATE != 'true'
         shell: bash
         run: |
           set -euo pipefail
