@@ -9,7 +9,7 @@ test('formal battle plays a cue on every countdown decrement',()=>{
  assert.doesNotMatch(formal,/state\.seconds<=3&&state\.seconds>0\)playCue\('countdown'\)/);
 });
 test('3D battle prototype also plays countdown on each decrement',()=>{
- assert.match(demo,/seconds--;sound\('countdown'\);if\(seconds<=0\)/);
+ assert.match(demo,/seconds--;sound\('countdown'\);updateDemoClock\(true\);if\(seconds<=0\)/);
 });
 test('countdown uses a deep two-layer original impact',()=>{
  assert.match(sfx,/kind==='countdown'/);
