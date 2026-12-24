@@ -388,7 +388,19 @@ function renderArt(id,card){
  node.dataset.card=key;node.dataset.rarity=card.rarity;
  try{
   const model=!trainingOpen&&!selectionOpen&&window.mushiverseCreateBattleModel?.(card,id==='part'?'player':'enemy',{reduceMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false});
-  if(model){activeBattleModels.set(id,model);node.replaceChildren(model.canvas);return;}
+  if(model){
+   activeBattleModels.set(id,model);node.replaceChildren(model.canvas);
+   model.canvas.addEventListener('webglcontextlost',()=>{
+    if(activeBattleModels.get(id)!==model)return;
+    model.dispose();activeBattleModels.delete(id);
+    delete node.dataset.card;
+    // A lost iOS WebGL context must not leave an invisible fighter.
+    const imgSrc=cardImage(card);
+    if(imgSrc){const img=document.createElement('img');img.alt=card.name;img.src=imgSrc;node.replaceChildren(img);}
+    else{const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label);}
+   },{once:true});
+   return;
+  }
  }catch{/* WebGL is optional: retain the original card image fallback. */}
  const fallback=()=>{const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label)};
  const src=cardImage(card);if(!src){fallback();return;}
