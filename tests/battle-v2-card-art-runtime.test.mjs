@@ -81,7 +81,7 @@ test('beginner battle offers controls immediately after the instruction, hides d
  assert.match(n.get('special').textContent,/あと3勝/);
  for(let i=0;i<3;i++){h.buttons[2].onclick();h.countdown();h.settle()}
  assert.equal(n.get('special').disabled,false);
- assert.match(n.get('special').textContent,/ひっさつわざ！/);
+ assert.match(n.get('special').textContent,/(?:ひっさつわざ！|雷角・天衝破！)/);
  const before=h.window.testState().enemyHp;n.get('special').onclick();h.countdown();h.settle();
  assert.ok(before-h.window.testState().enemyHp<=Math.floor(190*.30));
  assert.match(n.get('special').textContent,/あと3勝/);
