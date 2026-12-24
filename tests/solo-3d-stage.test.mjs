@@ -7,6 +7,7 @@ import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasData,pilotAtlasIdentity} from '../js/solo-pilot-cuticle.mjs';
+import {authoredPilotInfo,authoredPilotVertexData} from '../js/solo-sculpt-pilots.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
@@ -156,7 +157,8 @@ test('offline Blender occlusion only applies to exact pilot vertex topology and 
   assert.equal(pilotOcclusion(card,count-1),null);
   const vals=Array.from({length:count},(_,i)=>sample(i));
   assert.ok(Math.min(...vals)<.90&&Math.max(...vals)<=1&&Math.min(...vals)>=.62);
-  for(const pose of ['idle','strike','knockout'])assert.equal(stageVertexData(card,pose).length/10,count);
+  // Legacy procedural bake is maintained for the non-authored comparator; current production pilots use the Blender asset.
+  assert.ok(authoredPilotInfo(card));
  }
  assert.equal(pilotOcclusion({id:'黒皇クワガタ'},25512),null);
 });
@@ -171,4 +173,21 @@ test('only the two pilot model IDs resolve their four-region UV source atlases',
  }
  assert.notDeepEqual(pilotAtlasData(a),pilotAtlasData(b));
  assert.equal(pilotAtlasData({id:'黒皇クワガタ'}),null);
+});
+
+test('two genuine indexed Blender sculpts use unique closed 3D assets and articulated groups in production rendering',()=>{
+ const cases=[['神威クワガタ','AI-093',3744,7176],['嵐峰角ヴォルネ','mv-classic-094',4538,8556]];
+ for(const [name,id,vertices,triangles] of cases){
+  const card={id:name,name,catalogueId:id,rarity:'SSR'};
+  assert.deepEqual(authoredPilotInfo(card),{id,vertexCount:vertices,triangleCount:triangles,groupCount:8});
+  const idle=authoredPilotVertexData(card,'idle');assert.equal(idle.byteLength,triangles*120);
+  assert.ok(idle.byteLength<1024*1024&&idle.every(Number.isFinite));
+  assert.deepEqual(stageVertexData(card),idle,'production scene uses authored mesh');
+  const strike=authoredPilotVertexData(card,'strike'),ko=authoredPilotVertexData(card,'knockout');
+  assert.notDeepEqual(strike,idle);assert.notDeepEqual(ko,idle);
+  assert.equal(strike.length,idle.length);assert.equal(ko.length,idle.length);
+  let zmin=Infinity,zmax=-Infinity;for(let i=2;i<idle.length;i+=10){zmin=Math.min(zmin,idle[i]);zmax=Math.max(zmax,idle[i]);}
+  assert.ok(zmin<.03&&zmax>.65,'volumetric model and tarsi reach ground');
+ }
+ assert.equal(authoredPilotVertexData({id:'黒皇クワガタ'}),null);
 });

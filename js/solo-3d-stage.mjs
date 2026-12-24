@@ -4,6 +4,7 @@ import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 import {modelPalette} from './solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasIdentity,pilotAtlasData,PILOT_ATLAS_SIZE} from './solo-pilot-cuticle.mjs';
+import {authoredPilotVertexData,authoredPilotInfo} from './solo-sculpt-pilots.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
@@ -43,6 +44,7 @@ export function naturalColor(h,metal,mythic,palette=null){
 // Smooth normals are averaged at coincident vertices of the same material;
 // this eliminates faceted toy-like highlights without needing texture downloads.
 export function stageVertexData(card,pose='idle'){
+ const authored=authoredPilotVertexData(card,pose);if(authored)return authored;
  const mythic=insectVisualTier(card)==='mythic-cinematic',palette=modelPalette(card);
  const faces=soloAnatomy(card,pose),normals=new Map(),faceNormals=new Array(faces.length);
  const key=(p,h,m)=>Math.round(p[0]*100000)+','+Math.round(p[1]*100000)+','+Math.round(p[2]*100000)+'|'+h+'|'+m;
@@ -241,7 +243,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.11,.38-pose.z*.22));gl.drawArrays(gl.TRIANGLES,0,b.count);
  }
  function bindPilotMaterial(card){
-  const id=pilotAtlasIdentity(card);
+  const id=authoredPilotInfo(card)?null:pilotAtlasIdentity(card);
   if(!id){
    gl.uniform1f(uniform.uPilotKind,0);
    if(gl.createTexture){
