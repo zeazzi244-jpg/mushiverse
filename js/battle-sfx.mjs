@@ -70,6 +70,8 @@ function playSound(ctx,kind,offset=0,level=1){
     else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.06});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.035,delay:.065});}
     else if(kind==='tie')play({frequency:300,end:290,duration:.14,volume:.035});
     else if(kind==='hit'){play({frequency:155,end:65,duration:.19,type:'sawtooth',volume:.09});play({frequency:470,end:120,duration:.13,volume:.035});}
+    else if(kind==='hit-dealt'){play({frequency:210,end:74,duration:.19,type:'sawtooth',volume:.11});play({frequency:660,end:155,duration:.13,type:'triangle',volume:.075,delay:.025});}
+    else if(kind==='hit-received'){play({frequency:120,end:48,duration:.24,type:'sawtooth',volume:.10});play({frequency:310,end:95,duration:.22,type:'square',volume:.055,delay:.035});}
     else if(kind==='special'){play({frequency:190,end:640,duration:.27,type:'sawtooth',volume:.065});play({frequency:820,end:170,duration:.3,volume:.075,delay:.16});}
     else if(kind==='ko'){play({frequency:350,end:90,duration:.3,volume:.08});play({frequency:180,end:55,duration:.34,type:'sawtooth',volume:.05,delay:.08});}
     else if(kind==='win'){[440,554,659,880].forEach((frequency,i)=>play({frequency,end:frequency*1.02,duration:.18,delay:i*.11,volume:.045}));}
