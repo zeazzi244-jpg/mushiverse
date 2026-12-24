@@ -7,7 +7,7 @@ let musicTimer=null,musicPending=false,musicGeneration=0;
 function volume(){
  try{
   const storage=window.localStorage;
-  if(!storage)return 1;
+  if(!storage)return .75; // Match the battle UI default when storage is unavailable.
   // Battle audio has its own on-screen mute control. Gacha mute and tap-effect preferences must not silence battle BGM.
   if(storage.getItem('mushiverse-battle-mute')==='true')return 0;
   const raw=storage.getItem('mushiverse-battle-volume');
