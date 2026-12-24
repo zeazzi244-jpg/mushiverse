@@ -523,6 +523,8 @@ export function mountBattleV1Preview(){
  }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
+  // External navigation can pass null or malformed options; do not crash the battle entry.
+  options=options&&typeof options==='object'&&!Array.isArray(options)?options:{};
   cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;supportId=null;supportPickerOpen=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
