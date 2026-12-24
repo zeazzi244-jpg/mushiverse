@@ -12,7 +12,7 @@ function volume(){
   if(storage.getItem('mushiverse-battle-mute')==='true')return 0;
   const raw=storage.getItem('mushiverse-battle-volume');
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
- }catch{return 0}
+ }catch{return .75} // Restricted iOS storage should not silently mute WebAudio.
 }
 // The battle switch is independent of the gacha/ambient sound settings.
 export function battleAudioEnabled(){return volume()>0;}
