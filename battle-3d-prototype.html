@@ -17,13 +17,23 @@
 <p class="footer">既存の3Dメッシュ生成処理を使用した試作。正式ゲーム・カード・コインには影響しません。</p>
 </main><script type="module">
 import {insectPortrait} from './js/battle-insect-mesh.mjs';
+import {createBattleModel} from './js/battle-webgl-model.mjs';
 import {animateStrike} from './js/battle-motion.js';
 import {battleSfx,startBattleMusic,stopBattleSfx,stopBattleMusic} from './js/battle-sfx.mjs';
 const $=id=>document.getElementById(id);
 const cards=[{id:'demo-rhino',name:'カブトムシ',species:'rhinoceros beetle',rarity:'R'},{id:'demo-stag',name:'クワガタ',species:'stag beetle',rarity:'R'}];
 const beats={rock:'scissors',scissors:'paper',paper:'rock'},labels={rock:'グー',scissors:'チョキ',paper:'パー'};
 let hp=[100,100],running=false,busy=false,seconds=10,timer=null,audioOn=false,roundToken=0;
-function portrait(index,pose='idle'){const side=index===0?'player':'enemy',el=$(index===0?'pmodel':'emodel');el.replaceChildren(insectPortrait(cards[index],side,pose)??document.createTextNode('🪲'))}
+const models=[null,null];
+function portrait(index,pose='idle'){
+ const side=index===0?'player':'enemy',el=$(index===0?'pmodel':'emodel');
+ if(!models[index]){
+   try{models[index]=createBattleModel(cards[index],side,{reduceMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false})}catch{/* 2D fallback below */}
+   if(models[index])el.replaceChildren(models[index].canvas);
+ }
+ if(models[index])models[index].updatePose(pose);
+ else el.replaceChildren(insectPortrait(cards[index],side,pose)??document.createTextNode('🪲'));
+}
 function render(){for(let i=0;i<2;i++){const v=hp[i],prefix=i===0?'p':'e';$(prefix+'hp').textContent=v+' / 100';$(prefix+'bar').style.width=v+'%';$(prefix+'bar').style.background=v<=25?'#ef5757':v<=50?'#e4b94b':'linear-gradient(90deg,#5dce67,#b0f17b)'}}
 function enable(on){for(const k of Object.keys(beats))$(k).disabled=!on}
 function announce(s){$('message').textContent=s}
@@ -39,6 +49,7 @@ render();setTimeout(()=>{if(!running||token!==roundToken)return;const ended=hp.s
 $('start').onclick=()=>{roundToken++;clearInterval(timer);$('arena').classList.remove('ko');hp=[100,100];running=true;busy=false;if(audioOn)startBattleMusic(.6);$('start').disabled=true;portrait(0);portrait(1);render();enable(true);countdown()};
 for(const k of Object.keys(beats))$(k).onclick=()=>{sound('select');round(k)};
 $('sound').onclick=()=>{audioOn=!audioOn;$('sound').setAttribute('aria-pressed',String(audioOn));$('sound').textContent=audioOn?'🔊 バトル音をオフ':'🔇 バトル音をオン';if(audioOn){sound('select');if(running)startBattleMusic(.6)}else stopBattleSfx()};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){roundToken++;stopBattleSfx();clearInterval(timer);running=false;busy=false;enable(false);$('start').disabled=false;announce('一時停止しました。もう一度開始してください')}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){roundToken++;stopBattleSfx();clearInterval(timer);running=false;busy=false;enable(false);$('start').disabled=false;announce('一時停止しました。もう一度開始してください')}else models.forEach(model=>model?.resume())});
 portrait(0);portrait(1);render();
+window.addEventListener('pagehide',()=>{clearInterval(timer);stopBattleSfx();models.forEach(model=>model?.dispose())},{once:true});
 </script></body></html>
