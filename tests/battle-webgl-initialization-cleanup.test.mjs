@@ -13,3 +13,7 @@ test('null GPU program and vertex buffer allocation safely release resources',()
  assert.ok(model.includes('if(!program){gl.deleteShader(vs);gl.deleteShader(fs);return null;}'));
  assert.ok(model.includes('if(!vbo){gl.deleteProgram(program);return null;}'));
 });
+
+test('null shader allocation returns safely without calling shaderSource',()=>{
+ assert.ok(model.includes('const s=gl.createShader(type);if(!s)return null;gl.shaderSource(s,source)'));
+});
