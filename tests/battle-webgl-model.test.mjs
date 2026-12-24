@@ -22,8 +22,8 @@ test('3D attack motion translates model vertices and recoils',()=>{
  assert.match(renderer,/uniform vec3 uOffset;uniform float uScale/);
  assert.match(renderer,/gl\.uniform3f\(uOffset/);
  assert.match(renderer,/function animateAction\(kind,duration=700\)/);
- assert.match(page,/models\[attacker\]\?\.animateAction\('strike',650\)/);
- assert.match(page,/models\[1-attacker\]\?\.animateAction\('recoil',650\)/);
+ assert.match(page,/models\[attacker\]\?\.animateAction\(hornAttack\?'toss':'strike',650\)/);
+ assert.match(page,/models\[1-attacker\]\?\.animateAction\(hornAttack\?'lifted':'recoil',650\)/);
 });
 
 test('horn toss includes a raised defender and landing trajectory',()=>{
