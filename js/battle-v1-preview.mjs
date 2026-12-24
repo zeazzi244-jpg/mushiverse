@@ -47,9 +47,9 @@ export function mountBattleV1Preview(){
  const track=createSoloBattleTrack({volume:()=>{try{const raw=localStorage.getItem('mushiverse-battle-volume');return raw===null?.55:Number(raw)*.72;}catch{return .55;}}});
  const startBattleMusic=()=>track.start();
  const stopBattleMusic=()=>track.stop({reset:true});
- // The 3D presentation is opt-in during the quality gate. Real card art
- // remains the default and automatic fallback on unsupported iPhones.
- let scene3d=null,visualMode='art',visualFallback=false;
+ // The real 3D stage is the default; card art is the low-load / automatic
+ // recovery option on unsupported iPhones.
+ let scene3d=null,visualMode='3d',visualFallback=false;
  function disposeScene(){scene3d?.dispose();scene3d=null;}
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
@@ -64,14 +64,14 @@ export function mountBattleV1Preview(){
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
  function stopAudio(suspend=true){track.stop();stopBattleSfx({suspend});}
- function cleanup(suspendAudio=true){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function cleanup(suspendAudio=true,keepTrack=false){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopBattleSfx({suspend:suspendAudio});if(!keepTrack)stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();try{scene3d?.pause();}finally{stopAudio();}}
-  else if(valid()){try{scene3d?.resume();if(audio&&game&&phase!=='result')startBattleMusic();render();}finally{beginClock();}}
+  else if(valid()){try{scene3d?.resume();if(audio&&phase!=='result')startBattleMusic();render();}finally{beginClock();}}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;lastTickSeconds=null;render();beginClock();}
@@ -130,14 +130,14 @@ export function mountBattleV1Preview(){
    notice=tr('所持情報が変わりました。別のカードを選んでね。','Ownership changed. Choose another card.');render();return;
   }
   if(assist&&!canUseAssist()){assist=false;config={...config,assistOwned:false};}
-  cleanup(false); // Keep the audio context unlocked by this Start tap.
+  cleanup(false,true); // Keep the battle-entry track and audio unlock, without restarting it.
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
   if(audio){startBattleMusic();battleSfx('battle-start');}
   enter('ready',READY_MS);dialog.scrollTop=0;
  }
- function back(){cleanup();selected=null;opponent=null;demo=false;render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
+ function back(){cleanup(false,true);if(audio&&!document.hidden)startBattleMusic();selected=null;opponent=null;demo=false;render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
  function openTutorial(){if(!valid()||game)return;tutorial=newTutorial();phase='tutorial';render();}
  function closeTutorial(){
   if(!valid())return;
@@ -251,10 +251,10 @@ export function mountBattleV1Preview(){
    const display=make('section',undefined,'solo3dOptions');
    display.append(make('small',tr('バトルの表示','Battle view')));
    const options=make('div',undefined,'solo3dChoices');
-   for(const [mode,label] of [['art',tr('イラスト','Card art')],['3d',tr('3D（試作）','3D preview')]]){
+   for(const [mode,label] of [['3d',tr('3D（標準）','3D (default)')],['art',tr('軽量表示','Low-load card art')]]){
     const choose=button(label,()=>{visualMode=mode;visualFallback=false;render();},'solo3dChoice');choose.dataset.mode=mode;choose.setAttribute('aria-pressed',String(visualMode===mode));options.append(choose);
    }
-   display.append(options,make('small',tr('3Dは試作版です。端末に合わない場合はイラストに戻ります。','3D is a preview; unsupported devices use card art.')));body.append(display);
+   display.append(options,make('small',tr('3Dを標準表示します。端末に合わない場合は軽量表示に戻ります。','3D is standard; unsupported devices use low-load card art.')));body.append(display);
    if(!opponent)body.append(make('p',tr('対戦相手を選べませんでした。カードを選び直してね。','No opponent available. Choose another card.'),'soloNotice'));
    const ready=button(tr('③ バトル開始','3. Start battle'),start,'rpsPrimary');ready.disabled=!opponent||!storyAvailable();body.append(ready);
    body.append(button(tr('← カードをえらび直す','← Choose another card'),back,'soloBack'));
@@ -341,7 +341,7 @@ export function mountBattleV1Preview(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):phase==='prep'?tr('バトル準備','Battle setup'):w.title));
-  if(game||phase==='prep'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){if(game)startBattleMusic();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
+  if(game||phase==='prep'||phase==='tutorial'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){if(!document.hidden)startBattleMusic();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const player=game.player[0],cpu=game.cpu[0];
@@ -514,7 +514,7 @@ export function mountBattleV1Preview(){
  }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
-  cleanup();visualMode='art';visualFallback=false;config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
+  cleanup();visualMode='3d';visualFallback=false;config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
@@ -522,7 +522,7 @@ export function mountBattleV1Preview(){
   boss=storyStage?.boss===true;
   difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
   audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';
-  try{dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));render();dialog.scrollTop=0;}catch(error){if(dialog.open)dialog.close();cleanup();throw error;}
+  try{dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));if(audio&&!document.hidden)startBattleMusic();render();dialog.scrollTop=0;}catch(error){if(dialog.open)dialog.close();cleanup();throw error;}
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }

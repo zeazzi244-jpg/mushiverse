@@ -66,7 +66,9 @@ test('formal 3D enforces a 30fps motion budget and bounded GPU vertex bytes per 
    const after=stage.metrics();assert.ok(after.drawFrames-before<=33,after.drawFrames-before);
    assert.ok(after.meshBytes<=STAGE_GPU_MESH_BYTES);assert.ok(after.peakMeshBytes<=STAGE_GPU_MESH_BYTES);
    assert.ok(after.meshCount<=STAGE_MESH_LIMIT);assert.equal(f.jobs.size,0);
-   stage.present('play');assert.equal(f.jobs.size,0);
+   const idleBefore=stage.metrics().drawFrames;stage.present('play');assert.equal(f.jobs.size,1);
+   for(let i=0;i<7;i++)f.advance(100);assert.equal(f.jobs.size,0);
+   assert.ok(stage.metrics().drawFrames-idleBefore<=9,'brief idle pulse stays within 10fps budget');
   }
   stage.dispose();assert.equal(stage.metrics().meshBytes,0);assert.equal(f.buffers.size,0);assert.equal(f.jobs.size,0);
  }finally{f.restore()}

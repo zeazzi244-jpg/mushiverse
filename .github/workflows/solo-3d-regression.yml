@@ -25,7 +25,7 @@ jobs:
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
           test -x "$CHROMIUM"
           failed=0
-          for test in battle-first-mobile solo-3d-mobile solo-battle-track-mobile follow-lists-mobile; do
+          for test in battle-first-mobile solo-3d-mobile solo-3d-catalogue-mobile solo-battle-track-mobile follow-lists-mobile; do
             echo "Running $test"
             python3 "tests/$test.py" || failed=1
           done

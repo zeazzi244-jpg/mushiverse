@@ -6,6 +6,17 @@ export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
+export const STAGE_IDLE_PULSE_MS=650;
+export const STAGE_IDLE_FRAME_INTERVAL=100;
+// Resolve the project's immutable card ID for presentation only. Legacy saves
+// and battle state may carry a display name; aliases resolve to the same model.
+// Do not replace the fighter ID used by combat, ownership or rewards.
+export function resolveSoloModelCard(card,catalogue=globalThis.window){
+ const key=String(card?.catalogueId??card?.name??card?.id??'');
+ const row=catalogue?.mushiverseOriginalCardById?.(key)??catalogue?.mushiverseOriginalCard?.(key)??catalogue?.mushiverseClassicCard?.(key)??catalogue?.mushiverseArchivedCard?.(key);
+ if(!row?.id||!row.name)return card;
+ return Object.freeze({...card,id:row.name,name:row.name,catalogueId:row.id,species:insectSpecies({id:row.name},catalogue)||card?.species});
+}
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function naturalColor(h,metal,mythic){
@@ -45,19 +56,32 @@ export function stageVertexData(card,pose='idle'){
  }
  return data;
 }
+// Art-directed in-game body sizes (not biological measurements or combat
+// stats). Keep tiny silhouettes readable and large horns inside the arena.
+const BODY_SIZE=Object.freeze({stag:[1.00,1.065],rhino:[1.00,1.065],mantis:[.90,1.02],dragonfly:[.89,1.01],butterfly:[.84,.96],moth:[.81,.93],bee:[.73,.85],cicada:[.82,.94],grasshopper:[.83,.96],longhorn:[.86,.98],ladybird:[.60,.72],beetle:[.78,.99],waterstrider:[.70,.82],waterbug:[.80,.93],generic:[.79,.91]});
+export function soloModelScale(card){
+ const [lo,hi]=BODY_SIZE[modelFamily(card)]??BODY_SIZE.generic;
+ const identity=String(card?.catalogueId??card?.id??card?.name??'');
+ const hash=[...identity].reduce((h,c)=>(Math.imul(h,31)+c.codePointAt(0))>>>0,17);
+ return lo+(hi-lo)*(hash/0xffffffff);
+}
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,family=modelFamily(card),base={x:-sign*1.17,y:0,z:0,scale:1.00,facing:sign,tilt:0,yaw:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*(1.17-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
+ // A brief settling stance at round start: real model-space motion, no
+ // perpetual idle RAF or extra geometry buffers. Rest for the rest of the clock.
+ if(phase==='play'&&t<1){const pulse=Math.sin(Math.PI*2*clamp(t,0,1));return {...base,tilt:sign*.026*pulse};}
  if(phase!=='impact'||!event?.outcome)return base;
  t=clamp(t,0,1);const attacker=event.outcome===1?'player':'cpu',isAttack=attacker===side;
  const powerful=event.skillUsed,after=clamp((t-CONTACT_POINT)/(1-CONTACT_POINT),0,1);
  const toss=['stag','rhino'].includes(family),leap=['grasshopper','dragonfly','butterfly','moth','bee','cicada','waterstrider'].includes(family);
  if(isAttack){
-  const lunge=t<.18?-Math.sin(t/.18*Math.PI)*.15:t<CONTACT_POINT?clamp((t-.18)/(CONTACT_POINT-.18),0,1)*(powerful?.66:.49):(1-after)*(powerful?.66:.49);
+  const reach=(powerful?.66:.49)+Math.max(0,1-scale)*.17;
+  const lunge=t<.18?-Math.sin(t/.18*Math.PI)*.15:t<CONTACT_POINT?clamp((t-.18)/(CONTACT_POINT-.18),0,1)*reach:(1-after)*reach;
   return {...base,x:base.x+sign*lunge,z:(leap?.30:toss?.075:.02)*Math.sin(Math.PI*clamp((t-.16)/.72,0,1)),
    tilt:toss?-sign*lunge*.19:leap?-sign*lunge*.14:0,
    pose:t<.18?'windup':t<.74?powerful?'special':'strike':t<.92?'landing':'idle'};
@@ -92,6 +116,7 @@ function compile(gl,type,source){
  return shader;
 }
 export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
+ player=resolveSoloModelCard(player);cpu=resolveSoloModelCard(cpu);if(assist)assist=resolveSoloModelCard(assist);
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=360;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
  let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
@@ -122,7 +147,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){
-  const id=String(card?.id??card?.name),key=JSON.stringify([id,card?.rarity,insectSpecies(card),pose]);
+  const id=String(card?.catalogueId??card?.id??card?.name),key=JSON.stringify([id,card?.rarity,insectSpecies(card),pose]);
   if(buffers.has(key)){const b=buffers.get(key);buffers.delete(key);buffers.set(key,b);return b;}
   const data=stageVertexData(card,pose);if(!data.length||data.byteLength>STAGE_GPU_MESH_BYTES)throw Error('model unavailable');
   // Evict before allocating; cap both count and actual GPU vertex bytes.
@@ -167,7 +192,8 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    drawFrames++;lastFrameAt=performance.now();return true;
   }catch{fallback();return false;}
  }
- const animating=()=>!reducedMotion&&last?.phase==='impact'&&!!last.event?.outcome;
+ const idlePulse=()=>last?.phase==='play';
+ const animating=()=>!reducedMotion&&(idlePulse()||last?.phase==='impact'&&!!last.event?.outcome);
  function progress(at=performance.now()){return animating()?heldProgress??clamp((at-actionStart)/actionDuration,0,1):1;}
  function schedule(){
   if(closed||suspended||document.hidden||frame||!animating()||progress()>=1)return;
@@ -176,7 +202,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    frame=0;if(closed||token!==session)return;
    if(suspended||document.hidden){pause();return;}
    const t=progress(now);
-   if(t<1&&now-lastFrameAt<STAGE_FRAME_INTERVAL-1){frame=requestAnimationFrame(tick);return;}
+   if(t<1&&now-lastFrameAt<(idlePulse()?STAGE_IDLE_FRAME_INTERVAL:STAGE_FRAME_INTERVAL)-1){frame=requestAnimationFrame(tick);return;}
    if(draw(t)&&t<1)frame=requestAnimationFrame(tick);
   };
   frame=requestAnimationFrame(tick);
@@ -188,7 +214,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    if(heldProgress!==null)return resume();
    const ok=draw(progress());if(ok)schedule();return ok;
   }
-  cancel();last={phase,event};actionDuration=Math.max(1,Math.min(1800,duration));actionStart=performance.now();heldProgress=null;
+  cancel();last={phase,event};actionDuration=phase==='play'?STAGE_IDLE_PULSE_MS:Math.max(1,Math.min(1800,duration));actionStart=performance.now();heldProgress=null;
   if(suspended||document.hidden){heldProgress=animating()?0:1;return true;}
   const ok=draw(progress());if(ok)schedule();return ok;
  }
@@ -200,7 +226,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   if(heldProgress!==null){actionStart=performance.now()-heldProgress*actionDuration;heldProgress=null;}
   const ok=draw(progress());if(ok)schedule();return ok;
  }
- // No idle animation loop. Initial model upload validates the fallback path.
+ // No perpetual idle loop. Initial model upload validates the fallback path.
  if(!present('ready')){dispose();return null;}
  return {canvas,present,refresh,pause,resume,dispose,metrics};
 }

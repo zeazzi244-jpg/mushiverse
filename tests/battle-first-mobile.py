@@ -45,6 +45,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(d.locator(".soloRosterRow")).to_have_count(2)
             d.locator(".soloRosterRow").first.tap()
             expect(d.locator(".rpsPrimary")).to_be_enabled()
+            expect(d.locator('.solo3dChoice[data-mode="3d"]')).to_have_attribute("aria-pressed","true")
+            d.locator('.solo3dChoice[data-mode="art"]').tap()
             d.locator(".rpsPrimary").tap()
             expect(d.locator(".soloIntro")).to_have_text("READY")
             page.clock.run_for(2000)

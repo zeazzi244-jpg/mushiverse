@@ -51,8 +51,6 @@ return result;}
             expect(page.locator("#mvDuel")).to_have_count(0)
             d.locator('[data-tutorial-skip="true"]').tap()
             d.locator(".soloRosterRow").first.tap()
-            expect(d.locator('.solo3dChoice[data-mode="art"]')).to_have_attribute("aria-pressed","true")
-            d.locator('.solo3dChoice[data-mode="3d"]').tap()
             expect(d.locator('.solo3dChoice[data-mode="3d"]')).to_have_attribute("aria-pressed","true")
             if assist: d.locator(".soloAssist input").check()
 

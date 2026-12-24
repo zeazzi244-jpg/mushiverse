@@ -92,10 +92,11 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelector('.soloMatchup').textContent,/相性：.*通常攻撃/);
   const preloadedArt=root.querySelector('.soloCompare').querySelector('img');
   assert.ok(preloadedArt);
-  assert.equal(media,null,'card selection is silent');
+  await Promise.resolve();assert.ok(media&&!media.paused,'battle tab starts the track before card selection');
+  media.currentTime=3;const playsBeforeStart=media.plays;
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
   await Promise.resolve();
-  assert.equal(media.paused,false,'the official battle start plays the selected MP3');assert.match(media.src,/battle-mindgame-heavy-bass\.mp3$/);assert.equal(media.loop,true);assert.equal(musicIntervals.size,0,'no second synthesized music loop');
+  assert.equal(media.paused,false,'the official battle start retains the selected MP3');assert.equal(media.currentTime,3);assert.equal(media.plays,playsBeforeStart,'battle start does not restart the track');assert.match(media.src,/battle-mindgame-heavy-bass\.mp3$/);assert.equal(media.loop,true);assert.equal(musicIntervals.size,0,'no second synthesized music loop');
   assert.ok(noteStarts>0);
   const initialPlays=media.plays;media.currentTime=4;assert.equal(initialPlays,1);
   root.querySelector('.rpsAudioToggle').click();assert.equal(media.paused,true);

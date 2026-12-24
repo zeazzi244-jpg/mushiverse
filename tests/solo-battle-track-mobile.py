@@ -34,10 +34,13 @@ window.Audio.prototype=OriginalAudio.prototype;
         page.locator("#mvBattleNav").tap()
         d=page.locator(".mvBattleV1Dialog")
         expect(d).to_be_visible()
+        page.wait_for_function("window.__battleTrack && !window.__battleTrack.paused && window.__battleTrack.currentTime > .15",timeout=15000)
+        before=page.evaluate("__battleTrack.currentTime")
         d.locator('[data-tutorial-skip="true"]').tap()
         d.locator(".soloRosterRow").first.tap()
         d.locator(".rpsPrimary").tap()
         page.wait_for_function("window.__battleTrack && !window.__battleTrack.paused && window.__battleTrack.currentTime > .15",timeout=15000)
+        assert page.evaluate("__battleTrack.currentTime")>=before,"the track must not restart when the fight begins"
         info=page.evaluate("({duration:__battleTrack.duration,loop:__battleTrack.loop,ready:__battleTrack.readyState})")
         assert 38 < info["duration"] < 39 and info["loop"] and info["ready"]>=2,info
         d.locator(".rpsAudioToggle").tap()

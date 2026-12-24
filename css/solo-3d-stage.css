@@ -118,3 +118,9 @@
  .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide :is(.mvBattleV1Hands,.soloFoeHands){grid-column:2;grid-row:1/span 2;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}
  .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands :is([data-hand],[data-cpu-option]){grid-column:auto;grid-row:auto}
 }
+
+/* Exclusive mythic particles use a single composited overlay, not another
+   WebGL context, texture network request or continuously running simulation. */
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"][data-mythic-burst=true]::before{
+ background:radial-gradient(circle at 12% 24%,#ffffe9 0 1.4px,transparent 2.3px),radial-gradient(circle at 25% 22%,#ffefb9 0 1.8px,transparent 2.8px),radial-gradient(circle at 35% 42%,#ffffff 0 1.4px,transparent 2.2px),radial-gradient(circle at 17% 64%,#fff4d4 0 2px,transparent 3px),radial-gradient(circle at 43% 30%,#fff9e2 0 1.4px,transparent 2.1px),radial-gradient(circle at 30% 74%,#ffe6a9 0 1.8px,transparent 2.7px),radial-gradient(ellipse at 20% 35%,#fff9dbaa 0,transparent 11%),radial-gradient(ellipse at 20% 35%,transparent 18%,#ffe9a6a0 19%,transparent 22%),conic-gradient(from 22deg at 20% 35%,transparent,#fff4cd33 8%,transparent 13%,#fff4cd22 43%,transparent 48%,#fff4cd33 76%,transparent 82%);
+}

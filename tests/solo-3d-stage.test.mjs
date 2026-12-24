@@ -5,20 +5,24 @@ import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry.mjs';
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
-import {stageVertexData,solo3dPose,createSolo3dStage,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
  const window={};const context={window,URL,document:{baseURI:'https://test.invalid/index.html'}};
  for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js'])
   runInNewContext(readFileSync(new URL('../js/'+file,import.meta.url),'utf8'),context);
  const rows=[...window.mushiverseClassicCards,...window.mushiverseArchivedCards,...window.mushiverseOriginalCards];
- assert.equal(rows.length,400);const hashes=new Set(),counts={};
+ assert.equal(rows.length,400);assert.equal(new Set(rows.map(row=>row.id)).size,400);assert.equal(new Set(rows.map(row=>row.name)).size,400);const hashes=new Set(),counts={};
  for(const row of rows){
-  const card=Object.freeze({id:row.name,rarity:row.rarity,species:insectSpecies({id:row.name},window)});
+  const original=Object.freeze({id:row.name,rarity:row.rarity,species:insectSpecies({id:row.name},window)});
+  const card=resolveSoloModelCard(original,window);assert.equal(card.catalogueId,row.id);assert.equal(card.id,row.name);assert.ok(soloModelScale(card)>=.60&&soloModelScale(card)<=1.065);assert.equal(original.id,row.name);assert.equal(resolveSoloModelCard({id:row.id,rarity:row.rarity},window).catalogueId,row.id);if(row.legacyName)assert.equal(resolveSoloModelCard({id:row.legacyName,rarity:row.rarity},window).catalogueId,row.id);
   assert.ok(card.species,row.name);const family=modelFamily(card);counts[family]=(counts[family]||0)+1;const data=stageVertexData(card);
   assert.ok(data.length>300&&data.length%30===0&&data.every(Number.isFinite),row.name);
   assert.ok(data.byteLength<1024*1024,'per-insect vertex bytes budget: '+row.name);
   hashes.add(createHash('sha256').update(Buffer.from(data.buffer)).digest('hex'));
+  // Each identity can enter the real attack and KO phases, not just idle.
+  for(const pose of ['strike','knockout']){const animated=stageVertexData(card,pose);assert.ok(animated.length>300&&animated.length%30===0&&animated.every(Number.isFinite)&&animated.byteLength<1024*1024,row.id+' '+pose);}
+  const event={outcome:1,skillUsed:true,knockout:true};assert.ok(solo3dPose('player','impact',event,CONTACT_POINT,card).x>solo3dPose('player','ready',null,0,card).x);assert.equal(solo3dPose('cpu','impact',event,1,card).pose,'knockout');
  }
  assert.equal(hashes.size,400);assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),400);assert.equal(counts.generic??0,0,"all known catalogue identities use an art-reviewed family");console.log("400 catalogue geometry families:",JSON.stringify(counts));
 });
@@ -33,6 +37,16 @@ test('real model-space charge, horn lift and KO land; the companion does not bec
  assert.equal(solo3dPose('player','result','player',1,beetle).pose,'victory');
  const assist=solo3dPose('assist','impact',hit,.5,beetle);
  assert.deepEqual(assist,solo3dPose('assist','ready',null,0,beetle));assert.ok(assist.scale<.4);
+});
+test('insect family body sizes differ without changing combat stats or pose role',()=>{
+ const small={id:'小型',species:'ladybird',rarity:'SSR'},large={id:'大型',species:'rhinoceros-beetle',rarity:'N'};
+ assert.ok(soloModelScale(small)<soloModelScale(large));assert.ok(soloModelScale(small)>=.6);assert.ok(soloModelScale(large)<=1.065);
+ assert.equal(soloModelScale(small),soloModelScale({...small,rarity:'N'}));
+ assert.equal(solo3dPose('player','ready',null,1,large).scale,soloModelScale(large));assert.equal(solo3dPose('assist','ready',null,1,large).scale,.28);
+});
+test('idle stance briefly tilts then returns to grounded position',()=>{
+ const start=solo3dPose('player','play',null,0,beetle),middle=solo3dPose('player','play',null,.25,beetle),end=solo3dPose('player','play',null,1,beetle);
+ assert.notEqual(middle.tilt,start.tilt);assert.deepEqual(start,end);assert.equal(middle.z,0);
 });
 test('unavailable WebGL returns null without an exception or changes to combat state',()=>{
  const original=globalThis.document;
