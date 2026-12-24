@@ -110,7 +110,9 @@ export function startBattleMusic(requestedVolume=volume()){
       if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
       try{
         const hz=battleMelody[step%battleMelody.length];
-        tone(ctx,{frequency:hz,duration:.225,type:'triangle',volume:.038*amplitude,music:true});
+        // Plucked-guitar-like lead: quick attack, falling pitch and a short tail.
+        tone(ctx,{frequency:hz,end:hz*.992,duration:.205,type:'sawtooth',volume:.026*amplitude,music:true});
+        tone(ctx,{frequency:hz*2,end:hz*1.98,duration:.095,type:'triangle',volume:.009*amplitude,music:true});
         if(step%4===0)tone(ctx,{frequency:battleBass[Math.floor(step/4)%battleBass.length],duration:.52,type:'sine',volume:.05*amplitude,music:true});
         if(step%2===0)tone(ctx,{frequency:step%4===0?118:190,end:54,duration:.07,type:'triangle',volume:.022*amplitude,music:true});
         step++;
