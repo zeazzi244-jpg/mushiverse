@@ -84,7 +84,9 @@ const CSS=`
 #mv88Reveal .mv88CapsuleOrb {
  --shell:#aebbc1; --shellShade:#44545c; --shellGlow:#d4e0df66;
  grid-area:1 / 1; position:relative; z-index:1; box-sizing:border-box;
- inline-size:min(48vw,26vh,11rem); aspect-ratio:1; pointer-events:none;
+ inline-size:min(48vw,26vh,11rem); aspect-ratio:1; border-radius:50%; pointer-events:none;
+ /* The capsule must remain a visible sphere even before rarity is known. */
+ opacity:1; visibility:visible;
 
 }
 /* A separate wooden crank rotates around the real cabinet axle. Cosmetic only. */
@@ -132,6 +134,20 @@ const CSS=`
   radial-gradient(circle at 40% 35%,var(--shell) 12%,var(--shellShade) 77%);
  box-shadow:inset 2px 2px 5px #ffffffa1,inset -6px -7px 12px #071520ab,
    0 .55rem 1.2rem -.3rem #060c19da,0 0 1rem var(--shellGlow);
+}
+/* Bring the capsule forward from the wooden machine's lower outlet, then
+   settle at the center. Presentation only: never changes the awarded card. */
+#mv88Reveal[data-phase="1"] .mv88CapsuleOrb {
+ animation:mvWoodCapsuleEmerge .75s cubic-bezier(.18,.8,.28,1) both;
+}
+@keyframes mvWoodCapsuleEmerge {
+ 0% {transform:translate(0,38%) scale(.24);opacity:0}
+ 45% {transform:translate(0,22%) scale(.58);opacity:1}
+ 78% {transform:translate(0,-7%) scale(1.05);opacity:1}
+ 100% {transform:none;opacity:1}
+}
+@media(prefers-reduced-motion:reduce) {
+ #mv88Reveal[data-phase="1"] .mv88CapsuleOrb {animation:none!important}
 }
 #mv88Reveal .mv88CapsuleOrb::before {
  inset:-17% -7% 46%;border-bottom:2px solid #102431b8;
