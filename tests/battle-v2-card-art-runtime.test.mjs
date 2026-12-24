@@ -90,16 +90,16 @@ test('draws are harmless, a win hurts only the opponent, and ordinary damage is 
  const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();tie.countdown();
  assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],125);assert.equal(s.wins,0);
  assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
- const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();
+ const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();win.settle();
  assert.equal(w.enemyHp,190-Math.max(Math.ceil(190*.09),Math.round((26-17+8)*.8)));assert.equal(w.playerHp[0],125);
  assert.match(win.nodes.get('message').textContent,/勝ち/);
- const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();
+ const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();loss.settle();
  assert.equal(l.enemyHp,190);assert.equal(l.playerHp[0],125-Math.min(Math.floor(125*.22),Math.round((44-10+8)*.8)));
  assert.match(loss.nodes.get('message').textContent,/負け/);
 });
 test('timer expiry remains a single loss and resets the clock',()=>{
  const h=harness(),s=h.window.testState();
- h.countdown();
+ h.countdown();h.settle();
  assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],98);
  assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);
 });
@@ -131,7 +131,7 @@ test('rarity determines stepped practice strength, visible for both cards and no
  n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();h.begin();
  const s=h.window.testState();assert.equal(s.playerHp[0],100);assert.equal(s.playerHp[1],260);
  assert.equal(n.get('playerRarity').textContent,'N Lv.1');h.buttons[2].onclick();h.countdown();
- assert.ok(s.enemyHp<190);assert.equal(s.playerHp[0],100);h.settle();
+ h.settle();assert.ok(s.enemyHp<190);assert.equal(s.playerHp[0],100);
  n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'LR Lv.1');
 });
 
