@@ -9,10 +9,11 @@ test('release bundle contains no private files, source maps or symlinks', () => 
   assert.ok(existsSync('www/index.html'), 'Run npm run build:web first');
   assert.ok(!existsSync('www/battle-3d-prototype.html'),'experimental demo must remain out of the signed app');
   assert.ok(existsSync('www/js/battle-webgl-model.mjs'),'retained training page requires its local renderer');
+  assert.ok(existsSync('www/js/solo-pilot-cuticle.mjs'),'formal pilot 3D material requires its distributable local pigment module');
   const allowed = new Set(['.html','.js','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
   const browserModules = new Set([
     'js/battle-v1-preview.mjs','js/battle-modes-adapter.mjs','js/battle-modes-engine.mjs','js/battle-insect-mesh.mjs','js/battle-webgl-model.mjs',
-    'js/battle-rps-round.mjs','js/battle-sfx.mjs','js/battle-special-moves.mjs','js/battle-special-signatures.mjs','js/solo-battle.mjs','js/solo-3d-stage.mjs','js/solo-3d-software.mjs','js/solo-insect-geometry.mjs','js/solo-model-palettes.mjs','js/solo-battle-track.mjs','js/solo-progress.mjs','js/solo-tutorial.mjs','js/story-home.mjs','js/story-mode.mjs'
+    'js/battle-rps-round.mjs','js/battle-sfx.mjs','js/battle-special-moves.mjs','js/battle-special-signatures.mjs','js/solo-battle.mjs','js/solo-3d-stage.mjs','js/solo-3d-software.mjs','js/solo-insect-geometry.mjs','js/solo-model-palettes.mjs','js/solo-pilot-cuticle.mjs','js/solo-battle-track.mjs','js/solo-progress.mjs','js/solo-tutorial.mjs','js/story-home.mjs','js/story-mode.mjs'
   ]);
   const privateName = /(?:^|[._-])(secret|private|backup|credential|credentials)(?:[._-]|$)/i;
   let scanned = 0;
