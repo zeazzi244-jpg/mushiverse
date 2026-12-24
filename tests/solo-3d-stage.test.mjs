@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry.mjs';
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
+import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
@@ -12,10 +13,10 @@ test('all 400 named insects have unique finite real vertex data, without mutatin
  for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js'])
   runInNewContext(readFileSync(new URL('../js/'+file,import.meta.url),'utf8'),context);
  const rows=[...window.mushiverseClassicCards,...window.mushiverseArchivedCards,...window.mushiverseOriginalCards];
- assert.equal(rows.length,400);assert.equal(new Set(rows.map(row=>row.id)).size,400);assert.equal(new Set(rows.map(row=>row.name)).size,400);const hashes=new Set(),counts={};
+ assert.equal(rows.length,400);assert.equal(Object.keys(MODEL_PALETTES).length,400);assert.equal(new Set(rows.map(row=>row.id)).size,400);assert.equal(new Set(rows.map(row=>row.name)).size,400);const hashes=new Set(),counts={};
  for(const row of rows){
   const original=Object.freeze({id:row.name,rarity:row.rarity,species:insectSpecies({id:row.name},window)});
-  const card=resolveSoloModelCard(original,window);assert.equal(card.catalogueId,row.id);assert.equal(card.id,row.name);assert.ok(soloModelScale(card)>=.60&&soloModelScale(card)<=1.065);assert.equal(original.id,row.name);assert.equal(resolveSoloModelCard({id:row.id,rarity:row.rarity},window).catalogueId,row.id);if(row.legacyName)assert.equal(resolveSoloModelCard({id:row.legacyName,rarity:row.rarity},window).catalogueId,row.id);
+  const card=resolveSoloModelCard(original,window);assert.equal(card.catalogueId,row.id);assert.equal(card.id,row.name);const palette=modelPalette(card);assert.ok(palette?.base.every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&palette?.accent.length===3,row.id+' art palette');assert.ok(soloModelScale(card)>=.60&&soloModelScale(card)<=1.065);assert.equal(original.id,row.name);assert.equal(resolveSoloModelCard({id:row.id,rarity:row.rarity},window).catalogueId,row.id);if(row.legacyName)assert.equal(resolveSoloModelCard({id:row.legacyName,rarity:row.rarity},window).catalogueId,row.id);
   assert.ok(card.species,row.name);const family=modelFamily(card);counts[family]=(counts[family]||0)+1;const data=stageVertexData(card);
   assert.ok(data.length>300&&data.length%30===0&&data.every(Number.isFinite),row.name);
   assert.ok(data.byteLength<1024*1024,'per-insect vertex bytes budget: '+row.name);
@@ -25,6 +26,11 @@ test('all 400 named insects have unique finite real vertex data, without mutatin
   const event={outcome:1,skillUsed:true,knockout:true};assert.ok(solo3dPose('player','impact',event,CONTACT_POINT,card).x>solo3dPose('player','ready',null,0,card).x);assert.equal(solo3dPose('cpu','impact',event,1,card).pose,'knockout');
  }
  assert.equal(hashes.size,400);assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),400);assert.equal(counts.generic??0,0,"all known catalogue identities use an art-reviewed family");console.log("400 catalogue geometry families:",JSON.stringify(counts));
+});
+test('four card-art reviewed colors and fantasy shape overrides remain distinct and do not alter battle rarity',()=>{
+ assert.deepEqual(modelPalette({id:'神威クワガタ'}).base,[.20,.10,.34]);assert.deepEqual(modelPalette({id:'神威クワガタ'}).accent,[.87,.65,.22]);
+ assert.deepEqual(modelPalette({id:'黒皇クワガタ'}).base,[.10,.08,.16]);assert.deepEqual(modelPalette({id:'葉刻カディル'}).accent,[.52,.15,.24]);
+ assert.equal(modelFamily({id:'嵐峰角ヴォルネ',species:'rhinoceros-beetle'}),'stag','card shows paired branched mandibles');
 });
 test('real model-space charge, horn lift and KO land; the companion does not become a fighter',()=>{
  const hit={outcome:1,skillUsed:false,knockout:false};

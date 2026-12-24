@@ -2,7 +2,7 @@
 // same procedural 3D mesh in model-space rather than substituting card art.
 // Only pose sprites are cached, not 400 meshes or images. The CPU path is
 // intentionally lower-detail/8fps motion; prefer hardware where available.
-import {stageVertexData,solo3dPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS} from './solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from './solo-3d-stage.mjs';
 import {insectSpecies} from './battle-insect-mesh.mjs';
 export const SOFTWARE_SPRITE_LIMIT=8,SOFTWARE_FRAME_INTERVAL=125;
 const SW=320,SH=224,OX=SW/2,OY=SH*.70,PPU=100;
@@ -16,11 +16,11 @@ export function projectSoftwareMesh(data,facing=1){
   const xy=[],depths=[];
   for(let j=0;j<3;j++){
    const p=i+j*10,x=facing*data[p+1],y=-facing*data[p],z=data[p+2];
-   xy.push(OX+x*PPU,OY-(z*.94+y*.34)*PPU);depths.push(y*.94-z*.34);
+   xy.push(OX+x*PPU,OY-(z*STAGE_CAMERA_Z+y*STAGE_CAMERA_Y)*PPU);depths.push(y*STAGE_CAMERA_Z-z*STAGE_CAMERA_Y);
   }
   const nx=facing*(data[i+4]+data[i+14]+data[i+24]),ny=-facing*(data[i+3]+data[i+13]+data[i+23]),nz=data[i+5]+data[i+15]+data[i+25];
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
-  const brightness=.64+.95*diffuse,metal=data[i+9],shine=metal*.06*diffuse;
+  const brightness=.70+.72*diffuse,metal=data[i+9],shine=metal*.035*diffuse;
   const color=[6,7,8].map(k=>Math.round(clamp(data[i+k]*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});
  }
@@ -50,8 +50,8 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
   while(cache.size>=SOFTWARE_SPRITE_LIMIT){const oldest=cache.keys().next().value,c=cache.get(oldest);cache.delete(oldest);c.width=0;c.height=0;}
   cache.set(key,s);peakSprites=Math.max(peakSprites,cache.size);return s;
  }
- function xy(p){return [canvas.width/2+p.x*ppu,canvas.height/2-(p.z*.94+p.y*.34-.17)*ppu];}
- function shadow(p){const [x,y]=xy({...p,z:0});ctx.fillStyle='rgba(7,11,6,.32)';ctx.beginPath();ctx.ellipse(x,y,ppu*.62*p.scale,ppu*.14*p.scale,0,0,Math.PI*2);ctx.fill();}
+ function xy(p){return [canvas.width/2+p.x*ppu,canvas.height/2-(p.z*STAGE_CAMERA_Z+p.y*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET)*ppu];}
+ function shadow(p){const [x,y]=xy({...p,z:0});ctx.fillStyle='rgba(12,8,4,.50)';ctx.beginPath();ctx.ellipse(x,y,ppu*.80*p.scale,ppu*.19*p.scale,0,0,Math.PI*2);ctx.fill();}
  function model(card,p){const s=getSprite(card,p),[x,y]=xy(p),scale=ppu/PPU*p.scale;ctx.save();try{ctx.translate(x,y);ctx.rotate(p.tilt);ctx.scale(scale,scale);ctx.drawImage(s,-OX,-OY);}finally{ctx.restore();}}
  function draw(t){
   if(closed||!last)return false;if(suspended||document.hidden)return true;

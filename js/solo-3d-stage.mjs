@@ -2,12 +2,14 @@
 // never reads or changes accounts, cards, wallets, rewards or combat outcomes.
 import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
+import {modelPalette} from './solo-model-palettes.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
 export const STAGE_IDLE_PULSE_MS=650;
 export const STAGE_IDLE_FRAME_INTERVAL=100;
+export const STAGE_CAMERA_Z=.88,STAGE_CAMERA_Y=.47,STAGE_GROUND_OFFSET=.19;
 // Resolve the project's immutable card ID for presentation only. Legacy saves
 // and battle state may carry a display name; aliases resolve to the same model.
 // Do not replace the fighter ID used by combat, ownership or rewards.
@@ -19,17 +21,26 @@ export function resolveSoloModelCard(card,catalogue=globalThis.window){
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-function naturalColor(h,metal,mythic){
- if(h===-1)return [.036,.038,.029];
+export function naturalColor(h,metal,mythic,palette=null){
+ if(h===-1)return [.038,.040,.030];
  if(mythic)return [.83,.80,.65];
- const hue=((h%360)+360)%360,s=metal>.65?.40:.26,l=metal>.65?.23:.30;
+ const hue=((h%360)+360)%360,s=metal>.65?.28:.24,l=metal>.65?.23:.30;
  const f=n=>{const k=(n+hue/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};
- return [f(0),f(8),f(4)];
+ const generic=[f(0),f(8),f(4)];
+ if(!palette)return generic;
+ const delta=Math.abs(((hue-palette.hue+540)%360)-180);
+ // Body pigments follow the original card artwork. Accent hues remain distinct
+ // for teeth, spines and wing details rather than painting the whole insect one color.
+ if(delta<=21)return palette.base.map((v,i)=>clamp(v*(.88+.14*metal)+generic[i]*.08+Math.min(delta,.9)*.006,.035,.82));
+ const accent=palette.accent;
+ const dominant=accent.indexOf(Math.max(...accent)),accentHue=dominant===0?((accent[1]-accent[2])/(Math.max(...accent)-Math.min(...accent)||1)*60+360)%360:dominant===1?120+(accent[2]-accent[0])/(Math.max(...accent)-Math.min(...accent)||1)*60:240+(accent[0]-accent[1])/(Math.max(...accent)-Math.min(...accent)||1)*60;
+ if(Math.abs(((hue-accentHue+540)%360)-180)<30)return accent.map(v=>v*(metal>.55?.87:.72));
+ return generic;
 }
 // Smooth normals are averaged at coincident vertices of the same material;
 // this eliminates faceted toy-like highlights without needing texture downloads.
 export function stageVertexData(card,pose='idle'){
- const mythic=insectVisualTier(card)==='mythic-cinematic';
+ const mythic=insectVisualTier(card)==='mythic-cinematic',palette=modelPalette(card);
  const faces=soloAnatomy(card,pose),normals=new Map(),faceNormals=new Array(faces.length);
  const key=(p,h,m)=>Math.round(p[0]*100000)+','+Math.round(p[1]*100000)+','+Math.round(p[2]*100000)+'|'+h+'|'+m;
  // Resolve shared vertices once, normalize each unique accumulator once.
@@ -46,7 +57,7 @@ export function stageVertexData(card,pose='idle'){
  for(const n of normals.values()){const length=Math.hypot(n[0],n[1],n[2])||1;n[0]/=length;n[1]/=length;n[2]/=length;}
  const data=new Float32Array(faces.length*30);let i=0;
  for(let j=0;j<faces.length;j++){
-  const [a,b,c,h,m]=faces[j],color=naturalColor(h,m,mythic),metal=clamp(m,0,1);
+  const [a,b,c,h,m]=faces[j],color=naturalColor(h,m,mythic,palette),metal=clamp(m,0,1);
   const points=[a,b,c],refs=faceNormals[j];
   for(let k=0;k<3;k++){const p=points[k],n=refs[k];
    data[i++]=p[0];data[i++]=p[1];data[i++]=p[2];
@@ -98,16 +109,23 @@ export function solo3dPose(side,phase,event,t=1,card={}){
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;
 uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uAspect;
-varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;
+varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
-void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
-gl_Position=vec4(world.x*.44,(world.z*.94+world.y*.34-.17)*.44*uAspect,(world.y*.94-world.z*.34)*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;uniform float uShadow;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;
-void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.94,.34));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
-// Fine deterministic shell grain; no texture downloads.
-float grain=fract(sin(dot(floor(vWorld*240.),vec3(12.9898,78.233,37.719)))*43758.5453);
-float micro=.89+.18*grain;
-vec3 color=vColor*(.50+.88*diffuse)*ground*micro+vec3(.96,.88,.70)*shine*(.15+.43*vMetal)+vec3(.30,.44,.37)*rim*.15;
+void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
+gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
+const FRAGMENT=`precision mediump float;uniform float uShadow;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
+void main(){if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
+vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
+vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
+float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);
+// Model-local microtexture stays fixed to the shell while the insect moves.
+// A broad low-intensity reflection and tinted rim replace the earlier hot plastic gloss.
+float grain=fract(sin(dot(floor(vLocal*110.),vec3(12.9898,33.719,7.233)))*137.58);
+float pits=smoothstep(.70,.94,grain);float fine=.91+.14*grain-.07*pits;
+float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(12.,34.,vMetal));
+float ground=clamp(.68+vWorld.z*1.2,.57,1.0);
+vec3 reflection=mix(vec3(.82,.77,.64),normalize(max(vColor,vec3(.035))),.58);
+vec3 color=vColor*(.66+.73*diffuse)*ground*fine+reflection*shine*(.035+.17*vMetal)+reflection*rim*.08*vMetal;
 gl_FragColor=vec4(clamp(color,0.,1.),1.);}`;
 function compile(gl,type,source){
  const shader=gl.createShader(type);if(!shader)throw Error('shader unavailable');
@@ -130,7 +148,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   gl.deleteShader(vs);vs=null;gl.deleteShader(fs);fs=null;
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('program unavailable');
   gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-  const shadow=[];for(let i=0;i<32;i++){const v=a=>[.43*Math.cos(a),.84*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
+  const shadow=[];for(let i=0;i<32;i++){const v=a=>[.53*Math.cos(a),.97*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
   shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
   attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
   uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow'].map(n=>[n,gl.getUniformLocation(program,n)]));
@@ -169,7 +187,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  function drawShadow(pose){
   attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+pose.z*.38)});
-  gl.uniform1f(uniform.uShadow,Math.max(.12,.58-pose.z*.70));gl.drawArrays(gl.TRIANGLES,0,96);
+  gl.uniform1f(uniform.uShadow,Math.max(.16,.82-pose.z*.75));gl.drawArrays(gl.TRIANGLES,0,96);
  }
  function drawModel(card,pose){
   const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);

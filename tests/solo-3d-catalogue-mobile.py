@@ -8,7 +8,7 @@ from os import environ
 from pathlib import Path
 from threading import Thread
 from playwright.sync_api import sync_playwright
-import json
+import json,base64
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
@@ -33,18 +33,34 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
           const ids=new Set(cards.map(c=>c.catalogueId));
           if(cards.length!==400||ids.size!==400||ids.has(undefined))throw Error('catalogue ID mismatch');
           const original=WebGLRenderingContext.prototype.drawArrays;
-          let sample=[],activePair=null;
+          let sample=[],activePair=null,lastGpu=null;
           WebGLRenderingContext.prototype.drawArrays=function(...args){
             const ret=original.apply(this,args);
             if(this.canvas.classList.contains('solo3dCanvas')&&args[2]>96&&activePair){
               // Read after each model draw; shadows are translucent, models opaque.
               const w=this.drawingBufferWidth,h=this.drawingBufferHeight,b=new Uint8Array(w*h*4);this.readPixels(0,0,w,h,this.RGBA,this.UNSIGNED_BYTE,b);
               let left=0,right=0;for(let i=3;i<b.length;i+=4)if(b[i]>=250){const x=((i-3)/4)%w;if(x<w/2)left++;else right++;}
-              sample.push([left,right]);
+              sample.push([left,right]);lastGpu={w,h,b};
             }
             return ret;
           };
           const report=[];let peakBytes=0,peakMeshes=0,softwareCount=0,peakSprites=0;
+          const artRows=new Map([...window.mushiverseClassicCards,...window.mushiverseOriginalCards,...window.mushiverseArchivedCards].map(c=>[c.id,c.photo??c.image]));
+          const sheets=[];let sheet,sc;
+          async function contactSheet(a,b,i){
+            if(i%40===0){sheet=document.createElement('canvas');sheet.width=1200;sheet.height=1080;sc=sheet.getContext('2d');sc.fillStyle='#141914';sc.fillRect(0,0,sheet.width,sheet.height);}
+            const {w,h,b:raw}=lastGpu,flip=new Uint8ClampedArray(raw.length),row=w*4;
+            for(let y=0;y<h;y++)flip.set(raw.subarray(y*row,(y+1)*row),(h-y-1)*row);
+            const temp=document.createElement('canvas');temp.width=w;temp.height=h;temp.getContext('2d').putImageData(new ImageData(flip,w,h),0,0);
+            for(let side=0;side<2;side++){
+              const card=[a,b][side],idx=(i+side)%40,x=(idx%5)*240,y=Math.floor(idx/5)*135;
+              sc.fillStyle='#242c1f';sc.fillRect(x+2,y+2,236,131);sc.fillStyle='#66543d';sc.fillRect(x+78,y+2,160,100);
+              const art=new Image();art.src=artRows.get(card.catalogueId);await art.decode();sc.drawImage(art,x+5,y+5,65,97);
+              sc.drawImage(temp,side*w/2,35,w/2,h-60,x+79,y+3,156,100);
+              sc.fillStyle='#fff4df';sc.font='12px sans-serif';sc.fillText(card.name,x+5,y+115,228);sc.fillStyle='#a2b294';sc.font='10px sans-serif';sc.fillText(card.catalogueId+' · '+modelFamily(card),x+5,y+128,228);
+            }
+            if((i+2)%40===0)sheets.push(sheet.toDataURL('image/jpeg',.88).split(',')[1]);
+          }
           const measure=stage=>{const m=stage.metrics();peakBytes=Math.max(peakBytes,m.peakMeshBytes);peakMeshes=Math.max(peakMeshes,m.meshCount);if(m.peakMeshBytes>STAGE_GPU_MESH_BYTES||m.meshCount>STAGE_MESH_LIMIT)throw Error('GPU budget exceeded');};
           try{
             for(let i=0;i<cards.length;i+=2){
@@ -55,7 +71,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
               if(!stage)throw Error('stage failed '+activePair.join(','));
               try{
                 if(sample.length!==2||sample[0][0]<100||sample[1][1]-sample[0][1]<100)throw Error('invisible model '+activePair.join(',')+' '+JSON.stringify(sample));
-                measure(stage);
+                measure(stage);await contactSheet(a,b,i);
                 const settled=resolveSoloRound(fight,'rock','scissors');if(settled.turn!==1||settled.history.at(-1).outcome!==1)throw Error('combat did not settle');
                 report.push({id:a.catalogueId,name:a.name,family:modelFamily(a),scale:soloModelScale(a),pixels:sample[0][0],side:'player'},{id:b.catalogueId,name:b.name,family:modelFamily(b),scale:soloModelScale(b),pixels:sample[1][1]-sample[0][1],side:'cpu'});
               }finally{stage.dispose();stage.canvas.remove();activePair=null;}
@@ -77,11 +93,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             if(!assist||sample.length!==3||sample[2][0]+sample[2][1]-sample[1][0]-sample[1][1]<30)throw Error('LR support did not visibly draw');
             try{measure(assist);}finally{assist.dispose();activePair=null;}
           }finally{WebGLRenderingContext.prototype.drawArrays=original;}
-          return {rendered:report.length,softwareRendered:softwareCount,ordinaryIds:ids.size,peakGpuVertexBytes:peakBytes,peakMeshCount:peakMeshes,peakSoftwareSprites:peakSprites,lrAssistRendered:true,report};
+          return {rendered:report.length,softwareRendered:softwareCount,ordinaryIds:ids.size,peakGpuVertexBytes:peakBytes,peakMeshCount:peakMeshes,peakSoftwareSprites:peakSprites,lrAssistRendered:true,report,sheets};
         }''')
         assert result['rendered']==400 and result['softwareRendered']==400 and result['ordinaryIds']==400 and result['lrAssistRendered']
         assert len({row['id'] for row in result['report']})==400
         assert all(row['family']!='generic' and row['pixels']>=100 for row in result['report'])
+        sheets=result.pop('sheets');assert len(sheets)==10
+        for i,sheet in enumerate(sheets,1):(out/f'catalogue-art-review-{i:02d}.jpg').write_bytes(base64.b64decode(sheet))
         (out/'catalogue-400-render-audit.json').write_text(json.dumps(result,ensure_ascii=False,indent=2))
         print(f"Actual WebGL: {result['rendered']}/400 distinct catalogue IDs visible; LR assist separately visible; peak vertex payload {result['peakGpuVertexBytes']} bytes, {result['peakMeshCount']} meshes. Real iPhone frame rate / visual quality not established.")
         print(f"Actual software projection: {result['softwareRendered']}/400 distinct catalogue IDs visible, peak cached sprites {result['peakSoftwareSprites']}.")
