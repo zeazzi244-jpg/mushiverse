@@ -17,5 +17,5 @@ s=re.sub(r'<image id="mossRock"[^>]*/>','',s)
 marker='<rect y="230" width="900" height="520" fill="url(#soilLight)"/>'
 assert marker in s
 # Scale the texture with the floor, never with the moving beetles.
-s=s.replace(marker,f'<image id="mossRock" href="{uri}" x="0" y="230" width="900" height="520" preserveAspectRatio="none" opacity=".70"/>'+marker)
+s=s.replace(marker,f'<image id="mossRock" href="{uri}" x="0" y="230" width="900" height="520" preserveAspectRatio="none" opacity=".44"/>'+marker)
 target.write_text(s)

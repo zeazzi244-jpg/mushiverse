@@ -3,7 +3,7 @@
 import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
 import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 import {modelPalette} from './solo-model-palettes.mjs';
-import {pilotCuticleColor} from './solo-pilot-cuticle.mjs';
+import {pilotCuticleColor,pilotOcclusion} from './solo-pilot-cuticle.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
@@ -58,14 +58,14 @@ export function stageVertexData(card,pose='idle'){
   faceNormals[j]=refs;
  }
  for(const n of normals.values()){const length=Math.hypot(n[0],n[1],n[2])||1;n[0]/=length;n[1]/=length;n[2]/=length;}
- const data=new Float32Array(faces.length*30);let i=0;
+ const data=new Float32Array(faces.length*30);let i=0;const occlusion=pilotOcclusion(card,faces.length*3);
  for(let j=0;j<faces.length;j++){
   const [a,b,c,h,m]=faces[j],color=naturalColor(h,m,mythic,palette),metal=clamp(m,0,1);
   const points=[a,b,c],refs=faceNormals[j];
   for(let k=0;k<3;k++){const p=points[k],n=refs[k];
    data[i++]=p[0];data[i++]=p[1];data[i++]=p[2];
    data[i++]=n[0];data[i++]=n[1];data[i++]=n[2];
-   const pigment=m===.96&&(h===271||h===282)?pilotCuticleColor(card,p,h,m,color):color;data[i++]=pigment[0];data[i++]=pigment[1];data[i++]=pigment[2];data[i++]=metal;
+   const pigment=m===.96&&(h===271||h===282)?pilotCuticleColor(card,p,h,m,color):color;const ao=occlusion?occlusion(j*3+k):1;data[i++]=pigment[0]*ao;data[i++]=pigment[1]*ao;data[i++]=pigment[2]*ao;data[i++]=metal;
   }
  }
  return data;
@@ -112,13 +112,14 @@ export function solo3dPose(side,phase,event,t=1,card={}){
  return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;
-uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uAspect;
+uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uAspect;uniform mediump float uShadow;
 varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
-gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;uniform float uShadow;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
-void main(){if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
+if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
+else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
+const FRAGMENT=`precision mediump float;uniform mediump float uShadow;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;
+void main(){if(uShadow<0.){gl_FragColor=vec4(.012,.010,.008,-uShadow);return;}if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
 vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
 vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
 float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);
@@ -143,9 +144,11 @@ if(vMetal>.9){
  vec3 spectrum=mix(vec3(.08,.24,.61),vec3(.65,.12,.72),smoothstep(.1,.85,cosV+.14*stria));
  vec3 metalTint=vColor.r>vColor.b*1.2?vec3(.87,.57,.20):spectrum;
  float golden=step(vColor.b*1.2,vColor.r);
- color=vColor*(.72+diffuse*.85)*grainFine*ground+
-  metalTint*(.12*broad+.14*fill+.22*fresnel)*(.65+.35*stria)+
-  mix(vec3(.71,.77,.91),vec3(.94,.82,.48),golden)*sharp*.69;
+ vec3 diffuseLinear=pow(max(vColor,vec3(.022)),vec3(2.2));
+ vec3 studio=mix(vec3(.74,.82,.94),vec3(.94,.78,.42),golden);
+ vec3 direct=diffuseLinear*(.45+diffuse*.88)*grainFine*ground;
+ vec3 reflec=studio*(.10*broad+.13*fill+.20*sharp)+metalTint*(.065*fresnel+.032*broad);
+ color=pow(clamp(direct+reflec,0.,1.),vec3(.4545));
  color+=metalTint*max(0.,pits-.84)*.12;
 }
 gl_FragColor=vec4(clamp(color,0.,1.),1.);}`;
@@ -211,6 +214,10 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+pose.z*.38)});
   gl.uniform1f(uniform.uShadow,Math.max(.25,.99-pose.z*.70));gl.drawArrays(gl.TRIANGLES,0,96);
  }
+ function castPilotShadow(card,pose){
+  const name=String(card?.name??card?.id);if(!['神威クワガタ','嵐峰角ヴォルネ'].includes(name))return;
+  const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.11,.38-pose.z*.22));gl.drawArrays(gl.TRIANGLES,0,b.count);
+ }
  function drawModel(card,pose){
   const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);
  }
@@ -227,7 +234,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    const left=solo3dPose('player',last.phase,last.event,t,player),right=solo3dPose('cpu',last.phase,last.event,t,cpu);
    // Projected, following shadows keep feet anchored through takeoff/landing.
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-   drawShadow(left);drawShadow(right);gl.depthMask(true);gl.disable(gl.BLEND);
+   drawShadow(left);drawShadow(right);gl.depthMask(true);castPilotShadow(player,left);castPilotShadow(cpu,right);gl.disable(gl.BLEND);
    drawModel(player,left);drawModel(cpu,right);
    if(assist)drawModel(assist,solo3dPose('assist',last.phase,last.event,t,assist));
    drawFrames++;lastFrameAt=performance.now();return true;
