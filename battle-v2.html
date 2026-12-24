@@ -320,7 +320,7 @@ h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.13rem;letter-spaci
 <script src="js/gacha-archived-cards.js"></script>
 <script src="js/gacha-original-cards.js"></script>
 <script src="js/battle-card-strength.js"></script>
-<script type="module">import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic} from "./js/battle-sfx.mjs";window.mushiverseBattleV2Sfx={play:battleSfx,stop:stopBattleSfx,music:startBattleMusic,stopMusic:stopBattleMusic};import {signatureFor,attackStyleFor} from "./js/battle-special-signatures.mjs";window.mushiverseSignatureFor=signatureFor;window.mushiverseAttackStyleFor=attackStyleFor;import {createBattleModel} from "./js/battle-webgl-model.mjs";window.mushiverseCreateBattleModel=createBattleModel;</script>
+<script type="module">import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic} from "./js/battle-sfx.mjs";window.mushiverseBattleV2Sfx={play:battleSfx,stop:stopBattleSfx,music:startBattleMusic,stopMusic:stopBattleMusic};import {signatureFor,attackStyleFor} from "./js/battle-special-signatures.mjs";window.mushiverseSignatureFor=signatureFor;window.mushiverseAttackStyleFor=attackStyleFor;import {createBattleModel} from "./js/battle-webgl-model.mjs";window.mushiverseCreateBattleModel=createBattleModel;window.dispatchEvent(new Event('mushiverse:battle-webgl-ready'));</script>
 <script>
 'use strict';
 const seraphName='創世の白蝶・アルバセラフ';
@@ -380,6 +380,7 @@ function cardImage(card){
  }catch{return '';}
 }
 const activeBattleModels=new Map();
+window.addEventListener('mushiverse:battle-webgl-ready',()=>{for(const id of ['part','eart'])delete el(id).dataset.card;if(state)render()});
 function renderArt(id,card){
  const node=el(id),key=card.name+'|'+card.rarity;
  if(node.dataset.card===key)return;
