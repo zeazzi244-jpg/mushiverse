@@ -427,6 +427,7 @@ function setView(view){
  trainingOpen=view==='training';selectionOpen=view==='selection';
  el('battleScreen').hidden=view!=='battle';el('trainingScreen').hidden=!trainingOpen;el('selectionScreen').hidden=!selectionOpen;
  if(trainingOpen||selectionOpen)stopSound();
+ else if(hasBattle)syncMusic(); // Resume an unlocked active battle after closing training/cards.
  if(trainingOpen)renderTraining();
  if(selectionOpen){el('editor').open=true;renderSelection()}
  else el('editor').open=false;
