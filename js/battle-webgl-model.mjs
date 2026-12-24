@@ -35,8 +35,10 @@ export function createBattleModel(card,side,{reduceMotion=false}={}){
  function loop(){raf=0;if(!active||document.hidden)return;draw();if(!reduceMotion)raf=requestAnimationFrame(loop)}
  function resume(){if(active&&!document.hidden&&!raf)raf=requestAnimationFrame(loop)}
  function animateAction(kind,duration=700){if(!active)return;actionType=kind;actionStart=performance.now();actionDuration=Math.max(1,duration);resume();draw()}
- function dispose(){active=false;cancelAnimationFrame(raf);gl.deleteBuffer(vbo);gl.deleteProgram(program)}
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();active=false;cancelAnimationFrame(raf)});
+ function onVisibilityChange(){if(!document.hidden)resume()}
+ document.addEventListener('visibilitychange',onVisibilityChange);
+ function dispose(){active=false;cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',onVisibilityChange);gl.deleteBuffer(vbo);gl.deleteProgram(program)}
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();active=false;cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',onVisibilityChange)});
  updatePose('idle');resume();
  return {canvas,updatePose,animateAction,dispose,resume};
 }
