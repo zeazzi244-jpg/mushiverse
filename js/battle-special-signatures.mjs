@@ -13,3 +13,15 @@ export function signatureFor(card){
  for(const char of name){hash=Math.imul(hash^char.codePointAt(0),16777619)>>>0;}
  return styles[hash%styles.length];
 }
+
+// Lightweight visual archetypes; explicit card metadata takes precedence.
+// These are not claims about actual 3D skeletal rigs.
+export function attackStyleFor(card){
+ const explicit=String(card?.attackStyle||'').toLowerCase();
+ if(['horn','jaw','wing','charge'].includes(explicit))return explicit;
+ const name=String(card?.name||'');
+ if(/[翼羽蝶蛾蜂蜻飛]/u.test(name))return 'wing';
+ if(/[顎牙鋸鎌]/u.test(name))return 'jaw';
+ if(/[角兜]/u.test(name))return 'horn';
+ return 'charge';
+}
