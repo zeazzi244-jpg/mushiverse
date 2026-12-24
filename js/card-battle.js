@@ -1015,7 +1015,9 @@
         window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,
           storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,locale,music,difficulty,
           returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});
-      }catch{
+      }catch(error){
+        // Record a non-sensitive diagnostic without exposing account, wallet or card data.
+        console.warn('[MUSHIVERSE battle entry]',error?.name||'UnknownError');
         entry.textContent=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';
       }finally{entry.disabled=false;soloOpening=false;}
     }
