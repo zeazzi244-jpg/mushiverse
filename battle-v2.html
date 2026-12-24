@@ -344,7 +344,7 @@ function soundVolume(){
  } catch{return 0}
 }
 function stopSound(){window.mushiverseBattleV2Sfx?.stop()}
-function syncMusic(){try{if(window.localStorage?.getItem('mushiverse-screen-ambience')==='false')return}catch{return}if(soundEnabled&&soundReady&&!trainingOpen&&!selectionOpen&&!document.hidden&&state?.phase!=='ready'&&!state?.ended&&soundVolume()>0)window.mushiverseBattleV2Sfx?.music?.(soundVolume());}
+function syncMusic(){if(soundEnabled&&soundReady&&!trainingOpen&&!selectionOpen&&!document.hidden&&state?.phase!=='ready'&&!state?.ended&&soundVolume()>0)window.mushiverseBattleV2Sfx?.music?.(soundVolume());}
 function playCue(kind,gesture=false){
  if(gesture)soundReady=true;
  const volume=soundVolume();
