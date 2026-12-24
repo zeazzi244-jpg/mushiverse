@@ -39,6 +39,10 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;Math.random=()=>.99;
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{window,document,localStorage,Option:Element,console});
   window.mushiverseBattle.mount(anchor,[['甲虫','N'],['乙虫','SR'],['未所持虫','N']],()=>cards,()=> 'ja',{singleOnly:true});
+  // A malformed navigation payload must not crash or mutate the player's wallet.
+  assert.doesNotThrow(()=>window.mushiverseOpenBattlePreview(cards,null));
+  assert.equal(root.querySelector('.mvBattleV1Dialog').open,false);
+  assert.deepEqual(JSON.parse(data.get(key)),{coins:70,cards});
   const entry=document.getElementById('mvDuelOpen');entry.click();
   const dialog=root.querySelector('.mvBattleV1Dialog');assert.equal(dialog.open,true);
   assert.ok(root.querySelector('.soloTutorial'));
