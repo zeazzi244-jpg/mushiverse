@@ -17,3 +17,11 @@ test('WebGL animation respects background and reduced motion',()=>{
  assert.match(renderer,/if\(!reduceMotion\)raf=requestAnimationFrame\(loop\)/);
  assert.match(page,/model\?\.dispose\(\)/);
 });
+
+test('3D attack motion translates model vertices and recoils',()=>{
+ assert.match(renderer,/uniform vec3 uOffset;uniform float uScale/);
+ assert.match(renderer,/gl\.uniform3f\(uOffset/);
+ assert.match(renderer,/function animateAction\(kind,duration=700\)/);
+ assert.match(page,/models\[attacker\]\?\.animateAction\('strike',650\)/);
+ assert.match(page,/models\[1-attacker\]\?\.animateAction\('recoil',650\)/);
+});
