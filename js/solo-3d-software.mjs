@@ -10,7 +10,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const light=[-.30,-.65,.92],ln=Math.hypot(...light);
 // Exactly the side-on orthographic projection of the GPU renderer, expressed
 // in pixels. The depth-sort draws the far triangles before near triangles.
-export function projectSoftwareMesh(data,facing=1,yaw=0){
+export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0){
  const triangles=[],co=Math.cos(yaw),si=Math.sin(yaw);
  for(let i=0;i<data.length;i+=30){
   const xy=[],depths=[];
@@ -21,7 +21,16 @@ export function projectSoftwareMesh(data,facing=1,yaw=0){
   const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),nx=co*x0-si*y0,ny=si*x0+co*y0,nz=data[i+5]+data[i+15]+data[i+25];
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
   const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(metal>.9?.11:.035)*diffuse;
-  const color=[6,7,8].map(k=>Math.round(clamp(((data[i+k]+data[i+10+k]+data[i+20+k])/3)*brightness+shine,0,1)*255));
+  const pigment=[6,7,8].map(k=>(data[i+k]+data[i+10+k]+data[i+20+k])/3);
+  if(pilot){
+   const y=(data[i+1]+data[i+11]+data[i+21])/3,z=(data[i+2]+data[i+12]+data[i+22])/3;
+   const golden=pilot===1&&pigment[0]>1.65*pigment[2]&&pigment[0]>.23;
+   const amber=pilot===1&&y<-.06&&z>.23&&metal>.9;
+   const lightness=.79+.47*clamp((.299*pigment[0]+.587*pigment[1]+.114*pigment[2])*1.7,0,1);
+   const base=golden?[.45,.255,.082]:amber?[.57,.32,.095]:pilot===1?[.065,.054,.045]:[.105,.088,.073];
+   pigment.splice(0,3,...base.map(v=>v*lightness));
+  }
+  const color=pigment.map(v=>Math.round(clamp(v*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});
  }
  triangles.sort((a,b)=>b.depth-a.depth);return triangles;
@@ -29,7 +38,8 @@ export function projectSoftwareMesh(data,facing=1,yaw=0){
 function sprite(card,pose,facing,yaw=0){
  const c=document.createElement('canvas');c.width=SW;c.height=SH;
  const ctx=c.getContext('2d',{alpha:true});if(!ctx)throw Error('model canvas unavailable');
- const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing,yaw);
+ const id=String(card.catalogueId??card.id??card.name),pilot=['AI-093','神威クワガタ'].includes(id)?1:['mv-classic-094','嵐峰角ヴォルネ'].includes(id)?2:0;
+ const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing,yaw,pilot);
  if(!triangles.length)throw Error('empty model');
  for(const {xy,fill} of triangles){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(xy[0],xy[1]);ctx.lineTo(xy[2],xy[3]);ctx.lineTo(xy[4],xy[5]);ctx.closePath();ctx.fill();}
  return c;

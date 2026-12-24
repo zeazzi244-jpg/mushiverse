@@ -13,7 +13,7 @@ export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
 export const STAGE_IDLE_PULSE_MS=650;
 export const STAGE_IDLE_FRAME_INTERVAL=100;
-export const STAGE_CAMERA_Z=.74,STAGE_CAMERA_Y=.672,STAGE_GROUND_OFFSET=.24;
+export const STAGE_CAMERA_Z=.895,STAGE_CAMERA_Y=.446,STAGE_GROUND_OFFSET=.27;
 // Resolve the project's immutable card ID for presentation only. Legacy saves
 // and battle state may carry a display name; aliases resolve to the same model.
 // Do not replace the fighter ID used by combat, ownership or rewards.
@@ -87,7 +87,7 @@ export function soloModelScale(card){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.17:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
@@ -134,7 +134,7 @@ vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
    float ripple=sin(d.x*1.78+.55*sin(d.y*2.1))*cos(d.y*1.73);
    float pit=sin(d.y*3.01+sin(d.x*2.4)*.65)*sin(d.x*2.35);
    float longitudinal=sin(d.x*4.1+.25*sin(d.y*.8));
-   n=normalize(n+tangent*(ripple*.046+longitudinal*.022)+bitangent*pit*.040);
+   n=normalize(n+tangent*(ripple*.022+longitudinal*.014)+bitangent*pit*.018);
  }
 vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
 float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);
@@ -147,17 +147,22 @@ float ground=clamp(.68+vWorld.z*1.2,.57,1.0);
 vec3 reflection=mix(vec3(.82,.77,.64),normalize(max(vColor,vec3(.035))),.58);
 vec3 color=vColor*(.66+.73*diffuse)*ground*fine+reflection*shine*(.035+.17*vMetal)+reflection*rim*.08*vMetal;
 if(uPilotKind>2.5){
- // Chitin is a dielectric/structurally iridescent shell, not polished plastic.
- // Source art supplies pigment, physical-style illumination supplies light.
+ // Reference direction: field-photography chitin. The card pigment remains
+ // useful as fine intensity variation, but the artwork's baked purple light
+ // is not diffuse paint. Kamui has amber-brown wing covers, Volne black-brown.
  vec3 tex=texture2D(uPilotAtlas,vAuthoredUV.xy).rgb;
- float coverage=clamp(vAuthoredUV.z*.73,0.,.64);
- vec3 pigment=mix(vColor,tex,coverage);
- float golden=step(vColor.b*1.65,vColor.r)*step(.23,vColor.r);
- float ao=clamp(vAuthoredUV.w,.30,1.);
- vec3 base=pow(max(pigment,vec3(.018)),vec3(2.2));
- float metallic=mix(.22,.61,golden)*smoothstep(.53,.94,vMetal);
- float rough=clamp(.34+.12*grain+.05*pits-.075*golden,.24,.57);
- vec3 f0=mix(vec3(.038),base,metallic);
+ float coverage=clamp(vAuthoredUV.z,0.,.68);
+ float luminance=dot(mix(vColor,tex,coverage),vec3(.299,.587,.114));
+ float golden=step(uPilotKind,3.5)*smoothstep(.03,.15,vColor.r-vColor.b*1.65)*smoothstep(.23,.40,vColor.r);
+ float amber=step(uPilotKind,3.5)*smoothstep(.00,.06,-vLocal.y)*smoothstep(.16,.25,vLocal.z)*smoothstep(.90,.96,vMetal);
+ float hard=smoothstep(.53,.90,vMetal),ao=clamp(vAuthoredUV.w,.30,1.);
+ vec3 neutral=mix(vec3(.065,.054,.045),vec3(.105,.088,.073),step(3.5,uPilotKind));
+ vec3 pigment=mix(neutral,vec3(.57,.32,.095),amber);
+ pigment=mix(pigment,vec3(.45,.255,.082),golden*.86);
+ pigment*=mix(.79,1.26,clamp(luminance*1.7,0.,1.));
+ vec3 base=pow(max(pigment,vec3(.015)),vec3(2.2));
+ float rough=clamp(mix(.43,.205,hard)+.055*grain+.035*pits,.19,.48);
+ vec3 f0=vec3(.042);
  float nv=max(.025,dot(n,view)),nl=max(0.,dot(n,light));vec3 halfv=normalize(light+view);
  float nh=max(.001,dot(n,halfv)),vh=max(0.,dot(view,halfv));
  float a=rough*rough,a2=a*a,denom=nh*nh*(a2-1.)+1.;
@@ -166,19 +171,25 @@ if(uPilotKind>2.5){
  float gv=nv/(nv*(1.-k)+k),gl=nl/(nl*(1.-k)+k);
  vec3 fresnel=f0+(1.-f0)*pow(1.-vh,5.);
  vec3 brdf=fresnel*d*gv*gl/(4.*nv*max(nl,.02)+.0001);
- vec3 key=vec3(1.,.91,.75);
- float back=max(0.,dot(n,normalize(vec3(.70,.29,.65))));
- vec3 sky=mix(vec3(.18,.14,.095),vec3(.38,.45,.51),clamp(n.z*.5+.5,0.,1.));
- vec3 diffuseBRDF=base*(1.-metallic)*(1.-fresnel);
- // Shade the shell seams and joint recesses using raycast mesh AO.
- vec3 indirect=base*sky*ao;
- vec3 direct=(diffuseBRDF*nl*.91+brdf*nl*.67)*key;
- vec3 fill=base*back*vec3(.13,.19,.27);
- // Restrained angle-dependent interference color in the dark exoskeleton.
- vec3 irides=mix(vec3(.14,.26,.53),vec3(.43,.15,.47),clamp(nv+.08*sin(vLocal.y*21.),0.,1.));
- vec3 env=mix(irides,vec3(.80,.51,.17),golden)*(.032+.11*pow(1.-nv,3.))*ao;
- vec3 result=indirect+direct+fill+env*mix(.45,1.,vMetal);result*=.85+.15*ao;
- result=pow(clamp(result,0.,1.),vec3(.4545));
+ vec3 sky=mix(vec3(.22,.17,.11),vec3(.67,.74,.58),clamp(n.z*.5+.5,0.,1.));
+ vec3 indirect=base*sky*.86*ao;
+ vec3 direct=(base*nl*.90+brdf*nl*1.9)*vec3(1.,.91,.73);
+ // Reflected sunlit canopy: broad, nearly neutral softboxes and narrower
+ // gaps between leaves. These move with the surface normals, not the card.
+ vec3 reflected=reflect(-view,n);
+ float upper=clamp(reflected.z,0.,1.);
+ float gap=pow(max(dot(reflected,normalize(vec3(-.45,-.3,.83))),0.),14.);
+ float streak=pow(max(dot(reflected,normalize(vec3(.60,-.15,.78))),0.),28.);
+ float leafshade=.77+.23*sin(reflected.x*11.+reflected.y*5.);
+ vec3 canopy=mix(vec3(.045,.039,.030),vec3(.42,.47,.39),upper)*leafshade;
+ canopy+=vec3(.94,.91,.80)*(gap*.69+streak*.74);
+ float edge=pow(1.-nv,5.);
+ vec3 dielectric=mix(vec3(.047),vec3(.25),edge);
+ // A hint of fictional blue-violet structural iridescence only at grazing
+ // angles, strongest on Volne. It cannot dominate the diffuse body color.
+ vec3 irides=vec3(.08,.10,.24)*edge*step(3.5,uPilotKind)*hard*.11;
+ vec3 result=indirect+direct+canopy*dielectric*mix(.42,1.,hard)*ao+irides;
+ result=pow(clamp(result*(.81+.19*ao),0.,1.),vec3(.4545));
  gl_FragColor=vec4(result,1.);return;
 }
 if(vMetal>.9){
@@ -294,7 +305,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  function castPilotShadow(card,pose){
   const name=String(card?.name??card?.id);if(!['神威クワガタ','嵐峰角ヴォルネ'].includes(name))return;
-  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.11,.38-pose.z*.22));drawMesh(b);
+  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.16,.53-pose.z*.28));drawMesh(b);
  }
  function bindPilotMaterial(card){
   const id=pilotAtlasIdentity(card),authored=!!authoredPilotInfo(card);

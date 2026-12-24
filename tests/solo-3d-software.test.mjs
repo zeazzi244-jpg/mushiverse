@@ -28,3 +28,15 @@ test('software stage is bounded, animates and releases all canvases without pers
 test('software renderer unavailable ultimately returns null without throwing',()=>{
  const original=globalThis.document;try{globalThis.document={createElement:()=>({setAttribute(){},getContext:()=>null})};assert.equal(createSoloSoftwareStage({player:card,cpu:foe}),null);}finally{if(original===undefined)delete globalThis.document;else globalThis.document=original;}
 });
+
+test('reference-style pilot material keeps amber shell and dark chitin distinct without changing geometry',()=>{
+ const kamui=stageVertexData({id:'神威クワガタ'}),volne=stageVertexData({id:'嵐峰角ヴォルネ'});
+ const a=projectSoftwareMesh(kamui,1,-.23,1),b=projectSoftwareMesh(volne,-1,.23,2);
+ const original=projectSoftwareMesh(kamui,1,-.23);
+ assert.equal(a.length,original.length);
+ for(let i=0;i<a.length;i++){assert.deepEqual(a[i].xy,original[i].xy);assert.equal(a[i].depth,original[i].depth);}
+ const rgb=t=>t.fill.match(/\d+/g).map(Number);
+ assert.ok(a.some(t=>{const [r,g,b]=rgb(t);return r>100&&r>g*1.2&&g>b*1.3;}),'amber chitin');
+ assert.ok(b.every(t=>{const [r,g,b]=rgb(t);return b<=r+2;}),'Volne dark natural pigment, not baked purple light');
+ assert.notDeepEqual(a.map(t=>t.fill),original.map(t=>t.fill));
+});

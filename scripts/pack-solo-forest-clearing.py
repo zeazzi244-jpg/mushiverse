@@ -7,7 +7,7 @@ from pathlib import Path
 p=Path.cwd()
 im=Image.open(p/'art-authoring/forest/macro-forest.png').convert('RGB')
 # Lens depth includes defocused distant trees while retaining the clearing.
-blur=im.filter(ImageFilter.GaussianBlur(15))
+blur=im.filter(ImageFilter.GaussianBlur(7))
 w,h=im.size
 mask=Image.new('L',(w,h))
 for y in range(h):
@@ -15,7 +15,7 @@ for y in range(h):
     t=t*t*(3-2*t)
     mask.paste(round(t*255),(0,y,w,y+1))
 im=Image.composite(blur,im,mask)
-im=ImageEnhance.Color(im).enhance(.83)
+im=ImageEnhance.Color(im).enhance(.97)
 im=ImageEnhance.Contrast(im).enhance(1.08)
-im=ImageEnhance.Brightness(im).enhance(.82)
+im=ImageEnhance.Brightness(im).enhance(1.0)
 im.save(p/'css/battle/forest-clearing-macro.webp','WEBP',quality=83,method=6)

@@ -151,3 +151,8 @@
  background:linear-gradient(180deg,#0821140a 0,#16231508 40%,#17130820 100%),url('battle/forest-clearing-macro.webp') center/100% 100% no-repeat;
  box-shadow:inset 0 0 32px #09120970;
 }
+
+/* Reference-style low oblique camera: fight on the forest floor, no hovering.
+   Retain original HUD/hand assets rather than copying the reference UI. */
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{object-position:center 59%}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:17%}
