@@ -348,7 +348,7 @@ function syncMusic(){if(soundEnabled&&soundReady&&!trainingOpen&&!selectionOpen&
 function playCue(kind,gesture=false){
  if(gesture)soundReady=true;
  const volume=soundVolume();
- if(soundReady&&soundEnabled&&volume>0&&!document.hidden&&!trainingOpen)window.mushiverseBattleV2Sfx?.play(kind,0,2.2*volume);
+ if(soundReady&&soundEnabled&&volume>0&&!document.hidden&&!trainingOpen)window.mushiverseBattleV2Sfx?.play(kind,0,2.2); // Engine applies the stored volume once.
 }
 function updateSoundButton(){const button=el('soundToggle');button.setAttribute('aria-pressed',String(soundEnabled));button.textContent=soundEnabled?'🔊 音':'🔇 音';button.setAttribute('aria-label',soundEnabled?'バトルの音をオフにする':'バトルの音をオンにする')}
 function setBattleSound(enabled){
