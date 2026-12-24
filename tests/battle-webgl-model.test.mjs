@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const renderer=readFileSync(new URL('../js/battle-webgl-model.mjs',import.meta.url),'utf8');
+const page=readFileSync(new URL('../battle-3d-prototype.html',import.meta.url),'utf8');
+test('WebGL mesh uses actual 3D vertices and depth buffer',()=>{
+ assert.match(renderer,/insectMesh\(card,insectSpecies\(card\),pose\)/);
+ assert.match(renderer,/gl\.enable\(gl\.DEPTH_TEST\)/);
+ assert.match(renderer,/gl\.drawArrays\(gl\.TRIANGLES,0,count\)/);
+});
+test('battle page uses WebGL and retains fallback',()=>{
+ assert.match(page,/createBattleModel\(cards\[index\],side/);
+ assert.match(page,/insectPortrait\(cards\[index\],side,pose\)/);
+});
+test('WebGL animation respects background and reduced motion',()=>{
+ assert.match(renderer,/if\(!active\|\|document\.hidden\)return/);
+ assert.match(renderer,/if\(!reduceMotion\)raf=requestAnimationFrame\(loop\)/);
+ assert.match(page,/model\?\.dispose\(\)/);
+});
