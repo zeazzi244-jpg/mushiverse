@@ -196,14 +196,14 @@ test('two genuine indexed Blender sculpts use unique closed 3D assets and articu
 test('indexed authored pilot GPU path retains exact triangle geometry and rest UV across joint motion',()=>{
  for(const card of [{id:'神威クワガタ'},{id:'嵐峰角ヴォルネ'}]){
   const a=authoredPilotIndexedData(card,'idle',false),b=authoredPilotIndexedData(card,'strike',false),e=authoredPilotVertexData(card);
-  assert.equal(a.stride,13);assert.equal(a.indices.length*10,e.length);
-  assert.ok(a.data.byteLength+a.indices.byteLength<300000);
+  assert.equal(a.stride,14);assert.equal(a.indices.length*10,e.length);
+  assert.ok(a.data.byteLength+a.indices.byteLength<320000);
   assert.deepEqual(a.indices,b.indices);
   for(let i=0;i<a.indices.length;i++){
-   const v=a.indices[i];assert.deepEqual([...a.data.slice(v*13,v*13+10)],[...e.slice(i*10,i*10+10)]);
+   const v=a.indices[i];assert.deepEqual([...a.data.slice(v*14,v*14+10)],[...e.slice(i*10,i*10+10)]);
   }
-  for(let i=0;i<a.data.length;i+=13){
-   assert.deepEqual([...a.data.slice(i+10,i+13)],[...b.data.slice(i+10,i+13)]);
+  for(let i=0;i<a.data.length;i+=14){
+   assert.deepEqual([...a.data.slice(i+10,i+14)],[...b.data.slice(i+10,i+14)]);
    assert.ok(a.data[i+10]>=0&&a.data[i+10]<=1&&a.data[i+11]>=0&&a.data[i+11]<=1);
   }
   assert.notDeepEqual(a.data,b.data);
@@ -221,25 +221,34 @@ test('authored GPU uses bounded indexed meshes, two high-detail textures, and re
   globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};
   const stage=createSolo3dStage({player:{id:'神威クワガタ',rarity:'SSR'},cpu:{id:'嵐峰角ヴォルネ',rarity:'SSR'},reducedMotion:true});
   assert.ok(stage);assert.equal(indexed,4,'2 model and 2 cast shadow indexed draws');assert.equal(arrays,2);
-  assert.equal(stage.metrics().peakMeshBytes,624320+721504);assert.ok(stage.metrics().peakMeshBytes<1500000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
+  assert.equal(stage.metrics().peakMeshBytes,663544+766928);assert.ok(stage.metrics().peakMeshBytes<1500000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
   assert.deepEqual(uploaded,[[256,256,47,131072],[256,256,47,131072]]);
   stage.dispose();assert.equal(live.size,0);assert.equal(tex.size,0);
  }finally{for(const [k,v] of Object.entries(before)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
 });
 
 test('high-detail authored GPU LOD has actual added sculpted geometry, stable part UV, and bounded memory',()=>{
- for(const [name,n,t,bytes] of [['神威クワガタ',9806,19068,624320],['嵐峰角ヴォルネ',11356,21832,721504]]){
+ for(const [name,n,t,bytes] of [['神威クワガタ',9806,19068,663544],['嵐峰角ヴォルネ',11356,21832,766928]]){
   const card={id:name};const hi=authoredPilotHighInfo(card),lo=authoredPilotInfo(card);
   assert.equal(hi.vertexCount,n);assert.equal(hi.triangleCount,t);assert.equal(hi.groupCount,8);
   assert.ok(hi.triangleCount>2.4*lo.triangleCount);
   const a=authoredPilotIndexedData(card,'idle'),b=authoredPilotIndexedData(card,'special');
-  assert.equal(a.data.length,n*13);assert.equal(a.indices.length,t*3);
+  assert.equal(a.data.length,n*14);assert.equal(a.indices.length,t*3);
   assert.equal(a.data.byteLength+a.indices.byteLength,bytes);
   assert.ok(bytes<1024*1024&&a.data.every(Number.isFinite));
   assert.deepEqual(a.indices,b.indices);
-  for(let i=0;i<a.data.length;i+=13)assert.deepEqual([...a.data.slice(i+10,i+13)],[...b.data.slice(i+10,i+13)]);
+  for(let i=0;i<a.data.length;i+=14)assert.deepEqual([...a.data.slice(i+10,i+14)],[...b.data.slice(i+10,i+14)]);
   assert.notDeepEqual(a.data,b.data);
   assert.equal(stageVertexData(card,'idle').length,lo.triangleCount*30,'CPU fallback remains bounded lower-detail same sculpt');
  }
  assert.equal(authoredPilotHighInfo({id:'黒皇クワガタ'}),null);
+});
+
+test('the dense sculpt uses baked local mesh occlusion rather than uniform bright cuticle',()=>{
+ for(const id of ['神威クワガタ','嵐峰角ヴォルネ']){
+  const a=authoredPilotIndexedData({id}),ao=[];
+  for(let i=13;i<a.data.length;i+=14)ao.push(a.data[i]);
+  assert.ok(Math.min(...ao)<.6&&Math.max(...ao)===1);
+  assert.ok(ao.some(x=>x>.9)&&ao.some(x=>x<.75));
+ }
 });

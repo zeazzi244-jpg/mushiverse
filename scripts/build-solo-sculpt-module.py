@@ -21,14 +21,14 @@ function identity(card){const id=card?.catalogueId??card?.id,name=String(card?.n
 export function authoredPilotInfo(card){const id=identity(card),m=encoded[id];return m?Object.freeze({id,vertexCount:m.vertexCount,triangleCount:m.triangleCount,groupCount:Object.keys(m.pivots).length}):null;}
 export function authoredPilotHighInfo(card){const id=identity(card),m=highEncoded[id];return m?Object.freeze({id,vertexCount:m.vertexCount,triangleCount:m.triangleCount,groupCount:Object.keys(m.pivots).length}):null;}
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const m=high?highEncoded[id]:encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const out={m,v,ix};models.set(key,out);return out;}
+function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const m=high?highEncoded[id]:encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const ao=m.ao?decode(m.ao):null;if(ao&&ao.length!==m.vertexCount)throw Error('invalid authored AO');const out={m,v,ix,ao};models.set(key,out);return out;}
 export function authoredPilotVertexData(card,pose='idle'){return buildPilotGeometry(card,pose,false);}
 export function authoredPilotIndexedData(card,pose='idle',high=true){return buildPilotGeometry(card,pose,true,high);}
 function buildPilotGeometry(card,pose,indexed,high=false){
- const id=identity(card);if(!id)return null;const {m,v,ix}=load(id,indexed&&high);
+ const id=identity(card);if(!id)return null;const {m,v,ix,ao}=load(id,indexed&&high);
  // 3D joint groups: 1,2 mandibles; 3..8 six jointed legs. Geometry/
  // pigmentation is retained on the moving group; body plates stay rigid.
- const count=indexed?m.vertexCount:m.triangleCount*3,out=new Float32Array(count*(indexed?13:10));let j=0;
+ const count=indexed?m.vertexCount:m.triangleCount*3,out=new Float32Array(count*(indexed?14:10));let j=0;
  const jawMotion=pose==='windup'?-.14:pose==='special'?.19:pose==='strike'?.12:pose==='knockout'?.12:0;
  const legMotion=pose==='windup'?-.04:pose==='special'?.09:pose==='strike'?.07:pose==='knockout'?.24:pose==='recoil'?.12:0;
  for(let a=0;a<count;a++){
@@ -64,13 +64,13 @@ function buildPilotGeometry(card,pose,indexed,high=false){
       cellY=1;u=clamp(restX/.52+.5,0,1);w=clamp((.52-restY)/.30,0,1);weight=.75;
     }
    }
-   out[j++]=(cellX+.015+.97*u)*.5;out[j++]=(cellY+.015+.97*w)*.5;out[j++]=weight;
+   out[j++]=(cellX+.015+.97*u)*.5;out[j++]=(cellY+.015+.97*w)*.5;out[j++]=weight;out[j++]=ao?ao[a]/255:1;
   }
  }
  if(!indexed)return out;
  const indices=new Uint16Array(m.triangleCount*3);
  for(let i=0;i<indices.length;i++)indices[i]=ix.getUint16(i*2,true);
- return {data:out,indices,stride:13};
+ return {data:out,indices,stride:14};
 
 }
 '''

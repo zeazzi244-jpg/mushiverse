@@ -115,14 +115,14 @@ export function solo3dPose(side,phase,event,t=1,card={}){
  }
  return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
-const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;attribute vec3 aUV;
+const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;attribute vec4 aUV;
 uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uYaw;uniform float uAspect;uniform mediump float uShadow;
-varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec3 vAuthoredUV;
+varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec4 vAuthoredUV;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float a=cos(uYaw),b=sin(uYaw);q=vec3(a*q.x-b*q.y,b*q.x+a*q.y,q.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;vAuthoredUV=aUV;
 if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
 else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;uniform mediump float uShadow;uniform mediump float uPilotKind;uniform sampler2D uPilotAtlas;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec3 vAuthoredUV;
+const FRAGMENT=`precision mediump float;uniform mediump float uShadow;uniform mediump float uPilotKind;uniform sampler2D uPilotAtlas;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec4 vAuthoredUV;
 void main(){if(uShadow<0.){gl_FragColor=vec4(.012,.010,.008,-uShadow);return;}if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
 vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
  // Fine sculpted chitin pits and hair-thin growth striae. Rest UV stays
@@ -134,7 +134,7 @@ vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
    float ripple=sin(d.x*1.78+.55*sin(d.y*2.1))*cos(d.y*1.73);
    float pit=sin(d.y*3.01+sin(d.x*2.4)*.65)*sin(d.x*2.35);
    float longitudinal=sin(d.x*4.1+.25*sin(d.y*.8));
-   n=normalize(n+tangent*(ripple*.115+longitudinal*.048)+bitangent*pit*.10);
+   n=normalize(n+tangent*(ripple*.046+longitudinal*.022)+bitangent*pit*.040);
  }
 vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
 float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);
@@ -146,6 +146,41 @@ float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(12.,34.,vMetal));
 float ground=clamp(.68+vWorld.z*1.2,.57,1.0);
 vec3 reflection=mix(vec3(.82,.77,.64),normalize(max(vColor,vec3(.035))),.58);
 vec3 color=vColor*(.66+.73*diffuse)*ground*fine+reflection*shine*(.035+.17*vMetal)+reflection*rim*.08*vMetal;
+if(uPilotKind>2.5){
+ // Chitin is a dielectric/structurally iridescent shell, not polished plastic.
+ // Source art supplies pigment, physical-style illumination supplies light.
+ vec3 tex=texture2D(uPilotAtlas,vAuthoredUV.xy).rgb;
+ float coverage=clamp(vAuthoredUV.z*.73,0.,.64);
+ vec3 pigment=mix(vColor,tex,coverage);
+ float golden=step(vColor.b*1.65,vColor.r)*step(.23,vColor.r);
+ float ao=clamp(vAuthoredUV.w,.30,1.);
+ vec3 base=pow(max(pigment,vec3(.018)),vec3(2.2));
+ float metallic=mix(.22,.61,golden)*smoothstep(.53,.94,vMetal);
+ float rough=clamp(.34+.12*grain+.05*pits-.075*golden,.24,.57);
+ vec3 f0=mix(vec3(.038),base,metallic);
+ float nv=max(.025,dot(n,view)),nl=max(0.,dot(n,light));vec3 halfv=normalize(light+view);
+ float nh=max(.001,dot(n,halfv)),vh=max(0.,dot(view,halfv));
+ float a=rough*rough,a2=a*a,denom=nh*nh*(a2-1.)+1.;
+ float d=a2/(3.14159*denom*denom+.0001);
+ float k=(rough+1.);k=k*k*.125;
+ float gv=nv/(nv*(1.-k)+k),gl=nl/(nl*(1.-k)+k);
+ vec3 fresnel=f0+(1.-f0)*pow(1.-vh,5.);
+ vec3 brdf=fresnel*d*gv*gl/(4.*nv*max(nl,.02)+.0001);
+ vec3 key=vec3(1.,.91,.75);
+ float back=max(0.,dot(n,normalize(vec3(.70,.29,.65))));
+ vec3 sky=mix(vec3(.18,.14,.095),vec3(.38,.45,.51),clamp(n.z*.5+.5,0.,1.));
+ vec3 diffuseBRDF=base*(1.-metallic)*(1.-fresnel);
+ // Shade the shell seams and joint recesses using raycast mesh AO.
+ vec3 indirect=base*sky*ao;
+ vec3 direct=(diffuseBRDF*nl*.91+brdf*nl*.67)*key;
+ vec3 fill=base*back*vec3(.13,.19,.27);
+ // Restrained angle-dependent interference color in the dark exoskeleton.
+ vec3 irides=mix(vec3(.14,.26,.53),vec3(.43,.15,.47),clamp(nv+.08*sin(vLocal.y*21.),0.,1.));
+ vec3 env=mix(irides,vec3(.80,.51,.17),golden)*(.032+.11*pow(1.-nv,3.))*ao;
+ vec3 result=indirect+direct+fill+env*mix(.45,1.,vMetal);result*=.85+.15*ao;
+ result=pow(clamp(result,0.,1.),vec3(.4545));
+ gl_FragColor=vec4(result,1.);return;
+}
 if(vMetal>.9){
  // Iridescent cuticle, fixed to the model; metallic reflections follow
  // curved normals. Gold stays gold instead of becoming rainbow paint.
@@ -241,13 +276,13 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   try{gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
    if(index){indexBuffer=gl.createBuffer();if(!indexBuffer)throw Error('index buffer unavailable');gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,index,gl.STATIC_DRAW);}}
   catch(e){release(()=>gl.deleteBuffer(buffer));if(indexBuffer)release(()=>gl.deleteBuffer(indexBuffer));throw e;}
-  const result={buffer,indexBuffer,count:index?index.length:data.length/10,stride:authored?13:10,bytes};buffers.set(key,result);meshBytes+=result.bytes;peakMeshBytes=Math.max(peakMeshBytes,meshBytes);return result;
+  const result={buffer,indexBuffer,count:index?index.length:data.length/10,stride:authored?14:10,bytes};buffers.set(key,result);meshBytes+=result.bytes;peakMeshBytes=Math.max(peakMeshBytes,meshBytes);return result;
  }
  function attributes(buffer,stride=10){
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   const offsets=[0,12,24,36,40];for(let i=0;i<attrs.length;i++){if(attrs[i]<0)continue;
-   if(i===4&&stride===10){gl.disableVertexAttribArray?.(attrs[i]);gl.vertexAttrib3f?.(attrs[i],0,0,0);continue;}
-   gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],i===3?1:3,gl.FLOAT,false,stride*4,offsets[i]);}
+   if(i===4&&stride===10){gl.disableVertexAttribArray?.(attrs[i]);gl.vertexAttrib4f?.(attrs[i],0,0,0,1);continue;}
+   gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],i===3?1:i===4?4:3,gl.FLOAT,false,stride*4,offsets[i]);}
  }
  function drawMesh(b){if(b.indexBuffer){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.indexBuffer);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_SHORT,0);}else gl.drawArrays(gl.TRIANGLES,0,b.count);}
  function position(pose){
