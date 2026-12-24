@@ -26,9 +26,10 @@ export function setBattleAudioEnabled(enabled){
  }catch{}
 }
 function getContext(){
-  const Constructor=window.AudioContext||window.webkitAudioContext;
-  if(!Constructor||document.hidden||!volume())return null;
+  if(document.hidden||!volume())return null;
   try{
+    const Constructor=window.AudioContext||window.webkitAudioContext;
+    if(!Constructor)return null;
     if(!context||context.state==='closed')context=new Constructor();
     return context;
   }catch{return null;}
