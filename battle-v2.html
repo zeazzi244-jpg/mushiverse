@@ -554,7 +554,7 @@ function tickRound(){
  if(state.seconds<=0){const choice=state.choice;resolve(choice?.move??'rock',!choice,choice?.special??false)}else renderClock();
 }
 function beginBattle(){
- if(state.phase!=='ready'||trainingOpen||selectionOpen||el('battlePrep').open||el('editor').open)return;
+ if(state.phase!=='ready'||trainingOpen||selectionOpen||el('battlePrep').open||el('editor').open||document.hidden)return;
  state.phase='intro';state.introSeconds=3;el('message').textContent='もうすぐバトル！';playCue('battle-start',true);syncMusic();render();
  clearInterval(timer);timer=setInterval(tickRound,1000);
 }
