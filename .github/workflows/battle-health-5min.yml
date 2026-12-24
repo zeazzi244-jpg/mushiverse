@@ -1,0 +1,32 @@
+name: MUSHIVERSE five-minute battle health check
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mushiverse-battle-health-check
+  cancel-in-progress: true
+jobs:
+  battle-health:
+    if: github.repository == 'zeazzi244-jpg/mushiverse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev/battle-hud-polish-b2888e4
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check battle module syntax
+        run: |
+          node --check js/battle-v1-preview.mjs
+          node --check js/solo-battle.mjs
+          node --check js/battle-modes-engine.mjs
+      - name: Test battle entry and navigation
+        run: node --test tests/battle-solo-entry-runtime.test.mjs
