@@ -20,8 +20,8 @@ export function projectSoftwareMesh(data,facing=1){
   }
   const nx=facing*(data[i+4]+data[i+14]+data[i+24]),ny=-facing*(data[i+3]+data[i+13]+data[i+23]),nz=data[i+5]+data[i+15]+data[i+25];
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
-  const brightness=.70+.72*diffuse,metal=data[i+9],shine=metal*.035*diffuse;
-  const color=[6,7,8].map(k=>Math.round(clamp(data[i+k]*brightness+shine,0,1)*255));
+  const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(metal>.9?.11:.035)*diffuse;
+  const color=[6,7,8].map(k=>Math.round(clamp(((data[i+k]+data[i+10+k]+data[i+20+k])/3)*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});
  }
  triangles.sort((a,b)=>b.depth-a.depth);return triangles;

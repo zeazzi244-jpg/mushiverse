@@ -140,3 +140,7 @@
 .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{object-position:center 72%}
 .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:22%;background:#131c13bb;transform:translate(-50%,-50%);font-size:.72rem;box-shadow:none}
 @media(max-height:600px){.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{object-position:center 70%}}
+
+/* Higher oblique view exposes both pairs of serrated jaws and six legs. */
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{object-position:center 63%}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:19%}

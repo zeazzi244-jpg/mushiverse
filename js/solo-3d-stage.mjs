@@ -9,7 +9,7 @@ export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
 export const STAGE_IDLE_PULSE_MS=650;
 export const STAGE_IDLE_FRAME_INTERVAL=100;
-export const STAGE_CAMERA_Z=.88,STAGE_CAMERA_Y=.47,STAGE_GROUND_OFFSET=.19;
+export const STAGE_CAMERA_Z=.74,STAGE_CAMERA_Y=.672,STAGE_GROUND_OFFSET=.24;
 // Resolve the project's immutable card ID for presentation only. Legacy saves
 // and battle state may carry a display name; aliases resolve to the same model.
 // Do not replace the fighter ID used by combat, ownership or rewards.
@@ -22,8 +22,10 @@ export function resolveSoloModelCard(card,catalogue=globalThis.window){
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function naturalColor(h,metal,mythic,palette=null){
- if(h===-1)return [.038,.040,.030];
+ if(h===-1)return [.027,.028,.038];
  if(mythic)return [.83,.80,.65];
+ // High-metal materials are reserved for the two custom sculpt pilots.
+ if(metal>=.9){if(h===44)return [.67,.39,.095];if(h===295)return [.28,.115,.39];if(h===286)return [.40,.23,.56];if(h===282)return [.16,.048,.30];if(h===278)return [.083,.031,.16];if(h===271)return [.18,.055,.33];if(h===265)return [.072,.027,.14];}
  const hue=((h%360)+360)%360,s=metal>.65?.28:.24,l=metal>.65?.23:.30;
  const f=n=>{const k=(n+hue/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};
  const generic=[f(0),f(8),f(4)];
@@ -72,6 +74,7 @@ export function stageVertexData(card,pose='idle'){
 const BODY_SIZE=Object.freeze({stag:[1.00,1.065],rhino:[1.00,1.065],mantis:[.90,1.02],dragonfly:[.89,1.01],butterfly:[.84,.96],moth:[.81,.93],bee:[.73,.85],cicada:[.82,.94],grasshopper:[.83,.96],longhorn:[.86,.98],ladybird:[.60,.72],beetle:[.78,.99],waterstrider:[.70,.82],waterbug:[.80,.93],generic:[.79,.91]});
 export function soloModelScale(card){
  const [lo,hi]=BODY_SIZE[modelFamily(card)]??BODY_SIZE.generic;
+ const name=String(card?.name??card?.id);if(name==='神威クワガタ')return .99;if(name==='嵐峰角ヴォルネ')return 1.045;
  const identity=String(card?.catalogueId??card?.id??card?.name??'');
  const hash=[...identity].reduce((h,c)=>(Math.imul(h,31)+c.codePointAt(0))>>>0,17);
  return lo+(hi-lo)*(hash/0xffffffff);
@@ -79,7 +82,7 @@ export function soloModelScale(card){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*(1.17-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
@@ -126,6 +129,24 @@ float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(12.,34.,vMetal));
 float ground=clamp(.68+vWorld.z*1.2,.57,1.0);
 vec3 reflection=mix(vec3(.82,.77,.64),normalize(max(vColor,vec3(.035))),.58);
 vec3 color=vColor*(.66+.73*diffuse)*ground*fine+reflection*shine*(.035+.17*vMetal)+reflection*rim*.08*vMetal;
+if(vMetal>.9){
+ // Iridescent cuticle, fixed to the model; metallic reflections follow
+ // curved normals. Gold stays gold instead of becoming rainbow paint.
+ float cosV=clamp(dot(n,view),0.,1.);
+ float fresnel=pow(1.-cosV,2.6);
+ float broad=pow(max(dot(n,normalize(light+view)),0.),10.);
+ float sharp=pow(max(dot(n,normalize(light+view)),0.),74.);
+ float fill=pow(max(dot(n,normalize(vec3(.8,.25,.7))),0.),21.);
+ float stria=.5+.5*sin(vLocal.y*27.+vLocal.x*12.+sin(vLocal.y*58.)*.5);
+ float grainFine=.75+.25*grain;
+ vec3 spectrum=mix(vec3(.08,.24,.61),vec3(.65,.12,.72),smoothstep(.1,.85,cosV+.14*stria));
+ vec3 metalTint=vColor.r>vColor.b*1.2?vec3(.87,.57,.20):spectrum;
+ float golden=step(vColor.b*1.2,vColor.r);
+ color=vColor*(.72+diffuse*.85)*grainFine*ground+
+  metalTint*(.20*broad+.20*fill+.34*fresnel)*(.65+.35*stria)+
+  mix(vec3(.71,.77,.91),vec3(.94,.82,.48),golden)*sharp*.69;
+ color+=metalTint*max(0.,pits-.84)*.12;
+}
 gl_FragColor=vec4(clamp(color,0.,1.),1.);}`;
 function compile(gl,type,source){
  const shader=gl.createShader(type);if(!shader)throw Error('shader unavailable');
@@ -187,7 +208,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  function drawShadow(pose){
   attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+pose.z*.38)});
-  gl.uniform1f(uniform.uShadow,Math.max(.16,.82-pose.z*.75));gl.drawArrays(gl.TRIANGLES,0,96);
+  gl.uniform1f(uniform.uShadow,Math.max(.25,.99-pose.z*.70));gl.drawArrays(gl.TRIANGLES,0,96);
  }
  function drawModel(card,pose){
   const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);

@@ -115,3 +115,24 @@ test('launch, impact, landing and reset have bounded finite poses; KO stays down
  const ko=solo3dPose('cpu','impact',{...hit,knockout:true},1,beetle);
  assert.deepEqual(ko,solo3dPose('cpu','result','player',1,beetle));
 });
+
+test('pilot beetles use separate sculpted carapaces, serrated jaw silhouettes and high-metal cuticle, under the mobile byte budget',()=>{
+ const kamui={id:'神威クワガタ',catalogueId:'AI-093',rarity:'SSR'},volne={id:'嵐峰角ヴォルネ',catalogueId:'mv-classic-094',rarity:'SSR'};
+ const shape=card=>soloAnatomy(card,'idle');
+ const a=shape(kamui),b=shape(volne);
+ assert.ok(a.length>6500&&b.length>6500);
+ assert.ok(a.length*120<1024*1024&&b.length*120<1024*1024);
+ assert.ok(a.some(f=>f[3]===44&&f[4]>=.9),'Kamui gold engraved edges');
+ assert.ok(b.some(f=>f[3]===286&&f[4]>=.9),'Volne cool lilac blade edge');
+ assert.ok(b.some(f=>f[3]===28&&f[4]<.45),'Volne dark thoracic setae');
+ const vertices=faces=>faces.flatMap(f=>f.slice(0,3));
+ const aa=vertices(a),bb=vertices(b);
+ assert.ok(Math.max(...bb.map(p=>p[2]))>Math.max(...aa.map(p=>p[2]))+.09,'Volne higher branching jaws');
+ assert.ok(aa.some(p=>p[2]<.01)&&bb.some(p=>p[2]<.01),'both claws reach soil');
+ assert.ok(soloModelScale(volne)>soloModelScale(kamui));
+ for(const card of [kamui,volne]){
+   const idle=stageVertexData(card),strike=stageVertexData(card,'strike');
+   assert.notDeepEqual(idle,strike);
+   assert.ok(strike.byteLength<1024*1024);
+ }
+});

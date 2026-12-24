@@ -74,16 +74,118 @@ export function soloAnatomy(card,pose='idle'){
    if(j<rings-1)face(v[b],v[a+slices],v[b+slices],h,m);
   }
  }
- function tube(points,radii,h=color,m=.72,slices=8){
+ function tube(points,radii,h=color,m=.72,slices=8,flatten=1){
   const rings=points.map((p,i)=>{
    const axis=unit(sub(points[Math.min(i+1,points.length-1)],points[Math.max(0,i-1)]));
    const ref=Math.abs(axis[2])>.85?[0,1,0]:[0,0,1],u=unit(cross(axis,ref)),v=cross(axis,u);
-   return Array.from({length:slices},(_,k)=>add(p,add(mul(u,Math.cos(tau*k/slices)*radii[i]),mul(v,Math.sin(tau*k/slices)*radii[i]))));
+   return Array.from({length:slices},(_,k)=>add(p,add(mul(u,Math.cos(tau*k/slices)*radii[i]),mul(v,Math.sin(tau*k/slices)*radii[i]*flatten))));
   });
   for(let j=0;j<rings.length-1;j++)for(let k=0;k<slices;k++){
    const n=(k+1)%slices;face(rings[j][k],rings[j][n],rings[j+1][k],h,m);face(rings[j][n],rings[j+1][n],rings[j+1][k],h,m);
   }
   for(let k=0;k<slices;k++){const n=(k+1)%slices;face(points[0],rings[0][n],rings[0][k],h,m);face(points.at(-1),rings.at(-1)[k],rings.at(-1)[n],h,m);}
+ }
+ // Art-directed pilot meshes: distinct ring profiles, asymmetric shell plates,
+ // wide flattened serrated blades and segmented clawed limbs. Neither pilot
+ // falls through to the generic stag ellipsoids. Dimensions are fictional.
+ const pilot=identity==='神威クワガタ'||card?.catalogueId==='AI-093'?'kamui':identity==='嵐峰角ヴォルネ'||card?.catalogueId==='mv-classic-094'?'volne':null;
+ if(pilot){
+  const kamui=pilot==='kamui',gold=44,black=-1,deep=kamui?265:278,edge=kamui?gold:286,metal=.96,z=.32-crouch;
+  const shellHue=kamui?271:282;
+  // Rounded cross sections with a deliberately tapered rear and irregular
+  // shoulders. The top and underside have different radii, not sphere shapes.
+  function carapace(profile,h,m=.94,slices=24,split=false){
+   const rings=profile.map(([y,rx,low,high])=>Array.from({length:slices},(_,j)=>{
+    const a=j*tau/slices,cs=Math.cos(a),sn=Math.sin(a),ridge=1+.022*Math.cos(a*6);
+    return [rx*cs*ridge,y,z+(sn>=0?high:low)*sn-(split&&sn>0?.019*Math.exp(-cs*cs*38):0)];
+   }));
+   for(let i=0;i<rings.length-1;i++)for(let k=0;k<slices;k++){
+    const j=(k+1)%slices;face(rings[i][k],rings[i+1][k],rings[i][j],h,m);face(rings[i][j],rings[i+1][k],rings[i+1][j],h,m);
+   }
+   for(const i of [0,rings.length-1])for(let k=0;k<slices;k++){const a=rings[i][k],b=rings[i][(k+1)%slices],c=[0,profile[i][0],z];if(i===0)face(c,a,b,h,m);else face(c,b,a,h,m);}
+  }
+  const width=kamui?.255:.287;
+  const rear=[[-.87,.025,.022,.018],[-.79,width*.45,.095,.10],[-.65,width*.79,.136,.17],[-.43,width,.153,.219],[-.22,width*1.02,.164,.238],[-.08,width*.89,.14,.205],[.025,width*.68,.102,.127],[.06,.055,.035,.03]];
+  carapace(rear,shellHue,.96,28,true);
+  // Separate dark ventral abdominal segments. Fine edges catch light on the
+  // plates without making the entire insect luminous.
+  for(let i=0;i<5;i++){
+   let yy=-.64+i*.126,rx=width*(.72+.22*Math.sin((i+1)*Math.PI/6));
+   tube([[-rx,yy,z-.047],[0,yy-.025,z-.153],[rx,yy,z-.047]],[.009,.011,.009],black,.57,6);
+  }
+  const seam=rear.map(([y,rx,lo,hi])=>[0,y,z+hi-.017]);
+  tube(seam,seam.map((_,i)=>i===0||i===seam.length-1?.004:.010),edge,.92,7);
+  for(const sign of [-1,1]){
+   const lip=rear.map(([y,rx,lo,hi])=>[sign*rx*.99,y,z+.015]);
+   tube(lip,lip.map((_,i)=>i===0||i===lip.length-1?.003:.010),edge,.94,7);
+   // longitudinal shell ribs integrated into the domed surface.
+   for(const ratio of [.28,.58,.80]){
+    const ridge=rear.slice(1,-1).map(([y,rx,lo,hi])=>[sign*rx*ratio,y,z+hi*Math.sqrt(1-ratio*ratio)+.003]);
+    tube(ridge,ridge.map((_,i)=>i===0||i===ridge.length-1?.0025:.004),deep,.95,5);
+   }
+   // engraved chevron flourishes on Kamui; Volne has cool irregular striae.
+   for(let q=0;q<3;q++){
+    const yy=-.59+q*.18,rx=width*(.64+q*.085);
+    tube([[sign*rx*.18,yy+.105,z+.193],[sign*rx*.60,yy+.065,z+.183],[sign*rx*.83,yy-.055,z+.135]],[.003,.005,.002],kamui?edge:295,.92,5);
+   }
+  }
+  const collar=kamui?width*1.03:width*1.08;
+  carapace([[-.055,collar*.62,.09,.105],[.015,collar*.95,.11,.17],[.105,collar*1.12,.125,.21],[.205,collar,.13,.215],[.28,collar*.78,.104,.16],[.335,collar*.53,.07,.08]],deep,.96,24);
+  // Scutellum and sculpted shoulder flange, deliberately unlike egg geometry.
+  for(const sign of [-1,1]){
+   tube([[sign*.05,-.035,z+.105],[sign*collar*.98,.022,z+.085],[sign*collar*1.14,.105,z+.045],[sign*collar*.94,.22,z+.085],[sign*.11,.30,z+.13]],[.007,.015,.019,.012,.005],edge,.94,8);
+   tube([[sign*.018,.04,z+.17],[sign*.09,.12,z+.224],[sign*.15,.21,z+.194]],[.006,.013,.004],kamui?gold:295,.94,7);
+  }
+  // Wide, flattened head with angular cheeks, tiny eyes and segmented jaws.
+  carapace([[.29,.095,.06,.075],[.345,.176,.08,.125],[.44,.192,.085,.138],[.515,.157,.065,.124],[.57,.113,.042,.068]],deep,.95,24);
+  for(const sign of [-1,1]){
+   const ey=[sign*.171,.44,z+.057];shell(ey,[.046,.049,.046],black,.81,0,8,12);
+   tube([[sign*.083,.35,z+.111],[sign*.162,.42,z+.118],[sign*.115,.54,z+.107]],[.007,.012,.006],edge,.94,7);
+   const ant=[[sign*.15,.48,z+.035],[sign*.26,.49,z+.025],[sign*.36,.58,z+.12],[sign*.43,.61,z+.13]];
+   tube(ant,[.013,.010,.008,.006],black,.45,7);
+   for(let q=0;q<5;q++){const a=[sign*(.35+.016*q),.572+.009*q,z+.11+.005*q];tube([a,[a[0]+sign*.035,a[1]+.008,a[2]+.045]],[.008,.003],edge,.62,5);}
+   // Custom mandibles: Kamui's crescent blades curl inward, Volne's
+   // are longer branching antlers, with an open tip rather than a copy.
+   const open=strike*.055,root=[sign*.087,.55,z+.075],jaw=kamui?
+    [root,[sign*(.24-open),.65,z+.16],[sign*(.38-open),.79,z+.25],[sign*(.43-open),.925,z+.33],[sign*(.36-open),1.07,z+.38],[sign*(.23-open),1.14,z+.42],[sign*(.09-open),1.16,z+.45+strike*.07]]:
+    [root,[sign*(.21-open),.68,z+.16],[sign*(.34-open),.83,z+.28],[sign*(.43-open),.98,z+.39],[sign*(.52-open),1.11,z+.51],[sign*(.56-open),1.19,z+.58+strike*.07]];
+   const radii=kamui?[.084,.087,.069,.060,.045,.028,.003]:[.075,.081,.065,.050,.035,.003];
+   tube(jaw,radii,deep,.98,12,.67);
+   // Blade ridges trace the outside edge and catch gold or pale lilac light.
+   tube(jaw.map((p,i)=>[p[0]+sign*radii[i]*.47,p[1],p[2]+radii[i]*.40]),radii.map(r=>r*.12+.001),edge,.96,7,.8);
+   for(let i=1;i<jaw.length-1;i++){
+    const a=jaw[i],length=kamui?[0,.112,.145,.147,.103,.068][i]:[0,.09,.135,.158,.185][i],tip=[a[0]-sign*length,a[1]+(kamui?.075:.11),a[2]+(kamui?.068:.15)];
+    const b=[a[0]-sign*length*.49,a[1]+.027,a[2]+.028];
+    tube([a,b,tip],[radii[i]*.58,radii[i]*.36,.002],deep,.98,9,.68);
+    tube([a,[b[0],b[1],b[2]+.016],[tip[0],tip[1],tip[2]+.002]],[.006,.005,.001],edge,.96,5);
+   }
+   // Articulated six legs with broad femora, narrow striped tibiae,
+   // raised joint caps, multiple spines, tarsal segments and hooked claws.
+   for(let j=0;j<3;j++){
+    const yy=[-.12,.08,.245][j],root=[sign*.135,yy,z-.065];
+    const knee=[sign*(.49+(j===1?.055:0)-fold*.20),yy+[-.28,-.045,.15][j]+strike*(j===2?.11:0),z-.012];
+    const ankle=[sign*(.72+(j===0?.04:0)-fold*.35),yy+[-.47,-.09,.30][j]+strike*(j===2?.14:0),.054+fold*.15];
+    const toe=[ankle[0]+sign*.062,ankle[1]+(j===0?-.048:.04),.018+fold*.10];
+    const coxa=add(root,mul(sub(knee,root),.20)),mid=add(root,mul(sub(knee,root),.58));
+    tube([root,coxa,mid,knee],[.035,.067,.058,.024],deep,.95,11,.80);
+    shell(knee,[.042,.036,.037],edge,.88,0,6,10);
+    const shin=add(knee,mul(sub(ankle,knee),.38));
+    tube([knee,shin,ankle],[.030,.036,.012],deep,.94,10,.77);
+    for(let q=1;q<5;q++){const a=add(knee,mul(sub(ankle,knee),q/5));tube([a,[a[0]+sign*(.079-q*.009),a[1]-.017,a[2]-.026]],[.018,.0018],deep,.92,6,.8);}
+    const t1=add(ankle,mul(sub(toe,ankle),.42));
+    tube([ankle,t1,toe],[.015,.015,.008],edge,.79,8);
+    for(const claw of [-1,1])tube([toe,[toe[0]+sign*.030,toe[1]+claw*.022,toe[2]+.018],[toe[0]+sign*.047,toe[1]+claw*.039,.003+fold*.10]],[.009,.006,.0019],black,.66,7);
+   }
+   if(!kamui){
+    // Dark brown thoracic setae on the Volne artwork. Small, static mesh
+    // bristles, not a particle system.
+    for(let j=0;j<12;j++){
+     const yy=-.09+j*.034,xx=sign*(.18+.06*Math.sin(j*.7)),zz=z-.055-.024*Math.sin(j*1.8);
+     tube([[xx,yy,zz],[xx+sign*.052,yy-.017,zz-.072]],[.0035,.001],28,.31,4);
+    }
+   }
+  }
+  return triangles.map(([a,b,c,h,m])=>[a,b,c].map(([x,y,zz])=>[x*(kamui?.94:1.02),y*(kamui?1:1.04),zz]).concat([h,m]));
  }
  const low=mantis?.04:0,bodyZ=.27-crouch+low;
  // Exoskeleton: distinct thorax, abdomen, head; no floating legs.
