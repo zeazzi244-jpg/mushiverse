@@ -12,10 +12,20 @@ export async function apple(path,method='GET',data,fetcher=fetch) {
  if(!r.ok) throw Error('Apple '+method+' '+path.split('?')[0]+' HTTP '+r.status);
  return r.status===204?null:await r.json();
 }
+export function signingRefAllowed(env=process.env){
+ const ref=env.GITHUB_REF;
+ if(ref==='refs/heads/main')return true;
+ const internal=env.TESTFLIGHT_INTERNAL==='true' && env.REVIEW_CANDIDATE!=='true' && env.NET_RECEIPT_INTERNAL!=='true' && env.SANDBOX_REFUND_INTERNAL!=='true';
+ if(ref==='refs/heads/dev/battle-first-navigation'||ref==='refs/heads/dev/battle-rebuild-v2-20261222')return internal;
+ // Keep both the existing workflow guard and this independent local guard.
+ // The owner-approved 3D branch is manual and internal-only, with strict
+ // explicit false values for every other mode. No other ref is authorized.
+ return ref==='refs/heads/dev/rikuto2-solo-3d-foundation-20261224' &&
+  env.GITHUB_EVENT_NAME==='workflow_dispatch' && internal &&
+  env.REVIEW_CANDIDATE==='false' && env.NET_RECEIPT_INTERNAL==='false' && env.SANDBOX_REFUND_INTERNAL==='false';
+}
 async function prepare(){
- const ref=process.env.GITHUB_REF;
- const battleInternal=(ref==='refs/heads/dev/battle-first-navigation' || ref==='refs/heads/dev/battle-rebuild-v2-20261222') && process.env.TESTFLIGHT_INTERNAL==='true' && process.env.REVIEW_CANDIDATE!=='true' && process.env.NET_RECEIPT_INTERNAL!=='true' && process.env.SANDBOX_REFUND_INTERNAL!=='true';
- if(ref!=='refs/heads/main' && !battleInternal) throw Error('Unexpected signing branch');
+ if(!signingRefAllowed()) throw Error('Unexpected signing branch or mode');
  const dir=process.env.RUNNER_TEMP, p12=join(dir,'signing-identity.p12');
  const pass=createHash('sha256').update('MUSHIVERSE signing backup v1\0').update(Buffer.from(process.env.ASC_API_KEY_P8_BASE64,'base64')).digest('hex');
  const env={...process.env,P12_PASSWORD:pass};
@@ -53,5 +63,5 @@ async function prepare(){
  console.log('Restored encrypted signing identity.');
 }
 if(process.argv[1]?.endsWith('/restore-ios-signing.mjs')){
- try {await prepare();}catch(e){console.error(e instanceof Error && e.message.startsWith('Apple ')?e.message:'Signing setup failed; inspect step status. No secrets printed.');process.exitCode=1;}
+ try {await prepare();}catch(e){console.error(e instanceof Error && (e.message.startsWith('Apple ')||e.message==='Unexpected signing branch or mode')?e.message:'Signing setup failed; inspect step status. No secrets printed.');process.exitCode=1;}
 }
