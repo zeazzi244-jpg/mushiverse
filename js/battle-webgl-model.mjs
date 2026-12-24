@@ -5,7 +5,7 @@ const vertex=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;
 uniform mat4 uMvp;uniform mat3 uRot;uniform vec3 uOffset;uniform float uScale;varying vec3 vColor;
 void main(){vec3 n=normalize(uRot*aNormal);float light=.35+.65*max(dot(n,normalize(vec3(-.4,.65,.7))),0.0);vColor=aColor*light;gl_Position=uMvp*vec4(aPos*uScale+uOffset,1.0);}`;
 const fragment=`precision mediump float;varying vec3 vColor;void main(){gl_FragColor=vec4(vColor,1.0);}`;
-function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);return null}return s}
+function shader(gl,type,source){const s=gl.createShader(type);if(!s)return null;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);return null}return s}
 function matrix(angle,side){const c=Math.cos(angle),s=Math.sin(angle),d=side==='player'?1:-1;
 // Orbit around the beetle, then look down slightly. Keep the model centered.
 return new Float32Array([c*d*.55,-s*.55,0,0,s*.48,c*.48,.73,0,s*.52,c*.52,-.68,0,0,-.1,0,1])}
