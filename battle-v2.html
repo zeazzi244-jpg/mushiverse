@@ -350,7 +350,17 @@ function playCue(kind,gesture=false){
  const volume=soundVolume();
  if(soundReady&&soundEnabled&&volume>0&&!document.hidden&&!trainingOpen)window.mushiverseBattleV2Sfx?.play(kind,0,2.2*volume);
 }
-el('soundToggle').onclick=()=>{soundEnabled=!soundEnabled;el('soundToggle').setAttribute('aria-pressed',String(soundEnabled));el('soundToggle').textContent=soundEnabled?'🔊 音':'🔇 音';if(soundEnabled){playCue('select',true);syncMusic()}else stopSound()};
+function updateSoundButton(){const button=el('soundToggle');button.setAttribute('aria-pressed',String(soundEnabled));button.textContent=soundEnabled?'🔊 音':'🔇 音';button.setAttribute('aria-label',soundEnabled?'バトルの音をオフにする':'バトルの音をオンにする')}
+function setBattleSound(enabled){
+ soundEnabled=Boolean(enabled);
+ try{window.localStorage?.setItem('mushiverse-battle-mute',String(!soundEnabled));
+ if(soundEnabled&&soundVolume()===0)window.localStorage?.setItem('mushiverse-battle-volume','0.75');}catch{}
+ updateSoundButton();
+ if(soundEnabled){playCue('select',true);syncMusic()}else stopSound();
+}
+try{soundEnabled=window.localStorage?.getItem('mushiverse-battle-mute')!=='true'}catch{soundEnabled=true}
+updateSoundButton();
+el('soundToggle').onclick=()=>setBattleSound(!soundEnabled);
 document.addEventListener?.('visibilitychange',()=>{if(document.hidden)stopSound()});
 
 function cardImage(card){
