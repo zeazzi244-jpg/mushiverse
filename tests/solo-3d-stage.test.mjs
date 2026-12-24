@@ -7,7 +7,7 @@ import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasData,pilotAtlasIdentity} from '../js/solo-pilot-cuticle.mjs';
-import {authoredPilotInfo,authoredPilotVertexData,authoredPilotIndexedData} from '../js/solo-sculpt-pilots.mjs';
+import {authoredPilotInfo,authoredPilotVertexData,authoredPilotIndexedData,authoredPilotHighInfo} from '../js/solo-sculpt-pilots.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
@@ -195,7 +195,7 @@ test('two genuine indexed Blender sculpts use unique closed 3D assets and articu
 
 test('indexed authored pilot GPU path retains exact triangle geometry and rest UV across joint motion',()=>{
  for(const card of [{id:'神威クワガタ'},{id:'嵐峰角ヴォルネ'}]){
-  const a=authoredPilotIndexedData(card),b=authoredPilotIndexedData(card,'strike'),e=authoredPilotVertexData(card);
+  const a=authoredPilotIndexedData(card,'idle',false),b=authoredPilotIndexedData(card,'strike',false),e=authoredPilotVertexData(card);
   assert.equal(a.stride,13);assert.equal(a.indices.length*10,e.length);
   assert.ok(a.data.byteLength+a.indices.byteLength<300000);
   assert.deepEqual(a.indices,b.indices);
@@ -221,8 +221,25 @@ test('authored GPU uses bounded indexed meshes, two high-detail textures, and re
   globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};
   const stage=createSolo3dStage({player:{id:'神威クワガタ',rarity:'SSR'},cpu:{id:'嵐峰角ヴォルネ',rarity:'SSR'},reducedMotion:true});
   assert.ok(stage);assert.equal(indexed,4,'2 model and 2 cast shadow indexed draws');assert.equal(arrays,2);
-  assert.ok(stage.metrics().peakMeshBytes<600000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
+  assert.equal(stage.metrics().peakMeshBytes,624320+721504);assert.ok(stage.metrics().peakMeshBytes<1500000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
   assert.deepEqual(uploaded,[[256,256,47,131072],[256,256,47,131072]]);
   stage.dispose();assert.equal(live.size,0);assert.equal(tex.size,0);
  }finally{for(const [k,v] of Object.entries(before)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
+});
+
+test('high-detail authored GPU LOD has actual added sculpted geometry, stable part UV, and bounded memory',()=>{
+ for(const [name,n,t,bytes] of [['神威クワガタ',9806,19068,624320],['嵐峰角ヴォルネ',11356,21832,721504]]){
+  const card={id:name};const hi=authoredPilotHighInfo(card),lo=authoredPilotInfo(card);
+  assert.equal(hi.vertexCount,n);assert.equal(hi.triangleCount,t);assert.equal(hi.groupCount,8);
+  assert.ok(hi.triangleCount>2.4*lo.triangleCount);
+  const a=authoredPilotIndexedData(card,'idle'),b=authoredPilotIndexedData(card,'special');
+  assert.equal(a.data.length,n*13);assert.equal(a.indices.length,t*3);
+  assert.equal(a.data.byteLength+a.indices.byteLength,bytes);
+  assert.ok(bytes<1024*1024&&a.data.every(Number.isFinite));
+  assert.deepEqual(a.indices,b.indices);
+  for(let i=0;i<a.data.length;i+=13)assert.deepEqual([...a.data.slice(i+10,i+13)],[...b.data.slice(i+10,i+13)]);
+  assert.notDeepEqual(a.data,b.data);
+  assert.equal(stageVertexData(card,'idle').length,lo.triangleCount*30,'CPU fallback remains bounded lower-detail same sculpt');
+ }
+ assert.equal(authoredPilotHighInfo({id:'黒皇クワガタ'}),null);
 });

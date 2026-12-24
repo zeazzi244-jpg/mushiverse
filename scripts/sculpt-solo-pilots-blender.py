@@ -3,10 +3,10 @@ Blender authoring source, not a card-image cutout/flat sprite. This prototype
 stores actual model-space coordinates, faces, source pigments and rig groups.
 The source is development-only until mobile integration/quality gates pass.
 """
-import bpy, math, json, struct, base64
+import bpy, math, json, struct, base64, sys
 from mathutils import Vector
 from pathlib import Path
-ROOT=Path.cwd();OUT=ROOT/'art-authoring/sculpt';OUT.mkdir(parents=True,exist_ok=True)
+ROOT=Path.cwd();HIGH='--high' in sys.argv;OUT=ROOT/('art-authoring/sculpt-high' if HIGH else 'art-authoring/sculpt');OUT.mkdir(parents=True,exist_ok=True)
 TAU=math.tau
 def clamp(n,a,b):return max(a,min(b,n))
 def catmull(p0,p1,p2,p3,t):
@@ -52,14 +52,19 @@ class Sculpt:
     def plate(self,name,outline,center,z,height,bottom,group=0,metal=.87,ridges=True):
         # Layered closed, thick curved cuticle. Different upper and lower
         # profiles plus intentional shallow sculpted dorsal relief.
-        outline=smooth(outline,True,2);n=len(outline);cx,cy=center
+        outline=smooth(outline,True,4 if HIGH else 2);n=len(outline);cx,cy=center
         verts=[];colors=[];faces=[]
         # Rings: dorsal peak -> curved flank -> ventral layer.
         rings=[(.17,.985),(.38,.94),(.60,.80),(.79,.60),(.92,.35),(1,.05),(.96,-.28),(.73,-.70),(.37,-.97)]
+        if HIGH:rings=[(.10,.995),(.22,.98),(.34,.953),(.46,.895),(.58,.81),(.69,.71),(.79,.60),(.87,.48),(.94,.30),(1,.05),(.98,-.19),(.90,-.39),(.73,-.70),(.42,-.91)]
         for ri,(r,q) in enumerate(rings):
             for i,(x,y) in enumerate(outline):
                 xx=cx+(x-cx)*r;yy=cy+(y-cy)*r
                 micro=(math.sin(xx*.34+yy*.13)*math.sin(yy*.48)*.005+math.sin(i*.73+ri*.6)*.002) if ridges and q>0 else 0
+                if HIGH and q>0:
+                    # Anatomical blister/stria displacement, not a texture effect.
+                    micro+=.0036*math.sin(xx*.48+yy*.26)*math.sin(yy*.33-xx*.16)
+                    micro+=.0038*math.cos((xx-cx)*.22+math.sin(yy*.05)*.85)*(q*q)
                 zz=z+(height*q if q>=0 else bottom*q)+micro
                 verts.append(self.pos(xx,yy,zz));colors.append(self.pigment(xx,yy,.52 if q<0 else 1))
         for k in range(len(rings)-1):
@@ -75,13 +80,14 @@ class Sculpt:
     def sweep(self,name,path,group,metal=.80,sides=12,pivot=None,texture_path=None,flatten=.75,spines=False):
         # Sweep cross sections along a sculpted three-dimensional path. Pixel
         # width is cross-section radius. Each path has real thickness in z.
-        path=smooth(path,False,2);verts=[];colors=[];faces=[]
+        path=smooth(path,False,3 if HIGH else 2);sides=sides+2 if HIGH and sides>=8 else sides;verts=[];colors=[];faces=[]
         for j,(x,y,z,w) in enumerate(path):
             w=max(.65,w);a=path[max(0,j-1)];b=path[min(len(path)-1,j+1)]
             dx=b[0]-a[0];dy=b[1]-a[1];ll=math.hypot(dx,dy) or 1;nx=-dy/ll;ny=dx/ll
             for i in range(sides):
                 phi=TAU*i/sides;co=math.cos(phi);si=math.sin(phi)
                 xx=x+nx*w*co;yy=y+ny*w*co;zz=z+w/self.ppm*flatten*si
+                if HIGH and w>3:zz+=.0019*math.sin(j*1.38+i*.71)*max(0,si)
                 verts.append(self.pos(xx,yy,zz))
                 if texture_path:
                     k=j/(len(path)-1);idx=min(len(texture_path)-2,int(k*(len(texture_path)-1)));f=k*(len(texture_path)-1)-idx;p=texture_path[idx];q=texture_path[idx+1]
@@ -104,13 +110,13 @@ class Sculpt:
         faces.extend([tuple(reversed(range(sides))),tuple(range((len(path)-1)*sides,len(path)*sides))])
         self.add(name,verts,faces,colors,group,metal,pivot)
     def eye(self,x,y,z,rx,ry,rz,group=0):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,location=self.pos(x,y,z))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24 if HIGH else 12,ring_count=14 if HIGH else 8,location=self.pos(x,y,z))
         ob=bpy.context.object;ob.name=self.id+' compound eye'
         ob.scale=(rx/self.ppm,ry/self.ppm,rz);bpy.ops.object.transform_apply(location=True,rotation=False,scale=True)
         color=ob.data.color_attributes.new(name='Pigment',type='FLOAT_COLOR',domain='POINT');colors=[]
         for i,v in enumerate(ob.data.vertices):
             c=(.06,.035,.07);colors.append(c);color.data[i].color=tuple(z**2.2 for z in c)+(1,)
-        for f in ob.data.polygons:f.use_smooth=True
+        for f in ob.data.polygons:f.use_smooth=not HIGH
         ob.data.materials.append(self.mat);self.parts.append((ob,colors,group,.38))
     def export(self):
         # Indexed quantized vertex data. Per part: model-space position,
@@ -171,6 +177,28 @@ for side in [-1,1]:
             x,y,z,w=leg[j];k.sweep('tibial spur',[(mirror(x),y,z,w*.55),(mirror(x-10),y+9,max(.016,z-.028),1.2)],g,.69,7)
         x,y,z,w=leg[-2]
         for f in [-1,1]:k.sweep('tarsal claw',[(mirror(x),y,z,2),(mirror(x+f*5),y+(-7 if q==0 else 8),.017,1.6),(mirror(x+f*8),y+(-12 if q==0 else 12),.003,.5)],g,.52,6)
+if HIGH:
+    for side in [-1,1]:
+        mirror=lambda x:240+side*(240-x);g=1 if side==-1 else 2
+        # Paired sculpted longitudinal elytron grooves and dorsal gold
+        # filigree, material ridges physically raised above the shell.
+        for j in range(4):
+            frac=j/4
+            p=[(mirror(237-12*j),347,.416+frac*.022,1.1),(mirror(223-11*j),389,.459+frac*.008,1.4),(mirror(220-11*j),454,.436+frac*.010,1.15),(mirror(230-8*j),515,.388,.7)]
+            k.sweep('gold embossed shell stria',p,0,.88,6,flatten=.52)
+        # Gold-burnished pronotum etching and head margin.
+        for j in range(3):
+            k.sweep('gold embossed pronotum ridge',[(mirror(239),255+j*17,.443,1.0),(mirror(215-j*7),261+j*17,.474,1.5),(mirror(195-j*7),269+j*17,.437,1.0)],0,.88,6,flatten=.62)
+        # Extra curved secondary serrations along the wide mandible crest.
+        for j,(x,y,z) in enumerate([(148,172,.46),(119,137,.52),(105,103,.60),(109,70,.65)]):
+            k.sweep('small chitin serration',[(mirror(x),y,z,3.0),(mirror(x-4),y-6,z+.013,1.7),(mirror(x-5),y-12,z+.019,.6)],g,.84,6)
+        # Distinct palp and hooked mouthpart geometry below each jaw hinge.
+        k.sweep('mouth palp',[(mirror(216),218,.33,4),(mirror(208),203,.31,3.2),(mirror(200),200,.30,1.9),(mirror(195),204,.30,.9)],0,.70,8)
+        for q,(x,y,z) in enumerate([(112,255,.24),(93,332,.23),(105,431,.23)]):
+            g=3+q+(0 if side==-1 else 3)
+            for j in range(5):
+                xx=x-3*j;yy=y+3*j
+                k.sweep('tibial comb spur',[(mirror(xx),yy,z-.018*j,1.8),(mirror(xx-5),yy+7,z-.024*j,.45)],g,.73,5)
 k.export()
 
 class VolneSculpt(Sculpt):
@@ -224,6 +252,26 @@ for side in [-1,1]:
     for j in range(22):
         y=245+j*4.0;x=159-4*math.sin(j*.6);zz=.25+.01*math.cos(j*.8)
         v.sweep('ventral seta',[(mirror(x),y,zz,1.4),(mirror(x-7),y+3,zz-.042,.55)],0,.35,4)
+if HIGH:
+    for side in [-1,1]:
+        mirror=lambda x:240+side*(240-x);g=1 if side==-1 else 2
+        # Volne has subtler, dark raised elytral growth lines and pronotum ribs.
+        for j in range(5):
+            p=[(mirror(238-12*j),342,.437+j*.008,1.18),(mirror(225-12*j),392,.486-j*.006,1.42),(mirror(224-12*j),453,.456-j*.005,1.15),(mirror(233-8*j),523,.400,.7)]
+            v.sweep('punctate elytral ridge',p,0,.83,6,flatten=.57)
+        for j in range(3):
+            v.sweep('pronotum relief',[(mirror(239),248+j*20,.469,1.3),(mirror(211-j*9),260+j*20,.502,1.6),(mirror(193-j*9),270+j*18,.458,1.1)],0,.81,7,flatten=.63)
+        for j,(x,y,z) in enumerate([(155,164,.53),(125,130,.60),(102,90,.71),(77,52,.81)]):
+            v.sweep('secondary jaw spur',[(mirror(x),y,z,3.7),(mirror(x-5),y-8,z+.016,1.8),(mirror(x-7),y-15,z+.023,.7)],g,.86,6)
+        v.sweep('mouth palp',[(mirror(214),220,.34,4.8),(mirror(207),207,.32,3.4),(mirror(199),200,.31,2.3),(mirror(195),204,.30,.8)],0,.69,8)
+        for q,(x,y,z) in enumerate([(104,244,.27),(87,337,.25),(99,431,.26)]):
+            g=3+q+(0 if side==-1 else 3)
+            for j in range(6):
+                xx=x-3*j;yy=y+3*j
+                v.sweep('tibial serration comb',[(mirror(xx),yy,z-.019*j,2.0),(mirror(xx-6),yy+8,max(.018,z-.025*j),.5)],g,.71,5)
+        for j in range(14):
+            y=249+j*6;x=151-3*math.sin(j*.7);z=.275+.01*math.cos(j*.9)
+            v.sweep('fine ventral hair',[(mirror(x),y,z,.95),(mirror(x-8),y+4,z-.044,.32)],0,.34,4)
 v.export()
 # Studio-only inspection: no gameplay/UI claim. Two models are separately
 # built and grouped; create a source .blend and compare dorsal-oblique shapes.
