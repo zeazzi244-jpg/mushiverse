@@ -394,7 +394,9 @@ function renderArt(id,card){
    activeBattleModels.set(id,model);node.replaceChildren(model.canvas);
    model.canvas.addEventListener('webglcontextlost',()=>{
     if(activeBattleModels.get(id)!==model)return;
-    model.dispose();activeBattleModels.delete(id);
+    // The GPU context is already lost: cleanup may throw on some iOS drivers.
+    // Always replace the canvas so the fighter stays visible.
+    try{model.dispose()}catch{}finally{activeBattleModels.delete(id)}
     // Keep the identity key so subsequent renders do not repeatedly recreate
     // WebGL on a device that has just lost its graphics context.
     // A lost iOS WebGL context must not leave an invisible fighter.
