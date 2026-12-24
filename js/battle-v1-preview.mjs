@@ -100,6 +100,9 @@ export function mountBattleV1Preview(){
    if(phase==='play'&&!cpuHand)cpuHand=chooseCpuHand(game,Math.random,difficulty);
    deadline=now()+remaining;
   }
+  // CPU commits at round start, independently of the player's current hand.
+  // Once both have committed, settle now rather than waiting out the limit.
+  if(phase==='play'&&hand&&cpuHand){advance();return;}
   if(timer===null)updateClock();
  }
  function advance(){
@@ -456,7 +459,13 @@ export function mountBattleV1Preview(){
   const enemyHands=make('div',undefined,'soloFoeHands');
   enemyHands.setAttribute('role','group');enemyHands.setAttribute('aria-label',tr('相手のじゃんけん（結果は同時公開）','Opponent hands (revealed together)'));
   for(const value of HANDS){
-   const key=button(w[value],()=>{if(phase!=='play'||hand||now()>=deadline)return;if(audio){startBattleMusic();battleSfx('rps-'+value); }hand=lockSoloHand(hand,value);try{render();}finally{beginClock();}});
+   const key=button(w[value],()=>{
+    if(!valid()||document.hidden||phase!=='play'||hand||!deadline||now()>=deadline)return;
+    hand=lockSoloHand(hand,value);
+    try{if(audio){startBattleMusic();battleSfx('rps-'+value);}}catch{/* Sound cannot delay a committed choice. */}
+    if(cpuHand){advance();return;}
+    try{render();}finally{beginClock();}
+   });
    key.prepend(battleHandArt(value));key.dataset.hand=value;key.disabled=phase!=='play'||!!hand;
    const picked=(impact?.playerHand??hand)===value;
    key.setAttribute('aria-pressed',String(picked));key.dataset.revealed=String(!!impact&&picked);
@@ -469,7 +478,7 @@ export function mountBattleV1Preview(){
    icon.append(battleHandArt(value),make('small',w[value]));enemyHands.append(icon);
   }
   own.append(hands);foe.append(enemyHands);groups.append(own,foe);footer.append(groups);
-  const message=impact?tr('ふたりの手を公開！','Both hands revealed!'):hand?tr('手を決めたよ！ カウント終了まで待とう。','Hand locked. Wait for the countdown.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
+  const message=impact?tr('ふたりの手を公開！','Both hands revealed!'):hand?tr('手を決めたよ！ 相手の確定を待とう。','Hand locked. Waiting for the opponent.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
   const prompt=make('p',message,'soloHandPrompt');
   prompt.setAttribute('role','status');footer.append(prompt);body.append(footer);
  }

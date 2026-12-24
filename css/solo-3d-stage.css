@@ -55,3 +55,66 @@
 }
 @keyframes soloMythicFlare{0%{opacity:.14;transform:scale(.96)}40%{opacity:.9;transform:scale(1.02)}100%{opacity:0;transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){.mvBattleV1Playing .rpsArena[data-mythic-burst=true]::before{animation:none;opacity:.45;transform:none}}
+
+/* Arcade composition: one shared forest floor, left/right HP, a prominent
+   countdown and mirrored hands. Scoped to 3D, including no changes to the
+   card-art fallback, battle logic, or the other owner's protected files. */
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panels{gap:6px}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel{
+ gap:3px;padding:6px 8px;background:linear-gradient(145deg,#1c2d23,#080e0d);border-color:#8a9c69;
+ box-shadow:inset 0 1px #c8d4a230,0 2px 5px #0008;
+}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel[data-side=cpu]{border-color:#c18b75;background:linear-gradient(145deg,#341f1b,#100e0d)}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1CardName{font-size:clamp(.88rem,3.5vw,1.12rem);font-weight:900;line-height:1.15}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel small{font-size:.82rem;color:#f7d565;font-weight:850}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel[data-side=cpu] small{text-align:right}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel .rpsHp{height:15px;border:1px solid #c6d9ae;background:#273127;border-radius:4px}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .rpsValue{font-size:.83rem;color:#fff;font-weight:900}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{
+ padding:0 0 54px;background:linear-gradient(180deg,#09231718,#0e2e1510 52%,#141d1155),url('battle/forest-arena.svg') center 68%/cover;
+ border-color:#adbd7b;box-shadow:inset 0 0 20px #07110d88;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{
+ height:calc(100% - 48px);object-position:center 58%;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:27%;font-size:.82rem;opacity:.88}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer{
+ bottom:7px;min-width:112px;min-height:44px;padding:1px 10px;
+ font-size:clamp(1.45rem,6.8vw,2.12rem);font-weight:950;line-height:1.05;
+ color:#adff7e;border:1px solid #b9da84;background:#08150ee5;border-radius:9px;
+ text-shadow:0 2px 0 #051506,0 0 9px #395d32;box-shadow:0 2px 8px #0008;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer.mvBattleV1TimeLow{color:#ffd2a2;border-color:#ff8677;background:#471819ea}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsDamage{font-size:clamp(1.4rem,6vw,2.2rem);bottom:17%;text-shadow:0 2px #000,0 0 7px #000;color:#ffe6a1}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands{gap:14px}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide{border:1px solid #66764b;border-radius:12px;padding:5px;background:linear-gradient(#1a281d,#0b1410)}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide[data-side=cpu]{border-color:#936255;background:linear-gradient(#2d211c,#160d0d)}
+.mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands .mvBattleV1Hands button{border-width:2px;border-radius:16px;min-height:54px}
+/* Compact phone and horizontal screens retain the full 44px targets and
+   scroll naturally if a long translated name takes additional lines. */
+@media(max-height:600px){
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel{padding:3px 5px;gap:1px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel .rpsHp{height:12px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1CardName{font-size:.86rem}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide{padding:2px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands{gap:6px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands .mvBattleV1Hands button{min-height:44px}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{padding-bottom:38px;min-height:132px}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{height:calc(100% - 36px)}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer{min-height:32px;font-size:1.32rem;bottom:4px;min-width:90px}
+}
+@media(orientation:landscape) and (min-width:680px) and (max-height:500px){
+ .mvBattleV1Dialog.soloBattleFocus:has(.rpsArena[data-visual-mode="3d"]){width:min(100vw,920px)}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) {grid-template-rows:auto auto auto auto auto;gap:3px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Top{padding-bottom:2px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panels{gap:12px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel{grid-template-columns:1fr auto;align-items:center}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel .rpsHp{grid-column:1/-1}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{height:clamp(140px,39dvh,210px);min-height:140px;aspect-ratio:auto}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands{gap:20px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide{grid-template-columns:minmax(75px,.7fr) 1fr;align-items:center}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSideLabel{grid-column:1;grid-row:1}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill{grid-column:1;grid-row:2}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide :is(.mvBattleV1Hands,.soloFoeHands){grid-column:2;grid-row:1/span 2;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands :is([data-hand],[data-cpu-option]){grid-column:auto;grid-row:auto}
+}

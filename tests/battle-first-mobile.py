@@ -85,12 +85,10 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             gap=d.locator(".rpsControls").bounding_box()["y"]-(d.locator(".rpsArena").bounding_box()["y"]+d.locator(".rpsArena").bounding_box()["height"])
             assert 0<=gap<=45, f"arena/controls gap {gap}"
             assert d.locator(".soloDuelHands").bounding_box()["y"]+d.locator(".soloDuelHands").bounding_box()["height"]<=height
-            d.locator('[data-hand="rock"]').tap()
-            expect(d.locator('[data-hand="rock"]')).to_be_disabled()
             expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(0)
-            page.clock.run_for(9000)
-            expect(d.locator(".rpsRoundReadout")).to_have_count(0)
-            page.clock.run_for(1000)
+            d.locator('[data-hand="rock"]').evaluate('e=>e.click()')
+            expect(d.locator('[data-hand="rock"]')).to_be_disabled()
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_have_count(0)
             expect(d.locator(".rpsRoundReadout")).to_be_visible()
             expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:solo-fixture')).coins===70")

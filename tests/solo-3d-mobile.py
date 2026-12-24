@@ -92,6 +92,14 @@ return result;}
                 print("WebGL",width,"draws",page.evaluate("window.__stageDraws"),"alpha pixels",pixels)
                 page.screenshot(path=str(out/f"battle-{width}.png"))
                 assert arena.bounding_box()["height"]>=120
+                # Actual 3D arcade layout: HUD above arena, timer within it,
+                # full-sized hand targets below, no card frames on the models.
+                hud=d.locator(".mvBattleV1Panels").bounding_box()
+                field=arena.bounding_box();clock=d.locator("#mvBattleV1ChoiceTimer").bounding_box()
+                assert hud["y"]+hud["height"]<=field["y"]+1
+                assert field["y"]<=clock["y"] and clock["y"]+clock["height"]<=field["y"]+field["height"]+1
+                assert abs(clock["x"]+clock["width"]/2-field["x"]-field["width"]/2)<=2
+                assert d.locator(".mvBattleV1Hands button").evaluate_all("els=>els.every(e=>e.getBoundingClientRect().width>=44&&e.getBoundingClientRect().height>=44)")
                 hands=d.locator(".soloDuelHands").bounding_box()
                 assert hands["y"]+hands["height"]<=height+1,(width,hands)
             if not unsupported and not assist:
@@ -106,7 +114,7 @@ return result;}
                 assert page.evaluate("window.user?.id")== "3d-fixture"
                 expect(d.locator(".solo3dFallback")).to_have_count(0)
             d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
-            page.clock.run_for(10000)
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_have_count(0)
             try:
                 expect(d.locator(".rpsRoundReadout")).to_be_visible()
             except Exception:
@@ -128,7 +136,7 @@ return result;}
                 for _ in range(20):
                     if d.locator(".rpsResult").count():break
                     d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
-                    page.clock.run_for(10000)
+                    expect(d.locator(".rpsRoundReadout")).to_be_visible()
                     page.clock.run_for(550)
                 expect(d.locator(".rpsResult")).to_be_visible()
                 expect(arena).to_have_attribute("data-visual-mode","3d")

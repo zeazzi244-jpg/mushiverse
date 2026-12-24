@@ -77,9 +77,9 @@ uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uT
 varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
-gl_Position=vec4(world.x*.44,(world.z*.84+world.y*.54-.20)*.44*uAspect,(world.y*.84-world.z*.54)*.38,1.0);}`;
+gl_Position=vec4(world.x*.44,(world.z*.94+world.y*.34-.17)*.44*uAspect,(world.y*.94-world.z*.34)*.38,1.0);}`;
 const FRAGMENT=`precision mediump float;uniform float uShadow;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
-void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.84,.54));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
+void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.94,.34));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
 // Fine deterministic shell grain; no texture downloads.
 float grain=fract(sin(dot(floor(vWorld*240.),vec3(12.9898,78.233,37.719)))*43758.5453);
 float micro=.89+.18*grain;
