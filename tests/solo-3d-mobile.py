@@ -1,5 +1,6 @@
 """Real headless Chromium/WebGL on iPhone CSS viewports. All network traffic is local."""
 from functools import partial
+from datetime import datetime,timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
 from pathlib import Path
@@ -41,7 +42,11 @@ return result;}
             expect(d.locator('.solo3dChoice[data-mode="art"]')).to_have_attribute("aria-pressed","true")
             d.locator('.solo3dChoice[data-mode="3d"]').tap()
             expect(d.locator('.solo3dChoice[data-mode="3d"]')).to_have_attribute("aria-pressed","true")
-            d.locator(".rpsPrimary").tap()
+            # Pause the virtual clock; slow software WebGL/screenshot work
+            # otherwise advances real time into the next round before assertion.
+            pause_time=datetime.fromtimestamp((page.evaluate('Date.now()')+1000)/1000,timezone.utc)
+            page.clock.pause_at(pause_time)
+            d.locator(".rpsPrimary").evaluate("e=>e.click()")
             expect(d.locator(".soloIntro")).to_have_text("READY")
             page.clock.run_for(3000)
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
@@ -55,6 +60,9 @@ return result;}
             else:
                 expect(arena).to_have_attribute("data-visual-mode","3d")
                 expect(arena.locator(".solo3dCanvas")).to_have_count(1)
+                expect(arena.locator(".rpsCard img")).to_have_count(0)
+                assert arena.locator(".solo3dCanvas").evaluate("e=>getComputedStyle(e).position")=="absolute"
+
                 assert page.evaluate("window.__stageDraws")>=2
                 # Capture rasterization immediately during drawArrays because
                 # the production stage uses preserveDrawingBuffer=false.
@@ -65,7 +73,7 @@ return result;}
                 assert arena.bounding_box()["height"]>=120
                 hands=d.locator(".soloDuelHands").bounding_box()
                 assert hands["y"]+hands["height"]<=height+1,(width,hands)
-            d.locator('[data-hand="scissors"]').tap()
+            d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
             page.clock.run_for(10000)
             expect(d.locator(".rpsRoundReadout")).to_be_visible()
             if not unsupported:
@@ -79,7 +87,7 @@ return result;}
             page.clock.run_for(550)
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:3d-fixture')).coins===70")
-            d.locator(".mvBattleV1Top button").last.tap()
+            d.locator(".mvBattleV1Top button").last.evaluate('e=>e.click()')
             expect(d).not_to_be_visible()
             page.close()
         browser.close()

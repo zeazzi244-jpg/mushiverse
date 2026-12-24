@@ -47,9 +47,6 @@ export function mountBattleV1Preview(){
  // remains the default and automatic fallback on unsupported iPhones.
  let scene3d=null,visualMode='art',visualFallback=false;
  function disposeScene(){scene3d?.dispose();scene3d=null;}
- if(document.head&&!document.getElementById('mvSolo3dCss')){
-  const link=make('link');link.id='mvSolo3dCss';link.rel='stylesheet';link.href=new URL('../css/solo-3d-stage.css',import.meta.url).href;document.head.append(link);
- }
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let timer=null,resultAudioTimer=null,deadline=0,remaining=0,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
@@ -304,12 +301,14 @@ export function mountBattleV1Preview(){
   box.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));if(card.shield)box.append(make('small',tr('守護','Shield')+' −'+card.shield+'%','soloShield'));
   return box;
  }
- function fighter(card,side,hit,w,pose='idle'){
+ function fighter(card,side,hit,w,pose='idle',showArt=true){
   const node=make('div',undefined,'rpsCard');node.dataset.side=side;node.dataset.rarity=card.rarity;
   // The same accessible card and damage overlays are kept as the fallback.
-  node.dataset.art='true';
-  const art=duelArt(card,side);
-  if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
+  if(showArt){
+   node.dataset.art='true';const art=duelArt(card,side);
+   if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
+  }else{node.dataset.stageModel='true';node.setAttribute('aria-label',card.id);}
+
   if(hit){node.append(make('strong','−'+hit.damage,'rpsDamage'));if(hit.knockout)node.classList.add('rpsKnockout');}
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
   if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
@@ -348,7 +347,7 @@ export function mountBattleV1Preview(){
   }
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
   const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):target===side?(impact.knockout?'knockout':'recoil'):target?(impact.skillUsed?'special':'strike'):'idle';
-  const left=fighter(player,'player',target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
+  const left=fighter(player,'player',target==='player'?impact:null,w,pose('player'),arena.dataset.visualMode==='art'),right=fighter(cpu,'cpu',target==='cpu'?impact:null,w,pose('cpu'),arena.dataset.visualMode==='art');arena.append(left,right);
   const versus=make('span','VS','soloVersusBadge');versus.setAttribute('aria-hidden','true');arena.append(versus);
   // Keep the clock within the actual battlefield, below the fighters. It
   // never competes with the upper HUD, hand controls or KO/readout.
@@ -414,6 +413,7 @@ export function mountBattleV1Preview(){
    middle.append(box);
   }
   body.append(middle);
+  if(arena.dataset.visualMode==='3d')scene3d?.refresh();
   if(phase==='result')return;
   const footer=make('div',undefined,'rpsControls soloDuelControls');
   const playerReady=player.gauge>=100,cpuReady=cpu.gauge>=100;

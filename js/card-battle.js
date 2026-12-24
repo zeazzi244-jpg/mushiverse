@@ -477,8 +477,18 @@
         const wallet=account?(window.mushiverseDuelCards?.()||new Map()):new Map();
         const walletCounts=account?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
         const hasSeraph=!!account&&window.mushiverseHasDuelSeraph?.()===true;
-        const roster=pool(species,raw,hasSeraph,3,wallet).filter(c=>!c.loan&&c.name!==seraph)
-          .map(c=>({...c,copies:(localCounts.get(c.name)||0)+(walletCounts.get(c.name)||0)}));
+        // Formal solo is not a team deck. Only known owned catalogue rows
+        // are selectable. Preserve the previous server/local rarity precedence;
+        // do not construct loans, reserve cards, or a three-slot roster.
+        const unique=new Map(species),owned=new Set(localCounts.keys()),tiers=['N','R','SR','SSR'];
+        unique.delete(seraph);
+        for(const [name,rarity] of wallet){
+          if(!unique.has(name)||!tiers.includes(rarity))continue;
+          if(!owned.has(name)||tiers.indexOf(rarity)>tiers.indexOf(unique.get(name)))unique.set(name,rarity);
+          owned.add(name);
+        }
+        const roster=[...unique].filter(([name,rarity])=>owned.has(name)&&tiers.includes(rarity))
+          .map(([name,rarity])=>({name,rarity,stats:ratings(name),loan:false,copies:(localCounts.get(name)||0)+(walletCounts.get(name)||0)}));
         const opponents=species.filter(([name,rarity])=>name!==seraph&&rarity!=='LR')
           .map(([name,rarity])=>({name,rarity,stats:ratings(name),copies:1,loan:true}));
         if(!opponents.length)throw Error('Battle catalogue unavailable');

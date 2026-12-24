@@ -130,9 +130,10 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const tick=now=>{frame=0;if(closed||suspended||document.hidden||token!==session)return;const t=clamp((now-actionStart)/actionDuration,0,1);if(draw(t)&&t<1)frame=requestAnimationFrame(tick);};
   frame=requestAnimationFrame(tick);return true;
  }
+ function refresh(){return draw(last?.phase==='impact'&&!reducedMotion&&!suspended?clamp((performance.now()-actionStart)/actionDuration,0,1):1);}
  function pause(){suspended=true;cancel();}
  function resume(){if(closed)return false;suspended=false;return draw(1);}
  // No idle animation loop. Initial model upload validates the fallback path.
  if(!present('ready')){dispose();return null;}
- return {canvas,present,pause,resume,dispose};
+ return {canvas,present,refresh,pause,resume,dispose};
 }

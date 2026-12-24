@@ -59,3 +59,11 @@ test('formal mount returns before creating the legacy dialog or installing team 
  const src=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
  assert.match(src,/if\(singleOnly\)\{mountSoloEntry\(entry,species,readCards,locale\);return;\}\s*const dialog/);
 });
+
+test('solo entry builds only owned fighters and never calls the legacy deck pool',()=>{
+ const src=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
+ const solo=src.slice(src.indexOf('function mountSoloEntry'),src.indexOf('function mount(anchor'));
+ assert.doesNotMatch(solo,/pool\(|restoreDeck|selectDeck|hpStage/);
+ assert.match(solo,/owned.has\(name\)&&tiers.includes\(rarity\)/);
+ assert.match(solo,/unique.delete\(seraph\)/);
+});
