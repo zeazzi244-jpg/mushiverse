@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const model=readFileSync(new URL('../js/battle-webgl-model.mjs',import.meta.url),'utf8');
+test('failed shader compilation releases any successful shader',()=>{
+ assert.match(model,/if\(!vs\|\|!fs\)\{if\(vs\)gl\.deleteShader\(vs\);if\(fs\)gl\.deleteShader\(fs\);return null;\}/);
+});
+test('failed program linking releases the incomplete program',()=>{
+ assert.ok(model.includes('if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null;}'));
+});
