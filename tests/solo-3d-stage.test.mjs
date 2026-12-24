@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
+import {modelFamily,soloAnatomy,MODEL_FAMILIES} from '../js/solo-insect-geometry.mjs';
 import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {stageVertexData,solo3dPose,createSolo3dStage,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
@@ -11,14 +12,14 @@ test('all 400 named insects have unique finite real vertex data, without mutatin
  for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js'])
   runInNewContext(readFileSync(new URL('../js/'+file,import.meta.url),'utf8'),context);
  const rows=[...window.mushiverseClassicCards,...window.mushiverseArchivedCards,...window.mushiverseOriginalCards];
- assert.equal(rows.length,400);const hashes=new Set();
+ assert.equal(rows.length,400);const hashes=new Set(),counts={};
  for(const row of rows){
   const card=Object.freeze({id:row.name,rarity:row.rarity,species:insectSpecies({id:row.name},window)});
-  assert.ok(card.species,row.name);const data=stageVertexData(card);
+  assert.ok(card.species,row.name);const family=modelFamily(card);counts[family]=(counts[family]||0)+1;const data=stageVertexData(card);
   assert.ok(data.length>300&&data.length%30===0&&data.every(Number.isFinite),row.name);
   hashes.add(createHash('sha256').update(Buffer.from(data.buffer)).digest('hex'));
  }
- assert.equal(hashes.size,400);
+ assert.equal(hashes.size,400);assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),400);console.log("400 catalogue geometry families:",JSON.stringify(counts));
 });
 test('real model-space charge, horn lift and KO land; the companion does not become a fighter',()=>{
  const hit={outcome:1,skillUsed:false,knockout:false};
@@ -41,16 +42,16 @@ test('unavailable WebGL returns null without an exception or changes to combat s
 test('finite rendering uses one canvas, bounded mesh cache, depth, and disposes on close',()=>{
  const original={document:globalThis.document,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
  let live=new Set(),draws=0,disposed=0,queued=new Map(),id=0;
- const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,DEPTH_TEST:5,CULL_FACE:6,ARRAY_BUFFER:7,STATIC_DRAW:8,FLOAT:9,TRIANGLES:10,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
-  createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,deleteShader(){},createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,useProgram(){},enable(n){assert.equal(n,5);},disable(){},
+ const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,DEPTH_TEST:5,CULL_FACE:6,BLEND:7,SRC_ALPHA:8,ONE_MINUS_SRC_ALPHA:9,ARRAY_BUFFER:7,STATIC_DRAW:8,FLOAT:9,TRIANGLES:10,COLOR_BUFFER_BIT:16,DEPTH_BUFFER_BIT:32,
+  createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,deleteShader(){},createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,useProgram(){},enable(n){assert.ok(n===5||n===7);},disable(){},blendFunc(){},depthMask(){},
   getAttribLocation:()=>1,getUniformLocation:()=>1,createBuffer(){const b={};live.add(b);return b;},deleteBuffer(b){live.delete(b)},bindBuffer(){},bufferData(){},enableVertexAttribArray(){},vertexAttribPointer(){},
   viewport(){},clearColor(){},clear(){},uniform3f(){},uniform1f(){},drawArrays(){draws++},deleteProgram(){disposed++}};
  try{
   globalThis.document={hidden:false,createElement:()=>({setAttribute(){},getContext:()=>gl,addEventListener(){}})};
   globalThis.requestAnimationFrame=fn=>{queued.set(++id,fn);return id};globalThis.cancelAnimationFrame=n=>queued.delete(n);
   const stage=createSolo3dStage({player:beetle,cpu:{...beetle,id:'対戦相手'},assist:{id:'アルバセラフ',rarity:'LR',species:'butterfly'}});
-  assert.ok(stage);assert.equal(draws,3);assert.equal(queued.size,0,'no idle RAF');
-  stage.present('impact',{outcome:1,skillUsed:true},720);assert.equal(queued.size,1);assert.ok(live.size<=8);
+  assert.ok(stage);assert.equal(draws,5);assert.equal(queued.size,0,'no idle RAF');
+  stage.present('impact',{outcome:1,skillUsed:true},720);assert.equal(queued.size,1);assert.ok(live.size<=9);
   stage.pause();assert.equal(queued.size,0);stage.resume();assert.equal(queued.size,0);
   stage.dispose();assert.equal(live.size,0);assert.equal(disposed,1);assert.equal(queued.size,0);
  }finally{for(const [k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
@@ -66,4 +67,30 @@ test('solo entry builds only owned fighters and never calls the legacy deck pool
  assert.doesNotMatch(solo,/pool\(|restoreDeck|selectDeck|hpStage/);
  assert.match(solo,/owned.has\(name\)&&tiers.includes\(rarity\)/);
  assert.match(solo,/unique.delete\(seraph\)/);
+});
+
+test('representative species-specific geometry has ground-reaching legs, distinctive heads and articulated poses',()=>{
+ const samples=['stag','rhino','mantis','dragonfly','butterfly','moth','bee','cicada','grasshopper','longhorn','ladybird','beetle','waterstrider','waterbug'];
+ const digests=new Set();
+ for(const species of samples){
+  const card={id:'fixture-'+species,species,rarity:'R'};
+  assert.ok(MODEL_FAMILIES.includes(modelFamily(card)));
+  const faces=soloAnatomy(card,'idle');assert.ok(faces.length>500);
+  const zs=faces.flatMap(([a,b,c])=>[a[2],b[2],c[2]]);
+  assert.ok(Math.min(...zs)<.03,species+' grounded');
+  const idle=stageVertexData(card,'idle'),strike=stageVertexData(card,'strike');
+  assert.ok(idle.every(Number.isFinite)&&strike.every(Number.isFinite));
+  const hash=arr=>createHash('sha256').update(Buffer.from(arr.buffer)).digest('hex');
+  digests.add(hash(idle));assert.notEqual(hash(idle),hash(strike),species+' articulated strike');
+ }
+ assert.equal(digests.size,samples.length);
+});
+test('launch, impact, landing and reset have bounded finite poses; KO stays down',()=>{
+ const hit={outcome:1,skillUsed:true,knockout:false};
+ const p=solo3dPose('cpu','impact',hit,.66,beetle);
+ assert.ok(p.z>.15);assert.equal(solo3dPose('cpu','impact',hit,.87,beetle).pose,'landing');
+ const reset=solo3dPose('cpu','impact',hit,1,beetle);
+ assert.ok(Math.abs(reset.x-solo3dPose('cpu','ready',null,0,beetle).x)<1e-6);assert.equal(reset.z,0);assert.equal(reset.pose,'idle');
+ const ko=solo3dPose('cpu','impact',{...hit,knockout:true},1,beetle);
+ assert.deepEqual(ko,solo3dPose('cpu','result','player',1,beetle));
 });

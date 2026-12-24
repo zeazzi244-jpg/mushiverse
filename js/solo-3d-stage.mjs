@@ -1,12 +1,14 @@
 // The formal 1v1 scene. Rendering only; it receives immutable combat snapshots,
 // never reads or changes accounts, cards, wallets, rewards or combat outcomes.
-import {insectMesh,insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
+import {insectSpecies,insectVisualTier} from './battle-insect-mesh.mjs';
+import {soloAnatomy,modelFamily} from './solo-insect-geometry.mjs';
 export const CONTACT_POINT=.42;
 export const STAGE_MESH_LIMIT=8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 function naturalColor(h,metal,mythic){
+ if(h===-1)return [.036,.038,.029];
  if(mythic)return [.83,.80,.65];
  const hue=((h%360)+360)%360,s=metal>.65?.40:.26,l=metal>.65?.23:.30;
  const f=n=>{const k=(n+hue/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};
@@ -16,7 +18,7 @@ function naturalColor(h,metal,mythic){
 // this eliminates faceted toy-like highlights without needing texture downloads.
 export function stageVertexData(card,pose='idle'){
  const mythic=insectVisualTier(card)==='mythic-cinematic';
- const faces=insectMesh(card,insectSpecies(card),pose),normals=new Map();
+ const faces=soloAnatomy(card,pose),normals=new Map();
  const key=(p,h,m)=>p.map(v=>Math.round(v*100000)).join(',')+'|'+h+'|'+m;
  for(const [a,b,c,h,m] of faces){
   const n=cross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));
@@ -38,21 +40,29 @@ export function stageVertexData(card,pose='idle'){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={}){
- const sign=side==='player'?1:-1,base={x:-sign*1.10,y:0,z:.18,scale:.86,facing:sign,tilt:0,yaw:0,pose:'idle'};
- if(side==='assist')return {x:-1.62,y:.73,z:.47,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
- if(phase==='result')return event===side?{...base,pose:'victory'}:{...base,pose:'knockout',tilt:sign*.58,z:.12};
+ const sign=side==='player'?1:-1,family=modelFamily(card),base={x:-sign*1.10,y:0,z:0,scale:.86,facing:sign,tilt:0,yaw:0,pose:'idle'};
+ if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
+ const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
+ if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
  if(phase!=='impact'||!event?.outcome)return base;
  t=clamp(t,0,1);const attacker=event.outcome===1?'player':'cpu',isAttack=attacker===side;
- const powerful=event.skillUsed,after=clamp((t-CONTACT_POINT)/(1-CONTACT_POINT),0,1),recoil=Math.sin(after*Math.PI);
- const family=String(card.species||insectSpecies(card));
- const toss=/rhinoceros|stag|カブト|クワ/i.test(family+String(card.id??card.name));
+ const powerful=event.skillUsed,after=clamp((t-CONTACT_POINT)/(1-CONTACT_POINT),0,1);
+ const toss=['stag','rhino'].includes(family),leap=['grasshopper','dragonfly','butterfly','moth','bee','cicada','waterstrider'].includes(family);
  if(isAttack){
-  const lunge=t<.18?-Math.sin(t/.18*Math.PI)*.12:t<CONTACT_POINT?clamp((t-.18)/(CONTACT_POINT-.18),0,1)*(powerful?.64:.46):(1-after)*(powerful?.64:.46);
-  return {...base,x:base.x+sign*lunge,z:base.z+(toss?.09:0)*Math.max(0,lunge),tilt:toss?-sign*lunge*.18:0,
-    pose:t<.18?'idle':powerful?'special':'strike'};
+  const lunge=t<.18?-Math.sin(t/.18*Math.PI)*.15:t<CONTACT_POINT?clamp((t-.18)/(CONTACT_POINT-.18),0,1)*(powerful?.66:.49):(1-after)*(powerful?.66:.49);
+  return {...base,x:base.x+sign*lunge,z:(leap?.30:toss?.075:.02)*Math.sin(Math.PI*clamp((t-.16)/.72,0,1)),
+   tilt:toss?-sign*lunge*.19:leap?-sign*lunge*.14:0,
+   pose:t<.18?'windup':t<.74?powerful?'special':'strike':t<.92?'landing':'idle'};
  }
- return {...base,x:base.x-sign*recoil*(powerful?.44:.27),z:base.z+recoil*(toss?(powerful?.47:.28):.08),
-  tilt:sign*recoil*(toss?.55:.24)+(event.knockout?sign*.52*after:0),pose:t<CONTACT_POINT?'idle':event.knockout?'knockout':'recoil'};
+ if(t<CONTACT_POINT)return base;
+ if(t===1)return event.knockout?fallen:base;
+ const fly=clamp(after/.70,0,1),arc=4*fly*(1-fly),push=(powerful?.44:.28)*Math.sin(Math.PI*after);
+ const height=(toss?(powerful?.48:.30):(powerful?.31:.15))*arc;
+ if(event.knockout){
+  const settled=clamp((after-.68)/.32,0,1);
+  return {...base,x:base.x-sign*(push*(1-settled)+.21*settled),z:height+.015*settled,tilt:sign*(arc*.42+.54*settled),pose:after<.68?'recoil':'knockout'};
+ }
+ return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;
 uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uAspect;
@@ -60,9 +70,12 @@ varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMeta
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;
 gl_Position=vec4(world.x*.45,(world.z*.84+world.y*.54-.20)*.45*uAspect,(world.y*.84-world.z*.54)*.38,1.0);}`;
-const FRAGMENT=`precision mediump float;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
-void main(){vec3 n=normalize(vNormal);vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.84,.54));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
-vec3 color=vColor*(.52+.88*diffuse)*ground+vec3(.96,.88,.70)*shine*(.18+.55*vMetal)+vec3(.30,.44,.37)*rim*.12;
+const FRAGMENT=`precision mediump float;uniform float uShadow;varying vec3 vNormal;varying vec3 vColor;varying vec3 vWorld;varying float vMetal;
+void main(){if(uShadow>0.0){gl_FragColor=vec4(.02,.025,.015,vMetal*uShadow);return;}vec3 n=normalize(vNormal);vec3 light=normalize(vec3(-.30,-.65,.92));vec3 view=normalize(vec3(0.,-.84,.54));float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);float shine=pow(max(dot(n,normalize(light+view)),0.0),mix(18.,60.,vMetal));float ground=clamp(.53+vWorld.z*2.0,.47,1.0);
+// Fine deterministic shell grain; no texture downloads.
+float grain=fract(sin(dot(floor(vWorld*240.),vec3(12.9898,78.233,37.719)))*43758.5453);
+float micro=.89+.18*grain;
+vec3 color=vColor*(.50+.88*diffuse)*ground*micro+vec3(.96,.88,.70)*shine*(.15+.43*vMetal)+vec3(.30,.44,.37)*rim*.15;
 gl_FragColor=vec4(clamp(color,0.,1.),1.);}`;
 function compile(gl,type,source){
  const shader=gl.createShader(type);if(!shader)throw Error('shader unavailable');
@@ -73,7 +86,7 @@ function compile(gl,type,source){
 export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
  const canvas=document.createElement('canvas');canvas.width=720;canvas.height=360;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
- let gl,program,vs,fs,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0;
+ let gl,program,vs,fs,shadowBuffer=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0;
  const buffers=new Map();
  try{
   gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
@@ -83,14 +96,16 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   gl.deleteShader(vs);vs=null;gl.deleteShader(fs);fs=null;
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('program unavailable');
   gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+  const shadow=[];for(let i=0;i<32;i++){const v=a=>[.43*Math.cos(a),.84*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
+  shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
  }catch{
-  if(gl){if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);if(program)gl.deleteProgram(program)}
+  if(gl){if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);if(program)gl.deleteProgram(program);if(shadowBuffer)gl.deleteBuffer(shadowBuffer)}
   return null;
  }
  const attrs=['aPosition','aNormal','aColor','aMetal'].map(n=>gl.getAttribLocation(program,n));
- const uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect'].map(n=>[n,gl.getUniformLocation(program,n)]));
+ const uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uAspect','uShadow'].map(n=>[n,gl.getUniformLocation(program,n)]));
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
- function dispose(){if(closed)return;closed=true;cancel();for(const b of buffers.values())gl.deleteBuffer(b.buffer);buffers.clear();gl.deleteProgram(program);try{gl.getExtension("WEBGL_lose_context")?.loseContext()}catch{}}
+ function dispose(){if(closed)return;closed=true;cancel();for(const b of buffers.values())gl.deleteBuffer(b.buffer);buffers.clear();if(shadowBuffer)gl.deleteBuffer(shadowBuffer);gl.deleteProgram(program);try{gl.getExtension("WEBGL_lose_context")?.loseContext()}catch{}}
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){
@@ -102,11 +117,19 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   if(buffers.size>=STAGE_MESH_LIMIT){const oldest=buffers.keys().next().value;gl.deleteBuffer(buffers.get(oldest).buffer);buffers.delete(oldest);}
   const result={buffer,count:data.length/10};buffers.set(key,result);return result;
  }
- function drawModel(card,pose){
-  const b=mesh(card,pose.pose);gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);
+ function attributes(buffer){
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
   const offsets=[0,12,24,36];for(let i=0;i<attrs.length;i++){if(attrs[i]<0)continue;gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],i===3?1:3,gl.FLOAT,false,40,offsets[i]);}
+ }
+ function position(pose){
   gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);
-  gl.drawArrays(gl.TRIANGLES,0,b.count);
+ }
+ function drawShadow(pose){
+  attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+pose.z*.38)});
+  gl.uniform1f(uniform.uShadow,Math.max(.12,.58-pose.z*.70));gl.drawArrays(gl.TRIANGLES,0,96);
+ }
+ function drawModel(card,pose){
+  const b=mesh(card,pose.pose);attributes(b.buffer);position(pose);gl.uniform1f(uniform.uShadow,0);gl.drawArrays(gl.TRIANGLES,0,b.count);
  }
  function draw(t=1){
   if(closed||suspended||document.hidden||!last)return false;
@@ -115,8 +138,11 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    gl.uniform1f(uniform.uAspect,canvas.width/canvas.height);
    // A single canvas / context draws only both active insects and, if already
    // authorized by the battle rules, the small noncombat LR companion.
-   drawModel(player,solo3dPose('player',last.phase,last.event,t,player));
-   drawModel(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu));
+   const left=solo3dPose('player',last.phase,last.event,t,player),right=solo3dPose('cpu',last.phase,last.event,t,cpu);
+   // Projected, following shadows keep feet anchored through takeoff/landing.
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+   drawShadow(left);drawShadow(right);gl.depthMask(true);gl.disable(gl.BLEND);
+   drawModel(player,left);drawModel(cpu,right);
    if(assist)drawModel(assist,solo3dPose('assist',last.phase,last.event,t,assist));
    return true;
   }catch{fallback();return false;}

@@ -54,3 +54,18 @@ Existing battle sound effects and gacha Bubble Pop remain separate. No changes
 to the parallel team's reserved files, any purchase settings, or production
 data. Verify actual sound on the owner's iPhone after the approved integration
 and internal build; Chromium playback can verify decode/state only.
+
+## Anatomical model revision
+All 400 catalogue identities generate finite and individually distinct mesh
+data. The new formal renderer has 381 using a recognizable family-specific
+anatomical generator; 19 use the generic fallback for ambiguous fantasy
+identities. Counts: stag 37, rhino 29, mantis 25, dragonfly 33, butterfly 52,
+moth 19, bee 14, cicada 19, grasshopper 37, longhorn 19, ladybird 15, beetle 66,
+waterstrider 14, waterbug 2, generic 19. These are model-generation counts, not
+400 individually sculpted or production-quality verified models.
+The new geometry adds layered shell cases, articulated grounded legs, joint
+taper, mandible/horn curvature, wings/veins, and surface-grain shading.
+Moving projected ground shadows follow takeoff/impact/landing. KO maintains
+fallen pose rather than snapping back. Only a verified LR companion sees the
+mythic platinum burst on its player's special. Reduced motion is respected.
+Real-user visual acceptance and hardware frame-time/thermal checks remain gates.

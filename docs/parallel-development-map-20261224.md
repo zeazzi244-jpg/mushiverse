@@ -7,7 +7,7 @@ or signing on this private branch. Compare the latest shared head before merging
 | Area | Entry / main files | Verification |
 |---|---|---|
 | Formal 1v1 battle | js/card-battle.js, js/battle-v1-preview.mjs, js/solo-battle.mjs | battle-solo-entry-runtime, battle-solo-rules |
-| Optional 3D | js/solo-3d-stage.mjs, js/battle-insect-mesh.mjs, css/solo-3d-stage.css | solo-3d-stage, solo-3d-mobile.py |
+| Optional 3D | js/solo-3d-stage.mjs, js/solo-insect-geometry.mjs, css/solo-3d-stage.css | solo-3d-stage, solo-3d-mobile.py |
 | Battle BGM | js/solo-battle-track.mjs, assets/audio/battle-mindgame-heavy-bass.mp3 | solo-battle-track, solo-battle-track-mobile.py |
 | Friends (compatibility) | js/friend-home.js, css/friend-home.css, index.html profile integration | friend-home, follow-lists-mobile.py |
 | Home announcements | js/home-news.js (edit the announcements list), css/friend-home.css | follow-lists-mobile.py |

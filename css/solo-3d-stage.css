@@ -11,10 +11,7 @@
  background:radial-gradient(ellipse at 22% 65%,#2c423342,transparent 53%),linear-gradient(180deg,#102b22aa,#14282022 41%,#1d2016 79%),url('battle/forest-arena.svg') center/cover;
  box-shadow:inset 0 0 18px #0009;
 }
-.mvBattleV1Playing .rpsArena[data-visual-mode="3d"]::before{
- content:"";display:block;position:absolute;inset:0;z-index:0;pointer-events:none;
- background:radial-gradient(ellipse 24% 7% at 25% 64%,#000b,transparent 93%),radial-gradient(ellipse 24% 7% at 75% 64%,#000b,transparent 93%);
-}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"]::before{display:none!important}
 .mvBattleV1Playing .solo3dCanvas{position:absolute;inset:0;width:100%;height:calc(100% - 34px);object-fit:contain;object-position:center 70%;z-index:1;pointer-events:none}
 .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsCard{
  width:100%;max-width:none;max-height:none;min-height:0;height:100%;margin:0;aspect-ratio:auto;background:none;border:0;box-shadow:none;overflow:visible;z-index:2;pointer-events:none;transform:none;
@@ -50,3 +47,11 @@
  .mvBattleV1Playing:not([data-phase=result]) .rpsCenter:has(.rpsArena[data-visual-mode="3d"]){min-height:0;overflow:hidden}
  .mvBattleV1Playing:not([data-phase=result]) .rpsArena[data-visual-mode="3d"]{flex:1 1 auto;aspect-ratio:auto;min-height:180px}
 }
+
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"][data-mythic-burst=true]::before{
+ display:block!important;content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:radial-gradient(ellipse at 20% 35%,#fff9dbaa 0,transparent 11%),radial-gradient(ellipse at 20% 35%,transparent 18%,#ffe9a6a0 19%,transparent 22%),conic-gradient(from 22deg at 20% 35%,transparent,#fff4cd33 8%,transparent 13%,#fff4cd22 43%,transparent 48%,#fff4cd33 76%,transparent 82%);
+ animation:soloMythicFlare .85s ease-out both;mix-blend-mode:screen;
+}
+@keyframes soloMythicFlare{0%{opacity:.14;transform:scale(.96)}40%{opacity:.9;transform:scale(1.02)}100%{opacity:0;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.mvBattleV1Playing .rpsArena[data-mythic-burst=true]::before{animation:none;opacity:.45;transform:none}}

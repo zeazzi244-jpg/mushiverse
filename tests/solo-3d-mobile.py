@@ -24,7 +24,7 @@ localStorage.setItem('mushiverse-battle-mute','true');
 localStorage.setItem('mushiverse-screen-ambience','false');
 window.__stageDraws=0;window.__stagePixels=[];const original=WebGLRenderingContext.prototype.drawArrays;
 WebGLRenderingContext.prototype.drawArrays=function(...args){window.__stageDraws++;const result=original.apply(this,args);
-if(this.canvas.classList.contains('solo3dCanvas')&&window.__stagePixels.length<2){const b=new Uint8Array(this.drawingBufferWidth*this.drawingBufferHeight*4);this.readPixels(0,0,this.drawingBufferWidth,this.drawingBufferHeight,this.RGBA,this.UNSIGNED_BYTE,b);let n=0;for(let i=3;i<b.length;i+=4)if(b[i])n++;window.__stagePixels.push(n);}
+if(this.canvas.classList.contains('solo3dCanvas')&&args[2]>96&&window.__stagePixels.length<2){const b=new Uint8Array(this.drawingBufferWidth*this.drawingBufferHeight*4);this.readPixels(0,0,this.drawingBufferWidth,this.drawingBufferHeight,this.RGBA,this.UNSIGNED_BYTE,b);let n=0;for(let i=3;i<b.length;i+=4)if(b[i])n++;window.__stagePixels.push(n);}
 return result;}
 """)
             if unsupported:

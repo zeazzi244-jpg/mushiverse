@@ -345,7 +345,7 @@ export function mountBattleV1Preview(){
     const event=phase==='result'?game.winner:impact;
     if(scene3d.present(phase,event,quietMotion()?550:impact?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)){
      arena.dataset.visualMode='3d';arena.append(scene3d.canvas);
-     if(game.assist){arena.dataset.mythic='true';const ally=make('span',tr('LR アルバセラフ · 助っ人','LR Alba Seraph · Assist'),'solo3dAssist');arena.append(ally);}
+     if(game.assist){arena.dataset.mythic='true';if(phase==='impact'&&impact?.skillUsed&&impact?.outcome===1)arena.dataset.mythicBurst='true';const ally=make('span',tr('LR アルバセラフ · 助っ人','LR Alba Seraph · Assist'),'solo3dAssist');arena.append(ally);}
     }else{disposeScene();visualMode='art';visualFallback=true;}
    }
   }
