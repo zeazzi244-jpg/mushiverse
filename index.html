@@ -4226,7 +4226,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  const reduced=document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const prelude=document.createElement('div');prelude.className='mvWoodPrelude';prelude.hidden=true;
  prelude.setAttribute('aria-hidden','true');stage.before(prelude);
- const awakening=top==='SSR' && !reduced;
+ const awakening=(top==='SSR'||top==='LR') && !reduced;
  const phases=[
   ['capsule','丸いカプセルが出てきた'],
   ['change','カプセルに光が集まる'],
@@ -4236,14 +4236,14 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  let phaseIndex=0;
  const updatePhase=()=>{
  const p=phases[phaseIndex], final=phaseIndex===2;
- const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced;
+ const confirmed=(top==='SSR'||top==='LR')&&phaseIndex>0&&!reduced;
  if(confirmationMascot)confirmationMascot.hidden=!confirmed||final;
  burst.hidden=reduced||phaseIndex===0;
  burst.dataset.tier=final?top:(confirmed?'SSR':'charge');
- const label=confirmed&&!final?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText(p[0],p[1]);
+ const label=confirmed&&!final?(top==='LR'?'LR確定！':gachaResultText('ssrConfirmed','SSR確定！')):gachaResultText(p[0],p[1]);
  phase.textContent=gachaResultText('phase','第'+(phaseIndex+1)+'段階',phaseIndex+1)+' · '+label+(final?' · '+top:'');
  overlay.dataset.phase=String(phaseIndex+1);
- capsule.dataset.capsuleTone=final?top:(confirmed?'SSR':phaseIndex===1?'charge':'neutral');
+ capsule.dataset.capsuleTone=final?top:(confirmed?top:phaseIndex===1?'charge':'neutral');
  capsule.dataset.capsuleSignal=confirmed?'confirmed':'normal';
  overlay.classList.toggle('mv88GoldScene',capsule.dataset.capsuleTone==='SSR');
  if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));
