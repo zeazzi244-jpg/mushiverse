@@ -4253,7 +4253,12 @@ function showGachaReveal(got,{allowLegacyRepeat=true}={}){
  prelude.hidden=true;stage.hidden=false;
  updatePhase();
  if(!reduced)phaseTimer=setInterval(()=>{phaseIndex=Math.min(phaseIndex+1,2);updatePhase();if(phaseIndex===2)clearInterval(phaseTimer)},duration/4);
- if(reduced)reveal();else timer=setTimeout(reveal,duration);
+ if(reduced){
+  // Reduced motion must still show the awarded capsule, not jump to a bare card.
+  // Keep it static and brief; no animation or additional draw is performed.
+  phase.textContent=gachaResultText('capsule','丸いカプセルが出てきた');
+  timer=setTimeout(reveal,1200);
+ }else timer=setTimeout(reveal,duration);
  };
  if(reduced)startPhases();
  else{
