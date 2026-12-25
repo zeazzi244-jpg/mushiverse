@@ -29,6 +29,7 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             expect(page.locator("#mv128Settings")).to_be_hidden()
             expect(page.locator("#profile")).to_be_visible()
             expect(page.locator("#mv86ProfileCard h2")).to_be_visible()
+            expect(page.locator("#profile > #mvStoryHome")).to_be_hidden()
             assert page.locator("nav.nav button:visible").count()==4
             page.evaluate("window.scrollTo(0,0)")
             b=hud.bounding_box()
@@ -58,10 +59,13 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             page.locator("#mv86AdvancedToggle").tap();expect(settings).to_be_hidden()
             page.locator('nav [data-tab="gacha"]').tap()
             expect(page.locator("#mv116Hud .mv116HudIdentity")).to_be_hidden()
+            expect(page.locator("#gacha > #mv104Ranking")).to_be_visible()
             # Avoid actual gacha purchases or draws; switch to cards/home only.
             page.locator('nav [data-tab="collection"]').tap()
             expect(page.locator("#mv116Hud .mv116HudIdentity")).to_be_hidden()
             assert page.locator("nav.nav button:visible").count()==4
+            expect(page.locator("#collection").get_by_role("button",name="昆虫カード対戦・CPU",exact=True)).to_be_hidden()
+            expect(page.locator("#collection").get_by_role("button",name="⬆ カード強化",exact=True)).to_be_hidden()
             page.locator('nav [data-tab="profile"]').tap();expect(page.locator("#mv116Hud .mv116HudIdentity")).to_be_visible()
             page.close()
         browser.close()
