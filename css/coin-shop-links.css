@@ -18,7 +18,7 @@ body .mvShopBalance > button.mvShopPlus[hidden],body.mv128Kids .mvShopPlus,#mv11
 #mv116Paid.mvCoinCombined{font-size:inherit;color:inherit;overflow-wrap:anywhere}
 #mv116Hud .mv116HudTop {flex-wrap:wrap;row-gap:5px}
 #mv116Hud .mv116HudIdentity {flex:1 1 82px;overflow-wrap:anywhere}
-#mv116Hud .mv116HudCoin:has(.mvShopPlus) {
+#mv116Hud .mv116HudCoin:has(.mvShopPlus),#mv116Hud .mv116HudCoin:has(.mvCoinTotals) {
   max-width:100%;box-sizing:border-box;margin-inline-start:auto;padding:3px 4px 3px 8px;white-space:normal
 }
 #mv116Hud .mv116HudCoin img {max-width:100%}
@@ -38,3 +38,5 @@ body .mvShopBalance > button.mvShopPlus[hidden],body.mv128Kids .mvShopPlus,#mv11
 /* One gacha screen; the actions show the distinct source before drawing. */
 #gacha > :is(#mvPaidCoinPanel,#mv86GachaMount,#mvLegacyCoinLabel,#mvLegacyCoinHint)[hidden] {display:none!important}
 body.mv128Kids #gacha > #mv86GachaMount[hidden] {display:block!important}
+
+.mvCoinTotals {min-width:0;max-width:100%;overflow-wrap:anywhere}

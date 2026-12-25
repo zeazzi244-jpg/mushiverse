@@ -1,11 +1,12 @@
 name: Wallet authentication regression
 on:
   push:
-    branches: [dev/battle-rebuild-v2-20261222]
+    branches: [dev/rikuto2-wallet-display-restore-20261225]
     paths:
       - 'js/paid-gacha-wallet.js'
       - 'js/coin-shop-links.js'
       - 'tests/coin-cabinet-server-fallback.test.mjs'
+      - 'tests/coin-wallet-display-mobile.py'
       - 'supabase/functions/paid-gacha-wallet/index.ts'
       - 'tests/wallet-auth-restoration.test.mjs'
       - '.github/workflows/wallet-auth-regression.yml'
@@ -23,3 +24,10 @@ jobs:
           node-version: '22'
       - name: Wallet auth and owner isolation
         run: node --test tests/wallet-auth-restoration.test.mjs tests/paid-gacha-wallet-integration.test.mjs tests/coin-cabinet-server-fallback.test.mjs
+      - name: Build actual offline web bundle and test home / cabinet recovery
+        run: |
+          npm run build:web
+          node --test tests/coin-shop-links.test.mjs
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/coin-wallet-display-mobile.py

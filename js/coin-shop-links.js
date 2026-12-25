@@ -14,6 +14,7 @@
   const unifiedLabels={ja:['端末保存分','ムシコイン'],en:['On device','MUSHI COIN'],ko:['기기 저장분','MUSHI COIN'],'zh-Hans':['设备余额','MUSHI COIN'],'zh-Hant':['裝置餘額','MUSHI COIN'],es:['En el dispositivo','MUSHI COIN'],fr:['Sur cet appareil','MUSHI COIN'],de:['Auf dem Gerät','MUSHI COIN']};
   let entry, origin, paid, notice, freeAmount, freeOwner;
   const owner = () => window.user?.id ?? null;
+  const kidMode = () => !!entry?.kidMode() || !!document.body?.classList?.contains?.('mv128Kids');
   const validAmount = amount => Number.isSafeInteger(amount) && amount >= 0;
   const localAmount = () => freeOwner === owner() && validAmount(freeAmount) ? freeAmount : null;
   // Display-only total: never feeds a draw, wallet write or StoreKit call.
@@ -23,7 +24,7 @@
     return validAmount(sum)?sum:null;
   }
   function combinedAmount(){
-    return paid?.unified && paid.owner===owner() && !entry?.kidMode()
+    return paid?.unified && paid.owner===owner() && !kidMode()
       ? displayTotal(localAmount(),paid.amount) : null;
   }
   function paintCabinet(){
@@ -34,7 +35,7 @@
     const combined=combinedAmount();
     // A restored server wallet must remain visible even if the device-only
     // legacy counter has not mounted yet. Never infer a missing local balance.
-    const server=paid?.unified && paid.owner===owner() && !entry?.kidMode() ? paid.amount : null;
+    const server=paid?.unified && paid.owner===owner() && !kidMode() ? paid.amount : null;
     const shown=combined??server??local;
     if(shown===null){caption.textContent='—';return;}
     caption.textContent=(combined!==null||server!==null?brand:owner()?device:brand)+' '+shown.toLocaleString(language());
@@ -42,7 +43,8 @@
   function free(amount) {
     freeOwner=owner();
     freeAmount=validAmount(amount)?amount:null;
-    paintCabinet();
+    const legacy=by('mv116Coins');
+    if(legacy)legacy.textContent=freeAmount===null?'—':freeAmount.toLocaleString('ja-JP');
     paint();
   }
   const by = id => document.getElementById(id);
@@ -63,53 +65,63 @@
     const suffix = held ? status[0] : enabled ? '' : status[1];
     return words()[2]+' '+amount.toLocaleString(language())+(suffix?' · '+suffix:'');
   }
+  // The account balance is an app-wide display, not a StoreKit feature.
+  // Create the home counter even when the optional native shop plugin has
+  // not connected yet (for example during account restore or web fallback).
+  function mountHomeTotals() {
+    const amount=by('mv116Coins');
+    if(!amount||by('mv116Paid'))return;
+    const totals=document.createElement('span'),free=document.createElement('span'),total=document.createElement('span');
+    totals.className='mvCoinTotals';
+    free.id='mv116Free';total.id='mv116Paid';total.hidden=true;
+    total.setAttribute('aria-live','polite');
+    amount.before(totals);totals.append(free,amount,total);
+  }
   function paint() {
-    if (!entry) return;
+    paintCabinet();
+    mountHomeTotals();
     const [label,free,purchased] = words();
-    for (const link of document.querySelectorAll('.mvShopPlus')) {
+    for (const link of document.querySelectorAll?.('.mvShopPlus')??[]) {
       link.lang = language();
       link.setAttribute('aria-label',label);
-      link.hidden = entry.kidMode();
+      link.hidden = !entry || kidMode();
     }
-    const total = by('mv116Paid');
-    if (!total) return;
-    const visible = !entry.kidMode() && paid?.owner === owner() && (paid?.unified||paid?.amount > 0);
+    const total=by('mv116Paid'),legacy=by('mv116Coins'),legacyLabel=by('mv116Free');
+    if(!total || !legacy || !legacyLabel)return;
+    const visible=!kidMode() && paid?.owner===owner() && (paid?.unified||paid?.amount > 0);
     const unified=unifiedLabels[language()]||unifiedLabels.en;
     const combined=combinedAmount();
-    // Keep the original local counter available to existing HUD code, but
-    // show only one balance when both sources are confirmed for this account.
+    // Use the confirmed server amount as the account-only fallback when the
+    // local counter is not ready; never show a stale previous account number.
     const merged=combined!==null;
-    total.hidden = !visible;
-    total.classList.toggle('mvCoinCombined',merged);
-    total.textContent = visible ? (paid.unified?unified[1]:purchased)+' '+(combined??paid.amount).toLocaleString(language()) : '';
-    by('mv116Coins').hidden=merged;
-    by('mv116Free').textContent = merged?'':(owner()?unified[0]:unified[1])+' ';
-    paintCabinet();
+    const serverOnly=visible && paid.unified && localAmount()===null;
+    total.hidden=!visible;
+    total.classList.toggle('mvCoinCombined',merged||serverOnly);
+    total.textContent=visible?(paid.unified?unified[1]:purchased)+' '+(combined??paid.amount).toLocaleString(language()):'';
+    total.setAttribute('data-wallet-source',visible?(merged?'combined':paid.unified?'account':'purchased'):'unconfirmed');
+    legacy.hidden=merged||serverOnly;
+    legacyLabel.textContent=legacy.hidden?'':(owner()?unified[0]:unified[1])+' ';
+    // The base HUD refreshes its own local counter asynchronously. On an
+    // owner switch, clear its stale value until the new owner reports free().
+    if(owner() && localAmount()===null)legacy.textContent='—';
   }
   function install() {
-    if (!entry) return;
+    mountHomeTotals();
+    if (!entry) { paint(); return; }
     for (const id of ['mv116Coins','mv77Coins','mvPaidCoinBalance','mvPaidBalance']) {
       const amount = by(id);
       if (!amount || by(id+'Plus')) continue;
       const row = document.createElement('span');
       row.className = 'mvShopBalance';
-      amount.before(row);
+      const target=id==='mv116Coins'?(by('mv116Paid')?.parentElement??amount):amount;
+      target.before(row);
       const link = document.createElement('button');
       link.className = 'mvShopPlus';
       link.type = 'button';
       link.id = id+'Plus';
       link.textContent = '＋';
       link.setAttribute('aria-haspopup','dialog');
-      if (id === 'mv116Coins') {
-        const totals = document.createElement('span');
-        const free = document.createElement('span');
-        const total = document.createElement('span');
-        free.id = 'mv116Free';
-        total.id = 'mv116Paid';
-        total.setAttribute('aria-live','polite');
-        totals.append(free,amount,total);
-        row.append(totals);
-      } else row.append(amount);
+      row.append(target);
       row.append(link);
       link.addEventListener('click',e=>{
         e.stopPropagation();
@@ -124,7 +136,7 @@
   }
   function reset() {
     origin = null;
-    notice.textContent = '';
+    if(notice)notice.textContent = '';
     paid = null;
     if(freeOwner!==owner()){freeAmount=null;freeOwner=null;}
     paint();
@@ -139,10 +151,6 @@
     install();
     // Wallet and cabinet can finish mounting after the shop.
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});
-    document.addEventListener('mushiverse:language-changed',()=>{
-      paint();
-    });
-    document.addEventListener('mushiverse:profile-account',reset);
     new MutationObserver(()=>{if(entry.kidMode())reset();else paint();})
       .observe(document.body,{attributes:true,attributeFilter:['class']});
     const closed = () => {
@@ -162,10 +170,16 @@
     clearTimeout(timer);
     timer=setTimeout(()=>{notice.textContent='';},5000);
   }
-  function wallet(owner,amount,unified=false) {
-    paid = owner && validAmount(amount) ? {owner,amount,unified} : null;
-    paintCabinet();
+  function wallet(accountOwner,amount,unified=false) {
+    // An older request may resolve after a newer account status. Reject it
+    // without overwriting the new account's in-memory display balance.
+    if(accountOwner && accountOwner!==owner()){paint();return;}
+    paid=accountOwner && validAmount(amount)?{owner:accountOwner,amount,unified}:null;
     paint();
+  }
+  if(typeof document!=='undefined'){
+    document.addEventListener?.('mushiverse:language-changed',paint);
+    document.addEventListener?.('mushiverse:profile-account',reset);
   }
   window.mushiverseCoinLinks = Object.freeze({connect,install,feedback,wallet,free,paidText,displayTotal});
 })();
