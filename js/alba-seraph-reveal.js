@@ -108,7 +108,7 @@
     button.type = 'button';
     card.hidden = true;
     dialog.append(scene, heading, subtitle, rank, cabinet, card, details, button);
-    let timer, hapticTimer, revealed = false, finished = false;
+    let timer, hapticTimer, revealed = false, finished = false, confirmedEffect = false;
     function dismiss() {
       if (finished) return;
       finished = true;
@@ -119,7 +119,7 @@
       document.dispatchEvent(new Event('mushiverse:gacha-audio-close'));
       if (origin?.isConnected && currentOwner(owner) && !document.hidden) origin.focus({preventScroll:true});
     }
-    function finish() {
+    function finish(skipped=false) {
       if (finished || revealed) return;
       if (!currentOwner(owner)) { dialog.close(); dismiss(); return; }
       revealed = true;
@@ -136,12 +136,12 @@
         hapticTimer = setTimeout(()=>{
           if(!finished && currentOwner(owner) && !quiet()) window.mushiverseGachaHaptic?.('light');
         },225);
-        document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
-        document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:'LR',count:receipt.results.length}}));
+        if(!confirmedEffect)document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
+        document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:'LR',count:receipt.results.length,confirmedEffect,skipped:skipped===true}}));
       }
     }
     dialog.addEventListener('close', dismiss, {once:true});
-    button.addEventListener('click', () => { if (revealed) dialog.close(); else finish(); });
+    button.addEventListener('click', () => { if (revealed) dialog.close(); else finish(true); });
     document.body.append(dialog);
     try { dialog.showModal(); }
     catch { dialog.remove(); return false; }
@@ -149,6 +149,19 @@
     seen.add(receipt.draw_id);
     if (seen.size > 32) seen.delete(seen.values().next().value);
     button.focus();
+    // Only a currently authenticated, freshly validated LR receipt reaches
+    // this point. Opening the role never changes serials or card ownership.
+    if(useMotion&&!quiet()&&currentOwner(owner))try{
+      const role=window.mushiverseCreateConfirmMechanism?.('LR');
+      if(role){
+        cabinet.append(role);
+        if(window.mushiverseOpenConfirmMechanism?.(role)===true){
+          confirmedEffect=true;
+          document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));
+          document.dispatchEvent(new CustomEvent('mushiverse:gacha-confirmed-high-rarity',{detail:{rarity:'LR',count:receipt.results.length}}));
+        }else role.remove();
+      }
+    }catch{/* Optional role must not hide the validated card. */}
     if (useMotion) timer = setTimeout(finish, 2200);
     else finish();
     return true;

@@ -65,6 +65,20 @@ jobs:
         run: |
           python3 tests/coin-wallet-display-mobile.py
           python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Actual gacha role on local and server confirmed results
+        if: always()
+        run: python3 tests/gacha-confirm-role-mobile.py
+      - name: Existing gacha mobile and mechanical control regressions
+        if: always()
+        run: |
+          python3 tests/gacha-scarab-mobile.py
+          python3 tests/gacha-draw-mobile.py
+          python3 tests/gacha-crank-mobile.py
+      - name: Actual SSR and LR role with approved gacha audio recording
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/gacha-confirm-demo-mobile.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

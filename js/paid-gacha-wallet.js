@@ -763,7 +763,7 @@
               ?window.mushiverseClassicCards?.[id-1]?.name:null;
             return name&&['N','R','SR','SSR'].includes(card.rarity)?{name,rarity:card.rarity}:null;
           });
-          if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards);
+          if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards,{confirmEffects:!retry&&receipt.replayed===false});
         }
       }catch{/* Presentation never changes a settled receipt. */}
       message('ムシコインガチャ '+pending.count+'回の結果を確認しました。');

@@ -105,9 +105,9 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
  assert.match(source,/mv88MachinePaint.*forest-machine\.webp/);
  assert.doesNotMatch(source,/machineTone|machineSignal/);
  for(const [top,variant] of ['N','R','SR','SSR'].flatMap(tier=>[0,1,2,3].map(scene=>[tier,scene]))){
-  const shouldConfirm=top==='SSR'&&variant===0;
+  const shouldConfirm=top==='SSR';
   let visualChoices=0;
-  const elements=new Map(),timeouts=[],intervals=[],art=[];
+  const elements=new Map(),timeouts=[],intervals=[],art=[],events=[];
   const node=()=>({
    style:{setProperty(){}},dataset:{},children:[],classList:{add(){},toggle(name,enabled){if(name==='mv88GoldScene')this.gold=enabled},contains(){return false}},
    setAttribute(){},focus(){},before(){},addEventListener(){},
@@ -117,8 +117,10 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   const draw=Object.freeze(top==='N'?[Object.freeze({name:'A',rarity:top})]:
    Array.from({length:10},(_,i)=>Object.freeze({name:'Card '+i,rarity:i===3?top:'N'})));
   const document={body:node(),activeElement:node(),getElementById:id=>elements.get(id),createElement:node,
-   addEventListener(){},dispatchEvent(){}};
-  const window={mushiverseCardArt:(name,rarity)=>{art.push([name,rarity]);return node();}};
+   addEventListener(){},dispatchEvent(event){events.push(event)}};
+  const window={mushiverseCardArt:(name,rarity)=>{art.push([name,rarity]);return node();},
+   mushiverseCreateConfirmMechanism:tier=>({...node(),className:'mvGachaConfirmMechanism',dataset:{confirmTier:tier},hidden:true}),
+   mushiverseOpenConfirmMechanism:role=>{role.hidden=false;return true}};
   runInNewContext(readFileSync('www/js/battle-card-strength.js','utf8')+source+';showGachaReveal(draw);',{window,document,draw,Event,CustomEvent,
    Math:{floor:Math.floor,min:Math.min,max:Math.max,round:Math.round,random:()=>{visualChoices++;return (variant+.01)/4;}},
    state:{coins:500,tickets:0},COST:50,setTimeout:fn=>timeouts.push(fn),clearTimeout(){},
@@ -129,6 +131,8 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   const cabinet=stage.children.find(x=>x.className==='mv88CapsuleScene');
   const capsule=cabinet.children.find(x=>x.className==='mv88CapsuleOrb');
   assert.equal(stage.hidden,true);
+  assert.equal(cabinet.children.filter(x=>x.className==='mvGachaConfirmMechanism').length,0);
+  assert.equal(events.filter(e=>e.type==='mushiverse:gacha-confirmed-high-rarity').length,0);
   assert.equal(capsule.dataset.capsuleTone,undefined);
   timeouts.shift()();
   assert.equal(capsule.dataset.capsuleTone,'neutral');
@@ -141,11 +145,16 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   assert.equal(overlay.classList.gold,shouldConfirm);
   assert.equal(capsule.dataset.capsuleSignal,shouldConfirm?'confirmed':'normal');
   assert.equal(label.textContent.includes('SSR確定！'),shouldConfirm);
+  assert.equal(cabinet.children.filter(x=>x.className==='mvGachaConfirmMechanism').length,shouldConfirm?1:0);
+  const signals=()=>events.filter(e=>e.type==='mushiverse:gacha-confirmed-high-rarity');
+  assert.equal(signals().length,shouldConfirm?1:0);
+  if(shouldConfirm){assert.equal(signals()[0].detail.rarity,'SSR');assert.equal(signals()[0].detail.count,draw.length);}
   intervals[0]();assert.equal(capsule.dataset.capsuleTone,top);
   assert.equal(overlay.classList.gold,top==='SSR');
   assert.equal(cabinet.dataset.capsuleTone,undefined);
   assert.equal(stage.dataset.capsuleTone,undefined);
   assert.equal(art.length,0);
+  assert.equal(signals().length,shouldConfirm?1:0);
   timeouts.shift()();
   assert.equal(stage.hidden,true);
   assert.deepEqual(art,draw.map(c=>[c.name,c.rarity]));

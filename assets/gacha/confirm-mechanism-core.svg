@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 142 220" aria-hidden="true">
+ <defs>
+  <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4b5"/><stop offset=".24" stop-color="#ad6619"/><stop offset=".44" stop-color="#f8d470"/><stop offset=".69" stop-color="#bd7722"/><stop offset="1" stop-color="#58340d"/></linearGradient>
+  <radialGradient id="gem"><stop stop-color="#fff7bc"/><stop offset=".35" stop-color="#edce65"/><stop offset=".73" stop-color="#b87523"/><stop offset="1" stop-color="#43230a"/></radialGradient>
+ </defs>
+ <path d="m47 37-7-21 13-11 18 13L89 5l13 11-7 21-4 16 27 26-2 78-19 34-26 22-26-22-19-34-2-78 27-26Z" fill="#261a0c" stroke="#39210b" stroke-width="8" stroke-linejoin="round"/>
+ <path d="m47 37-7-21 13-11 18 13L89 5l13 11-7 21-4 16 27 26-2 78-19 34-26 22-26-22-19-34-2-78 27-26Z" fill="url(#shell)" stroke="#f8df86" stroke-width="2.6" stroke-linejoin="round"/>
+ <path d="M43 66 71 47l28 19 10 28-19 16H52L33 94Z" fill="#4f310e" stroke="#c58a31" stroke-width="2"/>
+ <path d="M40 71 71 57l31 14-5 15-26 9-26-9Z" fill="url(#gem)" stroke="#ffecaa" stroke-width="1.5"/>
+ <circle cx="39" cy="90" r="7" fill="#160f08" stroke="#f0c861" stroke-width="2"/><circle cx="103" cy="90" r="7" fill="#160f08" stroke="#f0c861" stroke-width="2"/>
+ <path d="M34 114 54 95h34l20 19-5 42-16 28-16 14-16-14-16-28Z" fill="#291b0c" stroke="#ffe09a" stroke-width="3"/>
+ <path d="M42 120 59 106h24l17 14-4 31-12 22-13 12-13-12-12-22Z" fill="url(#gem)" stroke="#805014" stroke-width="2"/>
+ <path d="m59 106 12 24 12-24M46 151l25-21 25 21m-38 22 13-43 13 43" fill="none" stroke="#fff3bd" stroke-width="1.1" opacity=".6"/>
+ <g fill="#f8d98a" stroke="#6c4418" stroke-width="1.5">
+  <circle cx="30" cy="112" r="5"/><circle cx="112" cy="112" r="5"/><circle cx="51" cy="190" r="4"/><circle cx="91" cy="190" r="4"/>
+ </g>
+</svg>

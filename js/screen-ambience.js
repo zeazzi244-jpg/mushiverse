@@ -1,4 +1,4 @@
-/* Offline original music: shared synth ambience plus the bundled gacha-only Bubble Pop track. No remote media or game-state access. */
+/* Offline original music: shared synth ambience plus the bundled gacha-only GOLDEN MOMENT track. No remote media or game-state access. */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -10,7 +10,7 @@
   };
   const buttons = [];
   let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock;
-  const gachaTrack = 'assets/audio/gacha-bubble-pop.mp3';
+  const gachaTrack = 'assets/audio/mushiverse-golden-moment.mp3';
   let gachaBuffer, gachaLoading, gachaUnavailable = false;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
@@ -30,6 +30,17 @@
 
   function saved() {
     try { return localStorage.getItem(key) !== 'false'; } catch { return true; }
+  }
+
+  // Gacha volume/mute controls apply only to the new gacha soundtrack.
+  // The shared home/post/map/collection soundtrack is untouched.
+  function gachaLevel() {
+    try {
+      if (localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
+      const raw=localStorage.getItem('mushiverse-gacha-volume');
+      const stored=raw == null ? .35 : Number(raw);
+      return Math.min(.6, Math.max(0,Number.isFinite(stored)?stored:.35));
+    } catch { return .35; }
   }
 
   function soundtrack() {
@@ -97,6 +108,7 @@
 
   function wanted() {
     return enabled && !pageHidden && !document.hidden &&
+      (document.body.dataset.screen !== 'gacha' || gachaLevel() > 0) &&
       (!document.body.classList.contains('mv128Kids') || document.body.dataset.screen === 'gacha');
   }
 
@@ -111,10 +123,10 @@
     catch { gachaUnavailable = true; return; }
     const loading = Promise.resolve(request)
       .then(response => { if (!response.ok) throw new Error('Gacha soundtrack unavailable'); return response.arrayBuffer(); })
-      .then(bytes => owner.decodeAudioData(bytes))
+      .then(bytes => { if(bytes.byteLength!==1153610)throw new Error('Gacha soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
       .then(decoded => {
         if (owner !== context) return;
-        if (!(decoded?.duration > 0)) throw new Error('Invalid gacha audio');
+        if (!(decoded?.duration>=47.5 && decoded.duration<=49)) throw new Error('Invalid gacha audio');
         gachaBuffer = decoded;
         sync();
       }).catch(() => { if (owner === context) gachaUnavailable = true; })
@@ -128,13 +140,13 @@
     const inGacha = document.body.dataset.screen === 'gacha';
     if (inGacha) loadGachaTrack();
     const useGacha = inGacha && !!gachaBuffer;
-    const trackName = useGacha ? 'bubble-pop' : 'shared';
+    const trackName = useGacha ? 'golden-moment' : 'shared';
     if (current && current.trackName !== trackName) silence();
     if ((draw || battle) && !current) return;
     const time = context.currentTime;
-    // Original MP3 is already conservatively mastered (-10.9 dB peak).
-    // Keep current synthesized music level unchanged and duck on draw.
-    const level = draw || battle ? 0 : useGacha ? .92 : .28;
+    // GOLDEN MOMENT is the exact approved original (-1.5 dB peak). Scale it
+    // once by the existing gacha volume; the draw and battle still duck it.
+    const level = draw || battle ? 0 : useGacha ? .92*gachaLevel() : inGacha ? Math.min(.28,.8*gachaLevel()) : .28;
     try {
       if (current) {
         if (current.level !== level) {
@@ -244,12 +256,19 @@
     document.addEventListener('visibilitychange',() => { if (document.hidden) silence(); else sync(); });
     window.addEventListener('pagehide',() => { pageHidden = true; silence(); });
     window.addEventListener('pageshow',() => { pageHidden = false; sync(); });
+    function updateGachaVolume(event) {
+      if(document.body.dataset.screen!=='gacha')return;
+      if(event.isTrusted&&wanted()&&!draw&&!battle&&context?.state!=='running')unlockFromGesture();
+      else sync();
+    }
     window.addEventListener('storage',event => {
-      if (event.key !== key && event.key !== null) return;
-      enabled = saved();
-      paint();
-      sync();
+      if (event.key === key || event.key === null) { enabled = saved(); paint(); sync(); return; }
+      if (event.key === 'mushiverse-gacha-mute' || event.key === 'mushiverse-gacha-volume') sync();
     });
+    // Same-document controls do not dispatch a storage event.
+    document.addEventListener('input',event=>{if(event.target?.matches?.('.mvWoodVolume'))updateGachaVolume(event);});
+    document.addEventListener('change',event=>{if(event.target?.matches?.('.mvWoodMute, .mvWoodVolume'))updateGachaVolume(event);});
+    document.addEventListener('click',event=>{if(event.target?.closest?.('#mv100AudioToggle'))updateGachaVolume(event);});
     startAtLaunch();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true}); else mount();

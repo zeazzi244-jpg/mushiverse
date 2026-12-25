@@ -7,7 +7,7 @@ const normal = {card_id:1, rarity:'N'};
 const legendary = edition => ({card_id:101, rarity:'LR', edition});
 const receipt = (results, more={}) => ({ok:true, replayed:false, draw_id:'fixture-receipt', results, ...more});
 
-function setup({eco=false, os=false, locale='ja'} = {}) {
+function setup({eco=false, os=false, locale='ja', mechanism=false} = {}) {
   const calls = [];
   const documentEvents = new Map(), windowEvents = new Map(), timers = new Map();
   let focused, nextTimer = 0;
@@ -36,6 +36,10 @@ function setup({eco=false, os=false, locale='ja'} = {}) {
     addEventListener:(name,fn)=>documentEvents.set(name,fn), dispatchEvent:event=>calls.push(event.type)};
   const window = {user:{id:'owner'}, addEventListener:(name,fn)=>windowEvents.set(name,fn),
     matchMedia:()=>({matches:os}), mushiverseGachaHaptic:kind=>calls.push(kind)};
+  if(mechanism){
+    window.mushiverseCreateConfirmMechanism=tier=>Object.assign(create('div'),{className:'mvGachaConfirmMechanism',dataset:{confirmTier:tier},hidden:true});
+    window.mushiverseOpenConfirmMechanism=role=>{role.hidden=false;return true;};
+  }
   runInNewContext(readFileSync('www/js/alba-seraph-reveal.js','utf8'), {window,document,URL,Event,CustomEvent,
     globalPreferredLanguage:()=>locale, setTimeout:(fn,delay)=>{delays.push(delay);timers.set(++nextTimer,fn);return nextTimer}, clearTimeout:id=>timers.delete(id)});
   return {window,document,documentEvents,windowEvents,calls,timers,delays,origin,focused:()=>focused, show:window.mushiverseShowAlbaSeraph};
@@ -127,4 +131,24 @@ test('the LR haptic tail runs once while the same reveal remains visible',()=>{
   runNext();
   assert.equal(app.calls.filter(n=>n==='light').length,1);
   assert.equal(app.calls.filter(n=>n==='mushiverse:rarity-reveal').length,1);
+});
+
+test('fresh LR role opens once after the authenticated dialog, with no audio restart at final reveal',()=>{
+ const app=setup({mechanism:true});
+ const result=receipt([legendary(1),...Array(9).fill(normal)]);
+ assert.equal(app.show(result,'owner'),true);
+ const dialog=app.document.body.children[0],cabinet=child(dialog,'mvAlbaRevealMachine');
+ assert.equal(child(cabinet,'mvGachaConfirmMechanism').dataset.confirmTier,'LR');
+ assert.equal(child(cabinet,'mvGachaConfirmMechanism').hidden,false);
+ assert.deepEqual(app.calls,['mushiverse:gacha-audio-start','mushiverse:gacha-confirmed-high-rarity']);
+ child(dialog,'mvAlbaRevealButton').click();
+ assert.equal(app.calls.filter(n=>n==='mushiverse:gacha-audio-start').length,1);
+ assert.equal(app.calls.filter(n=>n==='mushiverse:gacha-confirmed-high-rarity').length,1);
+ assert.equal(app.calls.filter(n=>n==='mushiverse:rarity-reveal').length,1);
+ child(dialog,'mvAlbaRevealButton').click();
+ assert.equal(app.show(result,'owner'),false);
+ for(const opts of [{mechanism:true,eco:true},{mechanism:true,os:true}]){
+  const quiet=setup(opts);assert.equal(quiet.show(receipt([legendary(2)]),'owner'),true);
+  assert.equal(quiet.calls.includes('mushiverse:gacha-confirmed-high-rarity'),false);
+ }
 });

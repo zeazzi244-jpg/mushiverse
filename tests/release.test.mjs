@@ -202,16 +202,18 @@ test('gacha avoids early rarity audio spoilers and cleans up replaced overlays',
   const reveal = html.slice(start, end);
   assert.match(reveal, /window\.mvCloseGachaReveal=close/, 'Overlay cleanup hook missing');
   assert.match(reveal, /window\.mvCloseGachaReveal\(\)/, 'Prior reveal is not cleaned up');
-  assert.match(reveal, /const reveal=\(\)=>\{[^\n]*mushiverse:rarity-reveal/, 'Rarity signal must occur at reveal');
-  assert.doesNotMatch(reveal.split('const reveal=()=>')[0], /dispatchEvent\(new CustomEvent\('mushiverse:rarity-reveal'/, 'Rarity leaked before reveal');
+  assert.match(reveal, /const reveal=\(skipped=false\)=>\{[^\n]*mushiverse:rarity-reveal/, 'Rarity signal must occur at reveal');
+  assert.doesNotMatch(reveal.split('const reveal=(skipped=false)=>')[0], /dispatchEvent\(new CustomEvent\('mushiverse:rarity-reveal'/, 'Rarity leaked before reveal');
 });
 
 test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /class="mv88MachinePaint"/, 'Machine reveal missing');
   assert.match(html, /const awakening=\(top==='SSR'\|\|top==='LR'\) && !reduced/, 'Awakening must require a genuinely awarded high rarity and motion permission');
-  assert.match(html, /const confirmed=\(ssrConfirmation\|\|top==='LR'\)&&phaseIndex>0&&!reduced/, 'SSR confirmation must be restricted to its variant and not suppress LR');
+  assert.match(html, /const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced/, 'SSR confirmation must be restricted to the awarded fresh result');
+  assert.match(html,/const ssrConfirmation=confirmEffects===true&&top==='SSR'/);
   const wallet=readFileSync('js/paid-gacha-wallet.js','utf8');
+  assert.match(wallet,/mushiversePresentSettledGacha\?\.\(cards,\{confirmEffects:!retry&&receipt\.replayed===false\}\)/);
   assert.match(wallet, /const hasLR=receipt\.results\.some\(card=>card\?\.rarity==='LR'\);[\s\S]*?if\(hasLR\)\{[\s\S]*?mushiverseShowAlbaSeraph\?\.\(receipt,user\.id\)/, 'Server LR receipts must retain the separate legendary presentation');
   assert.match(html, /phaseIndex===2/, 'Awakening should be the final phase');
   assert.match(html, /capsule\.dataset\.capsuleTone=final\?top/, 'Final transformation should color the capsule only');
