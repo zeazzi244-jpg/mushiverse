@@ -5,7 +5,11 @@ let generation=0;
 const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set();
 let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
-let musicTimer=null,musicPending=false,musicGeneration=0;
+let musicTimer=null,musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
+let bossSource=null,bossGain=null,bossFetchAbort=null,bossFailed=false;
+// User-approved original boss theme; packaged locally, never streamed.
+const bossTrackUrl=new URL('../assets/audio/mushiverse-dread-arena.mp3',import.meta.url);
+const BOSS_TRACK_BYTES=848918,BOSS_TRACK_LEVEL=.32;
 function volume(){
  try{
   const storage=window.localStorage;
@@ -19,6 +23,7 @@ function volume(){
 // The battle switch is independent of the gacha/ambient sound settings.
 export function battleAudioEnabled(){return volume()>0;}
 export function setBattleAudioEnabled(enabled){
+ if(!enabled&&musicMode==='boss')stopBattleMusic();
  try{
   const storage=window.localStorage;
   if(!storage)return;
@@ -89,7 +94,7 @@ export function battleSfx(kind,offset=0,level=1,rarity=null){
       if(!stale()&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
-      if(stale()&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!voices.size)ctx.suspend().catch(()=>{});
+      if(stale()&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!bossSource&&!voices.size)ctx.suspend().catch(()=>{});
     }).catch(()=>{});
     return;
   }
@@ -235,17 +240,62 @@ function playSound(ctx,kind,offset=0,level=1,rarity=null){
 const battleMelody=[330,392,440,494,440,392,330,294,330,392,523,494,440,392,349,294,
   262,330,392,440,392,330,294,262,294,349,440,494,440,349,330,294];
 const battleBass=[82.41,98,110,73.42,82.41,65.41,73.42,82.41];
-export function startBattleMusic(requestedVolume=volume()){
-  if(musicPending||!(requestedVolume>0)||document.hidden)return;
+// Decode the same local, approved MP3 into one Web Audio loop. Starting the
+// context in the original Start gesture keeps the iOS autoplay path intact.
+async function startBossLoop(ctx,amplitude,token){
+  const controller=typeof AbortController==='function'?new AbortController():null;
+  bossFetchAbort=controller;
+  let source=null,gain=null;
+  const current=()=>token===musicGeneration&&musicMode==='boss'&&musicOwnerContext===ctx;
+  const canPlay=()=>current()&&!document.hidden&&volume()>0&&ctx.state==='running';
+  try{
+    if(typeof ctx.decodeAudioData!=='function'||typeof ctx.createBufferSource!=='function'||typeof fetch!=='function')throw Error('Local boss audio unavailable');
+    const output=musicOutput(ctx); // the same dynamic ducking bus as ordinary battles
+    const response=await fetch(bossTrackUrl,controller?{signal:controller.signal}:{});
+    if(!canPlay())return;
+    if(!response.ok)throw Error('Local boss asset missing');
+    const bytes=await response.arrayBuffer();
+    if(!canPlay())return;
+    if(bytes.byteLength!==BOSS_TRACK_BYTES)throw Error('Local boss asset size mismatch');
+    const decoded=await ctx.decodeAudioData(bytes);
+    if(!canPlay())return;
+    if(!decoded||decoded.duration<35||decoded.duration>36)throw Error('Local boss asset decode mismatch');
+    source=ctx.createBufferSource();gain=ctx.createGain();
+    source.buffer=decoded;source.loop=true;
+    source.loopStart=0;source.loopEnd=decoded.duration;
+    gain.gain.setValueAtTime(BOSS_TRACK_LEVEL*amplitude,ctx.currentTime);
+    source.connect(gain);gain.connect(output);
+    bossSource=source;bossGain=gain;
+    source.onended=()=>{if(bossSource===source){bossSource=null;bossGain=null;bossFailed=true;}try{source.disconnect();gain.disconnect();}catch{}};
+    source.start();
+  }catch{
+    if(current()){
+      // On a failed local decode, keep effects playable and silence this
+      // soundtrack. Never substitute a different song or repeatedly fetch on
+      // each hand press. A fresh battle / explicit unmute can try again.
+      bossFailed=true;
+      if(bossSource===source){bossSource=null;bossGain=null;}
+      try{source?.stop();}catch{}
+      try{source?.disconnect();gain?.disconnect();}catch{}
+    }
+  }finally{if(current()){bossFetchAbort=null;musicPending=false;}}
+}
+export function startBattleMusic(requestedVolume=volume(),{boss=false}={}){
+  if(!(requestedVolume>0)||document.hidden)return;
   const ctx=getContext();if(!ctx)return;
-  if(musicTimer!==null){
+  const mode=boss===true?'boss':'normal';
+  if(musicMode!==null&&(musicMode!==mode||musicOwnerContext!==ctx))stopBattleMusic();
+  if(musicPending)return;
+  if(musicTimer!==null||bossSource||bossFailed){
     if(ctx.state==='running')return;
     stopBattleMusic(); // iOS can interrupt a context without suspending the page.
   }
+  musicMode=mode;musicOwnerContext=ctx;
   const amplitude=Math.min(1,Math.max(0,requestedVolume)),generation=musicGeneration;
   const start=()=>{
-    if(generation!==musicGeneration){if(!musicPending&&musicTimer===null&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return}
-    musicPending=false;if(document.hidden||ctx.state!=='running'||musicTimer!==null)return;
+    if(generation!==musicGeneration){if(!musicPending&&musicTimer===null&&!bossSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return}
+    musicPending=false;if(document.hidden||ctx.state!=='running'||musicTimer!==null||bossSource)return;
+    if(mode==='boss'){musicPending=true;void startBossLoop(ctx,amplitude,generation);return;}
     let step=0;
     const beat=()=>{
       if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
@@ -264,7 +314,13 @@ export function startBattleMusic(requestedVolume=volume()){
   if(ctx.state!=='running'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
 }
 export function stopBattleMusic(){
-  restoreMusicMix();musicGeneration++;musicPending=false;if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
+  restoreMusicMix();musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;bossFailed=false;
+  if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
+  const abort=bossFetchAbort,source=bossSource,gain=bossGain;
+  bossFetchAbort=null;bossSource=null;bossGain=null;
+  try{abort?.abort();}catch{}
+  try{source?.stop();}catch{}
+  try{source?.disconnect();gain?.disconnect();}catch{}
   for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
 }
 export function stopBattleSfx({suspend=true}={}){

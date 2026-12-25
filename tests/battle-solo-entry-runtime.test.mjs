@@ -24,7 +24,7 @@ class Element {
 }
 function all(root,match){return [...(match(root)?[root]:[]),...root.children.flatMap(c=>all(c,match))];}
 test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 10-second limit, immediate simultaneous reveal and one-KO result',async()=>{
- const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,now:Date.now,performance:globalThis.performance,random:Math.random};
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,fetch:globalThis.fetch,now:Date.now,performance:globalThis.performance,random:Math.random};
  const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
  const events=new Map(),window={user:{id:'fixture'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
  const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener:(n,fn)=>events.set(n,[...(events.get(n)||[]),fn]),dispatchEvent(){}};
@@ -35,11 +35,13 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
  data.set('mushiverse-gacha-mute','true');
  data.set('mushiverse-tap-sounds-enabled','false');
  data.set('mushiverse-screen-ambience','false');
- let noteStarts=0;
+ let noteStarts=0,bossFetches=0,bossStarts=0,bossStops=0;
  const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
  const fakeAudio={state:'running',currentTime:0,destination:{},
   createOscillator(){return {frequency:param(),connect(){},disconnect(){},start(){noteStarts++;},stop(){}};},
   createGain(){return {gain:param(),connect(){},disconnect(){}};},
+  decodeAudioData:async input=>{assert.equal(input.byteLength,848918);return {duration:35.343673};},
+  createBufferSource(){return {loop:false,connect(){},disconnect(){},start(){assert.equal(this.loop,true);bossStarts++;},stop(){bossStops++;}};},
   suspend(){this.state='suspended';return Promise.resolve();},
   resume(){this.state='running';return Promise.resolve();}
  };
@@ -51,6 +53,8 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
  const advance=(duration)=>{const end=ms+duration;while(true){const task=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!task)break;jobs.delete(task[0]);ms=Math.max(ms,task[1].time);task[1].fn();}ms=end;};
  try{
   Object.assign(globalThis,{window,document,localStorage});
+  globalThis.fetch=async url=>{assert.match(String(url),/\/assets\/audio\/mushiverse-dread-arena\.mp3$/);bossFetches++;return {ok:true,arrayBuffer:async()=>new ArrayBuffer(848918)};};
+  const flushAudio=()=>new Promise(resolve=>setImmediate(resolve));
   await import('../js/battle-v1-preview.mjs?solo-entry-test');
   globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);globalThis.setInterval=(fn,delay)=>{assert.equal(delay,270);const id=++seq;musicIntervals.set(id,fn);return id;};globalThis.clearInterval=id=>musicIntervals.delete(id);Date.now=()=>ms+wallOffset;globalThis.performance={now:()=>ms};Math.random=()=>.99;
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{window,document,localStorage,Option:Element,console});
@@ -95,6 +99,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'READY');
   await Promise.resolve();
   assert.equal(musicIntervals.size,1,'the official battle start plays the existing battle track');
+  assert.equal(bossFetches,0,'normal duel must not load boss music');
   assert.ok(noteStarts>0);
   const notesBefore=noteStarts;[...musicIntervals.values()][0]();assert.ok(noteStarts>notesBefore,'music continues between rounds');
   root.querySelector('.rpsAudioToggle').click();assert.equal(musicIntervals.size,0);
@@ -177,9 +182,15 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
   assert.match(root.querySelectorAll('.soloCompare')[1].textContent,/BOSS/);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'BOSS READY');
+  await flushAudio();assert.equal(bossStarts,1);assert.equal(bossFetches,1);assert.equal(musicIntervals.size,0,'boss uses only DREAD ARENA');
+  document.hidden=true;for(const cb of events.get('visibilitychange')||[])cb();assert.equal(bossStops,1);
+  document.hidden=false;for(const cb of events.get('visibilitychange')||[])cb();await flushAudio();assert.equal(bossStarts,2);assert.equal(musicIntervals.size,0);
+  root.querySelector('.rpsAudioToggle').click();assert.equal(bossStops,2);
+  root.querySelector('.rpsAudioToggle').click();await flushAudio();assert.equal(bossStarts,3);assert.equal(bossFetches,3);assert.equal(musicIntervals.size,0);
   advance(3000);
   for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/BOSS CLEAR/);
+  assert.equal(bossStops,3,'KO stops the boss loop');assert.equal(bossFetches,3,'no repeated loads on hand choices');
   assert.equal(JSON.parse(data.get(key)).coins,76);
   const grown=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
   assert.equal(grown.bossWins,1);assert.equal(grown.wins,2);assert.equal(grown.xp,80);assert.ok(grown.titles.includes('boss'));
@@ -196,7 +207,8 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(floor1.disabled,false);assert.equal(floor2.disabled,true);
   floor1.click();assert.equal(dialog.open,true);assert.match(root.querySelector('.soloStoryInfo').textContent,/1\/100/);
   root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
-  root.querySelector('.rpsPrimary').click();advance(3000);
+  root.querySelector('.rpsPrimary').click();await flushAudio();advance(3000);
+  assert.equal(musicIntervals.size,1,'normal story encounter restores normal music');assert.equal(bossStarts,3);
   for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/1階クリア/);
   const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,81);assert.deepEqual(afterStory.cards,cards);
@@ -209,7 +221,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelector('.soloStoryInfo').textContent,/2\/100/);
   window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);assert.equal(musicIntervals.size,0,'account switch closes and stops the battle');
  }finally{
-  for(const k of ['window','document','localStorage','setTimeout','clearTimeout','setInterval','clearInterval']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}
+  for(const k of ['window','document','localStorage','setTimeout','clearTimeout','setInterval','clearInterval','fetch']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}
   Date.now=originals.now;globalThis.performance=originals.performance;Math.random=originals.random;
  }
 });

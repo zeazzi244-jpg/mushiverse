@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, cpSync, copyFileSync, rmSync, lstatSync, renameSync } from 'node:fs';
 import { join, extname, basename, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const root = process.cwd();
 const entry = join(root, 'index.html');
@@ -99,6 +100,14 @@ for (const relative of battleRuntimeAssets) {
   if (!existsSync(target) || !lstatSync(target).isFile() || lstatSync(target).size === 0) {
     throw new Error('Release bundle is missing formal 3D battle dependency: ' + relative);
   }
+}
+// Pin the exact user-approved original boss soundtrack. No other downloaded
+// file or re-encode may silently replace it in the native bundle.
+const bossTrackPath=join(staging,'assets/audio/mushiverse-dread-arena.mp3');
+if(!existsSync(bossTrackPath)||!lstatSync(bossTrackPath).isFile())throw new Error('Release bundle is missing the approved boss soundtrack');
+const bossTrack=readFileSync(bossTrackPath);
+if(bossTrack.length!==848918||createHash('sha256').update(bossTrack).digest('hex')!=='1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de'){
+  throw new Error('Release bundle boss soundtrack does not match the approved original');
 }
 // Every tier and the cabinet must be available offline in Capacitor.
 const gachaImages = [
