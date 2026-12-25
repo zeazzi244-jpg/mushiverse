@@ -1,3 +1,4 @@
+import {playKoNarration,stopKoNarration} from './battle-ko-narration.mjs';
 import {battleMusicMode} from './battle-music-mode.mjs';
 import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
@@ -485,14 +486,14 @@ export function mountBattleV1Preview(){
   if(audio){
    if(game.winner)stopBattleMusic();else updateMusicMode();
    const cues=battleCueTiming(impact);battleSfx(impact.outcome===0?'tie':impact.skillUsed?'special':'hit');
-   if(impact.knockout)battleSfx('ko',cues.knockout);
+   if(impact.knockout){battleSfx('ko',cues.knockout);if(game.winner)playKoNarration({boss,enabled:audio});}
    if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
   }
   enter('impact',quietMotion()?550:impact.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS);
  }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
-  cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
+  cleanup();stopKoNarration();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
