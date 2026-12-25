@@ -17,6 +17,11 @@ export function signingRefAllowed(env=process.env){
  if(ref==='refs/heads/main')return true;
  const internal=env.TESTFLIGHT_INTERNAL==='true' && env.REVIEW_CANDIDATE!=='true' && env.NET_RECEIPT_INTERNAL!=='true' && env.SANDBOX_REFUND_INTERNAL!=='true';
  if(ref==='refs/heads/dev/battle-first-navigation'||ref==='refs/heads/dev/battle-rebuild-v2-20261222')return internal;
+ // This card-rarity lane is independently manual, internal only, and
+ // rejects all alternate upload modes; exact validation is checked in CI
+ // before owner audience preflight and before restoring the signing identity.
+ if(ref==='refs/heads/dev/rikuto2-card-rarity-internal-20261226')return env.GITHUB_EVENT_NAME==='workflow_dispatch' && internal &&
+  env.REVIEW_CANDIDATE==='false' && env.NET_RECEIPT_INTERNAL==='false' && env.SANDBOX_REFUND_INTERNAL==='false' && env.REQUESTED_CANDIDATE_VERSION==='';
  // Existing workflow also requires the exact validated SHA and owner-only
  // preflight. Independently accept only the manual emergency internal lane.
  return ref==='refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' &&

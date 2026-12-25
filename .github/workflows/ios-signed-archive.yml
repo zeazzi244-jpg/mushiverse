@@ -31,7 +31,7 @@ permissions:
   actions: read
 jobs:
   signed-archive:
-    if: github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/dev/battle-first-navigation' || github.ref == 'refs/heads/dev/battle-rebuild-v2-20261222' || (github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' && github.event_name == 'workflow_dispatch')) && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)
+    if: github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/dev/battle-first-navigation' || github.ref == 'refs/heads/dev/battle-rebuild-v2-20261222' || ((github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' || github.ref == 'refs/heads/dev/rikuto2-card-rarity-internal-20261226') && github.event_name == 'workflow_dispatch')) && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)
     runs-on: macos-26-intel
     timeout-minutes: 60
     concurrency:
@@ -82,6 +82,19 @@ jobs:
               throw new Error('Exact emergency wallet and battle validation must complete successfully before signing.');
             }
             core.info('Exact emergency wallet and battle validation passed.');
+      - name: Require exact card rarity release and browser validation before signing
+        if: github.ref == 'refs/heads/dev/rikuto2-card-rarity-internal-20261226'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {pathToFileURL} = require('url');
+            const {join} = require('path');
+            const {execFileSync} = require('child_process');
+            const {verifyCardRarityValidation} = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/check-card-rarity-validation.mjs')).href);
+            const checkoutSha = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+            const checked = await verifyCardRarityValidation({github,context,checkoutSha});
+            core.info('Exact card rarity release and browser validation passed: run ' + checked.runId);
       - name: Verify the owner-only internal audience before signing
         if: inputs.battle_internal
         run: node scripts/check-owner-testflight.mjs
@@ -132,7 +145,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            if (context.ref !== 'refs/heads/main' && !((context.ref === 'refs/heads/dev/battle-first-navigation' || context.ref === 'refs/heads/dev/battle-rebuild-v2-20261222' || (context.ref === 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' && context.eventName === 'workflow_dispatch')) && process.env.TESTFLIGHT_INTERNAL === 'true')) throw new Error('Unexpected signing ref');
+            if (context.ref !== 'refs/heads/main' && !((context.ref === 'refs/heads/dev/battle-first-navigation' || context.ref === 'refs/heads/dev/battle-rebuild-v2-20261222' || (context.ref === 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' && context.eventName === 'workflow_dispatch') || (context.ref === 'refs/heads/dev/rikuto2-card-rarity-internal-20261226' && context.eventName === 'workflow_dispatch' && process.env.REVIEW_CANDIDATE === 'false' && process.env.NET_RECEIPT_INTERNAL === 'false' && process.env.SANDBOX_REFUND_INTERNAL === 'false' && process.env.REQUESTED_CANDIDATE_VERSION === '')) && process.env.TESTFLIGHT_INTERNAL === 'true')) throw new Error('Unexpected signing ref');
             const run = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:42912429942})).data;
             const current = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId})).data;
             if (run.workflow_id !== current.workflow_id || run.head_branch !== 'codex/verified-changes-20261028' || run.conclusion !== 'success') throw new Error('Unexpected signing backup source');
