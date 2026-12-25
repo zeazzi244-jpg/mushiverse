@@ -50,6 +50,16 @@ WebGLRenderingContext.prototype.drawArrays=function(...args){return audit.call(t
             page.wait_for_function("window.user?.id==='3d-fixture'")
             page.evaluate("""()=>{Math.random=()=>.99;const cards=window.mushiverseGachaCatalogue.slice(0,2).map(([name,rarity])=>({name,rarity}));localStorage.setItem('mushiverse-v77-game:user:3d-fixture',JSON.stringify({coins:70,cards}));}""")
             if assist: page.evaluate('window.mushiverseHasDuelSeraph=()=>true')
+            if backend=="webgl" and width==428:
+                # Real mobile Chromium JS run before the virtual battle clock.
+                # Angles vary continuously, but only model pose/LOD may cause
+                # an expensive support-geometry extraction.
+                support_stats=page.evaluate("""async()=>{const mod=await import('./js/solo-3d-stage.mjs'),cache=mod.createPilotSupportCache();const begin=performance.now();let calls=0;
+                for(const id of ['神威クワガタ','嵐峰角ヴォルネ'])for(const high of [false,true])for(let i=0;i<40;i++){const card={id};const base=mod.solo3dPose('player','ready',null,1,card);const p=mod.groundedPilotPose(card,{...base,yaw:-.32+i*.007,roll:.18*Math.sin(i*.19),tilt:.30*Math.cos(i*.17)},high,cache);if(!Number.isFinite(p.z))throw Error('bad pilot ground');calls++;}
+                const result={...cache.metrics(),calls,elapsedMs:performance.now()-begin};cache.clear();return {...result,released:cache.metrics().bytes===0};}""")
+                assert support_stats["calls"]==160 and support_stats["builds"]==4 and support_stats["count"]==4,support_stats
+                assert support_stats["bytes"]<=1024*1024 and support_stats["released"],support_stats
+                print("Pilot support mobile Chromium",support_stats)
             page.clock.install()
             page_errors=[]
             page.on('pageerror',lambda e:page_errors.append(str(e)))

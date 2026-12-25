@@ -120,52 +120,51 @@ export function solo3dPose(side,phase,event,t=1,card={},opponentCard=null){
  }
  return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
-// Art-pilot support hull: a tilted model's lowest world-space point is
-// determined by the actual closed mesh, not by its nominal centre or radius.
-// Cache only the convex x-z hull for the two art pilots (bounded across poses)
-// so every animation frame needs only a few scalar dot products.
-const supportHulls=new Map();
-function pilotSupportHull(card,pose,high){
- const info=authoredPilotInfo(card);
- const key=JSON.stringify([info.id,pose.pose,pose.facing,pose.yaw??0,pose.roll??0,high]);
- if(supportHulls.has(key)){const found=supportHulls.get(key);supportHulls.delete(key);supportHulls.set(key,found);return found;}
- const {data,stride}=authoredPilotIndexedData(card,pose.pose,high);
- const co=Math.cos(pose.yaw??0),si=Math.sin(pose.yaw??0),facing=pose.facing;
- const points=[],cr=Math.cos(pose.roll??0),sr=Math.sin(pose.roll??0);
- for(let i=0;i<data.length;i+=stride){
-  const x=co*facing*data[i+1]+si*facing*data[i],y=si*facing*data[i+1]-co*facing*data[i];
-  points.push([x,sr*y+cr*data[i+2]]);
- }
- points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
- const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
- const half=values=>{
-  const hull=[];
-  for(const p of values){
-   while(hull.length>=2&&turn(hull[hull.length-2],hull[hull.length-1],p)<=0)hull.pop();
-   hull.push(p);
+// Cache only packed XYZ positions for each closed authored mesh pose/LOD.
+// Facing, yaw, roll and pitch are animated continuously. Keying those angles
+// would rebuild and sort the entire high-detail geometry nearly every frame.
+// Per-scene cache is explicitly disposed, with a bounded singleton for pure
+// stand-alone groundedPilotPose() callers.
+export const PILOT_SUPPORT_BYTES=1024*1024,PILOT_SUPPORT_LIMIT=8;
+export function createPilotSupportCache(){
+ const cache=new Map();let bytes=0,peakBytes=0,builds=0;
+ function positions(card,pose,high){
+  const info=authoredPilotInfo(card),key=JSON.stringify([info.id,pose,high]);
+  if(cache.has(key)){const found=cache.get(key);cache.delete(key);cache.set(key,found);return found;}
+  const {data,stride}=authoredPilotIndexedData(card,pose,high);
+  const length=data.length/stride*3,needed=length*Float32Array.BYTES_PER_ELEMENT;
+  while(cache.size&&(cache.size>=PILOT_SUPPORT_LIMIT||bytes+needed>PILOT_SUPPORT_BYTES)){
+   const oldest=cache.keys().next().value,entry=cache.get(oldest);cache.delete(oldest);bytes-=entry.byteLength;
   }
-  return hull;
- };
- const lower=half(points),upper=half(points.reverse());
- lower.pop();upper.pop();
- const hull=lower.concat(upper);
- if(supportHulls.size>=64)supportHulls.delete(supportHulls.keys().next().value);
- supportHulls.set(key,hull);return hull;
+  const xyz=new Float32Array(length);let j=0;
+  for(let i=0;i<data.length;i+=stride){xyz[j++]=data[i];xyz[j++]=data[i+1];xyz[j++]=data[i+2];}
+  builds++;
+  if(needed<=PILOT_SUPPORT_BYTES){cache.set(key,xyz);bytes+=needed;peakBytes=Math.max(peakBytes,bytes);}
+  return xyz;
+ }
+ function clear(){cache.clear();bytes=0;}
+ function metrics(){return Object.freeze({count:cache.size,bytes,peakBytes,builds});}
+ return {positions,clear,metrics};
 }
-// Keep the lowest point just above soil even at a wind-up, landing or KO.
-// The authored pose.z is the intended clearance during an airborne reaction,
-// not a pivot height. Normal non-pilot models and noncombat assists are unchanged.
-export function groundedPilotPose(card,pose,high=true){
+const standaloneSupportCache=createPilotSupportCache();
+// Exact projected support over every position; no approximation or model
+// pose change. Compose the WebGL rotation once, then scan using two scalar
+// dot products per vertex. No per-frame arrays, sorting or mesh decoding.
+export function groundedPilotPose(card,pose,high=true,support=standaloneSupportCache){
  if(!authoredPilotInfo(card)||pose.scale<.4)return pose;
- const hull=pilotSupportHull(card,pose,high),sn=Math.sin(pose.tilt),cs=Math.cos(pose.tilt);
+ const xyz=support.positions(card,pose.pose,high);
+ const co=Math.cos(pose.yaw??0),si=Math.sin(pose.yaw??0),f=pose.facing;
+ const cr=Math.cos(pose.roll??0),sr=Math.sin(pose.roll??0);
+ const sn=Math.sin(pose.tilt),cs=Math.cos(pose.tilt);
+ const ax=f*(cs*si-sn*sr*co),ay=f*(cs*co+sn*sr*si),az=sn*cr;
+ const bx=f*(-sn*si-cs*sr*co),by=f*(-sn*co+cs*sr*si),bz=cs*cr;
  let lowest=Infinity,minX=Infinity,maxX=-Infinity;
- for(const [x,z] of hull){
-  lowest=Math.min(lowest,-sn*x+cs*z);
-  const projected=pose.scale*(cs*x+sn*z);
+ for(let i=0;i<xyz.length;i+=3){
+  const x=xyz[i],y=xyz[i+1],z=xyz[i+2];
+  lowest=Math.min(lowest,bx*x+by*y+bz*z);
+  const projected=pose.scale*(ax*x+ay*y+az*z);
   minX=Math.min(minX,projected);maxX=Math.max(maxX,projected);
  }
- // The real vertex silhouette, not the model centre, stays inside a 3%
- // safe margin of the orthographic stage. This also covers both LODs.
  const safeX=(1-.06)/STAGE_VIEW_SCALE;
  return Number.isFinite(lowest)?{...pose,x:clamp(pose.x,-safeX-minX,safeX-maxX),z:pose.z+.006-lowest*pose.scale}:pose;
 }
@@ -309,7 +308,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  const canvas=document.createElement('canvas');canvas.width=STAGE_CANVAS_WIDTH;canvas.height=STAGE_CANVAS_HEIGHT;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
  let gl,program,vs,fs,shadowBuffer=null,neutralTexture=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
- const buffers=new Map(),pilotTextures=new Map();
+ const buffers=new Map(),pilotTextures=new Map(),support=createPilotSupportCache();
  try{
   gl=canvas.getContext('webgl',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false})
     ||canvas.getContext('webgl',{alpha:true,antialias:false,preserveDrawingBuffer:false});
@@ -332,9 +331,9 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    for(const tex of pilotTextures.values())release(()=>gl.deleteTexture(tex.texture));pilotTextures.clear();if(neutralTexture)release(()=>gl.deleteTexture(neutralTexture));
    if(shadowBuffer)release(()=>gl.deleteBuffer(shadowBuffer));if(vs)release(()=>gl.deleteShader(vs));if(fs)release(()=>gl.deleteShader(fs));if(program)release(()=>gl.deleteProgram(program));
    release(()=>{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext()});}
-  buffers.clear();meshBytes=0;last=null;canvas.width=0;canvas.height=0;
+  buffers.clear();support.clear();meshBytes=0;last=null;canvas.width=0;canvas.height=0;
  }
- function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:[...pilotTextures.values()].reduce((sum,t)=>sum+t.bytes,0),drawFrames,frameScheduled:!!frame});}
+ function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:[...pilotTextures.values()].reduce((sum,t)=>sum+t.bytes,0),drawFrames,frameScheduled:!!frame,pilotSupport:support.metrics()});}
  function fallback(){if(closed)return;dispose();onFallback();}
  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fallback();});
  function mesh(card,pose){
@@ -410,7 +409,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    gl.uniform1f(uniform.uAspect,canvas.width/canvas.height);
    // A single canvas / context draws only both active insects and, if already
    // authorized by the battle rules, the small noncombat LR companion.
-   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player,cpu)),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu,player));
+   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player,cpu),true,support),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu,player),true,support);
    // Projected, following shadows keep feet anchored through takeoff/landing.
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    drawShadow(left);drawShadow(right);gl.depthMask(true);castPilotShadow(player,left);castPilotShadow(cpu,right);gl.disable(gl.BLEND);

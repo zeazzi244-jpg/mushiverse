@@ -8,7 +8,7 @@ import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasData,pilotAtlasIdentity} from '../js/solo-pilot-cuticle.mjs';
 import {authoredPilotInfo,authoredPilotVertexData,authoredPilotIndexedData,authoredPilotHighInfo} from '../js/solo-sculpt-pilots.mjs';
-import {stageVertexData,solo3dPose,groundedPilotPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,groundedPilotPose,createPilotSupportCache,PILOT_SUPPORT_BYTES,PILOT_SUPPORT_LIMIT,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT,STAGE_VIEW_SCALE,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_CANVAS_WIDTH,STAGE_CANVAS_HEIGHT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
  const window={};const context={window,URL,document:{baseURI:'https://test.invalid/index.html'}};
@@ -227,7 +227,8 @@ test('authored GPU uses bounded indexed meshes, two high-detail textures, and re
   assert.ok(stage);assert.equal(indexed,4,'2 model and 2 cast shadow indexed draws');assert.equal(arrays,2);
   assert.equal(stage.metrics().peakMeshBytes,663544+766928);assert.ok(stage.metrics().peakMeshBytes<1500000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
   assert.deepEqual(uploaded,[[256,256,47,131072],[256,256,47,131072]]);
-  stage.dispose();assert.equal(live.size,0);assert.equal(tex.size,0);
+  assert.equal(stage.metrics().pilotSupport.builds,2);assert.ok(stage.metrics().pilotSupport.bytes>0);
+  stage.dispose();assert.equal(live.size,0);assert.equal(tex.size,0);assert.equal(stage.metrics().pilotSupport.bytes,0);assert.equal(stage.metrics().pilotSupport.count,0);
  }finally{for(const [k,v] of Object.entries(before)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
 });
 
@@ -271,4 +272,37 @@ test('authored pilot support correction preserves intended clearance for both re
   }
  }
  const c={id:'other'},p=solo3dPose('player','ready',null,1,c);assert.equal(groundedPilotPose(c,p),p);
+});
+
+test('dynamic pilot rotation reuses packed support data and exactly bounds both LODs',()=>{
+ const support=createPilotSupportCache();
+ const cards=[{id:'神威クワガタ'},{id:'嵐峰角ヴォルネ'}];
+ for(const card of cards)for(const high of [false,true]){
+  const {data,stride}=authoredPilotIndexedData(card,'idle',high);
+  for(let i=0;i<40;i++){
+   const base=solo3dPose('player','ready',null,1,card),p={...base,pose:'idle',x:i%2?2:-2,yaw:-.32+i*.007,roll:.18*Math.sin(i*.19),tilt:.3*Math.cos(i*.17)};
+   const q=groundedPilotPose(card,p,high,support);
+   const co=Math.cos(p.yaw),si=Math.sin(p.yaw),cr=Math.cos(p.roll),sr=Math.sin(p.roll),cs=Math.cos(p.tilt),sn=Math.sin(p.tilt);
+   let min=Infinity,minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+   for(let j=0;j<data.length;j+=stride){
+    const x=co*p.facing*data[j+1]+si*p.facing*data[j],y=si*p.facing*data[j+1]-co*p.facing*data[j];
+    const ry=cr*y-sr*data[j+2],rz=sr*y+cr*data[j+2];
+    const wx=q.x+q.scale*(cs*x+sn*rz),wy=q.y+q.scale*ry,wz=q.z+q.scale*(-sn*x+cs*rz);
+    const clipX=wx*STAGE_VIEW_SCALE,clipY=(wz*STAGE_CAMERA_Z+wy*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET)*STAGE_VIEW_SCALE*STAGE_CANVAS_WIDTH/STAGE_CANVAS_HEIGHT;
+    min=Math.min(min,wz);minX=Math.min(minX,clipX);maxX=Math.max(maxX,clipX);minY=Math.min(minY,clipY);maxY=Math.max(maxY,clipY);
+   }
+   assert.ok(Math.abs(min-(p.z+.006))<1e-5,'exact support height');
+   assert.ok(minX>=-.94001&&maxX<=.94001,'horizontal safe margin');
+   assert.ok(minY>=-1.00001&&maxY<=1.00001,'vertical model remains visible');
+   assert.equal(q.pose,p.pose);assert.equal(q.scale,p.scale);
+  }
+ }
+ assert.equal(support.metrics().builds,4,'160 changing rotations generate only four support buffers');
+ assert.equal(support.metrics().count,4);
+ for(const card of cards)for(const pose of ['windup','strike','recoil','landing','knockout','victory']){
+  groundedPilotPose(card,{...solo3dPose('player','ready',null,1,card),pose},true,support);
+  assert.ok(support.metrics().count<=PILOT_SUPPORT_LIMIT);
+  assert.ok(support.metrics().bytes<=PILOT_SUPPORT_BYTES&&support.metrics().peakBytes<=PILOT_SUPPORT_BYTES);
+ }
+ support.clear();assert.equal(support.metrics().count,0);assert.equal(support.metrics().bytes,0);
 });
