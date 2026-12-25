@@ -101,6 +101,21 @@ for (const relative of battleRuntimeAssets) {
   }
 }
 // Every tier and the cabinet must be available offline in Capacitor.
+// Approved KO announcer WAVs must be packaged for offline iOS battles.
+const koVoiceAssets = [
+  'assets/audio/mushiverse_ko_narrator_high_rise_v2.wav',
+  'assets/audio/mushiverse_boss_ko_narrator_high_rise_v2.wav',
+];
+for (const relative of koVoiceAssets) {
+  const target = join(staging, relative);
+  if (!existsSync(target) || !lstatSync(target).isFile() || lstatSync(target).size < 44) {
+    throw new Error('Release bundle is missing approved KO voice: ' + relative);
+  }
+  const wavHeader = readFileSync(target).subarray(0, 12);
+  if (wavHeader.toString('ascii', 0, 4) !== 'RIFF' || wavHeader.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error('Release bundle contains invalid KO WAV: ' + relative);
+  }
+}
 const gachaImages = [
   'assets/gacha/forest-machine.webp',
   ...['gacha-n', 'gacha-r', 'gacha-sr', 'gacha-ssr', 'albaseraph'].map(name => 'assets/cards/' + name + '.webp'),
