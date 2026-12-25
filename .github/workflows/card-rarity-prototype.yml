@@ -1,0 +1,56 @@
+name: Card rarity prototype validation
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Complete release regression suite
+        run: node --test tests/*.test.mjs
+      - name: Native identity and safety gates
+        if: always()
+        run: |
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Rarity art in real battle screen and LR assist
+        run: python3 tests/battle-card-rarity-mobile.py
+      - name: Existing battle mobile smoke (320,390,428)
+        if: always()
+        run: python3 tests/battle-first-mobile.py
+      - name: Existing wallet isolation and balances
+        if: always()
+        run: |
+          python3 tests/coin-wallet-display-mobile.py
+          python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-rarity-preview
+          path: rarity-artifacts/
+          if-no-files-found: warn
+          retention-days: 3

@@ -31,6 +31,20 @@ function make(tag,value,cls){
  if(cls)node.className=cls;
  return node;
 }
+// Cosmetic battle-only finish. Rarity powers and card ownership are never read or changed here.
+const RARITY_SPARKLES=Object.freeze({N:0,R:2,SR:4,SSR:6,LR:8});
+function decorateRarity(frame,rarity){
+ const tier=Object.prototype.hasOwnProperty.call(RARITY_SPARKLES,rarity)?rarity:'N';
+ frame.dataset.rarityFinish=tier;
+ const fx=make('span',undefined,'soloRarityFX');fx.setAttribute('aria-hidden','true');
+ for(let n=0;n<RARITY_SPARKLES[tier];n++){
+  const star=make('i',undefined,'soloRaritySpark');fx.append(star);
+ }
+ const badge=make('span',tier,'soloRarityBadge');
+ // The existing match HUD and preparation text announce rarity; avoid duplicates.
+ badge.setAttribute('aria-hidden','true');
+ frame.append(fx,badge);
+}
 function button(value,click,cls){
  const node=make('button',value,cls);node.type='button';
  node.addEventListener('click',()=>{if(node.isConnected&&!node.disabled)click();});return node;
@@ -189,7 +203,7 @@ export function mountBattleV1Preview(){
   if(!card){box.append(make('span',tr('カードを選ぶ','Choose a card')));return box;}
   const stats=soloCardStats(card),move=soloMove(card),profile=soloProfile(card);
   box.append(make('strong',card.name,'soloName'),make('span',card.rarity+' · Lv.'+stats.level+' · '+(lang()==='ja'?profile.ja:profile.en)));
-  const art=duelArt(card,box.dataset.side);if(art)box.append(art);
+  const art=duelArt(card,box.dataset.side);if(art){const frame=make('div',undefined,'soloCompareCardFrame');frame.append(art);decorateRarity(frame,card.rarity);box.append(frame);}
   box.append(make('b',tr('つよさ','Power')+' '+stats.power,'soloPower'));
   const values=make('div',undefined,'soloCompareValues');
   for(const [key,value] of [['HP',stats.hp],[tr('攻撃','Attack'),stats.attack*(boost?2:1)],[tr('防御','Defense'),stats.defense*(boost?3:1)]]){
@@ -312,6 +326,7 @@ export function mountBattleV1Preview(){
   node.dataset.art='true';
   const art=duelArt(card,side);
   if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
+  decorateRarity(node,card.rarity);
   if(hit){node.append(make('strong','−'+hit.damage,'rpsDamage'));if(hit.knockout)node.classList.add('rpsKnockout');}
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
   if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
@@ -347,7 +362,10 @@ export function mountBattleV1Preview(){
    arena.dataset.assist='true';
    if(phase==='ready'||phase==='battle'){
     const aura=make('div',undefined,'soloMythicAura');
-    try{const avatar=window.mushiverseCardArt?.(SERAPH,'LR',true);if(avatar)aura.append(avatar);}catch{}
+    try{
+     const avatar=window.mushiverseCardArt?.(SERAPH,'LR',true);
+     if(avatar){const frame=make('div',undefined,'soloMythicCardFrame');frame.setAttribute('aria-hidden','true');frame.append(avatar);decorateRarity(frame,'LR');aura.append(frame);}
+    }catch{}
     aura.append(make('span','ALBA SERAPH · ASSIST'));arena.append(aura);
    }
   }

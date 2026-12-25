@@ -705,3 +705,108 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  .mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard[data-art=true]{width:min(100%,93px)}
  .mvBattleV1Playing .soloHandPrompt{margin:0;font-size:.68rem}
 }
+
+/* Card versus card rarity finishing: decorative layers only. The artwork,
+   10-sec clock, touch targets, damage, and rarity stats stay unchanged. */
+:where(.soloCompareCardFrame,.soloMythicCardFrame,[data-rarity-finish].rpsCard) {
+ position:relative; isolation:isolate; overflow:hidden;
+ --rarity-edge:#92aa94; --rarity-light:#d5e7d8; --rarity-shade:#455c50;
+ --rarity-halo:transparent; --rarity-aura:transparent; --rarity-opacity:0;
+ --rarity-sheen:transparent; --rarity-twinkle:3.8s;
+}
+[data-rarity-finish=R]{
+ --rarity-edge:#8fd6f2;--rarity-light:#ebfaff;--rarity-shade:#3d7091;
+ --rarity-halo:#65c7fb40;--rarity-aura:#68c4f530;--rarity-opacity:.5;
+ --rarity-sheen:#ebfaff30;--rarity-twinkle:3.6s;
+}
+[data-rarity-finish=SR]{
+ --rarity-edge:#d6a0ff;--rarity-light:#f7e4ff;--rarity-shade:#67439a;
+ --rarity-halo:#ad51ff65;--rarity-aura:#ae68ff48;--rarity-opacity:.72;
+ --rarity-sheen:#e9caff50;--rarity-twinkle:3.1s;
+}
+[data-rarity-finish=SSR]{
+ --rarity-edge:#efb954;--rarity-light:#fff3b7;--rarity-shade:#91602c;
+ --rarity-halo:#ffbc447d;--rarity-aura:#f9a72b55;--rarity-opacity:.88;
+ --rarity-sheen:#fff0ad80;--rarity-twinkle:2.8s;
+}
+[data-rarity-finish=LR]{
+ --rarity-edge:#f8efde;--rarity-light:#fffdf5;--rarity-shade:#b4b7bc;
+ --rarity-halo:#ffe6bd99;--rarity-aura:#eaf4ff68;--rarity-opacity:.98;
+ --rarity-sheen:#ffffef9c;--rarity-twinkle:2.5s;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard[data-rarity-finish],
+.soloCompareCardFrame,.soloMythicCardFrame{
+ border:2px solid var(--rarity-edge);border-radius:8px;box-sizing:border-box;
+ box-shadow:0 0 7px var(--rarity-halo),inset 0 0 0 1px var(--rarity-light);
+}
+.soloCompareCardFrame{display:grid;place-items:center;background:#111a15;min-width:0}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard[data-rarity-finish]::after{
+ box-shadow:inset 0 0 0 1px var(--rarity-light),inset 0 0 0 3px var(--rarity-shade);
+ background:linear-gradient(0deg,#06100e44,transparent 13%);
+}
+.soloRarityFX{
+ position:absolute;inset:0;z-index:1;display:block;pointer-events:none;overflow:hidden;
+ /* Light stays mostly in the corners, never washing out the central insect. */
+ background:radial-gradient(ellipse at 0 0,var(--rarity-aura) 0,transparent 42%),
+ radial-gradient(ellipse at 100% 100%,var(--rarity-aura) 0,transparent 41%),
+ linear-gradient(0deg,var(--rarity-halo) 0,transparent 8% 92%,var(--rarity-halo) 100%);
+ box-shadow:inset 0 0 8px var(--rarity-halo);
+}
+[data-rarity-finish=SSR] .soloRarityFX,[data-rarity-finish=LR] .soloRarityFX{
+ box-shadow:inset 0 0 12px var(--rarity-halo),inset 0 0 0 3px var(--rarity-shade);
+}
+.soloRarityFX::before{
+ content:"";position:absolute;inset:-10% -40%;pointer-events:none;
+ background:linear-gradient(116deg,transparent 39%,var(--rarity-sheen) 48%,transparent 57%);
+ transform:translateX(-80%);opacity:0;
+}
+.soloRaritySpark{
+ position:absolute;display:block;top:9%;left:8%;width:9px;height:9px;
+ opacity:var(--rarity-opacity);background:var(--rarity-light);
+ clip-path:polygon(50% 0,59% 41%,100% 50%,59% 59%,50% 100%,41% 59%,0 50%,41% 41%);
+}
+.soloRaritySpark:nth-child(2){top:83%;left:85%;width:7px;height:7px;animation-delay:-1.2s}
+.soloRaritySpark:nth-child(3){top:22%;left:90%;width:8px;height:8px;animation-delay:-.4s}
+.soloRaritySpark:nth-child(4){top:72%;left:7%;width:7px;height:7px;animation-delay:-1.8s}
+.soloRaritySpark:nth-child(5){top:4%;left:34%;width:8px;height:8px;animation-delay:-.7s}
+.soloRaritySpark:nth-child(6){top:94%;left:61%;width:11px;height:11px;animation-delay:-2.1s}
+.soloRaritySpark:nth-child(7){top:50%;left:3%;width:9px;height:9px;animation-delay:-.3s}
+.soloRaritySpark:nth-child(8){top:52%;left:92%;width:10px;height:10px;animation-delay:-1.4s}
+.soloRarityBadge{
+ position:absolute;right:6px;top:6px;z-index:2;pointer-events:none;
+ padding:1px 6px;min-width:22px;text-align:center;
+ color:var(--rarity-light);background:#101418ed;border:1px solid var(--rarity-edge);
+ border-radius:5px;font-size:.66rem;font-weight:900;line-height:1.25;letter-spacing:.075em;
+ text-shadow:0 1px #000;
+}
+[data-rarity-finish=SSR] .soloRarityBadge{
+ color:#301d08;background:linear-gradient(150deg,#fff1a5,#e2b553 55%,#bc842e);text-shadow:none;
+}
+[data-rarity-finish=LR] .soloRarityBadge{
+ color:#1e2b35;background:linear-gradient(150deg,#fffdf4,#c5c7ce 51%,#fff3d4);text-shadow:none;
+}
+.soloMythicAura{
+ background:radial-gradient(ellipse at center,#fff5d455,transparent 65%);
+}
+.soloMythicCardFrame{
+ display:grid;place-items:center;width:min(28%,102px);aspect-ratio:2/3;
+ align-self:start;margin-top:4%;background:#aaa59b;
+ box-shadow:0 0 12px #fff2d4b0,0 0 28px #d8ebff74;
+}
+.soloMythicAura .soloMythicCardFrame .mvSharedCardArt{
+ position:absolute;inset:0;width:100%;height:100%;max-height:none;
+ aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;margin:0;
+}
+.soloMythicAura .soloMythicCardFrame .mvSharedCardArt img{border-radius:0;object-fit:cover}
+.soloAssistNotice{border-radius:6px;border:1px solid #d7cdb795;background:linear-gradient(90deg,#292923,#41423d,#292923);padding:3px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .soloRaritySpark{
+  animation-name:soloRarityTwinkle;animation-duration:var(--rarity-twinkle);
+  animation-timing-function:ease-in-out;animation-iteration-count:infinite;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) :is([data-rarity-finish=SR],[data-rarity-finish=SSR],[data-rarity-finish=LR]) .soloRarityFX::before{
+  animation:soloRarityFoil 3.1s ease-out 1 both;
+ }
+ @keyframes soloRarityTwinkle{0%,100%{opacity:var(--rarity-opacity);transform:scale(.76)}50%{opacity:.16;transform:scale(.54)}58%{opacity:.95;transform:scale(1.12)}}
+ @keyframes soloRarityFoil{0%,18%{transform:translateX(-80%);opacity:0}32%{opacity:.7}75%{opacity:.62}100%{transform:translateX(80%);opacity:0}}
+}
