@@ -30,10 +30,14 @@
     const caption=by('mv77Coins')?.querySelector('.mv118CoinRow > span:last-child');
     const local=localAmount();
     if(!caption)return;
-    if(local===null){caption.textContent='—';return;}
     const [device,brand]=unifiedLabels[language()]||unifiedLabels.en;
     const combined=combinedAmount();
-    caption.textContent=(combined!==null?brand:owner()?device:brand)+' '+(combined??local).toLocaleString(language());
+    // A restored server wallet must remain visible even if the device-only
+    // legacy counter has not mounted yet. Never infer a missing local balance.
+    const server=paid?.unified && paid.owner===owner() && !entry?.kidMode() ? paid.amount : null;
+    const shown=combined??server??local;
+    if(shown===null){caption.textContent='—';return;}
+    caption.textContent=(combined!==null||server!==null?brand:owner()?device:brand)+' '+shown.toLocaleString(language());
   }
   function free(amount) {
     freeOwner=owner();
