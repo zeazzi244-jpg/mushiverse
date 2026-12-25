@@ -1820,3 +1820,11 @@ body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPane
 body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPanel:has(#mvStarterGacha:not([hidden])) :is(#mvEarnedBonusClaim,details,#mvPaidCoinMessage) {
   display:none!important
 }
+
+/* Preserve a 44px touch target for the shop shortcut on narrow iPhones. */
+html body #mv116Hud #mv116CoinsPlus {
+  box-sizing:border-box!important;
+  min-width:44px!important;min-height:44px!important;
+  width:44px!important;height:44px!important;
+  flex:0 0 44px!important;
+}
