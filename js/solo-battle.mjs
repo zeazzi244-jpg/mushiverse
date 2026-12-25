@@ -5,7 +5,7 @@ export const SERAPH='創世の白蝶・アルバセラフ';
 export const SOLO_TURN_MS=10_000;
 export const READY_MS=2000;
 export const BATTLE_MS=1000;
-const base=Object.freeze({N:[100,20,8],R:[125,26,10],SR:[155,34,13],SSR:[190,44,17],LR:[260,65,25]});
+const base=Object.freeze({N:[100,20,8],R:[125,26,10],SR:[155,34,13],SSR:[210,49,19],LR:[260,65,25]});
 const tiers=['N','R','SR','SSR'];
 export const isAssist=c=>c?.name===SERAPH&&c?.rarity==='LR';
 const copies=c=>Number.isSafeInteger(c?.copies)?Math.max(1,c.copies):1;
