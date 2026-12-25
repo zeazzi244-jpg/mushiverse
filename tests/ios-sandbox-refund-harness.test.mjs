@@ -21,7 +21,7 @@ test('the main-only signing workflow uploads the harness as TestFlight Internal 
   assert.match(workflow, /context.ref !== 'refs\/heads\/main'/);
   assert.match(workflow, /distribution_destination=upload/);
   assert.match(workflow, /Add :testFlightInternalTestingOnly bool true/);
-  assert.match(workflow, /Upload IPA to App Store Connect for TestFlight\s+if: env.TESTFLIGHT_INTERNAL != 'true'/);
+  assert.match(workflow, /Upload IPA to App Store Connect for TestFlight\s+if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'\r?\n/);
 });
 
 test('net receipt build uses the internal destination without adding the refund harness', () => {
@@ -55,4 +55,14 @@ test('App Store candidates must explicitly match a consistent checked-in marketi
   assert.match(workflow, /if: github.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /Print :CFBundleShortVersionString.*SIGNED_MARKETING_VERSION/);
   assert.doesNotMatch(workflow, /MARKETING_VERSION=[0-9]/);
+});
+
+test('wallet emergency branch may sign only from manual owner-only battle TestFlight mode', () => {
+  const workflow = read('../.github/workflows/ios-signed-archive.yml');
+  const jobGuard = workflow.match(/^    if: (.+)\r?$/m)?.[1];
+  assert.equal(jobGuard, "github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/dev/battle-first-navigation' || github.ref == 'refs/heads/dev/battle-rebuild-v2-20261222' || (github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' && github.event_name == 'workflow_dispatch')) && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)");
+  assert.ok(workflow.includes("if (context.ref !== 'refs/heads/main' && !((context.ref === 'refs/heads/dev/battle-first-navigation' || context.ref === 'refs/heads/dev/battle-rebuild-v2-20261222' || (context.ref === 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' && context.eventName === 'workflow_dispatch')) && process.env.TESTFLIGHT_INTERNAL === 'true')) throw new Error('Unexpected signing ref');"));
+  assert.match(workflow, /Verify the owner-only internal audience before signing\s+if: inputs\.battle_internal\s+run: node scripts\/check-owner-testflight\.mjs/);
+  assert.match(workflow, /Recheck internal distribution immediately before upload\s+if: inputs\.battle_internal\s+run: node scripts\/check-owner-testflight\.mjs/);
+  assert.match(workflow, /Confirm the processed build is assigned only to the owner\s+if: inputs\.battle_internal\s+run: node scripts\/check-owner-testflight\.mjs --assign/);
 });

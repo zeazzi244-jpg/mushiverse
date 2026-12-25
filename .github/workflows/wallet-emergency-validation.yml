@@ -1,0 +1,47 @@
+name: Emergency wallet and battle validation
+on:
+  push:
+    branches: [dev/rikuto2-wallet-emergency-internal-20261225]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  node-validation:
+    if: github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Complete battle regression suite
+        run: node --test tests/battle-*.test.mjs
+      - name: Authentication, wallet, account isolation and signing guards
+        if: always()
+        run: node --test tests/auth-startup-*.test.mjs tests/wallet-auth-*.test.mjs tests/paid-gacha-wallet-integration.test.mjs tests/coin-shop-links.test.mjs tests/coin-cabinet-server-fallback.test.mjs tests/ios-sandbox-refund-harness.test.mjs
+  mobile-validation:
+    if: github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Install browser test harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Actual home and cabinet balance recovery
+        run: python3 tests/coin-wallet-display-mobile.py
+      - name: Actual owner switching and delayed response isolation
+        if: always()
+        run: python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Actual battle screen and immediate result
+        if: always()
+        run: python3 tests/battle-first-mobile.py

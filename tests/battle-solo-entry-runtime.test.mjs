@@ -23,8 +23,8 @@ class Element {
  querySelectorAll(selector){return all(this,n=>selector.split(',').some(part=>part.trim().startsWith('.')?n.className?.split(' ').includes(part.trim().slice(1)):part.trim().startsWith('#')?n.id===part.trim().slice(1):n.tagName===part.trim()));}
 }
 function all(root,match){return [...(match(root)?[root]:[]),...root.children.flatMap(c=>all(c,match))];}
-test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 10-second lock and one-KO result',async()=>{
- const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,now:Date.now,random:Math.random};
+test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 10-second limit, immediate simultaneous reveal and one-KO result',async()=>{
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,now:Date.now,performance:globalThis.performance,random:Math.random};
  const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
  const events=new Map(),window={user:{id:'fixture'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
  const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener:(n,fn)=>events.set(n,[...(events.get(n)||[]),fn]),dispatchEvent(){}};
@@ -47,12 +47,12 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
  const musicIntervals=new Map();
  const key='mushiverse-v77-game:user:fixture';const cards=[{name:'甲虫',rarity:'N'},{name:'乙虫',rarity:'SR'}];
  data.set(key,JSON.stringify({coins:70,cards}));
- let ms=1000,seq=0;const jobs=new Map();
- const advance=(duration)=>{const end=ms+duration;while(true){const task=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!task)break;jobs.delete(task[0]);ms=task[1].time;task[1].fn();}ms=end;};
+ let ms=1000,seq=0,wallOffset=0;const jobs=new Map();
+ const advance=(duration)=>{const end=ms+duration;while(true){const task=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!task)break;jobs.delete(task[0]);ms=Math.max(ms,task[1].time);task[1].fn();}ms=end;};
  try{
   Object.assign(globalThis,{window,document,localStorage});
   await import('../js/battle-v1-preview.mjs?solo-entry-test');
-  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);globalThis.setInterval=(fn,delay)=>{assert.equal(delay,270);const id=++seq;musicIntervals.set(id,fn);return id;};globalThis.clearInterval=id=>musicIntervals.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);globalThis.setInterval=(fn,delay)=>{assert.equal(delay,270);const id=++seq;musicIntervals.set(id,fn);return id;};globalThis.clearInterval=id=>musicIntervals.delete(id);Date.now=()=>ms+wallOffset;globalThis.performance={now:()=>ms};Math.random=()=>.99;
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{window,document,localStorage,Option:Element,console});
   window.mushiverseBattle.mount(anchor,[['甲虫','N'],['乙虫','SR'],['未所持虫','N']],()=>cards,()=> 'ja',{singleOnly:true});
   const entry=document.getElementById('mvDuelOpen');entry.click();
@@ -118,19 +118,38 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
-  selected();assert.equal(currentHand().disabled,true);advance(7000);
-  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/3/);
+  // The deadline measures elapsed foreground time; wall-clock changes cannot end the round.
+  wallOffset=60*60*1000;advance(3000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/7/);
+  document.hidden=true;for(const cb of events.get('visibilitychange')||[])cb();
+  for(const cb of events.get('mushiverse:language-changed')||[])cb();
+  wallOffset=-60*60*1000;advance(3000);
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/7/);
+  selected();assert.equal(root.querySelector('.rpsRoundReadout'),null,'no input accepted while backgrounded');
+  document.hidden=false;for(const cb of events.get('visibilitychange')||[])cb();await Promise.resolve();
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/7/);
+  advance(4000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/3/);
   assert.ok(root.querySelector('#mvBattleV1ChoiceTimer').classList.contains('mvBattleV1TimeLow'));
-  advance(2999);
   assert.equal(root.querySelector('.rpsRoundReadout'),null);
-  advance(1);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
+  assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,0);
+  const obsolete=currentHand(),beforeCues=noteStarts;selected();
+  assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null,'both confirmed, no remaining wait');
+  assert.equal(currentHand().disabled,true);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
+  assert.equal(noteStarts-beforeCues,5,'hand + reveal + actual hit-dealt cues (no unsupported hit)');
+  const settledReadout=root.querySelector('.rpsRoundReadout').textContent;
+  obsolete.click();assert.equal(root.querySelector('.rpsRoundReadout').textContent,settledReadout,'duplicate click cannot settle twice');
   assert.equal(root.querySelectorAll('.mvBattleV1Panel').length,2);
   assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
   assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,1);
   advance(550);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
-  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  // Simulate a queued timer delayed until the exact 10-second limit.
+  ms+=10_000;selected();assert.equal(root.querySelector('.rpsRoundReadout'),null);
+  advance(0);assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null);assert.ok(root.querySelector('.rpsRoundReadout'));
+  const autoReadout=root.querySelector('.rpsRoundReadout').textContent;
+  selected();assert.equal(root.querySelector('.rpsRoundReadout').textContent,autoReadout);
+  advance(550);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);wallOffset=0;
+  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(musicIntervals.size,0,'KO stops the background music');
   assert.equal(JSON.parse(data.get(key)).coins,73);
@@ -144,7 +163,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelectorAll('.soloCompare')[1].textContent,/BOSS/);
   root.querySelector('.rpsPrimary').click();assert.equal(root.querySelector('.soloIntro').textContent,'BOSS READY');
   advance(3000);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/BOSS CLEAR/);
   assert.equal(JSON.parse(data.get(key)).coins,76);
   const grown=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
@@ -163,7 +182,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   floor1.click();assert.equal(dialog.open,true);assert.match(root.querySelector('.soloStoryInfo').textContent,/1\/100/);
   root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
   root.querySelector('.rpsPrimary').click();advance(3000);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/1階クリア/);
   const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,81);assert.deepEqual(afterStory.cards,cards);
   assert.deepEqual(afterStory.storyProgress.cleared,['forest-01']);
@@ -176,7 +195,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);assert.equal(musicIntervals.size,0,'account switch closes and stops the battle');
  }finally{
   for(const k of ['window','document','localStorage','setTimeout','clearTimeout','setInterval','clearInterval']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}
-  Date.now=originals.now;Math.random=originals.random;
+  Date.now=originals.now;globalThis.performance=originals.performance;Math.random=originals.random;
  }
 });
 test('app nav invokes the collection entry with single-only mode enabled',()=>{
@@ -217,7 +236,7 @@ test('illustrated card picker loads only 12 cards per page, filters, and preserv
 });
 
 test('both hands and charged specials are visible on their own side without revealing a CPU hand early',async()=>{
- const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,performance:globalThis.performance,random:Math.random};
  const root=new Element('body'),nav=new Element('button');nav.id='mvBattleNav';root.append(nav);
  const data=new Map(),localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
  const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener(){},dispatchEvent(){}};
@@ -228,7 +247,7 @@ test('both hands and charged specials are visible on their own side without reve
  try{
   Object.assign(globalThis,{window,document,localStorage});
   await import('../js/battle-v1-preview.mjs?cpu-hand-special-ui-test');
-  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;globalThis.performance={now:()=>ms};Math.random=()=>.99;
   window.mushiverseOpenBattlePreview(cards,{opponents:cards,locale:()=> 'ja',difficulty:0});
   all(root,n=>n.dataset.tutorialSkip==='true')[0].click();
   root.querySelectorAll('.soloRosterRow')[0].click();root.querySelector('.rpsPrimary').click();advance(3000);
@@ -240,17 +259,18 @@ test('both hands and charged specials are visible on their own side without reve
   assert.equal(cpuOptions().length,3);assert.ok(cpuOptions().every(n=>n.tagName==='span'&&!n.listeners.click));
   assert.equal(pickedCPU().length,0);assert.equal(playerSkill().disabled,true);
   for(let i=0;i<10;i++){
-   hand('paper').click();assert.equal(pickedCPU().length,0,'CPU hand hidden even after player locks');
-   advance(10000);assert.equal(pickedCPU().length,1);assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
+   assert.equal(pickedCPU().length,0,'CPU hand hidden before player confirms');
+   hand('paper').click();assert.equal(pickedCPU().length,1);assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');
+   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null);advance(550);
   }
   assert.equal(playerSkill().dataset.ready,'true');assert.equal(playerSkill().disabled,false);assert.equal(cpuSkill().dataset.ready,'true');assert.equal(pickedCPU().length,0);
-  hand('rock').click();advance(10000);
+  hand('rock').click();
   assert.equal(cpuSkill().dataset.fired,'true');assert.equal(pickedCPU()[0].dataset.special,'true');assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
   assert.equal(cpuSkill().dataset.ready,'false');assert.equal(pickedCPU().length,0);
   playerSkill().click();assert.equal(playerSkill().getAttribute('aria-pressed'),'true');hand('scissors').click();
-  assert.equal(pickedCPU().length,0);advance(10000);
+  assert.equal(pickedCPU().length,1);
   assert.equal(playerSkill().dataset.fired,'true');assert.equal(hand('scissors').dataset.special,'true');
  }finally{
-  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
+  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;globalThis.performance=originals.performance;Math.random=originals.random;
  }
 });
