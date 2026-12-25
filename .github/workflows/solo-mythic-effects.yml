@@ -1,0 +1,37 @@
+name: Solo LR mythic effects (isolated offline)
+on:
+  push:
+    branches: [dev/rikuto2-lr-mythic-effects-20261225]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build local web bundle and test existing battle contracts
+        run: |
+          npm run build:web
+          node --test tests/solo-mythic-effects.test.mjs tests/solo-3d-stage.test.mjs tests/solo-3d-software.test.mjs tests/battle-official-solo-contract.test.mjs
+      - name: Test actual LR and normal battle entry in offline fixture
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/solo-mythic-mobile.py
+      - name: Retain fixture screenshots for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solo-lr-fixture
+          path: test-artifacts/solo3d/
+          if-no-files-found: ignore
+          retention-days: 3

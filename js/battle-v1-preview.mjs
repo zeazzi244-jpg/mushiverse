@@ -12,6 +12,7 @@ import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
 import {createSolo3dStage} from './solo-3d-stage.mjs';
 import {createSoloSoftwareStage} from './solo-3d-software.mjs';
 import {createSoloBattleTrack} from './solo-battle-track.mjs';
+import {attachSoloMythicEffects} from './solo-mythic-effects.mjs';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
 const growthKey=()=> 'mushiverse-solo-growth-v1:'+(window.user?.id?'user:'+window.user.id:'guest');
@@ -376,7 +377,7 @@ export function mountBattleV1Preview(){
     arena.dataset.visualMode='3d';arena.dataset.renderer=scene3d.engine;arena.append(scene3d.canvas);
     const badge=make('span',scene3d.engine==='software'?tr('3D 軽量','3D Lite'):'3D','soloRendererTag');
     badge.setAttribute('aria-label',scene3d.engine==='software'?tr('軽量3Dモデル描画','Lightweight 3D model rendering'):tr('通常3Dモデル描画','3D model rendering'));arena.append(badge);
-    if(game.assist){arena.dataset.mythic='true';if(phase==='impact'&&impact?.skillUsed&&impact?.outcome===1)arena.dataset.mythicBurst='true';const ally=make('span',tr('LR アルバセラフ · 助っ人','LR Alba Seraph · Assist'),'solo3dAssist');arena.append(ally);}
+    if(game.assist){arena.dataset.mythic='true';if(phase==='impact'&&impact?.skillUsed&&impact?.outcome===1)arena.dataset.mythicBurst='true';const ally=make('span',tr('LR アルバセラフ · 助っ人','LR Alba Seraph · Assist'),'solo3dAssist');arena.append(ally);try{attachSoloMythicEffects(arena,{enabled:game.assist===true,phase,impact,reducedMotion:quietMotion(),locale:lang()});}catch{/* Optional visual only; the original assist label remains. */}}
    }else{disposeScene();visualMode='art';visualFallback=true;}
   }
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
