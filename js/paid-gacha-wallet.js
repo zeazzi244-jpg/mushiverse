@@ -3,8 +3,11 @@
   const SERVICE = 'paid-gacha-wallet';
   const STORAGE = 'mushiverse-paid-draw-pending:';
   const byID = id => document.getElementById(id);
-  const kids = () => document.body.classList.contains('mv128Kids') ||
-    localStorage.getItem('mushiverse-display-mode-v1') === 'kids';
+  const kids = () => {
+    if(document.body.classList.contains('mv128Kids'))return true;
+    try{return localStorage.getItem('mushiverse-display-mode-v1') === 'kids';}
+    catch{return true;} // No verified mode means no access to the shared wallet.
+  };
   let busy = false, account = '', balance = 0, page = 0, hasMore = false, draws = [], drawsEnabled = false, refundHeld = false;
 
   let freeBalance=0, paidBalance=0, paidAvailable=false, statusKnown=false, bonusClaimed=false, bonusDay=0;
@@ -32,6 +35,10 @@
     render();
   }
   const isCurrent = (id, epoch) => epoch === accountEpoch && window.user?.id === id && !kids();
+  function invalidateAccountView() {
+    accountEpoch++;
+    resetAccountView();
+  }
   function finishRequest() {
     busy=false;
     render();
@@ -70,12 +77,15 @@
 
   async function sessionUser() {
     if (!window.db?.auth?.getSession || kids()) return null;
-    const {data,error} = await window.db.auth.getSession();
-    if(error || !data?.session?.user?.id || !data.session.access_token) return null;
-    // The profile bootstrap can lag behind a restored Supabase session.
-    // Never show a wallet for a different account; retry after profile sync.
-    if(window.user?.id !== data.session.user.id) return null;
-    return data.session.user;
+    try{
+      const {data,error} = await window.db.auth.getSession();
+      if(error || !data?.session?.user?.id || !data.session.access_token ||
+         data.session.user.is_anonymous===true) return null;
+      // The profile bootstrap can lag behind a restored Supabase session.
+      // Never show a wallet for a different account; retry after profile sync.
+      if(window.user?.id !== data.session.user.id) return null;
+      return data.session.user;
+    } catch { return null; } // SDK/storage failures never authorize a wallet.
   }
 
   async function invoke(body) {
@@ -635,7 +645,7 @@
       // account. This is display-only: never query another user's wallet.
       try {
         const {data}=await window.db?.auth?.getSession?.() ?? {};
-        if(data?.session?.user?.id && window.user?.id !== data.session.user.id)
+        if(epoch===accountEpoch && !account && data?.session?.user?.id && window.user?.id !== data.session.user.id)
           message('ログイン情報を同期中です。改善しない場合はログインし直して「残高を更新」を押してください。');
       } catch {/* Keep the signed-out view if session lookup fails. */}
       return;
@@ -649,7 +659,11 @@
       if(!result.ok || !Number.isSafeInteger(result.balance) || result.balance<0 || !Number.isSafeInteger(result.free_balance) || result.free_balance<0 || !Number.isSafeInteger(result.paid_balance) || result.paid_balance<0 || result.balance!==result.free_balance+result.paid_balance || !Array.isArray(result.draws))
         throw Error('残高情報を確認できませんでした。');
       // Never show one user's wallet after an asynchronous account switch.
-      if((await sessionUser())?.id!==user.id || !isCurrent(user.id,epoch)) return;
+      if((await sessionUser())?.id!==user.id) {
+        if(epoch===accountEpoch)invalidateAccountView();
+        return;
+      }
+      if(!isCurrent(user.id,epoch)) return;
       balance=result.balance;freeBalance=result.free_balance;paidBalance=result.paid_balance;
       paidAvailable=result.paid_draws_enabled===true;statusKnown=true;bonusClaimed=result.claimed===true;bonusDay=result.bonus_day;
       drawsEnabled=result.draws_enabled===true;
@@ -832,8 +846,7 @@
   });
   document.addEventListener('mushiverse:profile-account',()=>{
     if(window.user?.id!==account || kids()) {
-      accountEpoch++;
-      resetAccountView();
+      invalidateAccountView();
     }
     if(busy)refreshAfterSwitch=true;
     else void refresh();
@@ -841,11 +854,20 @@
   document.addEventListener('click',event=>{
     if(event.target.closest?.('[data-tab="gacha"]')) {mount();void refresh();}
   },true);
-  // A restored session may become available after the initial mount.
-  // Refresh on authentication changes without relaxing the owner check.
-  window.db?.auth?.onAuthStateChange?.((_event,_session)=>{
+  // Auth may switch before the profile event, including while a status
+  // response is pending. Clear the prior owner synchronously; never use the
+  // event payload as a verified wallet or grant any balance from it.
+  let authRefreshTimer;
+  window.db?.auth?.onAuthStateChange?.((event,session)=>{
+    const next=event!=='SIGNED_OUT' && session?.access_token &&
+      session?.user?.is_anonymous!==true ? session?.user?.id : null;
+    if(!next || next!==account || next!==window.user?.id || kids())invalidateAccountView();
     if(busy) refreshAfterSwitch=true;
-    else void refresh();
+    else {
+      clearTimeout(authRefreshTimer);
+      // Run the verified session lookup after the SDK callback releases its auth lock.
+      authRefreshTimer=setTimeout(()=>void refresh(),0);
+    }
   });
   document.addEventListener('mushiverse:language-changed',render);
   document.addEventListener('mushiverse:gacha-result-closed',render);
