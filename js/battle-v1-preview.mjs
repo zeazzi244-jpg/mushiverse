@@ -63,7 +63,8 @@ export function mountBattleV1Preview(){
  const titleFor=t=>t==='boss'?tr('ボス撃破','Boss slayer'):t==='streak3'?tr('3連勝','3-win streak'):tr('5連勝','5-win streak');
  const valid=()=>dialog.open&&accountKey===walletKey();
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
- const now=()=>Date.now();
+ // Round timing measures elapsed time, not the editable device wall clock.
+ const now=()=>globalThis.performance.now();
  function stopAudio(suspend=true){track.stop();stopBattleSfx({suspend});}
  function cleanup(suspendAudio=true,keepTrack=false){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopBattleSfx({suspend:suspendAudio});if(!keepTrack)stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});

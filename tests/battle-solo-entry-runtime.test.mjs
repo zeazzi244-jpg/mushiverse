@@ -24,7 +24,7 @@ class Element {
 }
 function all(root,match){return [...(match(root)?[root]:[]),...root.children.flatMap(c=>all(c,match))];}
 test('actual collection mount/battle entry opens owned solo selector, READY, BATTLE, 10-second limit, immediate simultaneous reveal and one-KO result',async()=>{
- const originals={Audio:globalThis.Audio,window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,now:Date.now,random:Math.random};
+ const originals={Audio:globalThis.Audio,window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval,now:Date.now,performance:globalThis.performance,random:Math.random};
  const root=new Element('body'),anchor=new Element('div'),nav=new Element('button');nav.id='mvBattleNav';root.append(anchor,nav);
  const events=new Map(),window={user:{id:'fixture'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
  const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener:(n,fn)=>events.set(n,[...(events.get(n)||[]),fn]),dispatchEvent(){}};
@@ -48,12 +48,12 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
  let media=null;class FixtureTrack{constructor(src){this.src=src;this.paused=true;this.currentTime=0;this.plays=0;media=this;}play(){this.paused=false;this.plays++;return Promise.resolve();}pause(){this.paused=true;}}
  const key='mushiverse-v77-game:user:fixture';const cards=[{name:'甲虫',rarity:'N'},{name:'乙虫',rarity:'SR'}];
  data.set(key,JSON.stringify({coins:70,cards}));
- let ms=1000,seq=0;const jobs=new Map();
- const advance=(duration)=>{const end=ms+duration;while(true){const task=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!task)break;jobs.delete(task[0]);ms=task[1].time;task[1].fn();}ms=end;};
+ let ms=1000,seq=0,wallOffset=0;const jobs=new Map();
+ const advance=(duration)=>{const end=ms+duration;while(true){const task=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!task)break;jobs.delete(task[0]);ms=Math.max(ms,task[1].time);task[1].fn();}ms=end;};
  try{
   Object.assign(globalThis,{window,document,localStorage,Audio:FixtureTrack});
   await import('../js/battle-v1-preview.mjs?solo-entry-test');
-  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);globalThis.setInterval=(fn,delay)=>{assert.equal(delay,270);const id=++seq;musicIntervals.set(id,fn);return id;};globalThis.clearInterval=id=>musicIntervals.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);globalThis.setInterval=(fn,delay)=>{assert.equal(delay,270);const id=++seq;musicIntervals.set(id,fn);return id;};globalThis.clearInterval=id=>musicIntervals.delete(id);Date.now=()=>ms+wallOffset;globalThis.performance={now:()=>ms};Math.random=()=>.99;
   runInNewContext(readFileSync('js/card-battle.js','utf8'),{window,document,localStorage,Option:Element,console});
   window.mushiverseBattle.mount(anchor,[['甲虫','N'],['乙虫','SR'],['未所持虫','N']],()=>cards,()=> 'ja',{singleOnly:true});
   const entry=document.getElementById('mvDuelOpen');entry.click();
@@ -127,7 +127,11 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
-  advance(7000); // The limit keeps ticking if the player has not chosen.
+  // Device time adjustments (timezone/NTP/manual change) must not freeze or shorten a round.
+  wallOffset=60*60*1000;advance(3000);
+  assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/7/);
+  assert.equal(root.querySelector('.rpsRoundReadout'),null);
+  wallOffset=-60*60*1000;advance(4000);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/3/);
   assert.ok(root.querySelector('#mvBattleV1ChoiceTimer').classList.contains('mvBattleV1TimeLow'));
   assert.equal(root.querySelector('.rpsRoundReadout'),null);
@@ -143,6 +147,17 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   advance(550);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
+  // A delayed timer callback must not allow a player hand after expiry.
+  ms+=10_000;selected();
+  assert.equal(root.querySelector('.rpsRoundReadout'),null);
+  assert.ok(root.querySelector('#mvBattleV1ChoiceTimer'));
+  advance(0);
+  assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null);
+  assert.ok(root.querySelector('.rpsRoundReadout'),'timeout settles automatically once');
+  const automaticReadout=root.querySelector('.rpsRoundReadout').textContent;
+  selected();assert.equal(root.querySelector('.rpsRoundReadout').textContent,automaticReadout);
+  advance(550);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
+  wallOffset=0;
   for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(media.paused,true,'KO stops the background music');assert.equal(media.currentTime,0);
@@ -199,7 +214,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);assert.equal(media.paused,true,'account switch closes and stops the battle');
  }finally{
   for(const k of ['Audio','window','document','localStorage','setTimeout','clearTimeout','setInterval','clearInterval']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}
-  Date.now=originals.now;Math.random=originals.random;
+  Date.now=originals.now;globalThis.performance=originals.performance;Math.random=originals.random;
  }
 });
 test('app nav invokes the collection entry with single-only mode enabled',()=>{
@@ -240,18 +255,18 @@ test('illustrated card picker loads only 12 cards per page, filters, and preserv
 });
 
 test('both hands and charged specials are visible on their own side without revealing a CPU hand early',async()=>{
- const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,random:Math.random};
+ const originals={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,setTimeout:globalThis.setTimeout,clearTimeout:globalThis.clearTimeout,now:Date.now,performance:globalThis.performance,random:Math.random};
  const root=new Element('body'),nav=new Element('button');nav.id='mvBattleNav';root.append(nav);
  const data=new Map(),localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
  const document={body:root,hidden:false,readyState:'complete',documentElement:{lang:'ja'},querySelector:q=>root.querySelector(q),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),getElementById:id=>root.querySelector('#'+id),addEventListener(){},dispatchEvent(){}};
  const cards=[{name:'甲虫',rarity:'SSR',stats:[100,20,8],copies:1},{name:'乙虫',rarity:'SSR',stats:[100,20,8],copies:1}];
  const window={user:{id:'duel-ui'},mushiverseCardArt:()=>new Element('img'),matchMedia:()=>({matches:true}),addEventListener(){}};
- let ms=1000,seq=0;const jobs=new Map();
+ let ms=1000,seq=0,wallOffset=0;const jobs=new Map();
  const advance=duration=>{const end=ms+duration;while(true){const next=[...jobs].filter(([,v])=>v.time<=end).sort((a,b)=>a[1].time-b[1].time)[0];if(!next)break;jobs.delete(next[0]);ms=next[1].time;next[1].fn();}ms=end;};
  try{
   Object.assign(globalThis,{window,document,localStorage});
   await import('../js/battle-v1-preview.mjs?cpu-hand-special-ui-test');
-  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms;Math.random=()=>.99;
+  globalThis.setTimeout=(fn,delay)=>{const id=++seq;jobs.set(id,{fn,time:ms+Number(delay)});return id;};globalThis.clearTimeout=id=>jobs.delete(id);Date.now=()=>ms+wallOffset;globalThis.performance={now:()=>ms};Math.random=()=>.99;
   window.mushiverseOpenBattlePreview(cards,{opponents:cards,locale:()=> 'ja',difficulty:0});
   all(root,n=>n.dataset.tutorialSkip==='true')[0].click();
   root.querySelectorAll('.soloRosterRow')[0].click();root.querySelector('.rpsPrimary').click();advance(3000);
@@ -274,7 +289,7 @@ test('both hands and charged specials are visible on their own side without reve
   assert.equal(pickedCPU().length,1);
   assert.equal(playerSkill().dataset.fired,'true');assert.equal(hand('scissors').dataset.special,'true');
  }finally{
-  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;Math.random=originals.random;
+  for(const k of ['window','document','localStorage','setTimeout','clearTimeout']){if(originals[k]===undefined)delete globalThis[k];else globalThis[k]=originals[k];}Date.now=originals.now;globalThis.performance=originals.performance;Math.random=originals.random;
  }
 });
 
