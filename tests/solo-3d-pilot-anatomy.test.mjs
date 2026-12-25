@@ -56,3 +56,25 @@ test('material details remain fixed across animation and produce local cuticle c
   assert.ok(idle.data.byteLength+idle.indices.byteLength<1024*1024);
  }
 });
+
+test('side-fallen knockout retracts all six legs and supports the body rather than extended claws',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true])for(const facing of [-1,1]){
+  const card={id},idle=authoredPilotIndexedData(card,'idle',high).data,ko=authoredPilotIndexedData(card,'knockout',high).data;
+  // Exact authored pose/ground renderer: a neutral side roll, supported by
+  // the body's convex hull. Other motion module timing remains independent.
+  const roll=1.44,pose=groundedPilotPose(card,{scale:1,facing,x:0,y:0,z:0,yaw:0,tilt:0,roll,pose:'knockout'},high);
+  let low=Infinity,bodyLow=Infinity,restSum=0,bodySum=0,bodyCount=0,changed=0;
+  for(let i=0;i<ko.length;i+=14){
+   const [x,y,z]=ko.subarray(i,i+3),kz=pose.z-Math.sin(roll)*facing*x+Math.cos(roll)*z;
+   low=Math.min(low,kz);
+   const stationary=idle[i]===x&&idle[i+1]===y&&idle[i+2]===z;
+   if(!stationary)changed++;
+   if(stationary&&Math.abs(x)<.36&&y<.4&&z>.12){bodyLow=Math.min(bodyLow,kz);bodySum+=kz;restSum+=idle[i+2];bodyCount++;}
+   assert.ok(Math.abs(Math.hypot(...ko.subarray(i+3,i+6))-1)<.045,'normalized folded limb normals');
+  }
+  assert.ok(Math.abs(low-.006)<.002,'real lowest surface is just above soil');
+  assert.ok(bodyLow-low<.025,'body itself, not stretched feet or jaw, supports the fallen pose');
+  assert.ok(bodySum/restSum<1.25,'body stays close to ground rather than hanging on extended tarsi');
+  assert.ok(bodyCount>100&&changed>100,'volumetric torso retained, actual articulated components moved');
+ }
+});

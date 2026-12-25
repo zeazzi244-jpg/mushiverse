@@ -190,8 +190,8 @@ function buildPilotGeometry(card,pose,indexed,high=false){
  // 3D joint groups: 1,2 mandibles; 3..8 six jointed legs. Geometry/
  // pigmentation is retained on the moving group; body plates stay rigid.
  const count=indexed?m.vertexCount:m.triangleCount*3,out=new Float32Array(count*(indexed?14:10));let j=0;
- const jawMotion=pose==='windup'?-.14:pose==='special'?.19:pose==='strike'?.12:pose==='knockout'?.12:0;
- const legMotion=pose==='windup'?-.04:pose==='special'?.09:pose==='strike'?.07:pose==='knockout'?.24:pose==='recoil'?.12:0;
+ const jawMotion=pose==='windup'?-.14:pose==='special'?.19:pose==='strike'?.12:pose==='knockout'?(id==='AI-093'?.28:.52):0;
+ const legMotion=pose==='windup'?-.04:pose==='special'?.09:pose==='strike'?.07:pose==='knockout'?0:pose==='recoil'?.12:0;
  for(let a=0;a<count;a++){
   const k=(indexed?a:ix.getUint16(a*2,true))*STRIDE;
   let x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000,z=v.getInt16(k+4,true)/10000,nx=v.getInt8(k+6)/127,ny=v.getInt8(k+7)/127,nz=v.getInt8(k+8)/127;
@@ -202,7 +202,36 @@ function buildPilotGeometry(card,pose,indexed,high=false){
    const sn=Math.sin(angle),cs=Math.cos(angle),u=x-pivot[0],w=y-pivot[1];
    x=pivot[0]+cs*u-sn*w;y=pivot[1]+sn*u+cs*w;
    const nxx=cs*nx-sn*ny;ny=sn*nx+cs*ny;nx=nxx;
-   if(group>2&&(pose==='knockout'||pose==='recoil'))z+=Math.min(.14,Math.hypot(u,w)*legMotion*.40);
+   if(group>2&&pose==='knockout'){
+    // A fallen beetle retracts its six jointed legs towards the ventral
+    // side; the upper body's convex plates, not stretched tarsal tips,
+    // carry the roll on the soil. The coxa stays in its original socket.
+    const anatomicalSide=Math.sign(pivot[0]),row=(group-3)%3,kamui=id==='AI-093';
+    const a=(kamui?[1.06,1.18,1.12]:[1.15,1.22,1.08])[row];
+    const c=Math.cos(a),s=Math.sin(a),radial=(x-pivot[0])*anatomicalSide,dz=z-pivot[2];
+    const r=c*radial+s*dz,down=-s*radial+c*dz;
+    const fold=soft(.055,.24,Math.hypot(radial,w,dz));
+    x=pivot[0]+anatomicalSide*r*.90*(1-.46*fold);
+    y=pivot[1]+(y-pivot[1])*(1-.13*fold);
+    z=pivot[2]+down*(1-.30*fold);
+    // The slightly compressed terminal chain represents tibial/tarsal
+    // flexion. Rotate and inverse-scale the local normal consistently.
+    const nRad=nx*anatomicalSide,nnx=(c*nRad+s*nz)/(.90*(1-.46*fold)),nnz=(-s*nRad+c*nz)/(1-.30*fold),nny=ny/(1-.13*fold);
+    const len=Math.hypot(nnx,nny,nnz)||1;
+    nx=nnx*anatomicalSide/len;ny=nny/len;nz=nnz/len;
+   }else if(group<=2&&pose==='knockout'){
+    // Jaw pair closes without crossed tips or becoming the support strut.
+    const sx=Math.sign(pivot[0]),span=(x-pivot[0])*sx;
+    if(span>0){x=pivot[0]+sx*span*.66;nx/=.66;const len=Math.hypot(nx,ny,nz)||1;nx/=len;ny/=len;nz/=len;}
+   }else if(group>2&&pose==='recoil')z+=Math.min(.14,Math.hypot(u,w)*legMotion*.40);
+  }
+  if(pose==='knockout'&&group===0&&v.getUint8(k+12)<170&&Math.abs(restX)>.18&&restY>.27){
+   const side=Math.sign(restX),reach=soft(.18,.45,Math.abs(restX));
+   x=side*(Math.abs(x)-.31*reach);y-=.035*reach;z-=.035*reach;
+  }
+  // Fine ventral setae lie flat against the body in a side fall.
+  if(pose==='knockout'&&group===0&&v.getUint8(k+12)<112&&restY<.23&&Math.abs(restX)>.23){
+   x-=Math.sign(restX)*.055*soft(.23,.32,Math.abs(restX));
   }
   out[j++]=x;out[j++]=y;out[j++]=z;out[j++]=nx;out[j++]=ny;out[j++]=nz;
   out[j++]=v.getUint8(k+9)/255;out[j++]=v.getUint8(k+10)/255;out[j++]=v.getUint8(k+11)/255;
