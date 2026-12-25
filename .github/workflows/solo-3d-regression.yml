@@ -1,7 +1,7 @@
 name: Solo 3D regression (isolated)
 on:
   push:
-    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225, dev/rikuto2-solo-3d-pilot-integrated-20261225, dev/rikuto2-solo-3d-polished-pilot-20261225, dev/rikuto2-solo-3d-detail-integrated-20261225]
+    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225, dev/rikuto2-solo-3d-pilot-integrated-20261225, dev/rikuto2-solo-3d-polished-pilot-20261225, dev/rikuto2-solo-3d-detail-integrated-20261225, dev/rikuto2-solo-3d-reference-anatomy-20261225]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
           test -x "$CHROMIUM"
           failed=0
-          for test in battle-first-mobile solo-3d-mobile solo-3d-catalogue-mobile solo-3d-art-review-mobile solo-battle-track-mobile follow-lists-mobile; do
+          for test in battle-first-mobile solo-3d-mobile solo-3d-catalogue-mobile solo-3d-art-review-mobile solo-3d-reference-anatomy-mobile solo-battle-track-mobile follow-lists-mobile; do
             echo "Running $test"
             python3 "tests/$test.py" || failed=1
           done
@@ -54,7 +54,7 @@ jobs:
           retention-days: 3
 
   pilot-qa:
-    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-polished-pilot-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-detail-integrated-20261225'
+    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-polished-pilot-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-detail-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-reference-anatomy-20261225'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

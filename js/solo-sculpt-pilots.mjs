@@ -34,13 +34,66 @@ const pilotLegPath=(id,group)=>PILOT_LEGS[id][(group-3)%3].map(([x,y,z])=>[(x-24
 // Rest-space micro anatomy, derived from each authored plate and joint.
 // Variation follows the actual curved surface. No extra triangles, textures,
 // per-frame work, or group reassignment. Contact adjustment remains last.
-function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg){
+// The Blender authoring files begin with four independently closed curved
+// cuticle plates. Their topology is known, validated at load and unchanged:
+// paired elytra, pronotum and head. Rebuild the original analytic ring
+// profile without the old micro-noise that produced star-shaped ridges.
+function smoothAuthoredPlates(id,high,m,v,ix){
+ const kamui=id==='AI-093',rings=high?
+ [[.10,.995],[.22,.98],[.34,.953],[.46,.895],[.58,.81],[.69,.71],[.79,.60],[.87,.48],[.94,.30],[1,.05],[.98,-.19],[.90,-.39],[.73,-.70],[.42,-.91]]:
+ [[.17,.985],[.38,.94],[.60,.80],[.79,.60],[.92,.35],[1,.05],[.96,-.28],[.73,-.70],[.37,-.97]];
+ const nxy=high?48:24,nhead=kamui?nxy:high?56:28;
+ const specs=kamui?[[nxy,.295,.178,.135],[nxy,.295,.184,.135],[nhead,.31,.19,.13],[nhead,.328,.14,.12]]:
+ [[nxy,.315,.198,.153],[nxy,.315,.201,.153],[nhead,.335,.207,.14],[nhead,.34,.163,.12]];
+ let start=0;
+ for(let part=0;part<4;part++){
+  const [n,base,height,bottom]=specs[part],count=n*rings.length+2;
+  if(start+count>m.vertexCount)throw Error('invalid pilot cuticle topology');
+  for(let j=0;j<count;j++){
+   const k=(start+j)*STRIDE;
+   if(v.getUint8(k+13)!==0||v.getUint8(k+12)!==222)throw Error('unexpected body plate grouping');
+   let x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000;
+   const q=j===count-2?1:j===count-1?-1:rings[Math.floor(j/n)][1];
+   let z=base+(q>=0?height:bottom)*q;
+   // Ventral abdominal bands only below the rigid wing cover. The visible
+   // dorsal elytra remain continuous and smooth rather than segmented stripes.
+   if(part<2&&q<-.28)z+=.0038*Math.exp(-((Math.sin((y+.06)*27)/.28)**2))*soft(.28,.75,-q);
+   // A smaller posterior head socket enters the rounded thorax. The face,
+   // compound eyes and mandible hinges keep their authored positions.
+   if(part===3){const neck=1-soft(.265,.355,y);x*=1-.095*neck;y+=.009*neck;z-=.007*neck;}
+   v.setInt16(k,Math.round(x*10000),true);v.setInt16(k+2,Math.round(y*10000),true);v.setInt16(k+4,Math.round(z*10000),true);
+  }
+  start+=count;
+ }
+ // Individual jaw teeth are separate closed components. Flatten the
+ // bulky triangular cross-section around its own fitted ridge line.
+ // Long main mandibles and their narrow metallic crest remain unchanged.
+ const parent=new Int32Array(m.vertexCount);for(let i=0;i<parent.length;i++)parent[i]=i;
+ const find=i=>{let j=i;while(parent[j]!==j)j=parent[j];while(parent[i]!==i){const k=parent[i];parent[i]=j;i=k;}return j;};
+ for(let i=0;i<ix.byteLength;i+=6){const a=ix.getUint16(i,true),b=ix.getUint16(i+2,true),c=ix.getUint16(i+4,true),g=v.getUint8(a*STRIDE+13);if(g!==1&&g!==2)continue;parent[find(b)]=find(a);parent[find(c)]=find(a);}
+ const pieces=new Map();
+ for(let i=0;i<m.vertexCount;i++){const g=v.getUint8(i*STRIDE+13);if(g!==1&&g!==2)continue;const root=find(i);if(!pieces.has(root))pieces.set(root,[]);pieces.get(root).push(i);}
+ for(const piece of pieces.values()){
+  if(piece.length<12)continue;
+  let mx=0,mz=0,minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  for(const i of piece){const k=i*STRIDE,x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000,z=v.getInt16(k+4,true)/10000;mx+=x;mz+=z;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+  // The jaw blade itself spans the forward axis; isolate its inner denticles.
+  if(maxY-minY>.22||maxX-minX<.045||maxX-minX>.24)continue;
+  mx/=piece.length;mz/=piece.length;let xx=0,xz=0;
+  for(const i of piece){const k=i*STRIDE,x=v.getInt16(k,true)/10000,z=v.getInt16(k+4,true)/10000;xx+=(x-mx)**2;xz+=(x-mx)*(z-mz);}
+  const slope=xz/Math.max(xx,1e-6);
+  for(const i of piece){const k=i*STRIDE,x=v.getInt16(k,true)/10000,z=v.getInt16(k+4,true)/10000,axis=mz+slope*(x-mx);v.setInt16(k+4,Math.round((axis+(z-axis)*.72)*10000),true);}
+ }
+ return start;
+}
+function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg,plateEnd){
  const kamui=id==='AI-093',metal=v.getUint8(k+12)/255,ax=Math.abs(x);
  const nx=v.getInt8(k+6)/127,ny=v.getInt8(k+7)/127,nz=v.getInt8(k+8)/127;
  const bump=(p,w)=>Math.exp(-((p/w)**2));
  const jitter=Math.sin(37*x+19*y+13*z)*Math.sin(26*y-15*x+11*z);
  let relief=0,tone=1,shadow=1,finish=metal;
- if(g===0&&metal>.78&&ax<.36&&y<.51){
+ const shellPlate=i<plateEnd;
+ if(shellPlate){
   const dorsal=soft(.17,.34,z),headJoin=.27+.065*(ax/.34)**2,thoraxJoin=.018-.052*(ax/.35)**2;
   const seam=Math.max(bump(y-headJoin,.028),bump(y-thoraxJoin,.024));
   const elytra=1-soft(-.075,.025,y);
@@ -49,14 +102,15 @@ function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg){
   // pits break highlights without randomizing/restlessly shimmering normals.
   const t=clamp01((-.02-y)/.81),swell=Math.sin(Math.PI*(.12+.82*t));
   const across=ax/(.10+.20*swell);
-  const stria=Math.cos(across*(kamui?17:23)+.53*Math.sin(y*14));
+  // Low-amplitude axial lines, never radial star marks around the crown.
+  const stria=Math.cos(across*(kamui?11:14))*(.4+.6*swell);
   const pit=(.5+.5*Math.sin(x*83+y*29))*(.5+.5*Math.cos(y*78-x*41));
   const dorsalElytra=elytra*dorsal;
-  relief=dorsal*(.0032*jitter-.0044*seam)+dorsalElytra*(.0042*stria-.0032*pit-.0038*center);
-  tone=1+dorsal*(.12*jitter-.16*seam)+dorsalElytra*(.085*stria-.12*pit-.16*center-.07*rim);
-  shadow=1-dorsal*(.24*seam+.16*center+.08*rim)-dorsalElytra*.10*pit;
+  relief=dorsal*(-.0024*seam)+dorsalElytra*(.00075*stria-.00045*pit-.0016*center);
+  tone=1+dorsal*(-.12*seam)+dorsalElytra*(.018*stria-.035*pit-.15*center-.05*rim);
+  shadow=1-dorsal*(.26*seam+.17*center+.065*rim)-dorsalElytra*.035*pit;
   // Keep shell material separated from legs; subtly varying cuticle hardness.
-  finish=metal-.035*dorsal*(.3+.7*pit)-.03*seam;
+  finish=metal-.012*dorsal*(.4+.6*pit)-.025*seam;
  }else if(g===1||g===2){
   const hinge=m.pivots[g],dist=Math.hypot(x-hinge[0],y-hinge[1],z-hinge[2]);
   const root=bump(dist-.055,.035),tip=soft(kamui?.49:.63,kamui?.66:.84,dist);
@@ -101,13 +155,14 @@ function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg){
  if(gold){relief*=.40;tone=.94+(tone-.94)*.45;shadow=Math.max(shadow,.88);finish=Math.max(finish,.78);}
  // Leg toes must not move their lowest contact after detail.
  if(g>=3&&g<=8)relief*=soft(.016,.055,z);
- x+=nx*relief;y+=ny*relief;z+=nz*relief;
+ if(shellPlate)z+=nz*relief;else{x+=nx*relief;y+=ny*relief;z+=nz*relief;}
  for(let c=0;c<3;c++)v.setUint8(k+9+c,Math.round(Math.max(0,Math.min(255,v.getUint8(k+9+c)*tone))));
  v.setUint8(k+12,Math.round(255*clamp01(finish)));
  ao[i]=Math.max(76,Math.min(255,Math.round(ao[i]*shadow)));
  return [x,y,z];
 }
-function refinePilotRest(id,m,v,ix,ao){
+function refinePilotRest(id,m,v,ix,ao,high){
+ const plateEnd=smoothAuthoredPlates(id,high,m,v,ix);
  const kamui=id==='AI-093',n=m.vertexCount,paths=new Map();
  for(let g=3;g<=8;g++)paths.set(g,pilotLegPath(id,g));
  const minima=new Float64Array(9).fill(Infinity);
@@ -128,9 +183,11 @@ function refinePilotRest(id,m,v,ix,ao){
    leg={seg,t};
    // Thick thigh/coxal muscle envelope and tapered tibia with raised
    // knee articulation. Retain the fine multi-pronged tarsal tips.
-   const envelope=seg<2?(kamui?.23:.15):seg<4?(kamui?.10:.18):0;
+   const envelope=seg<2?(kamui?.25:.22):seg<4?(kamui?.09:.14):.12;
    const inflate=1+envelope*(.35+.65*Math.sin(Math.PI*t))*soft(0,.55,seg+t);
    x=cx+(x-cx)*inflate;y=cy+(y-cy)*inflate;z=cz+(z-cz)*inflate;
+   // Broad coxa and femoral attachment taper into a visibly narrow tibia.
+   // Distal claws retain the existing paired topology and calibrated soil.
    const reach=soft(0,1.35,seg+t);
    const row=(g-3)%3,spread=kamui?[.91,.91,.94][row]:[.94,.92,.96][row];
    x+=(pivot[0]+(x-pivot[0])*spread-x)*reach;
@@ -160,7 +217,7 @@ function refinePilotRest(id,m,v,ix,ao){
    const grain=.90+.12*Math.sin(y*26+x*18)+.035*Math.sin(y*97-x*51);
    for(let c=0;c<3;c++)v.setUint8(k+9+c,Math.round(Math.max(0,Math.min(255,v.getUint8(k+9+c)*grain))));
   }
-  [x,y,z]=cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg);
+  [x,y,z]=cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg,plateEnd);
   write(k,x,y,z);
   if(g>=3&&g<=8)minima[g]=Math.min(minima[g],v.getInt16(k+4,true)/10000);
  }
@@ -193,7 +250,7 @@ function refinePilotRest(id,m,v,ix,ao){
  }
 }
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const base=high?highEncoded[id]:encoded[id],sourceVerts=decode(base.vertices),sourceTri=decode(base.indices);if(sourceVerts.length!==base.vertexCount*STRIDE||sourceTri.length!==base.triangleCount*6)throw Error('invalid authored pilot asset');const sourceAO=base.ao?decode(base.ao):new Uint8Array(base.vertexCount).fill(255);if(sourceAO.length!==base.vertexCount)throw Error('invalid authored AO');const {m,verts,tri,ao,groups}=augmentPilotAnatomy(id,base,sourceVerts,sourceTri,sourceAO,pilotLegPath,high);const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);refinePilotRest(id,m,v,ix,ao);const out={m,v,ix,ao,groups,baseVertexCount:base.vertexCount,baseTriangleCount:base.triangleCount};models.set(key,out);return out;}
+function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const base=high?highEncoded[id]:encoded[id],sourceVerts=decode(base.vertices),sourceTri=decode(base.indices);if(sourceVerts.length!==base.vertexCount*STRIDE||sourceTri.length!==base.triangleCount*6)throw Error('invalid authored pilot asset');const sourceAO=base.ao?decode(base.ao):new Uint8Array(base.vertexCount).fill(255);if(sourceAO.length!==base.vertexCount)throw Error('invalid authored AO');const {m,verts,tri,ao,groups}=augmentPilotAnatomy(id,base,sourceVerts,sourceTri,sourceAO,pilotLegPath,high);const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);refinePilotRest(id,m,v,ix,ao,high);const out={m,v,ix,ao,groups,baseVertexCount:base.vertexCount,baseTriangleCount:base.triangleCount};models.set(key,out);return out;}
 // Read-only inventory of closed, articulated detail added to original asset.
 export function authoredPilotAnatomyInfo(card,high=true){const id=identity(card);if(!id)return null;const d=load(id,high);return {baseVertexCount:d.baseVertexCount,baseTriangleCount:d.baseTriangleCount,groups:JSON.parse(JSON.stringify(d.groups)),vertexCount:d.m.vertexCount,triangleCount:d.m.triangleCount};}
 // Read-only geometry QA: exact lowest point per anatomical leg group.

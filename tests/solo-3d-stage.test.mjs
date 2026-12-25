@@ -180,7 +180,7 @@ test('only the two pilot model IDs resolve their four-region UV source atlases',
 });
 
 test('two genuine indexed Blender sculpts use unique closed 3D assets and articulated groups in production rendering',()=>{
- const cases=[['神威クワガタ','AI-093',4087,7826],['嵐峰角ヴォルネ','mv-classic-094',4611,8682]];
+ const cases=[['神威クワガタ','AI-093',4118,7880],['嵐峰角ヴォルネ','mv-classic-094',4642,8736]];
  for(const [name,id,vertices,triangles] of cases){
   const card={id:name,name,catalogueId:id,rarity:'SSR'};
   assert.deepEqual(authoredPilotInfo(card),{id,vertexCount:vertices,triangleCount:triangles,groupCount:8});
@@ -225,7 +225,7 @@ test('authored GPU uses bounded indexed meshes, two high-detail textures, and re
   globalThis.requestAnimationFrame=()=>1;globalThis.cancelAnimationFrame=()=>{};
   const stage=createSolo3dStage({player:{id:'神威クワガタ',rarity:'SSR'},cpu:{id:'嵐峰角ヴォルネ',rarity:'SSR'},reducedMotion:true});
   assert.ok(stage);assert.equal(indexed,4,'2 model and 2 cast shadow indexed draws');assert.equal(arrays,2);
-  assert.equal(stage.metrics().peakMeshBytes,695188+800428);assert.ok(stage.metrics().peakMeshBytes<1500000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
+  assert.equal(stage.metrics().peakMeshBytes,697248+802488);assert.ok(stage.metrics().peakMeshBytes<1500000);assert.equal(stage.metrics().pilotTextureCount,2);assert.equal(stage.metrics().pilotTextureBytes,262144);
   assert.deepEqual(uploaded,[[256,256,47,131072],[256,256,47,131072]]);
   assert.equal(stage.metrics().pilotSupport.builds,2);assert.ok(stage.metrics().pilotSupport.bytes>0);
   stage.dispose();assert.equal(live.size,0);assert.equal(tex.size,0);assert.equal(stage.metrics().pilotSupport.bytes,0);assert.equal(stage.metrics().pilotSupport.count,0);
@@ -233,7 +233,7 @@ test('authored GPU uses bounded indexed meshes, two high-detail textures, and re
 });
 
 test('high-detail authored GPU LOD has actual added sculpted geometry, stable part UV, and bounded memory',()=>{
- for(const [name,n,t,bytes] of [['神威クワガタ',10283,19890,695188],['嵐峰角ヴォルネ',11861,22702,800428]]){
+ for(const [name,n,t,bytes] of [['神威クワガタ',10314,19944,697248],['嵐峰角ヴォルネ',11892,22756,802488]]){
   const card={id:name};const hi=authoredPilotHighInfo(card),lo=authoredPilotInfo(card);
   assert.equal(hi.vertexCount,n);assert.equal(hi.triangleCount,t);assert.equal(hi.groupCount,8);
   assert.ok(hi.triangleCount>2.4*lo.triangleCount);
