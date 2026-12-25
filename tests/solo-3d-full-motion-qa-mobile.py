@@ -24,7 +24,7 @@ AUDIT = """
    const s={buffers:new Map(), bound:new Map(), textures:new Set(), programs:new Set(),
     shaders:new Set(), frames:0, drawCalls:0, peakBytes:0, peakBuffers:0,
     data:new Map(), uniformNames:new WeakMap(), uniformValues:new Map(), position:null,
-    maxClip:0,samples:0,modelRolls:{}}};
+    maxClip:0,samples:0,modelRolls:{}};
    contexts.set(gl,s);records.push(s);
   }
   return contexts.get(gl);
