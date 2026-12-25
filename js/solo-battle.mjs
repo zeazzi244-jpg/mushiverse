@@ -43,6 +43,12 @@ export function soloCardStats(card){
  const points=result.hp+result.attack+result.defense;
  return {...result,power:clamp(Math.round((130+(points-128)*170/194)/5)*5,0,300)};
 }
+// Stable preferred hand per card; no saved-card schema migration required.
+export function soloPreferredHand(card){
+ const name=String(card?.name??card?.id??'');
+ const hash=Array.from(name).reduce((n,c)=>(Math.imul(n,33)+c.codePointAt(0))>>>0,5381);
+ return ['rock','scissors','paper'][hash%3];
+}
 export function soloMove(card,catalogue=globalThis.window){
  const name=String(card?.name??card?.id??'');
  const stats=Array.isArray(card?.stats)?card.stats:[0,0,0];
@@ -67,7 +73,7 @@ export function createSoloBattle(own,opponent,{assist=false,boss=false}={}){
  const fighter=c=>{
    const stats=soloCardStats(c),move=soloMove(c),profile=soloProfile(c);
    return {id:String(c.name??c.id),hp:stats.hp,attack:stats.attack,defense:stats.defense,
-    speed:0,trait:move.key,rarity:c.rarity,element:null,species:insectSpecies({...c,id:c.name}),power:stats.power,level:stats.level,profile:profile.key,effect:profile.effect,shield:0};
+    speed:0,trait:move.key,rarity:c.rarity,element:null,species:insectSpecies({...c,id:c.name}),power:stats.power,level:stats.level,profile:profile.key,effect:profile.effect,preferredHand:soloPreferredHand(c),shield:0};
  };
  const a=fighter(own),b=fighter(opponent);
  const game=createSingleBattle(a,b,BATTLE_MODES.STRATEGY,0);
