@@ -2,7 +2,8 @@
 // Sound is opt-in and only starts after the player interacts with the battle UI.
 let context=null;
 let generation=0;
-const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set();
+const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set();
+let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
 let musicTimer=null,musicPending=false,musicGeneration=0;
 function volume(){
@@ -35,28 +36,60 @@ function getContext(){
     return context;
   }catch{return null;}
 }
-function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false,rarity=false}={}){
+// Duck only the already-authorized music signal. Its notes, tempo and loop are
+// unchanged; each impact has headroom without turning the entire mix up.
+function musicOutput(ctx){
+ if(musicBusContext===ctx)return musicBus||ctx.destination;
+ try{
+  const bus=ctx.createGain();
+  if(typeof bus.gain.setTargetAtTime!=='function'){musicBus=null;musicBusContext=ctx;return ctx.destination;}
+  musicBus?.disconnect?.();
+  musicBus=bus;musicBusContext=ctx;
+  bus.gain.setValueAtTime(1,ctx.currentTime);bus.connect(ctx.destination);
+  return bus;
+ }catch{return ctx.destination;}
+}
+function duckMusicFor(seconds,depth=.4){
+ if(!musicBus||!musicBusContext||musicBusContext.state!=='running')return;
+ try{
+  const t=musicBusContext.currentTime,g=musicBus.gain;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(depth,t,.018);
+  g.setTargetAtTime(1,t+seconds,.065);
+ }catch{}
+}
+function restoreMusicMix(){
+ if(!musicBus||!musicBusContext)return;
+ try{
+  const t=musicBusContext.currentTime,g=musicBus.gain;
+  g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.025);
+ }catch{}
+}
+
+function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false,rarity=false,tension=false,attack=.012}={}){
   const start=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
   osc.type=type;osc.frequency.setValueAtTime(Math.max(30,frequency),start);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30,end),start+duration);
   gain.gain.setValueAtTime(.0001,start);
-  gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+.012);
+  gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),start+Math.min(duration*.35,attack));
   if(pluck)gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.18),start+Math.min(duration*.62,.12));
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
-  osc.connect(gain);gain.connect(ctx.destination);
-  voices.add(osc);if(music)musicVoices.add(osc);if(rarity)rarityVoices.add(osc);
+  osc.connect(gain);gain.connect(music?musicOutput(ctx):ctx.destination);
+  voices.add(osc);if(music)musicVoices.add(osc);if(rarity)rarityVoices.add(osc);if(tension)tensionVoices.add(osc);
   osc.start(start);osc.stop(start+duration+.02);
-  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);osc.disconnect();gain.disconnect();};
+  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);tensionVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
 export function battleSfx(kind,offset=0,level=1,rarity=null){
   const ctx=getContext();if(!ctx)return;
-  const requestedGeneration=generation;
+  const requestedGeneration=generation,requestedTensionGeneration=tensionGeneration;
+  const isTension=typeof kind==='string'&&kind.startsWith('tension-');
+  const stale=()=>requestedGeneration!==generation||(isTension&&requestedTensionGeneration!==tensionGeneration);
   if(ctx.state!=='running'){
     ctx.resume().then(()=>{
-      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
+      if(!stale()&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
-      if(requestedGeneration!==generation&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!voices.size)ctx.suspend().catch(()=>{});
+      if(stale()&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!voices.size)ctx.suspend().catch(()=>{});
     }).catch(()=>{});
     return;
   }
@@ -86,6 +119,39 @@ export function battleCardSfx(kind,rarity,offset=0,level=1){
  if(!['card-appear','hit-dealt','hit-received','special','special-thunder','special-slash','special-quake','special-cyclone','special-flare','special-starlight'].includes(event))return;
  battleSfx(event,offset,level,rarityKey(rarity));
 }
+// These entry-point hooks run only at timer crossings and phase transitions.
+// No extra timers are used: a duel lock cancels pending drum/windup voices,
+// including a suspended iOS context's later resume.
+export function cancelBattleTension(){
+ tensionGeneration++;lastClockSecond=null;
+ for(const osc of tensionVoices){try{osc.stop();}catch{}voices.delete(osc);}
+ tensionVoices.clear();
+ restoreMusicMix();
+}
+export function battleCountdownSfx(seconds){
+ if(!Number.isInteger(seconds)||seconds<0||seconds>10||(lastClockSecond!==null&&seconds>=lastClockSecond))return;
+ lastClockSecond=seconds;
+ battleSfx('tension-clock-'+(seconds>3?'normal':seconds));
+}
+export function battleWindupSfx(special=false){
+ if(!battleAudioEnabled()||document.hidden)return;
+ cancelBattleTension();
+ duckMusicFor(special?.46:.21,special?.17:.48);
+ battleSfx(special?'tension-special-windup':'tension-windup');
+}
+export function battleContactSfx(kind,rarity){
+ const event=kind==='attack'?'hit-dealt':kind;
+ const special=typeof event==='string'&&(event==='special'||event.startsWith('special-'));
+ if(!['hit-dealt','hit-received','special','special-thunder','special-slash','special-quake','special-cyclone','special-flare','special-starlight'].includes(event))return;
+ cancelBattleTension();
+ if(!battleAudioEnabled()||document.hidden)return;
+ duckMusicFor(special?.35:.24,special?.32:.48);
+ // Layer a short low-mid strike below the existing damage signature.
+ // Body adds <=.144 at full volume; rarity sheen remains capped at .062
+ // per voice and a normal two-voice impact stays below .50.
+ battleSfx(special?'arcade-contact-heavy':'arcade-contact-body',0,special?1.2:1);
+ battleCardSfx(event,rarity,0,special?2.15:1.95);
+}
 function rarityAccent(ctx,kind,rarity,offset,gain){
  if(rarity===null)return;
  const key=rarityKey(rarity),appear=kind==='card-appear',
@@ -109,7 +175,7 @@ function rarityAccent(ctx,kind,rarity,offset,gain){
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(ctx.state!=='running'||document.hidden)return;
   const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
-  const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
+  const play=options=>tone(ctx,{...options,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
@@ -118,6 +184,33 @@ function playSound(ctx,kind,offset=0,level=1,rarity=null){
     else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.06});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.035,delay:.065});}
     else if(kind==='battle-start'){play({frequency:260,end:390,duration:.18,volume:.05});play({frequency:520,end:780,duration:.21,volume:.055,delay:.14});}
     else if(kind==='countdown'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
+    else if(kind==='tension-clock-normal'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
+    else if(kind==='tension-clock-0'){
+      play({frequency:230,end:60,duration:.12,type:'triangle',volume:.095,attack:.004,pluck:true});
+    }
+    else if(['tension-clock-3','tension-clock-2','tension-clock-1'].includes(kind)){
+      const urgency=3-Number(kind.at(-1));
+      // Three short, dry heartbeat-like transients. Increasing urgency changes
+      // spacing and texture, not a tune; the clock remains a single tick event.
+      play({frequency:150+urgency*30,end:57+urgency*7,duration:.12,type:'triangle',volume:.078+urgency*.010,attack:.004,pluck:true});
+      play({frequency:370+urgency*80,end:150,duration:.060,type:'square',volume:.031+urgency*.006,attack:.004,pluck:true,delay:.008});
+      play({frequency:125+urgency*22,end:58,duration:.096,type:'triangle',volume:.060+urgency*.010,attack:.004,pluck:true,delay:.18-urgency*.035});
+    }
+    else if(kind==='tension-windup'){
+      play({frequency:390,end:140,duration:.14,type:'triangle',volume:.037,attack:.006,pluck:true});
+      play({frequency:82,end:145,duration:.18,type:'sawtooth',volume:.022,attack:.025});
+    }
+    else if(kind==='tension-special-windup'){
+      // A low rising pressure sound followed by a short withheld breath.
+      play({frequency:65,end:205,duration:.34,type:'triangle',volume:.060,attack:.04});
+      play({frequency:150,end:820,duration:.26,type:'sawtooth',volume:.038,delay:.03,attack:.035});
+    }
+    else if(kind==='arcade-contact-body'){
+      play({frequency:135,end:45,duration:.125,type:'triangle',volume:.064,attack:.004,pluck:true});
+    }
+    else if(kind==='arcade-contact-heavy'){
+      play({frequency:116,end:32,duration:.155,type:'triangle',volume:.057,attack:.004,pluck:true});
+    }
     else if(kind==='rps-reveal'){play({frequency:490,end:890,duration:.12,type:'triangle',volume:.055});}
     else if(kind==='timeout'){play({frequency:470,end:170,duration:.28,type:'sawtooth',volume:.055});}
     else if(kind==='assist'){play({frequency:560,end:840,duration:.15,type:'sine',volume:.048});play({frequency:780,end:1140,duration:.16,volume:.04,delay:.11});}
@@ -171,11 +264,11 @@ export function startBattleMusic(requestedVolume=volume()){
   if(ctx.state!=='running'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
 }
 export function stopBattleMusic(){
-  musicGeneration++;musicPending=false;if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
+  restoreMusicMix();musicGeneration++;musicPending=false;if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
   for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
 }
 export function stopBattleSfx({suspend=true}={}){
-  generation++;stopBattleMusic();
+  generation++;cancelBattleTension();stopBattleMusic();
   // Cancel pending scheduled notes before suspending: muted sounds must not
   // unexpectedly replay when the next battle resumes the AudioContext.
   for(const osc of voices){try{osc.stop();}catch{/* already stopped */}}
