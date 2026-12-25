@@ -6,16 +6,16 @@ from PIL import Image,ImageEnhance,ImageFilter
 from pathlib import Path
 p=Path.cwd()
 im=Image.open(p/'art-authoring/forest/macro-forest.png').convert('RGB')
-# Lens depth includes defocused distant trees while retaining the clearing.
-blur=im.filter(ImageFilter.GaussianBlur(7))
+# Only subtle depth falloff in the far background; retain grass, actual leaf
+# silhouette and dirt detail, rather than hiding the scene in a bokeh wash.
+blur=im.filter(ImageFilter.GaussianBlur(1.3))
 w,h=im.size
 mask=Image.new('L',(w,h))
 for y in range(h):
-    t=1-max(0,min(1,(y/h-.24)/.24))
+    t=1-max(0,min(1,(y/h-.11)/.37))
     t=t*t*(3-2*t)
-    mask.paste(round(t*255),(0,y,w,y+1))
+    mask.paste(round(t*180),(0,y,w,y+1))
 im=Image.composite(blur,im,mask)
-im=ImageEnhance.Color(im).enhance(.97)
-im=ImageEnhance.Contrast(im).enhance(1.08)
-im=ImageEnhance.Brightness(im).enhance(1.0)
-im.save(p/'css/battle/forest-clearing-macro.webp','WEBP',quality=83,method=6)
+im=ImageEnhance.Color(im).enhance(.94)
+im=ImageEnhance.Contrast(im).enhance(1.04)
+im.save(p/'css/battle/forest-clearing-detail.webp','WEBP',quality=82,method=6)

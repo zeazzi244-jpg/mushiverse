@@ -42,6 +42,10 @@ gl.uniform3f=function(loc,x,y,z){if(origins.has(loc)&&this.canvas.classList.cont
             page.clock.run_for(3000)
             a=d.locator('.rpsArena');hands=d.locator('[data-hand="scissors"]')
             expect(a).to_have_attribute('data-renderer','webgl')
+            assert a.locator('.solo3dCanvas').evaluate("c=>c.width===640&&c.height===528"),"bounded fixed-resolution stage"
+            assert a.evaluate("e=>getComputedStyle(e).backgroundImage.includes('forest-clearing-detail.webp')"),"new terrain is active"
+            assert page.evaluate("""()=>{const els=Array.from(document.querySelectorAll('.mvBattleV1Panel .rpsHp,.soloHandSide[data-side="player"] [data-hand]'));return els.length===5&&els.every(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.width>35&&r.height>8})}"""),"both HP bars and three hand buttons visible in the mobile viewport"
+
             expect(a.locator('.rpsCard img')).to_have_count(0)
             expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             expect(d.locator('.soloCpuHand[data-revealed=true]')).to_have_count(0)

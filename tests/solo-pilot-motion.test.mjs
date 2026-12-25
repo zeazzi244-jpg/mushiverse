@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {solo3dPose,groundedPilotPose,CONTACT_POINT,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from '../js/solo-3d-stage.mjs';
+import {solo3dPose,groundedPilotPose,CONTACT_POINT,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE,STAGE_CANVAS_WIDTH,STAGE_CANVAS_HEIGHT} from '../js/solo-3d-stage.mjs';
 import {authoredPilotIndexedData} from '../js/solo-sculpt-pilots.mjs';
 import {pilotMotionIdentity,pilotImpactDuration,pilotDustPlan,pilotGroundPixel,PILOT_IMPACT_MS,PILOT_SPECIAL_IMPACT_MS} from '../js/solo-3d-motion.mjs';
 const kamui={id:'神威クワガタ',catalogueId:'AI-093',rarity:'SSR'},volne={id:'嵐峰角ヴォルネ',catalogueId:'mv-classic-094',rarity:'SSR'};
@@ -33,7 +33,7 @@ test('receiver remains on soil until contact, low jaw clamp differs from lift, K
  assert.ok(take(volne,kamui,.60).z>take(kamui,volne,.60).z+.12,'long jaw lift');
  assert.ok(take(volne,kamui,.60,true).z>take(volne,kamui,.60,false).z);
  for(const [card,other] of [[kamui,volne],[volne,kamui]]){
-  assert.equal(take(other,card,.84,true,true).pose,'knockout');assert.ok(take(other,card,1,true,true).roll>1.3,'KO rolls onto its side');
+  assert.equal(take(other,card,.84,true,true).pose,'knockout');assert.ok(take(other,card,1,true,true).roll>1.3,'KO rolls onto its side');assert.equal(take(other,card,1,true,true).yaw,0);assert.equal(take(other,card,1,true,true).tilt,0);
   assert.equal(take(other,card,.84,false,false).pose,'landing');
   assert.deepEqual(take(other,card,1,true,true),solo3dPose('cpu','result','player',1,card,other));
   assert.deepEqual(take(other,card,1,false,false),solo3dPose('cpu','ready',null,1,card,other));
@@ -45,24 +45,28 @@ test('both directions, both LODs, every phase maintain actual mesh clearance and
   const key=JSON.stringify([card.id,p.pose,high]);
   if(!cache.has(key))cache.set(key,authoredPilotIndexedData(card,p.pose,high));
   const {data,stride}=cache.get(key),co=Math.cos(p.yaw),si=Math.sin(p.yaw),ct=Math.cos(p.tilt),st=Math.sin(p.tilt),cr=Math.cos(p.roll??0),sr=Math.sin(p.roll??0);
-  let min=Infinity,maxX=0;
+  let min=Infinity,maxX=0,maxY=0;
   for(let i=0;i<data.length;i+=stride){
    const rx=co*p.facing*data[i+1]+si*p.facing*data[i];
    const rz=sr*(si*p.facing*data[i+1]-co*p.facing*data[i])+cr*data[i+2];
    min=Math.min(min,p.z+p.scale*(-st*rx+ct*rz));
    maxX=Math.max(maxX,Math.abs(p.x+p.scale*(ct*rx+st*rz)));
+   const wy=p.y+p.scale*(cr*(si*p.facing*data[i+1]-co*p.facing*data[i])-sr*data[i+2]);
+   const wz=p.z+p.scale*(-st*rx+ct*rz);
+   maxY=Math.max(maxY,Math.abs((wz*STAGE_CAMERA_Z+wy*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET)*STAGE_VIEW_SCALE*STAGE_CANVAS_WIDTH/STAGE_CANVAS_HEIGHT));
   }
-  assert.ok(maxX<=.94/.44+1e-6,"full posed mesh is inside horizontal safe area");
+  assert.ok(maxX<=.94/STAGE_VIEW_SCALE+1e-6,"full posed mesh is inside horizontal safe area");
+  assert.ok(maxY<=.96,"full posed mesh is inside vertical safe area: "+maxY);
   return min;
  }
  for(const [card,other] of [[kamui,volne],[volne,kamui]])for(const side of ['player','cpu'])for(const powerful of [false,true])for(const ko of [false,true])for(const defend of [false,true]){
   const outcome=ko||defend?(side==='player'?-1:1):side==='player'?1:-1;
   let previous;
-  for(let tick=0;tick<=25;tick++){
-   const p=solo3dPose(side,'impact',hit(powerful,ko,outcome),tick/25,card,other);
+  for(let tick=0;tick<=100;tick++){
+   const p=solo3dPose(side,'impact',hit(powerful,ko,outcome),tick/100,card,other);
    assert.ok([p.x,p.y,p.z,p.scale,p.tilt,p.yaw].every(Number.isFinite));
    assert.ok(Math.abs(p.x)<1.9&&Math.abs(p.tilt)<.75&&p.z>=0&&p.z<=.5);
-   if(previous){assert.ok(Math.abs(previous.x-p.x)<.3);assert.ok(Math.abs(previous.tilt-p.tilt)<.3);assert.equal(p.yaw,previous.yaw,'support hull yaw does not churn');}
+   if(previous){assert.ok(Math.abs(previous.x-p.x)<.3);assert.ok(Math.abs(previous.tilt-p.tilt)<.3);assert.ok(Math.abs(p.yaw-previous.yaw)<.07,'KO yaw changes in four bounded cached steps');if(!ko)assert.equal(p.yaw,previous.yaw,'ordinary support hull yaw does not churn');}
    previous=p;
    for(const high of [false,true]){
     const grounded=groundedPilotPose(card,p,high);
@@ -82,7 +86,7 @@ test('only physical pilot attacks receive bounded visual time and exactly two gr
   assert.deepEqual(plan.map(p=>p.side),outcome===1?['player','cpu']:['cpu','player']);
   assert.ok(plan[0].t<CONTACT_POINT&&plan[1].t>CONTACT_POINT);
   for(const [w,h] of [[720,360],[640,320],[428,214],[320,160]]){
-   const [x,y]=pilotGroundPixel(0,0,w,h,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET);
+   const [x,y]=pilotGroundPixel(0,0,w,h,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE);
    assert.equal(x,w/2);assert.ok(y>h/2&&y<h*.75);
   }
  }

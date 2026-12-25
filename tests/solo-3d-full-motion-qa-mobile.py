@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
+import json
 from pathlib import Path
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
@@ -24,7 +25,7 @@ AUDIT = """
    const s={buffers:new Map(), bound:new Map(), textures:new Set(), programs:new Set(),
     shaders:new Set(), frames:0, drawCalls:0, peakBytes:0, peakBuffers:0,
     data:new Map(), uniformNames:new WeakMap(), uniformValues:new Map(), position:null,
-    maxClip:0,samples:0,modelRolls:{}};
+    maxClip:0,maxClipY:0,samples:0,modelRolls:{},pair:{},lastPair:null,projection:null,groundMin:Infinity};
    contexts.set(gl,s);records.push(s);
   }
   return contexts.get(gl);
@@ -53,7 +54,14 @@ AUDIT = """
   wrap('create'+method,(s,a,o)=>{if(o)s[key].add(o);});
   wrap('delete'+method,(s,[v])=>s[key].delete(v));
  }
- wrap('clear',s=>s.frames++);
+ wrap('clear',s=>{s.frames++;if(measure)s.pair={};});
+ // Parse the actual vertex shader's orthographic contract rather than
+ // assuming a fixed camera. Fail explicitly if a future camera changes it.
+ wrap('shaderSource',(s,[shader,source])=>{
+  if(!measure||!source.includes('else gl_Position=vec4(world.x'))return;
+  const match=source.match(/else gl_Position=vec4\(world\.x\*([\d.]+),\(world\.z\*([\d.]+)\+world\.y\*([\d.]+)-([\d.]+)\)\*([\d.]+)\*uAspect,/);
+  if(match)s.projection=match.slice(1).map(Number);
+ });
  wrap('drawArrays',s=>s.drawCalls++);
  // Observe submitted vertex data and the actual model-space shader uniforms.
  // Do not count shadow geometry or use a nominal centre/radius as silhouette.
@@ -70,20 +78,44 @@ AUDIT = """
   if(!measure||s.uniformValues.get('uShadow')!==0||!s.position)return;
   const {buffer,stride,offset}=s.position,d=s.data.get(buffer),u=s.uniformValues;
   if(!d||!stride||!u.has('uOrigin')||!u.has('uRoll'))return;
-  const face=u.get('uFacing'),scale=u.get('uScale'),origin=u.get('uOrigin')[0],
+  const face=u.get('uFacing'),scale=u.get('uScale'),origin=u.get('uOrigin'),
    yaw=u.get('uYaw'),roll=u.get('uRoll'),tilt=u.get('uTilt'),
    cy=Math.cos(yaw),sy=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll),ct=Math.cos(tilt),st=Math.sin(tilt);
-  let greatest=0;
+  if(!s.projection)return;
+  const [sx,cz,cyCam,groundOffset,syCam]=s.projection,aspect=u.get('uAspect');
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  let centralZ=0,centralN=0,longMin=Infinity,longMax=-Infinity;
+  // The longitudinal central half of the mesh is a proxy for trunk mass,
+  // not an exact segmentation of anatomical chest/abdomen.
+  for(let i=offset;i+2<d.length;i+=stride){longMin=Math.min(longMin,d[i+1]);longMax=Math.max(longMax,d[i+1]);}
+  const longMid=(longMin+longMax)/2,longSpan=longMax-longMin;
   for(let i=offset;i+2<d.length;i+=stride){
    const x=cy*face*d[i+1]+sy*face*d[i],y=sy*face*d[i+1]-cy*face*d[i],z=sr*y+cr*d[i+2];
-   greatest=Math.max(greatest,Math.abs((origin+scale*(ct*x+st*z))*.44));
+   const wx=origin[0]+scale*(ct*x+st*z),wy=origin[1]+scale*(cr*y-sr*d[i+2]),wz=origin[2]+scale*(-st*x+ct*z);
+   const px=wx*sx,py=(wz*cz+wy*cyCam-groundOffset)*syCam*aspect;
+   minX=Math.min(minX,px);maxX=Math.max(maxX,px);minY=Math.min(minY,py);maxY=Math.max(maxY,py);
+   minZ=Math.min(minZ,wz);maxZ=Math.max(maxZ,wz);
+   if(Math.abs(d[i+1]-longMid)<longSpan*.25){centralZ+=wz;centralN++;}
   }
-  s.maxClip=Math.max(s.maxClip,greatest);s.samples++;s.modelRolls[face]=roll;
+  const greatest=Math.max(Math.abs(minX),Math.abs(maxX)),greatestY=Math.max(Math.abs(minY),Math.abs(maxY));
+  s.maxClip=Math.max(s.maxClip,greatest);s.maxClipY=Math.max(s.maxClipY,greatestY);
+  s.groundMin=Math.min(s.groundMin,minZ);s.samples++;s.modelRolls[face]=roll;
+  s.pair[face]={minX,maxX,minY,maxY,minZ,maxZ,trunkMeanZ:centralZ/Math.max(1,centralN),
+   roll,tilt,scale,physicalLength:longSpan*scale};
+  if(s.pair[1]&&s.pair[-1]){
+   const left=s.pair[1],right=s.pair[-1];
+   const pairMin=Math.min(left.minX,right.minX),pairMax=Math.max(left.maxX,right.maxX);
+   const bottom=Math.min(left.minY,right.minY),top=Math.max(left.maxY,right.maxY);
+   s.lastPair={left,right,screenWidth:(pairMax-pairMin)/2,screenHeight:(top-bottom)/2,
+    leftWidth:(left.maxX-left.minX)/2,rightWidth:(right.maxX-right.minX)/2,
+    gap:(right.minX-left.maxX)/2,leftMargin:(pairMin+1)/2,rightMargin:(1-pairMax)/2,
+    bottomMargin:(bottom+1)/2,topMargin:(1-top)/2,aspect,projection:s.projection};
+  }
  });
  window.__qaAudit=()=>records.map(s=>({frames:s.frames,drawCalls:s.drawCalls,
    bytes:countBytes(s),peakBytes:s.peakBytes,buffers:s.buffers.size,
    peakBuffers:s.peakBuffers,textures:s.textures.size,programs:s.programs.size,
-   shaders:s.shaders.size,maxClip:s.maxClip,samples:s.samples,modelRolls:s.modelRolls}));
+   shaders:s.shaders.size,maxClip:s.maxClip,maxClipY:s.maxClipY,groundMin:s.groundMin,lastPair:s.lastPair,samples:s.samples,modelRolls:s.modelRolls}));
 })();
 """
 
@@ -265,7 +297,21 @@ def capture_pilot_pair(page,url,reverse=False):
     expect(arena.locator('.rpsCard img')).to_have_count(0)
     expect(d.locator('.mvBattleV1Panel[data-side="player"]')).to_contain_text(p)
     expect(d.locator('.mvBattleV1Panel[data-side="cpu"]')).to_contain_text(c)
+    checkpoints={}
+    def measure(stage):
+        record=page.evaluate("window.__qaAudit().at(-1)")
+        pair=record['lastPair']
+        assert pair and pair['projection'],("unable to measure live shader projection",record)
+        rect=arena.locator('.solo3dCanvas').evaluate('''e=>{const b=e.getBoundingClientRect(),fit=getComputedStyle(e).objectFit,a=e.width/e.height;let w=b.width,h=b.height;if(fit==='contain'){w=Math.min(w,h*a);h=w/a;}return {width:w,height:h,x:b.x+(b.width-w)/2,y:b.y+(b.height-h)/2,fit};}''')
+        assert rect and rect['width']>0 and rect['height']>0,rect
+        pair['cssCanvas']=rect
+        pair['gapCssPx']=pair['gap']*rect['width']
+        pair['widthCssPx']=pair['screenWidth']*rect['width']
+        pair['heightCssPx']=pair['screenHeight']*rect['height']
+        checkpoints[stage]=pair
+        print("Composition",label,stage,json.dumps(pair,ensure_ascii=False))
     page.clock.run_for(800)
+    measure('idle')
     page.screenshot(path=str(CAPTURES/f'{label}-idle.png'))
     captured_special=False
     for turn in range(12):
@@ -286,6 +332,7 @@ def capture_pilot_pair(page,url,reverse=False):
             for phase,when in [('windup',int(duration*.18)),('contact',int(duration*.42)),('recoil',int(duration*.71))]:
                 page.clock.run_for(when-cursor);cursor=when
                 expect(state).to_have_attribute('data-phase','impact')
+                measure(f'{kind}-{phase}')
                 page.screenshot(path=str(CAPTURES/f'{label}-{kind}-{phase}.png'))
             page.clock.run_for(duration-cursor+20)
             captured_special|=skill
@@ -294,8 +341,25 @@ def capture_pilot_pair(page,url,reverse=False):
         assert page.evaluate("window.__qaAudit().at(-1).frames")>before
     expect(d.locator('.rpsResult')).to_have_attribute('data-verdict','win')
     assert captured_special,"must exercise the named pilot special motion"
+    measure('ko')
     page.screenshot(path=str(CAPTURES/f'{label}-ko.png'))
     visual=page.evaluate("window.__qaAudit().at(-1)")
+    # Track presentation quality as measurable evidence, not automatic
+    # 'naturalness' approval. Occupancy and gap thresholds remain advisory
+    # until reviewed against the user's actual device and preferred layout.
+    idle,ko=checkpoints['idle'],checkpoints['ko']
+    report={'label':label,'player':p,'cpu':c,'checkpoints':checkpoints,
+            'maxHorizontalClip':visual['maxClip'],'maxVerticalClip':visual['maxClipY'],
+            'minWorldGround':visual['groundMin'],
+            'idlePhysicalLengthRatio':idle['left']['physicalLength']/idle['right']['physicalLength'],
+            'koTrunkHeightRatio':ko['right']['trunkMeanZ']/max(.001,idle['right']['trunkMeanZ'])}
+    (CAPTURES/f'{label}-composition.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+    assert visual['maxClipY']<=1.001,("vertically clipped model",visual)
+    assert visual['groundMin']>=-.005,("mesh penetrated soil",visual)
+    for stage in ('idle','ko'):
+        assert all(-.005<=checkpoints[stage][side]['minZ']<=.025 for side in ('left','right')),("idle/KO support not near soil",stage,checkpoints[stage])
+    assert idle['gap']>=-.01,("idle pair intersecting in projected horizontal span",idle)
+    assert all(.04<idle[side+'Width']<.64 for side in ('left','right')),("model scale outside usable range",idle)
     assert visual['samples']>20,("no actual authored draw measurements",visual)
     assert visual['maxClip']<=.941,("actual drawn model crosses 3% stage safe margin",visual)
     # Both orientations are tried; right defeated model must be lying on its

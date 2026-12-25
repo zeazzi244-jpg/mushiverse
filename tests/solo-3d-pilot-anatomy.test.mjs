@@ -37,3 +37,44 @@ test('the natural-rest sculpt keeps model-specific silhouette, localized pigment
   assert.ok(metrics[1].front>metrics[0].front+.03,'Kamui and Volne retain different mandible lengths');
  }
 });
+
+test('material details remain fixed across animation and produce local cuticle contrast within both LOD budgets',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true]){
+  const card={id},idle=authoredPilotIndexedData(card,'idle',high),strike=authoredPilotIndexedData(card,'strike',high);
+  const ao=new Set(),materials=new Set(),seams=[],shell=[];
+  for(let i=0;i<idle.data.length;i+=14){
+   const [x,y,z]=idle.data.subarray(i,i+3),q=idle.data[i+13];
+   assert.ok(q>=.29&&q<=1,'bounded ambient occlusion');
+   assert.deepEqual([...idle.data.subarray(i+6,i+14)],[...strike.data.subarray(i+6,i+14)],'rest-space material must not slide');
+   ao.add(Math.round(q*255));materials.add(Math.round(idle.data[i+9]*255));
+   if(z>.26&&Math.abs(x)<.24&&Math.abs(y-(.018-.052*(Math.abs(x)/.35)**2))<.018)seams.push(q);
+   if(z>.26&&Math.abs(x)<.24&&y<-.12&&y>-.6)shell.push(q);
+  }
+  assert.ok(ao.size>35&&materials.size>30,'localized pigment, hard shell versus joints and occlusion');
+  assert.ok(seams.length>4&&shell.length>10,'both the seam and dorsal shell contain actual geometry');
+  assert.ok(Math.min(...seams)<.85,'overlapping plate seam has a local shadow');
+  assert.ok(idle.data.byteLength+idle.indices.byteLength<1024*1024);
+ }
+});
+
+test('side-fallen knockout retracts all six legs and supports the body rather than extended claws',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true])for(const facing of [-1,1]){
+  const card={id},idle=authoredPilotIndexedData(card,'idle',high).data,ko=authoredPilotIndexedData(card,'knockout',high).data;
+  // Exact authored pose/ground renderer: a neutral side roll, supported by
+  // the body's convex hull. Other motion module timing remains independent.
+  const roll=1.44,pose=groundedPilotPose(card,{scale:1,facing,x:0,y:0,z:0,yaw:0,tilt:0,roll,pose:'knockout'},high);
+  let low=Infinity,bodyLow=Infinity,restSum=0,bodySum=0,bodyCount=0,changed=0;
+  for(let i=0;i<ko.length;i+=14){
+   const [x,y,z]=ko.subarray(i,i+3),kz=pose.z-Math.sin(roll)*facing*x+Math.cos(roll)*z;
+   low=Math.min(low,kz);
+   const stationary=idle[i]===x&&idle[i+1]===y&&idle[i+2]===z;
+   if(!stationary)changed++;
+   if(stationary&&Math.abs(x)<.36&&y<.4&&z>.12){bodyLow=Math.min(bodyLow,kz);bodySum+=kz;restSum+=idle[i+2];bodyCount++;}
+   assert.ok(Math.abs(Math.hypot(...ko.subarray(i+3,i+6))-1)<.045,'normalized folded limb normals');
+  }
+  assert.ok(Math.abs(low-.006)<.002,'real lowest surface is just above soil');
+  assert.ok(bodyLow-low<.025,'body itself, not stretched feet or jaw, supports the fallen pose');
+  assert.ok(bodySum/restSum<1.25,'body stays close to ground rather than hanging on extended tarsi');
+  assert.ok(bodyCount>100&&changed>100,'volumetric torso retained, actual articulated components moved');
+ }
+});

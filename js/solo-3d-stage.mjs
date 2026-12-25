@@ -14,7 +14,9 @@ export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
 export const STAGE_IDLE_PULSE_MS=650;
 export const STAGE_IDLE_FRAME_INTERVAL=100;
-export const STAGE_CAMERA_Z=.895,STAGE_CAMERA_Y=.446,STAGE_GROUND_OFFSET=.27;
+export const STAGE_CAMERA_Z=.94,STAGE_CAMERA_Y=.342,STAGE_GROUND_OFFSET=.20,STAGE_VIEW_SCALE=.48;
+// Fixed backing sizes, not DPR-scaling: 338k pixels maximum on each renderer.
+export const STAGE_CANVAS_WIDTH=640,STAGE_CANVAS_HEIGHT=528;
 // Resolve the project's immutable card ID for presentation only. Legacy saves
 // and battle state may carry a display name; aliases resolve to the same model.
 // Do not replace the fighter ID used by combat, ownership or rewards.
@@ -88,7 +90,7 @@ export function soloModelScale(card){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={},opponentCard=null){
- const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.15:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const id=pilotMotionIdentity(card);
  if(id)return pilotMotionPose(base,id,side,phase,event,t,pilotMotionIdentity(opponentCard));
@@ -164,7 +166,7 @@ export function groundedPilotPose(card,pose,high=true){
  }
  // The real vertex silhouette, not the model centre, stays inside a 3%
  // safe margin of the orthographic stage. This also covers both LODs.
- const safeX=(1-.06)/.44;
+ const safeX=(1-.06)/STAGE_VIEW_SCALE;
  return Number.isFinite(lowest)?{...pose,x:clamp(pose.x,-safeX-minX,safeX-maxX),z:pose.z+.006-lowest*pose.scale}:pose;
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;attribute vec4 aUV;
@@ -172,10 +174,10 @@ uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uT
 varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec4 vAuthoredUV;
 vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float a=cos(uYaw),b=sin(uYaw);q=vec3(a*q.x-b*q.y,b*q.x+a*q.y,q.z);float r=cos(uRoll),d=sin(uRoll);q=vec3(q.x,r*q.y-d*q.z,d*q.y+r*q.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;vAuthoredUV=aUV;
-if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
-else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
+if(uShadow<0.){vec3 ground=vec3(world.x+.28*world.z,world.y+.39*world.z,0.);gl_Position=vec4(ground.x*${STAGE_VIEW_SCALE},(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*${STAGE_VIEW_SCALE}*uAspect,.92,1.0);}
+else gl_Position=vec4(world.x*${STAGE_VIEW_SCALE},(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*${STAGE_VIEW_SCALE}*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
 const FRAGMENT=`precision mediump float;uniform mediump float uShadow;uniform mediump float uPilotKind;uniform sampler2D uPilotAtlas;varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec4 vAuthoredUV;
-void main(){if(uShadow<0.){gl_FragColor=vec4(.012,.010,.008,-uShadow);return;}if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
+void main(){if(uShadow<0.){gl_FragColor=vec4(.022,.015,.009,-uShadow);return;}if(uShadow>0.0){gl_FragColor=vec4(.025,.02,.014,vMetal*uShadow);return;}
 vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
  // Fine sculpted chitin pits and hair-thin growth striae. Rest UV stays
  // fixed as the articulated part moves; highlights follow perturbed normals.
@@ -304,7 +306,7 @@ function compile(gl,type,source){
 }
 export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
  player=resolveSoloModelCard(player);cpu=resolveSoloModelCard(cpu);if(assist)assist=resolveSoloModelCard(assist);
- const canvas=document.createElement('canvas');canvas.width=720;canvas.height=360;
+ const canvas=document.createElement('canvas');canvas.width=STAGE_CANVAS_WIDTH;canvas.height=STAGE_CANVAS_HEIGHT;
  canvas.className='solo3dCanvas';canvas.setAttribute('aria-label','昆虫3D対戦プレビュー');canvas.setAttribute('role','img');
  let gl,program,vs,fs,shadowBuffer=null,neutralTexture=null,frame=0,closed=false,suspended=false,last=null,actionStart=0,actionDuration=0,session=0,heldProgress=null,lastFrameAt=-Infinity,meshBytes=0,peakMeshBytes=0,drawFrames=0,attrs,uniform;
  const buffers=new Map(),pilotTextures=new Map();
@@ -366,7 +368,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  function castPilotShadow(card,pose){
   const name=String(card?.name??card?.id);if(!['神威クワガタ','嵐峰角ヴォルネ'].includes(name))return;
-  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-clamp(.53-pose.z*.28,.16,.53));drawMesh(b);
+  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-clamp(.38-pose.z*.24,.10,.38));drawMesh(b);
  }
  function bindPilotMaterial(card){
   const id=pilotAtlasIdentity(card),authored=!!authoredPilotInfo(card);
