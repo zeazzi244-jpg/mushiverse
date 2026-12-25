@@ -56,7 +56,7 @@ test('an unfinished draw survives relaunch, preserves legacy requests and stays 
   function launch(account, tab) {
     const context={localStorage:storage(persistent),sessionStorage:storage(tab)};
     const functions=ui.slice(ui.indexOf('  function pendingKey'),ui.indexOf('  const message'));
-    return vm.runInNewContext("const STORAGE='mushiverse-paid-draw-pending:', account="+JSON.stringify(account)+";"+functions+";({pendingRead,pendingSave})",context);
+    return vm.runInNewContext("let missingReceipt;const STORAGE='mushiverse-paid-draw-pending:', account="+JSON.stringify(account)+";"+functions+";({pendingRead,pendingSave})",context);
   }
   const key='mushiverse-paid-draw-pending:alice';
   const pending={id:'12345678-1234-4123-a456-426614174000',count:10};
@@ -111,6 +111,6 @@ test('a receipt during a refund hold or sales pause is read-only and scoped to t
   auth=false;
   assert.equal((await request({action:'receipt',draw_id:id}))[0],401);
   assert.deepEqual(calls,['gacha_paid_draws','gacha_coin_wallets','gacha_paid_draws']);
-  assert.match(ui,/retry && !drawsEnabled\s*\? \{action:'unified_receipt'/);
-  assert.match(ui,/if\(receipt.error==='draw_receipt_not_found'\)\s*\{[^}]+return;/);
+  assert.match(ui,/invoke\(retry\s*\? \{action:'unified_receipt'/);
+  assert.match(ui,/if\(retry && receipt.ok===false && receipt.error==='draw_receipt_not_found'\)\s*\{[^}]+\};\s*return;/);
 });
