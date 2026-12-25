@@ -32,6 +32,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/unified-earned-gacha-bootstrap.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215223200_unified_gacha_earned_v1.sql
           psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-pity-candidate.sql
+      - name: Install isolated account status candidate
+        run: psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-status-candidate.sql
+      - name: Verify account status entry across all stored receipts
+        run: psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-status-fixture.sql
       - name: Run isolated history, boundary, gate and LR checks
         run: psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-pity-fixture.sql
       - name: Concurrent final LR slot across earned and purchased routes
