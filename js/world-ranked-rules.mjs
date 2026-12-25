@@ -1,7 +1,29 @@
 // World solo ranked season rules. Pure, deterministic, server-authoritative inputs only.
 // This module NEVER writes currency, inventory, purchases, or user profiles.
 // A production service must authenticate players and validate match results before calling it.
-export const RANKED_SEASON='solo-world-s1';
+// Seasons use Japan Standard Time (UTC+09:00), not the device timezone.
+export const RANKED_SEASON='solo-world-monthly';
+export const RANKED_TIMEZONE='Asia/Tokyo';
+export function rankedMonthlySeason(instant){
+ const date=new Date(instant);
+ if(!Number.isFinite(date.getTime()))throw new TypeError('Invalid season date');
+ const jst=new Date(date.getTime()+9*60*60*1000);
+ const year=jst.getUTCFullYear(),month=jst.getUTCMonth();
+ const start=Date.UTC(year,month,1)-9*60*60*1000;
+ const end=Date.UTC(year,month+1,1)-9*60*60*1000;
+ const monthLabel=String(month+1).padStart(2,'0');
+ return Object.freeze({id:`solo-world-${year}-${monthLabel}`,year,month:month+1,
+  startsAt:new Date(start).toISOString(),endsAtExclusive:new Date(end).toISOString(),
+  timezone:RANKED_TIMEZONE});
+}
+// Immutable archive payload: only call after the server has finalized a season.
+export function rankedSeasonArchive(season,entries){
+ if(!season?.id||typeof season.id!=='string')throw new TypeError('Invalid season');
+ const leaderboard=worldLeaderboard(entries,100);
+ return Object.freeze({seasonId:season.id,champion:leaderboard[0]??null,
+  top100:leaderboard.map(row=>Object.freeze({...row})),
+  finalized:true});
+}
 export const RANKED_START_RATING=1000;
 export const RANKED_TIERS=Object.freeze([
  {name:'Bronze',min:0},{name:'Silver',min:1100},{name:'Gold',min:1250},
