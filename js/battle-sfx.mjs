@@ -2,7 +2,8 @@
 // Sound is opt-in and only starts after the player interacts with the battle UI.
 let context=null;
 let generation=0;
-const voices=new Set(),musicVoices=new Set();
+const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set();
+const MAX_RARITY_VOICES=6;
 let musicTimer=null,musicPending=false,musicGeneration=0;
 function volume(){
  try{
@@ -34,7 +35,7 @@ function getContext(){
     return context;
   }catch{return null;}
 }
-function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false}={}){
+function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false,rarity=false}={}){
   const start=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
   osc.type=type;osc.frequency.setValueAtTime(Math.max(30,frequency),start);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30,end),start+duration);
@@ -43,29 +44,74 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   if(pluck)gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.18),start+Math.min(duration*.62,.12));
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
   osc.connect(gain);gain.connect(ctx.destination);
-  voices.add(osc);if(music)musicVoices.add(osc);
+  voices.add(osc);if(music)musicVoices.add(osc);if(rarity)rarityVoices.add(osc);
   osc.start(start);osc.stop(start+duration+.02);
-  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);osc.disconnect();gain.disconnect();};
+  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
-export function battleSfx(kind,offset=0,level=1){
+export function battleSfx(kind,offset=0,level=1,rarity=null){
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation;
   if(ctx.state!=='running'){
     ctx.resume().then(()=>{
-      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset,level);return;}
+      if(requestedGeneration===generation&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
       if(requestedGeneration!==generation&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!voices.size)ctx.suspend().catch(()=>{});
     }).catch(()=>{});
     return;
   }
-  playSound(ctx,kind,offset,level);
+  playSound(ctx,kind,offset,level,rarity);
 }
-function playSound(ctx,kind,offset=0,level=1){
+// One compact, original metallic transient palette per rarity. No tune, loop,
+// new AudioContext or new volume setting: every cue uses the battle audio engine.
+const rarityTimbres=Object.freeze({
+ N:[{frequency:520,end:330,duration:.075,type:'triangle',volume:.026,delay:0}],
+ R:[{frequency:740,end:610,duration:.095,type:'triangle',volume:.035,delay:0}],
+ SR:[{frequency:970,end:780,duration:.12,type:'triangle',volume:.036,delay:0},
+     {frequency:1440,end:1190,duration:.16,type:'sine',volume:.024,delay:.055}],
+ SSR:[{frequency:710,end:615,duration:.18,type:'triangle',volume:.043,delay:0},
+      {frequency:1760,end:1340,duration:.21,type:'sine',volume:.033,delay:.035},
+      {frequency:2370,end:1920,duration:.16,type:'triangle',volume:.022,delay:.105}],
+ LR:[{frequency:460,end:410,duration:.26,type:'sine',volume:.035,delay:0},
+     {frequency:1120,end:940,duration:.27,type:'triangle',volume:.035,delay:.035},
+     {frequency:2180,end:1790,duration:.25,type:'sine',volume:.030,delay:.075},
+     {frequency:3150,end:2660,duration:.20,type:'sine',volume:.021,delay:.14}]
+});
+const rarityKey=value=>typeof value==='string'&&Object.hasOwn(rarityTimbres,value.trim().toUpperCase())?value.trim().toUpperCase():'N';
+
+// Invoke once on a card's reveal, or at the resolved turn's impact. The
+// attacker rarity styles the impact without revealing the opponent's hand.
+export function battleCardSfx(kind,rarity,offset=0,level=1){
+ const event=kind==='attack'?'hit-dealt':kind;
+ if(!['card-appear','hit-dealt','hit-received','special','special-thunder','special-slash','special-quake','special-cyclone','special-flare','special-starlight'].includes(event))return;
+ battleSfx(event,offset,level,rarityKey(rarity));
+}
+function rarityAccent(ctx,kind,rarity,offset,gain){
+ if(rarity===null)return;
+ const key=rarityKey(rarity),appear=kind==='card-appear',
+ received=kind==='hit-received',special=kind==='special'||kind.startsWith('special-');
+ if(!appear&&!received&&!special&&kind!=='hit-dealt')return;
+ if(key==='N'&&!appear)return; // Normal hits already have a tactile transient.
+ // At a normal hit only the first two partials play; stronger rare shimmer
+ // is reserved for entry/special. Received hits are lower/softer.
+ const source=rarityTimbres[key],notes=appear||special?source:source.slice(0,2);
+ const available=MAX_RARITY_VOICES-rarityVoices.size;
+ const pitch=received?.8:special?1.08:1;
+ const strength=appear?1:received?.62:special?.84:.7;
+ const shift=appear?0:special?.16:.065;
+ for(const note of notes.slice(0,Math.max(0,available))){
+   tone(ctx,{...note,frequency:note.frequency*pitch,end:note.end*pitch,
+     volume:Math.min(.062,note.volume*gain*strength),
+     delay:Math.max(0,offset)+shift+note.delay,
+     rarity:true,pluck:true});
+ }
+}
+function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(ctx.state!=='running'||document.hidden)return;
   const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
   const play=options=>tone(ctx,{...options,volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
+    if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='rps-rock'){play({frequency:310,end:160,duration:.095,type:'square',volume:.065});play({frequency:130,end:75,duration:.12,volume:.045,delay:.035});}
     else if(kind==='rps-scissors'){play({frequency:860,end:490,duration:.07,type:'triangle',volume:.06});play({frequency:990,end:620,duration:.08,type:'triangle',volume:.045,delay:.075});}
@@ -89,6 +135,7 @@ function playSound(ctx,kind,offset=0,level=1){
     else if(kind==='ko'){play({frequency:350,end:90,duration:.3,volume:.08});play({frequency:180,end:55,duration:.34,type:'sawtooth',volume:.05,delay:.08});}
     else if(kind==='win'){[440,554,659,880].forEach((frequency,i)=>play({frequency,end:frequency*1.02,duration:.18,delay:i*.11,volume:.045}));}
     else if(kind==='loss'){[340,260,180].forEach((frequency,i)=>play({frequency,end:frequency*.7,duration:.2,delay:i*.13,volume:.045}));}
+    rarityAccent(ctx,kind,rarity,offset,gain);
   }catch{/* Audio is optional: never interrupt a battle. */}
 }
 // Original instrumental loop: short forest-like arpeggio with a soft bass pulse, separate from effects.
@@ -132,6 +179,6 @@ export function stopBattleSfx({suspend=true}={}){
   // Cancel pending scheduled notes before suspending: muted sounds must not
   // unexpectedly replay when the next battle resumes the AudioContext.
   for(const osc of voices){try{osc.stop();}catch{/* already stopped */}}
-  voices.clear();
+  voices.clear();rarityVoices.clear();
   if(suspend&&context&&context.state==='running')context.suspend().catch(()=>{});
 }
