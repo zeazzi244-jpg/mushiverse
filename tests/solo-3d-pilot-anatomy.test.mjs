@@ -138,8 +138,20 @@ test('curved elytral crowns are anatomically smooth, not random radial star ridg
   // actual indexed positions below the three coxal socket rows.
   for(let i=info.baseVertexCount*14;i<mesh.data.length;i+=14){
    const [x,y,z]=mesh.data.subarray(i,i+3);
-   if(Math.abs(x)<.15&&y<.28&&y>-.27&&z<.21)ventral.push(z);
+   if(Math.abs(x)<.18&&y<.28&&y>-.27&&z<.24)ventral.push(z);
   }
-  assert.ok(ventral.length>15&&Math.min(...ventral)>.08,'underbody plates are physical and not on soil');
+  assert.ok(ventral.length>20&&Math.min(...ventral)>.08,'underbody plates are physical and not on soil');
+ }
+});
+
+test('dorsal wing-cover mapping never projects the median stripe onto the ventral abdomen',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true]){
+  const mesh=authoredPilotIndexedData({id},'idle',high),ring=high?48:24,elytra=2*(ring*(high?14:9)+2);let underside=0,dorsal=0;
+  for(let i=0;i<elytra*14;i+=14){
+   const z=mesh.data[i+2],nz=mesh.data[i+5],weight=mesh.data[i+12];
+   if(z<.24&&nz<-.30){assert.ok(weight<.001,'no wing-cover atlas on sternite');underside++;}
+   if(z>.35&&nz>.5&&weight>.1)dorsal++;
+  }
+  assert.ok(underside>50&&dorsal>10,'both genuinely represented surface directions');
  }
 });
