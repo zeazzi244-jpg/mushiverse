@@ -14,7 +14,7 @@ function quiet(){
 }
 
 export function battleHaptic(kind){
- if(!Object.hasOwn(pulseMs,kind)||quiet())return false;
+ if(!Object.prototype.hasOwnProperty.call(pulseMs,kind)||quiet())return false;
  const t=now();
  if(t-lastPulseAt<MIN_PULSE_GAP_MS)return false;
  try{

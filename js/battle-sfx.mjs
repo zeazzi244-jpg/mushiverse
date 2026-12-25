@@ -77,7 +77,7 @@ const rarityTimbres=Object.freeze({
      {frequency:2180,end:1790,duration:.25,type:'sine',volume:.030,delay:.075},
      {frequency:3150,end:2660,duration:.20,type:'sine',volume:.021,delay:.14}]
 });
-const rarityKey=value=>typeof value==='string'&&Object.hasOwn(rarityTimbres,value.trim().toUpperCase())?value.trim().toUpperCase():'N';
+const rarityKey=value=>typeof value==='string'&&Object.prototype.hasOwnProperty.call(rarityTimbres,value.trim().toUpperCase())?value.trim().toUpperCase():'N';
 
 // Invoke once on a card's reveal, or at the resolved turn's impact. The
 // attacker rarity styles the impact without revealing the opponent's hand.

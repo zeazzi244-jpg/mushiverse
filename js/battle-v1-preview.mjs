@@ -118,7 +118,7 @@ export function mountBattleV1Preview(){
   if(step==='lunge'&&impact.skillUsed&&audio){try{battleSfx('special-ready');}catch{}}
   if(step==='contact'&&impact.outcome!==0){
    const attacker=impact.outcome===1?game.player[0]:game.cpu[0];
-   battleHaptic(impact.skillUsed||impact.knockout?'heavy':'medium');
+   try{battleHaptic(impact.skillUsed||impact.knockout?'heavy':'medium');}catch{}
    if(audio)try{
     battleCardSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity);
     if(impact.knockout)battleSfx('ko',.14);
