@@ -24,7 +24,7 @@
 }
 .mvConfirmWing::before,.mvConfirmCore::before{
  content:"";position:absolute;inset:0;display:block;
- background:center / contain no-repeat url("../assets/gacha/confirm-mechanism-wing.svg");
+ background:center / contain no-repeat url("confirm-mechanism-wing.svg");
 }
 .mvConfirmWingLeft{left:4%}
 .mvConfirmWingRight{right:4%;transform-origin:4% 48%}
@@ -33,7 +33,7 @@
  position:absolute;left:50%;top:50%;width:44%;height:91%;transform:translate(-50%,-50%);
  filter:drop-shadow(0 3px 3px #20140494);display:grid;place-items:center;z-index:2;
 }
-.mvConfirmCore::before{background-image:url("../assets/gacha/confirm-mechanism-core.svg")}
+.mvConfirmCore::before{background-image:url("confirm-mechanism-core.svg")}
 .mvGachaConfirmMechanism[data-confirm-tier=LR] :is(.mvConfirmWing,.mvConfirmCore)::before{
  filter:grayscale(1) brightness(1.23) contrast(1.05);
 }
@@ -74,3 +74,13 @@ body:is(.forceReduce,.mvGachaEco) .mvGachaConfirmMechanism,
 @media(prefers-reduced-motion:reduce){
  .mvGachaConfirmMechanism{display:none!important}
 }
+
+/* Receipt recovery shows the already awarded result plainly. No fresh
+   celebration, mechanical role, sound, or legacy full-screen spotlight. */
+#mv88Reveal[data-presentation-mode=recovered],
+#mv88Reveal[data-presentation-mode=recovered] *,
+#mv88Reveal[data-presentation-mode=recovered]::before,
+#mv88Reveal[data-presentation-mode=recovered]::after,
+#mv88Reveal[data-presentation-mode=recovered] *::before,
+#mv88Reveal[data-presentation-mode=recovered] *::after{animation:none!important;transition:none!important}
+#mv88Reveal[data-presentation-mode=recovered] :is(.mvDeluxeSpotlight,.mvSpectacleBurst,.mvSpectacleParticles,.mvDeluxeGlyphs,.mvDeluxePortal,.mvDeluxeCapsuleGlow,.mvGachaConfirmMechanism){display:none!important}

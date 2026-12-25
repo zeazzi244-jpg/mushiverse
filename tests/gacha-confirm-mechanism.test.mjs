@@ -36,7 +36,7 @@ test('role activation is connected, visible, single-shot and reduced-motion safe
  assert.equal(q.window.mushiverseOpenConfirmMechanism(next),false);
 });
 test('component assets are local, decorative, and contain no wallet or draw logic',()=>{
- const css=readFileSync('css/gacha-confirm-mechanism.css','utf8');
+ const css=readFileSync('assets/gacha/confirm-mechanism.css','utf8');
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/data-confirm-tier=LR/);
  for(const asset of ['confirm-mechanism-wing.svg','confirm-mechanism-core.svg']){
