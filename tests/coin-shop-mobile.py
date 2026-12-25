@@ -45,6 +45,9 @@ with sync_playwright() as pw:
  page.wait_for_function("document.querySelector('#mv116Coins')?.textContent==='1,000,000'")
  def click_shop(selector,amount):
   trigger=page.locator(selector)
+  # The offline fixture intentionally has no SDK at app startup. Wait for
+  # the genuine temporary connectivity toast rather than bypassing hit-testing.
+  page.locator('#toast').wait_for(state='hidden',timeout=12000)
   trigger.scroll_into_view_if_needed()
   previous=page.evaluate('[document.body.dataset.screen,scrollY,fixture.open]')
   trigger.tap()
