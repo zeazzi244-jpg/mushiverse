@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,resolveSoloRound,lockSoloHand,SOLO_TURN_MS,READY_MS,BATTLE_MS,SERAPH,soloNormalMatchup} from '../js/solo-battle.mjs';
+import {soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,resolveSoloRound,lockSoloHand,SOLO_TURN_MS,READY_MS,BATTLE_MS,SERAPH,soloNormalMatchup,specialAffinity} from '../js/solo-battle.mjs';
 import {speciesStrikeFrames} from '../js/battle-motion.js';
 const card=(name,rarity='N',copies=1)=>({name,rarity,copies,stats:[7,4,3]});
 test('one insect per side, one KO, wins damage only loser, ties deal no damage',()=>{
@@ -39,6 +39,31 @@ test('SSR level 1 outclasses N level 100 without removing rock-paper-scissors co
  const boosted=soloCardStats(card('同名比較','SSR',100));
  assert.ok(boosted.hp>=ssr.hp&&boosted.attack>=ssr.attack&&boosted.defense>=ssr.defense);
  assert.equal(boosted.power,300);
+});
+test('special affinity changes damage but keeps HP and KO bounded',()=>{
+ assert.equal(specialAffinity({profile:'attack'},{profile:'guard'}),'strong');
+ assert.equal(specialAffinity({profile:'guard'},{profile:'attack'}),'weak');
+ assert.equal(specialAffinity({profile:'balance'},{profile:'attack'}),'strong');
+ assert.equal(specialAffinity({profile:'attack'},{profile:'attack'}),'neutral');
+ const cards=Array.from({length:150},(_,i)=>card('相性'+i,'SSR',1));
+ const attack=cards.find(c=>soloProfile(c).key==='attack');
+ const guard=cards.find(c=>soloProfile(c).key==='guard');
+ const balance=cards.find(c=>soloProfile(c).key==='balance');
+ for(const [target,expected] of [[guard,'strong'],[balance,'weak'],[attack,'neutral']]){
+  const game=createSoloBattle(attack,target);
+  game.player[0].gauge=100;
+  const event=resolveSoloRound(game,'rock','scissors',{special:true}).history.at(-1);
+  assert.equal(event.affinity,expected);
+  assert.ok(event.damage>0&&event.damage<=Math.floor(game.cpu[0].maxHp*(expected==='strong'?.42:.32)));
+ }
+ const strong=createSoloBattle(attack,guard),weak=createSoloBattle(attack,balance);
+ strong.player[0].gauge=weak.player[0].gauge=100;
+ const high=resolveSoloRound(strong,'rock','scissors',{special:true}).history.at(-1);
+ const low=resolveSoloRound(weak,'rock','scissors',{special:true}).history.at(-1);
+ assert.ok(high.damage>low.damage);
+ const tie=resolveSoloRound(strong,'rock','rock',{special:true}).history.at(-1);
+ assert.equal(tie.damage,0);
+ assert.equal(tie.affinity,'neutral');
 });
 test('all 400 catalogue names have unique special moves and finite power',()=>{
  const window={},context={window,URL,document:{baseURI:'https://test.invalid/index.html'}};
