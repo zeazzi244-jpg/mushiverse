@@ -25,6 +25,25 @@ function saveWinReward(key){
  document.dispatchEvent(new Event('mushiverse:coin-reward'));
  return true;
 }
+// Level-up rewards use device-local practice coins only; never touch StoreKit balances.
+function grantLevelCoins(key,fromLevel,toLevel){
+ if(key!==walletKey()||!Number.isInteger(fromLevel)||!Number.isInteger(toLevel)||toLevel<=fromLevel)return 0;
+ try{
+  const wallet=JSON.parse(localStorage.getItem(key)??'{}');
+  if(!wallet||typeof wallet!=='object'||Array.isArray(wallet))return 0;
+  const current=Number(wallet.coins??0);
+  if(!Number.isSafeInteger(current)||current<0)return 0;
+  // Persist the highest rewarded level with the wallet to prevent duplicate grants.
+  const paidThrough=Number.isInteger(wallet.soloLevelRewardThrough)?Math.max(1,Math.min(100,wallet.soloLevelRewardThrough)):fromLevel;
+  const levels=Math.max(0,Math.min(100,toLevel)-Math.max(fromLevel,paidThrough));
+  const coins=levels*5;
+  if(!coins||current>Number.MAX_SAFE_INTEGER-coins)return 0;
+  localStorage.setItem(key,JSON.stringify({...wallet,coins:current+coins,soloLevelRewardThrough:Math.min(100,toLevel)}));
+  document.dispatchEvent(new Event('mushiverse:local-battle-coins'));
+  document.dispatchEvent(new Event('mushiverse:coin-reward'));
+  return coins;
+ }catch{return 0;}
+}
 function make(tag,value,cls){
  const node=document.createElement(tag);
  if(value!==undefined)node.textContent=value;
@@ -443,6 +462,7 @@ export function mountBattleV1Preview(){
    if(manualEnough&&(!storyStage||game.winner==='cpu'||storyAward))try{
     const key=growthKey(),award=awardSoloProgress(readSoloProgress(localStorage,key),{winner:game.winner,boss:game.boss,cardName:selected.name,eligible:true,storyXp:storyAward?.xp});
     localStorage.setItem(key,JSON.stringify(award.next));progress=award.next;progressAward=award;
+    if(award.level>award.previousLevel)grantLevelCoins(accountKey,award.previousLevel,award.level);
    }catch{progressFailed=true;}
    if(storyStage||progressAward)document.dispatchEvent(new Event('mushiverse:story-progress'));
   }
