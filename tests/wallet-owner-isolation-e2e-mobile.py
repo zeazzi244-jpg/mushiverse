@@ -57,6 +57,10 @@ FIXTURE = """
 localStorage.setItem('mushiverse-language-v1','ja');
 localStorage.setItem('mushiverse-screen-ambience','false');
 localStorage.setItem('mushiverse-battle-mute','true');
+window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
+ MushiverseCoins:{async openShop(){throw Error('Shop must not open in balance QA')},async closeShop(){},async addListener(){return {remove(){}}}},
+ MushiverseHaptics:{async impact(){}}
+}};
 const wallets={'qa-wallet-a':17,'qa-wallet-b':30};
 for(const [id,coins] of Object.entries(wallets)){
  const key='mushiverse-v77-game:user:'+id;
@@ -83,11 +87,11 @@ def run(page,url):
     def show_home(value):
         page.locator('nav [data-tab="profile"]').tap()
         expect(home).to_be_visible()
-        expect(home).to_contain_text(value)
+        expect(home).to_have_text('ムシコイン '+value)
     def show_gacha(value):
         page.locator('nav [data-tab="gacha"]').tap()
         expect(cabinet).to_be_visible()
-        expect(cabinet).to_contain_text(value)
+        expect(cabinet).to_have_text('ムシコイン '+value)
     show_home('2,000,017')
     show_gacha('2,000,017')
     # Trap the first-account refresh before it can return. Account switch
@@ -109,7 +113,7 @@ def run(page,url):
     show_home('533')
     # A known zero from the verified B session must be readable as local 30.
     page.evaluate("""()=>{qaWallet.balances['qa-wallet-b']=0;document.dispatchEvent(new Event('mushiverse:shop-closed'));}""")
-    expect(home).to_contain_text('30')
+    expect(home).to_have_text('ムシコイン 30')
     show_gacha('30')
     # Sign out and verify no prior owner wallet is shown, then restore A.
     page.evaluate("qaWallet.switchOwner(null)")
