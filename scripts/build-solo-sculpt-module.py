@@ -67,7 +67,14 @@ function smoothAuthoredPlates(id,high,m,v,ix){
    let z=base+(q>=0?height:bottom)*q;
    // Ventral abdominal bands only below the rigid wing cover. The visible
    // dorsal elytra remain continuous and smooth rather than segmented stripes.
-   if(part<2&&q<-.28)z+=.0038*Math.exp(-((Math.sin((y+.06)*27)/.28)**2))*soft(.28,.75,-q);
+   if(part<2&&q<-.19){
+    const ventral=soft(.19,.72,-q),groove=Math.exp(-((Math.sin((y+.06)*27)/.32)**2));
+    z+=.0072*groove*ventral;
+    // The ventral abdomen occupies the continuous body rather than two
+    // separated wing covers. Close its medial inner face smoothly under
+    // the existing elytra; the dorsal longitudinal suture is unchanged.
+    x*=1-.78*ventral*(1-soft(.055,.175,Math.abs(x)));
+   }
    // A smaller posterior head socket enters the rounded thorax. The face,
    // compound eyes and mandible hinges keep their authored positions.
    if(part===3){const neck=1-soft(.265,.355,y);x*=1-.095*neck;y+=.009*neck;z-=.007*neck;}
@@ -104,7 +111,8 @@ function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg,plateEnd){
  let relief=0,tone=1,shadow=1,finish=metal;
  const shellPlate=i<plateEnd;
  if(shellPlate){
-  const dorsal=soft(.17,.34,z),headJoin=.27+.065*(ax/.34)**2,thoraxJoin=.018-.052*(ax/.35)**2;
+  const ventral=(1-soft(.19,.29,z))*soft(.12,.68,-nz);
+  const dorsal=soft(.23,.34,z)*(1-ventral),headJoin=.27+.065*(ax/.34)**2,thoraxJoin=.018-.052*(ax/.35)**2;
   const seam=Math.max(bump(y-headJoin,.028),bump(y-thoraxJoin,.024));
   const elytra=1-soft(-.075,.025,y);
   const center=elytra*bump(x,.018),rim=elytra*bump(ax-(kamui?.255:.275),.034);
@@ -120,7 +128,11 @@ function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg,plateEnd){
   tone=1+dorsal*(-.12*seam)+dorsalElytra*(.018*stria-.035*pit-.15*center-.05*rim);
   shadow=1-dorsal*(.26*seam+.17*center+.065*rim)-dorsalElytra*.035*pit;
   // Keep shell material separated from legs; subtly varying cuticle hardness.
-  finish=metal-.012*dorsal*(.4+.6*pit)-.025*seam;
+  const sterniteGroove=Math.exp(-((Math.sin((y+.06)*27)/.32)**2));
+  // Only the soft abdominal underside receives transverse recesses.
+  shadow*=1-.21*ventral*elytra*sterniteGroove;
+  tone*=1-.13*ventral*elytra*sterniteGroove;
+  finish=metal-.012*dorsal*(.4+.6*pit)-.025*seam-.14*ventral;
  }else if(g===1||g===2){
   const hinge=m.pivots[g],dist=Math.hypot(x-hinge[0],y-hinge[1],z-hinge[2]);
   const root=bump(dist-.055,.035),tip=soft(kamui?.49:.63,kamui?.66:.84,dist);
@@ -282,7 +294,7 @@ function buildPilotGeometry(card,pose,indexed,high=false){
  for(let a=0;a<count;a++){
   const k=(indexed?a:ix.getUint16(a*2,true))*STRIDE;
   let x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000,z=v.getInt16(k+4,true)/10000,nx=v.getInt8(k+6)/127,ny=v.getInt8(k+7)/127,nz=v.getInt8(k+8)/127;
-  const restX=x,restY=y,restZ=z,group=v.getUint8(k+13),pivot=m.pivots[group];
+  const restX=x,restY=y,restZ=z,restNZ=nz,group=v.getUint8(k+13),pivot=m.pivots[group];
   if(pivot){
    const side=group===1||group>=3&&group<=5?-1:1;
    const angle=group<=2?side*jawMotion:side*legMotion*(group%3===1?-.8:1);
@@ -341,6 +353,7 @@ function buildPilotGeometry(card,pose,indexed,high=false){
       cellY=1;u=clamp(restX/.52+.5,0,1);w=clamp((.52-restY)/.30,0,1);weight=.46;
     }
    }
+   if(group===0)weight*=soft(.21,.30,restZ)*soft(-.16,.30,restNZ);
    out[j++]=(cellX+.015+.97*u)*.5;out[j++]=(cellY+.015+.97*w)*.5;out[j++]=weight;out[j++]=ao?ao[a]/255:1;
   }
  }

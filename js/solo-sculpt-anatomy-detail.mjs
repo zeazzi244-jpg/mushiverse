@@ -71,10 +71,10 @@ export function augmentPilotAnatomy(id,m,verts,tri,ao,legPath,high){
  // Ventral thoracic sternum bridges the three pairs of coxae, while
  // the abdominal sternite lies behind that thoracic plate. Distinct closed
  // transverse pieces on the underside, not dorsal painted stripes.
- const sternum=kamui?[[0,.255,.218],[0,.145,.173],[0,.035,.174]]:[[0,.273,.234],[0,.152,.188],[0,.028,.192]];
- tube('thoracicSternum',sternum,kamui?[.092,.124,.085]:[.104,.142,.092],0,black,.70,.27,5);
- const abdomen=kamui?[[0,-.045,.179],[0,-.132,.151],[0,-.225,.164]]:[[0,-.051,.184],[0,-.142,.156],[0,-.250,.165]];
- tube('abdominalSternite',abdomen,kamui?[.095,.145,.110]:[.104,.154,.120],0,pigment,.66,.24,4);
+ const sternum=kamui?[[-.128,.151,.210],[0,.151,.175],[.128,.151,.210]]:[[-.145,.155,.224],[0,.155,.189],[.145,.155,.224]];
+ tube('thoracicSternum',sternum,kamui?[.022,.093,.022]:[.024,.105,.024],0,black,.70,.34,5);
+ const abdomen=kamui?[[-.137,-.130,.183],[0,-.130,.154],[.137,-.130,.183]]:[[-.151,-.145,.192],[0,-.145,.161],[.151,-.145,.192]];
+ tube('abdominalSternite',abdomen,kamui?[.018,.066,.018]:[.020,.071,.020],0,pigment,.66,.38,4);
  // Short club lamellae; reference species' antennae have dark paddle
  // leaflets. Seat them on the authored terminal club, not on the jaw.
  for(const s of [-1,1]){
