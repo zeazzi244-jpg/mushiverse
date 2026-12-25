@@ -483,7 +483,7 @@ export function mountBattleV1Preview(){
    if(storyStage||progressAward)document.dispatchEvent(new Event('mushiverse:story-progress'));
   }
   if(audio){
-   if(!game.winner)updateMusicMode();
+   if(game.winner)stopBattleMusic();else updateMusicMode();
    const cues=battleCueTiming(impact);battleSfx(impact.outcome===0?'tie':impact.skillUsed?'special':'hit');
    if(impact.knockout)battleSfx('ko',cues.knockout);
    if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
