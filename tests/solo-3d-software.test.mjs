@@ -57,3 +57,19 @@ test('software art pilot pitch changes projected depth as well as screen coordin
  assert.notDeepEqual(tilted.map(t=>t.depth),flat.map(t=>t.depth));
  assert.notDeepEqual(tilted.map(t=>t.xy),flat.map(t=>t.xy));
 });
+
+test('satin cuticle pigment responds to local mesostructure only on pilot IDs',()=>{
+ const triangle=(x,y,z)=>[x,y,z,0,0,1,.14,.09,.04,.96,x+.01,y,z,0,0,1,.14,.09,.04,.96,x,y+.01,z,0,0,1,.14,.09,.04,.96];
+ const data=Float32Array.from(Array.from({length:15},(_,i)=>triangle(.08+i*.012,-.40+i*.008,.35)).flat());
+ const ordinary=projectSoftwareMesh(data),a=projectSoftwareMesh(data,1,0,1),b=projectSoftwareMesh(data,1,0,2);
+ assert.equal(new Set(ordinary.map(v=>v.fill)).size,1);
+ assert.ok(new Set(a.map(v=>v.fill)).size>=5);
+ assert.ok(new Set(b.map(v=>v.fill)).size>=5);
+ assert.notDeepEqual(a.map(v=>v.fill),b.map(v=>v.fill));
+ for(const p of [a,b])for(let i=0;i<p.length;i++){
+  assert.deepEqual(p[i].xy,ordinary[i].xy);
+  assert.equal(p[i].depth,ordinary[i].depth);
+  const rgb=p[i].fill.match(/\d+/g).map(Number);
+  assert.ok(rgb.every(v=>v>=0&&v<=255)&&rgb[0]>=rgb[2]);
+ }
+});

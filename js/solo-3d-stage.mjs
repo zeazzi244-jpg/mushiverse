@@ -222,7 +222,15 @@ if(uPilotKind>2.5){
  pigment=mix(pigment,vec3(.45,.255,.082),golden*.86);
  pigment*=mix(.79,1.26,clamp(luminance*1.7,0.,1.));
  vec3 base=pow(max(pigment,vec3(.015)),vec3(2.2));
- float rough=clamp(mix(.45,.205,plate)+.070*grain+.048*pits,.19,.52);
+ // Layered sclerotized chitin: matte joints, satin plates, worn highlights.
+ // Model-space frequencies stay below a mobile pixel footprint; no new texture.
+ float mottle=.5+.5*sin(vLocal.x*17.+vLocal.y*12.+sin(vLocal.z*19.)*.9)*cos(vLocal.y*21.-vLocal.z*13.);
+ float striae=.5+.5*sin(vLocal.x*112.+sin(vLocal.y*20.)*1.2);
+ float puncture=pow(abs(sin(vLocal.x*89.+vLocal.y*31.)*sin(vLocal.y*97.-vLocal.z*43.)),6.);
+ float abrasion=clamp(.38*mottle+.27*striae+.35*puncture,0.,1.);
+ base*=mix(vec3(.75,.72,.68),vec3(1.29,1.22,1.10),mottle);
+ base*=1.-puncture*.15*hard;
+ float rough=clamp(mix(.51,.27,plate)+.12*abrasion,.25,.59);
  vec3 f0=vec3(.042);
  float nv=max(.025,dot(n,view)),nl=max(0.,dot(n,light));vec3 halfv=normalize(light+view);
  float nh=max(.001,dot(n,halfv)),vh=max(0.,dot(view,halfv));
@@ -234,22 +242,26 @@ if(uPilotKind>2.5){
  vec3 brdf=fresnel*d*gv*gl/(4.*nv*max(nl,.02)+.0001);
  vec3 sky=mix(vec3(.22,.17,.11),vec3(.67,.74,.58),clamp(n.z*.5+.5,0.,1.));
  vec3 indirect=base*sky*.86*ao;
- vec3 direct=(base*nl*.90+brdf*nl*1.9)*vec3(1.,.91,.73);
+ vec3 direct=(base*nl*.98+brdf*nl*1.25)*vec3(1.,.93,.78);
  // Reflected sunlit canopy: broad, nearly neutral softboxes and narrower
  // gaps between leaves. These move with the surface normals, not the card.
  vec3 reflected=reflect(-view,n);
  float upper=clamp(reflected.z,0.,1.);
  float gap=pow(max(dot(reflected,normalize(vec3(-.45,-.3,.83))),0.),14.);
  float streak=pow(max(dot(reflected,normalize(vec3(.60,-.15,.78))),0.),28.);
- float leafshade=.77+.23*sin(reflected.x*11.+reflected.y*5.);
+ float leafshade=.66+.34*sin(reflected.x*8.+reflected.y*4.+.7*sin(reflected.z*5.));
  vec3 canopy=mix(vec3(.045,.039,.030),vec3(.42,.47,.39),upper)*leafshade;
- canopy+=vec3(.98,.95,.85)*(gap*.82+streak*.86);
+ canopy+=vec3(.98,.95,.85)*(gap*.60+streak*.44)*(1.-abrasion*.36);
  float edge=pow(1.-nv,5.);
- vec3 dielectric=mix(vec3(.047),vec3(.25),edge);
+ vec3 dielectric=mix(vec3(.034,.037,.035),vec3(.19,.20,.17),edge);
  // A hint of fictional blue-violet structural iridescence only at grazing
  // angles, strongest on Volne. It cannot dominate the diffuse body color.
  vec3 irides=vec3(.08,.10,.24)*edge*step(3.5,uPilotKind)*hard*.11;
- vec3 result=indirect+direct+canopy*dielectric*mix(.42,1.,plate)*ao+irides;
+ // Meso-scale satin sheen is stronger on raised plate surfaces, while
+ // the existing per-vertex occlusion still darkens seams and joint recesses.
+ vec3 result=indirect+direct+canopy*dielectric*mix(.28,.9,plate)*ao+irides;
+ result+=vec3(.045,.029,.014)*mottle*plate*hard*(1.-edge)*ao*.20;
+ result*=mix(.82,1.0,mottle)*(1.-puncture*.035*hard);
  // Thin cuticle warms subtly at the amber wing's side rim in sunlight.
  result+=vec3(.16,.072,.015)*amber*shellBand*pow(1.-nv,2.)*.13*ao;
  result=pow(clamp(result*(.81+.19*ao),0.,1.),vec3(.4545));

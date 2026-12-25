@@ -20,17 +20,27 @@ export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0,roll=0){
   }
   const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),rx=co*x0-si*y0,ry=si*x0+co*y0,z0=data[i+5]+data[i+15]+data[i+25],ny=cr*ry-sr*z0,rz=sr*ry+cr*z0,nx=ct*rx+st*rz,nz=-st*rx+ct*rz;
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
-  const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(metal>.9?.11:.035)*diffuse;
+  const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(pilot?.018:metal>.9?.11:.035)*diffuse;
   const pigment=[6,7,8].map(k=>(data[i+k]+data[i+10+k]+data[i+20+k])/3);
   if(pilot){
-   const y=(data[i+1]+data[i+11]+data[i+21])/3,z=(data[i+2]+data[i+12]+data[i+22])/3;
+   // Approximate the same layered material at triangle centres; no texture,
+   // extra canvas, pixel loop or resolution increase in recovery mode.
+   const y=(data[i+1]+data[i+11]+data[i+21])/3,z=(data[i+2]+data[i+12]+data[i+22])/3,x=(data[i]+data[i+10]+data[i+20])/3;
    const golden=pilot===1&&pigment[0]>1.65*pigment[2]&&pigment[0]>.23;
    const amber=pilot===1&&y<-.06&&z>.23&&metal>.9;
    const lightness=.79+.47*clamp((.299*pigment[0]+.587*pigment[1]+.114*pigment[2])*1.7,0,1);
-   const x=(Math.abs(data[i])+Math.abs(data[i+10])+Math.abs(data[i+20]))/3,band=clamp((x-.07)/.21,0,1)*.69;
+   const band=clamp((Math.abs(x)-.07)/.21,0,1)*.69;
    const base=golden?[.45,.255,.082]:amber?[.70-.28*band,.43-.23*band,.11-.048*band]:pilot===1?[.076,.059,.045]:[.119,.090,.063];
    const underside=1-clamp((z-.035)/.195,0,1);
-   pigment.splice(0,3,...base.map((v,k)=>v*lightness*(1-underside*[.15,.21,.25][k])));
+   const mottle=.5+.5*Math.sin(x*17+y*12+Math.sin(z*19)*.9)*Math.cos(y*21-z*13);
+   // Lower spatial frequency than hardware avoids aliasing on coarse facets.
+   const wear=.5+.5*Math.sin(x*38+y*9+Math.sin(y*16)*.6);
+   const hard=clamp((metal-.53)/.37,0,1);
+   const norm=Math.hypot(nx,ny,nz)||1,nv=clamp((-ny*STAGE_CAMERA_Z+nz*STAGE_CAMERA_Y)/norm,0,1);
+   const edge=(1-nv)**5,reflect=Math.max(0,(-nx*.16-ny*.79+nz*.59)/norm);
+   const reflected=(.022+.028*reflect**3+.045*edge)*hard*(.75+.25*mottle)*(1-.18*wear);
+   // Screen-facing light is reflected, never an emissive overlay.
+   pigment.splice(0,3,...base.map((v,k)=>(v*lightness*(1-underside*[.15,.21,.25][k])*(.80+.30*mottle)*(1-.07*wear*hard)+reflected*[1,.94,.79][k])));
   }
   const color=pigment.map(v=>Math.round(clamp(v*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});

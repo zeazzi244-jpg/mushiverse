@@ -1,0 +1,35 @@
+name: Pilot chitin material (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-pilot-cuticle-satin-20261225]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline fixture and verify memory, rendering, contracts
+        run: |
+          node scripts/build-web.mjs
+          node --test tests/solo-3d-stage.test.mjs tests/solo-3d-software.test.mjs tests/solo-mythic-effects.test.mjs tests/release-bundle-privacy.test.mjs
+      - name: Capture actual 3D battle in hardware and recovery
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/solo-pilot-satin-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solo-pilot-satin
+          path: test-artifacts/solo3d/
+          if-no-files-found: ignore
+          retention-days: 3
