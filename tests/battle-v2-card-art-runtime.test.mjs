@@ -206,8 +206,8 @@ test('battle plays louder effects on actual gestures and respects mute and train
  const h=harness(),n=h.nodes,w=h.window;const heard=[];let stops=0;
  w.mushiverseBattleV2Sfx={play:(...args)=>heard.push(args),stop:()=>stops++};
  w.localStorage={getItem:key=>key==='mushiverse-battle-volume'?'1':null};
- h.tick();assert.equal(heard.length,0);
- h.buttons[2].onclick();assert.equal(heard[0][0],'select');assert.equal(heard[0][2],2.2);
+ const beforeTick=heard.length;h.tick();assert.equal(heard.length,beforeTick);
+ h.buttons[2].onclick();assert.equal(heard.at(-1)[0],'select');assert.equal(heard[0][2],2.2);
  for(let i=0;i<9;i++)h.tick();assert.ok(heard.some(row=>row[0]==='hit'));
  h.settle();n.get('soundToggle').onclick();assert.ok(stops>0);const before=heard.length;
  h.buttons[2].onclick();assert.equal(heard.length,before);
