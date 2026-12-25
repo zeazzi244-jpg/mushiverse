@@ -3,7 +3,7 @@ import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
 import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
-import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
+import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,soloPreferredHand,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
@@ -191,7 +191,8 @@ export function mountBattleV1Preview(){
   box.append(make('strong',label,'soloCompareTitle'));
   if(!card){box.append(make('span',tr('カードを選ぶ','Choose a card')));return box;}
   const stats=soloCardStats(card),move=soloMove(card),profile=soloProfile(card);
-  box.append(make('strong',card.name,'soloName'),make('span',card.rarity+' · Lv.'+stats.level+' · '+(lang()==='ja'?profile.ja:profile.en)));
+  const preferred=soloPreferredHand(card),handIcon={rock:'✊',scissors:'✌️',paper:'✋'}[preferred];
+  box.append(make('strong',handIcon+' '+tr('得意な手','Preferred hand')+' · '+card.name,'soloName'),make('span',card.rarity+' · Lv.'+stats.level+' · '+(lang()==='ja'?profile.ja:profile.en)));
   const art=duelArt(card,box.dataset.side);if(art)box.append(art);
   box.append(make('b',tr('つよさ','Power')+' '+stats.power,'soloPower'));
   const values=make('div',undefined,'soloCompareValues');
