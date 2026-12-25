@@ -7,6 +7,7 @@ on:
       - 'js/coin-shop-links.js'
       - 'tests/coin-cabinet-server-fallback.test.mjs'
       - 'tests/coin-wallet-display-mobile.py'
+      - 'tests/coin-shop-mobile.py'
       - 'supabase/functions/paid-gacha-wallet/index.ts'
       - 'tests/wallet-auth-restoration.test.mjs'
       - '.github/workflows/wallet-auth-regression.yml'

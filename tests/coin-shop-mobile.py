@@ -15,6 +15,8 @@ with sync_playwright() as pw:
  failures=[]
  page.on('pageerror',lambda e: failures.append(e.stack[:380]))
  page.add_init_script("""
+ localStorage.setItem('mushiverse-language-v1','ja');
+ localStorage.setItem('mushiverse-screen-ambience','false');
  window.fixture={open:0,impacts:0,amount:100,calls:[]};
  window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
    MushiverseCoins:{async openShop(){fixture.open++},async closeShop(){},async addListener(name,cb){fixture[name]=cb}},
@@ -37,7 +39,7 @@ with sync_playwright() as pw:
    window.dispatchEvent(new Event('pageshow'));
  }""")
  page.wait_for_function("document.querySelector('#mv116Paid')?.textContent.includes('1,000,100')")
- assert page.locator('#mv116Paid').text_content()=='ムシコイン 1,000,100'
+ assert page.locator('#mv116Paid').text_content()=='ムシコイン 1,000,100',page.locator('#mv116Paid').text_content()
  assert page.locator('#mv116Coins').is_hidden()
  assert page.locator('#mv116Free').text_content()==''
  page.wait_for_function("document.querySelector('#mv116Coins')?.textContent==='1,000,000'")
