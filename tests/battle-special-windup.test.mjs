@@ -11,7 +11,7 @@ test('special attack name is shown during reveal before the impact timer',()=>{
 test('windup name uses textContent and is cleared with transient effects',()=>{
  assert.match(html,/banner\.textContent=move\.name/);
  assert.match(html,/querySelectorAll\('\.mv-special-name'\)\.forEach\(n=>n\.remove\(\)\)/);
- assert.match(html,/\.classList\.remove\('mv-special-windup'\)/);
+ assert.match(html,/\.classList\.remove\('mv-special-windup','mv-special-impact'\)/);
 });
 test('reduced motion setting disables windup animation',()=>{
  assert.match(html,/\.mv-special-name\{animation:none\}/);
