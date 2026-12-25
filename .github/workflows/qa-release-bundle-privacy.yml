@@ -1,0 +1,19 @@
+name: Release bundle privacy audit (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-qa-release-privacy-20261225]
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline bundle and audit exact allowlist
+        run: |
+          npm run build:web
+          node --test tests/release-bundle-privacy.test.mjs tests/battle-webgl-bundle-release.test.mjs
