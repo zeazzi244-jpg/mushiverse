@@ -1828,3 +1828,8 @@ html body #mv116Hud #mv116CoinsPlus {
   width:44px!important;height:44px!important;
   flex:0 0 44px!important;
 }
+
+/* Home navigation is provided by the persistent bottom tabs. */
+html body[data-game-mode="gacha-battle"] #profile > #mvStoryHome {
+  display:none!important;
+}
