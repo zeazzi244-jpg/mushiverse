@@ -33,7 +33,7 @@ test('receiver remains on soil until contact, low jaw clamp differs from lift, K
  assert.ok(take(volne,kamui,.60).z>take(kamui,volne,.60).z+.12,'long jaw lift');
  assert.ok(take(volne,kamui,.60,true).z>take(volne,kamui,.60,false).z);
  for(const [card,other] of [[kamui,volne],[volne,kamui]]){
-  assert.equal(take(other,card,.84,true,true).pose,'knockout');assert.ok(take(other,card,1,true,true).roll>1.3,'KO rolls onto its side');
+  assert.equal(take(other,card,.84,true,true).pose,'knockout');assert.ok(take(other,card,1,true,true).roll>1.3,'KO rolls onto its side');assert.equal(take(other,card,1,true,true).yaw,0);assert.equal(take(other,card,1,true,true).tilt,0);
   assert.equal(take(other,card,.84,false,false).pose,'landing');
   assert.deepEqual(take(other,card,1,true,true),solo3dPose('cpu','result','player',1,card,other));
   assert.deepEqual(take(other,card,1,false,false),solo3dPose('cpu','ready',null,1,card,other));
@@ -66,7 +66,7 @@ test('both directions, both LODs, every phase maintain actual mesh clearance and
    const p=solo3dPose(side,'impact',hit(powerful,ko,outcome),tick/100,card,other);
    assert.ok([p.x,p.y,p.z,p.scale,p.tilt,p.yaw].every(Number.isFinite));
    assert.ok(Math.abs(p.x)<1.9&&Math.abs(p.tilt)<.75&&p.z>=0&&p.z<=.5);
-   if(previous){assert.ok(Math.abs(previous.x-p.x)<.3);assert.ok(Math.abs(previous.tilt-p.tilt)<.3);assert.equal(p.yaw,previous.yaw,'support hull yaw does not churn');}
+   if(previous){assert.ok(Math.abs(previous.x-p.x)<.3);assert.ok(Math.abs(previous.tilt-p.tilt)<.3);assert.ok(Math.abs(p.yaw-previous.yaw)<.07,'KO yaw changes in four bounded cached steps');if(!ko)assert.equal(p.yaw,previous.yaw,'ordinary support hull yaw does not churn');}
    previous=p;
    for(const high of [false,true]){
     const grounded=groundedPilotPose(card,p,high);

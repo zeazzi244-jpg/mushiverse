@@ -49,7 +49,7 @@ const ATTACKS={
  }
 };
 export function pilotMotionPose(base,identity,side,phase,event,t,opponentIdentity=null){
- const sign=base.facing,fallen={...base,x:base.x-sign*.29,z:0,tilt:sign*.12,roll:1.44,pose:'knockout'};
+ const sign=base.facing,fallen={...base,x:base.x-sign*.29,z:0,tilt:0,yaw:0,roll:1.44,pose:'knockout'};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
  if(phase==='play'&&t>0&&t<1)return {...base,tilt:sign*.015*Math.sin(Math.PI*2*t)};
  if(phase!=='impact'||!event?.outcome)return base;
@@ -73,9 +73,14 @@ export function pilotMotionPose(base,identity,side,phase,event,t,opponentIdentit
  const peakPitch=lift?(powerful?.38:.27):(powerful?.25:.14);
  const knock=!!event.knockout;
  const travel=curve(knock?[[0,0],[.35,push],[.73,.34],[1,.29]]:[[0,0],[.38,push],[.72,push*.62],[.93,0],[1,0]],a);
- const pitch=curve(knock?[[0,0],[.22,-peakPitch],[.48,.08],[.76,.18],[1,.12]]:[[0,0],[.24,-peakPitch],[.51,-peakPitch*.40],[.76,.14],[1,0]],a);
+ const pitch=curve(knock?[[0,0],[.22,-peakPitch],[.48,.08],[.76,.04],[1,0]]:[[0,0],[.24,-peakPitch],[.51,-peakPitch*.40],[.76,.14],[1,0]],a);
  const roll=knock?Math.round(curve([[0,0],[.44,0],[.74,1.32],[1,1.44]],a)/.12)*.12:0;
- return {...base,x:base.x-sign*travel,z:rise,tilt:sign*pitch,roll,
+ // Unwind the oblique yaw as the beetle falls onto its side. Keeping
+ // yaw combined with pitch at full roll makes the long mandibles a
+ // false support leg, lifting the abdomen. Four cached increments
+ // avoid per-frame support-hull construction.
+ const yaw=knock?(base.yaw??0)*(1-Math.round(curve([[0,0],[.48,0],[.80,1],[1,1]],a)*4)/4):base.yaw;
+ return {...base,x:base.x-sign*travel,z:rise,tilt:sign*pitch,roll,yaw,
   pose:knock&&a>=.65?'knockout':a<.67?'recoil':a<.90?'landing':'idle'};
 }
 // Exactly two short world-space dust bursts: foot push-off and landing.
