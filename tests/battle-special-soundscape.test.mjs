@@ -11,7 +11,9 @@ test('each original signature motion has a distinct synthesized sound cue',()=>{
 });
 test('special sound plays at impact, not before reveal',()=>{
  assert.match(page,/playCue\(special\?'special-'\+signature\(p\)\.motion:/);
- assert.ok(page.indexOf("playCue('rps-reveal')")<page.indexOf("playCue(special?'special-"));
+ const resolve=page.slice(page.indexOf('function resolve('));
+ assert.ok(resolve.indexOf("playCue('rps-reveal')")>=0);
+ assert.ok(resolve.indexOf("playCue('rps-reveal')")<resolve.indexOf("playCue(special?'special-"));
 });
 test('signature names and sound identifiers remain stable for each card',()=>{
  const a=signatureFor({name:'双隆角ヴァルト'});
