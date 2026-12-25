@@ -171,13 +171,17 @@ def run(page,url):
             expect(d.locator('.soloIntro')).to_have_text('READY')
             page.clock.run_for(3000)
     assert specials>=3,("expected a real special in each win",specials)
-    d.locator('.mvBattleV1Top button').last.evaluate('e=>e.click()')
-    # Native HTMLDialogElement close event is scheduled by the browser,
-    # not solely by setTimeout. Resume its clock and wait on observable
-    # release instead of assuming a virtual 100 ms ticks the native event.
+    # Resume virtual clock BEFORE the actual touch, so Chromium schedules
+    # its native close event under a running clock, then inspect explicit cleanup.
     page.clock.resume()
+    page.evaluate("()=>{window.__qaCloseEvents=0;document.querySelector('.mvBattleV1Dialog').addEventListener('close',()=>window.__qaCloseEvents++);}")
+    d.locator('.mvBattleV1Top button').last.tap()
     expect(d).not_to_be_visible()
-    page.wait_for_function("window.__qaAudit().every(s=>s.bytes===0&&s.buffers===0&&s.textures===0&&s.programs===0&&s.shaders===0)",timeout=5000)
+    try:
+        page.wait_for_function("window.__qaAudit().every(s=>s.bytes===0&&s.buffers===0&&s.textures===0&&s.programs===0&&s.shaders===0)",timeout=5000)
+    except Exception:
+        print("Close diagnostic",page.evaluate("({closeEvents:window.__qaCloseEvents,open:document.querySelector('.mvBattleV1Dialog')?.open,hidden:document.hidden,audit:window.__qaAudit()})"))
+        raise
     assert all(closed(s) for s in audit()),audit()
     counts=[s['frames'] for s in audit()]
     page.wait_for_timeout(700)
@@ -247,8 +251,8 @@ def capture_pilot_pair(page,url,reverse=False):
     expect(d.locator('.rpsResult')).to_have_attribute('data-verdict','win')
     assert captured_special,"must exercise the named pilot special motion"
     page.screenshot(path=str(CAPTURES/f'{label}-ko.png'))
-    d.locator('.mvBattleV1Top button').last.evaluate('e=>e.click()')
     page.clock.resume()
+    d.locator('.mvBattleV1Top button').last.tap()
     page.wait_for_function("window.__qaAudit().every(s=>s.bytes===0&&s.buffers===0&&s.textures===0&&s.programs===0)",timeout=5000)
     print("Pilot pair capture",label,"idle/windup/contact/recoil/special/KO; both authored beetles visible in actual dialog")
 
@@ -259,10 +263,20 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         browser=pw.chromium.launch(executable_path=environ.get("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         page=browser.new_page(viewport={"width":428,"height":926},device_scale_factor=1,is_mobile=True,has_touch=True,reduced_motion="no-preference")
         try:
-            run(page,url)
-            page.close()
+            # Preserve diagnostic results for each independent path even if
+            # a different path fails; still fail CI if any path does not pass.
+            failures=[]
+            try: run(page,url)
+            except Exception as exc:
+                import traceback
+                traceback.print_exc();failures.append(('rematches',str(exc)))
+            finally: page.close()
             for reverse in [False,True]:
                 pair=browser.new_page(viewport={"width":428,"height":926},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='no-preference')
-                capture_pilot_pair(pair,url,reverse)
-                pair.close()
+                try: capture_pilot_pair(pair,url,reverse)
+                except Exception as exc:
+                    import traceback
+                    traceback.print_exc();failures.append(('reverse' if reverse else 'forward',str(exc)))
+                finally: pair.close()
+            assert not failures,failures
         finally: browser.close()
