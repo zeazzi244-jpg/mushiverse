@@ -334,7 +334,7 @@ export function mountBattleV1Preview(){
  if(!document.getElementById('mvSpecialDamageStyles')){
   const style=document.createElement('style');style.id='mvSpecialDamageStyles';
   style.textContent='.rpsSpecialDamage{font-size:clamp(30px,9vw,58px)!important;font-weight:950!important;color:#ffe187!important;text-shadow:0 2px 3px #000,0 0 16px #ff8d1b!important}.rpsAffinityHeavy{color:#ff6b35!important;animation:mvAffinityPop .38s ease-out both}.rpsAffinityLabel{display:block;font-size:clamp(12px,3.8vw,19px);color:#ffdb70;text-shadow:0 2px 5px #000;font-weight:900}.soloSpecialDamageReadout{display:block;color:#ffe187;font-size:18px;font-weight:900;margin-top:5px}@keyframes mvAffinityPop{0%{transform:scale(.65)}65%{transform:scale(1.25)}100%{transform:scale(1)}}@media(prefers-reduced-motion:reduce){.rpsAffinityHeavy{animation:none}}';
-  document.head.append(style);
+  (document.head?.append ? document.head : document.body)?.append?.(style);
  }
  function render(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
