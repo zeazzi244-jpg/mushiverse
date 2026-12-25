@@ -91,10 +91,16 @@ function playSound(ctx,kind,offset=0,level=1){
     else if(kind==='loss'){[340,260,180].forEach((frequency,i)=>play({frequency,end:frequency*.7,duration:.2,delay:i*.13,volume:.045}));}
   }catch{/* Audio is optional: never interrupt a battle. */}
 }
-// Original instrumental loop: short forest-like arpeggio with a soft bass pulse, separate from effects.
-const battleMelody=[330,392,440,494,440,392,330,294,330,392,523,494,440,392,349,294,
-  262,330,392,440,392,330,294,262,294,349,440,494,440,349,330,294];
-const battleBass=[82.41,98,110,73.42,82.41,65.41,73.42,82.41];
+// Original heavy-metal battle loop: palm-muted power chords, double-kick pulse and snare.
+// All sounds are synthesized locally; no downloads, autoplay or copyrighted samples.
+const metalRiff=[82.41,82.41,98,82.41,110,82.41,73.42,82.41,
+  82.41,123.47,110,98,82.41,73.42,98,82.41];
+const metalBass=[41.2,41.2,49,41.2,55,41.2,36.71,41.2];
+function metalNote(ctx,frequency,duration,level,delay=0){
+  // Slightly detuned sawtooths mimic a thick distorted guitar's harmonic body.
+  tone(ctx,{frequency,end:frequency*.997,duration,type:'sawtooth',volume:level,music:true,pluck:true,delay});
+  tone(ctx,{frequency:frequency*1.006,end:frequency*1.002,duration:duration*.88,type:'square',volume:level*.38,music:true,pluck:true,delay});
+}
 export function startBattleMusic(requestedVolume=volume()){
   if(musicPending||!(requestedVolume>0)||document.hidden)return;
   const ctx=getContext();if(!ctx)return;
@@ -110,16 +116,25 @@ export function startBattleMusic(requestedVolume=volume()){
     const beat=()=>{
       if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
       try{
-        const hz=battleMelody[step%battleMelody.length];
-        // Plucked-guitar-like lead: quick attack, falling pitch and a short tail.
-        tone(ctx,{frequency:hz,end:hz*.992,duration:.205,type:'sawtooth',volume:.026*amplitude,music:true,pluck:true});
-        tone(ctx,{frequency:hz*2,end:hz*1.98,duration:.095,type:'triangle',volume:.009*amplitude,music:true});
-        if(step%4===0)tone(ctx,{frequency:battleBass[Math.floor(step/4)%battleBass.length],duration:.52,type:'sine',volume:.05*amplitude,music:true});
-        if(step%2===0)tone(ctx,{frequency:step%4===0?118:190,end:54,duration:.07,type:'triangle',volume:.022*amplitude,music:true});
+        const position=step%metalRiff.length;
+        const hz=metalRiff[position];
+        // Tight, palm-muted sixteenth-note riff; power-chord accents on each beat.
+        metalNote(ctx,hz,.125,.038*amplitude);
+        if(step%4===0){
+          metalNote(ctx,hz*1.5,.235,.019*amplitude);
+          metalNote(ctx,hz*2,.21,.014*amplitude);
+        }
+        // Bass doubles the guitar an octave below, with a controlled low-end tail.
+        tone(ctx,{frequency:metalBass[position%metalBass.length],end:metalBass[position%metalBass.length]*.98,
+          duration:.17,type:'sawtooth',volume:.027*amplitude,music:true,pluck:true});
+        // Double-kick on eighth notes; snare backbeat and short metallic hi-hat.
+        tone(ctx,{frequency:145,end:45,duration:.095,type:'sine',volume:.095*amplitude,music:true});
+        if(step%4===2)tone(ctx,{frequency:220,end:110,duration:.105,type:'triangle',volume:.052*amplitude,music:true});
+        tone(ctx,{frequency:4800,end:2400,duration:.038,type:'square',volume:.006*amplitude,music:true});
         step++;
       }catch{stopBattleMusic()}
     };
-    beat();musicTimer=setInterval(beat,270);
+    beat();musicTimer=setInterval(beat,125);
   };
   if(ctx.state!=='running'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
 }
