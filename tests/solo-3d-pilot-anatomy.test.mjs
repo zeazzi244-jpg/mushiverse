@@ -102,3 +102,21 @@ test('both pilot LODs gain actual closed indexed joint, tarsal, antenna and plat
   assert.ok(count>(info.triangleCount-info.baseTriangleCount)*.97,'non-degenerate detail triangles');
  }
 });
+
+test('compound eyes are bilateral rounded lens surfaces with socket shading in both authored LODs',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true]){
+  const mesh=authoredPilotIndexedData({id},'idle',high),eyes=[[],[]];
+  for(let i=0;i<mesh.data.length;i+=14){
+   const [x,y,z]=mesh.data.subarray(i,i+3),metal=mesh.data[i+9];
+   if(Math.abs(metal-97/255)<.0001&&Math.abs(x)>.15&&Math.abs(x)<.32&&y>.31&&y<.47)
+    eyes[x>0?1:0].push([z,mesh.data[i+13]]);
+  }
+  for(const eye of eyes){
+   assert.ok(eye.length>=(high?300:80),'retains both actual eyes');
+   const z=eye.map(q=>q[0]),ao=eye.map(q=>q[1]);
+   assert.ok(Math.max(...z)-Math.min(...z)>.077,'rounded, not planar eye surface');
+   assert.ok(Math.max(...ao)-Math.min(...ao)>.14,'recessed rim and array shading');
+  }
+  assert.ok(mesh.data.byteLength+mesh.indices.byteLength<1024*1024);
+ }
+});
