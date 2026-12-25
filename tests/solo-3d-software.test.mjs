@@ -101,3 +101,17 @@ test('authored software scene releases cached XYZ support together with sprites'
   scene.dispose();assert.equal(scene.metrics().pilotSupport.bytes,0);assert.equal(scene.metrics().pilotSupport.count,0);assert.equal(scene.metrics().spriteCount,0);
  }finally{if(original===undefined)delete globalThis.document;else globalThis.document=original}
 });
+
+test('pilot cuticle reflection varies with view angle without changing geometry or producing cold glow',()=>{
+ const tri=[.14,-.28,.38,0,.6,.8,.14,.09,.04,.96,.15,-.28,.38,0,.6,.8,.14,.09,.04,.96,.14,-.27,.38,0,.6,.8,.14,.09,.04,.96];
+ const data=Float32Array.from(tri),colors=new Set();
+ for(const angle of [-.45,0,.45]){
+   const [pilot]=projectSoftwareMesh(data,1,angle,2,angle/3);
+   const [normal]=projectSoftwareMesh(data,1,angle,0,angle/3);
+   assert.deepEqual(pilot.xy,normal.xy);assert.equal(pilot.depth,normal.depth);
+   const [r,g,b]=pilot.fill.match(/\d+/g).map(Number);
+   assert.ok(r>=g&&g>=b&&r<135);
+   colors.add(pilot.fill);
+ }
+ assert.ok(colors.size>1);
+});
