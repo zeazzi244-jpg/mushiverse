@@ -323,3 +323,37 @@ body.forceReduce .soloPilotDust,body.mvGachaEco .soloPilotDust{display:none!impo
  .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandPrompt{font-size:.67rem;padding:1px}
  .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer{min-height:32px;bottom:4px}
 }
+
+/* Visual power gauge retains its exact text and accessible name; the small
+   fill makes readiness legible at a glance without adding a new control. */
+@media (orientation:portrait){
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill{
+  position:relative;overflow:hidden;padding-bottom:8px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill::before,
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill::after{
+  content:"";position:absolute;bottom:3px;left:7px;right:7px;height:3px;
+  border-radius:999px;pointer-events:none;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill::before{background:#0a100daa}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill::after{
+  right:7px;transform-origin:left center;transform:scaleX(var(--solo-charge-ratio,0));
+  background:linear-gradient(90deg,#e6be56,#fff3a0);
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloCpuSkill::after{
+  background:linear-gradient(90deg,#c66f4d,#f1ba87);
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill[data-ready=true]::after{
+  background:linear-gradient(90deg,#704013,#271c0b);
+ }
+}
+@media (orientation:portrait) and (min-height:721px){
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandPrompt{
+  display:grid;place-items:center;min-height:36px;box-sizing:border-box;
+  padding:4px 8px;border:1px solid #8b8b60;border-radius:9px;
+  background:linear-gradient(100deg,#16271f,#0d1a15 55%,#18291e);
+  font-size:clamp(.78rem,3.2vw,.93rem);color:#fff1cf;
+  box-shadow:inset 0 1px #f4e6a719;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill{min-height:52px}
+}

@@ -513,10 +513,12 @@ export function mountBattleV1Preview(){
   const skill=button(skillLabel,()=>{pendingSkill=!pendingSkill;render();},'rpsSkill soloSideSkill');
   skill.disabled=phase!=='play'||!playerReady||!!hand;skill.setAttribute('aria-pressed',String(pendingSkill));
   skill.setAttribute('aria-label',skillLabel+' · '+(lang()==='ja'?move.name+'：'+move.effect.jaDetail:move.en+': '+move.effect.enDetail));
-  skill.dataset.ready=String(playerReady||playerSpecial);skill.dataset.fired=String(playerSpecial);own.append(skill);
+  skill.dataset.ready=String(playerReady||playerSpecial);skill.dataset.fired=String(playerSpecial);
+  skill.style.setProperty?.('--solo-charge-ratio',String((playerSpecial?100:Math.max(0,Math.min(100,Number(player.gauge)||0)))/100));own.append(skill);
   const enemyLabel=cpuSpecial?tr('必殺技 発動！','SPECIAL!'):cpuReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+cpu.gauge+'%';
   const enemySkill=make('span',enemyLabel,'soloSideSkill soloCpuSkill');
-  enemySkill.dataset.ready=String(cpuReady||cpuSpecial);enemySkill.dataset.fired=String(cpuSpecial);foe.append(enemySkill);
+  enemySkill.dataset.ready=String(cpuReady||cpuSpecial);enemySkill.dataset.fired=String(cpuSpecial);
+  enemySkill.style.setProperty?.('--solo-charge-ratio',String((cpuSpecial?100:Math.max(0,Math.min(100,Number(cpu.gauge)||0)))/100));foe.append(enemySkill);
   const hands=make('div',undefined,'mvBattleV1Hands');
   const enemyHands=make('div',undefined,'soloFoeHands');
   enemyHands.setAttribute('role','group');enemyHands.setAttribute('aria-label',tr('相手のじゃんけん（結果は同時公開）','Opponent hands (revealed together)'));
@@ -542,7 +544,12 @@ export function mountBattleV1Preview(){
   own.append(hands);foe.append(enemyHands);groups.append(own,foe);footer.append(groups);
   const message=impact?tr('ふたりの手を公開！','Both hands revealed!'):hand?tr('手を決めたよ！ 相手の確定を待とう。','Hand locked. Waiting for the opponent.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
   const prompt=make('p',message,'soloHandPrompt');
-  prompt.setAttribute('role','status');footer.append(prompt);body.append(footer);
+  prompt.setAttribute('role','status');
+  // Read the instruction before the touch targets on tall portrait screens.
+  // Keep DOM and visual order aligned for assistive technology.
+  if(arena.dataset.visualMode==='3d'&&globalThis.matchMedia?.('(orientation: portrait) and (min-height: 721px)').matches)footer.prepend(prompt);
+  else footer.append(prompt);
+  body.append(footer);
   mountPilotDust(arena,player,cpu,impact);
  }
  function resolve(){
