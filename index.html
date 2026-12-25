@@ -5108,7 +5108,7 @@ function scoreText(count,total){
 }
 window.mushiverseCatalogueRankingScore=entry=>scoreText(entry.catalogue_unique_species,entry.catalogue_total_species);
 function init(){
- const mount=byId('collection')||byId('gacha');if(!mount||byId('mv104Ranking'))return;
+ const mount=byId('gacha')||byId('collection');if(!mount||byId('mv104Ranking'))return;
  const panel=document.createElement('section');panel.id='mv104Ranking';
  panel.innerHTML='<h2>🏆 ガチャカード収集ランキング TOP 50</h2><div id="mv104MyRate"></div><div class="mv104Progress"><div class="mv104Bar" id="mv104Bar"></div></div><p class="mv104Help">図鑑に載っているすべてのガチャカードが対象です。ランキング参加者の表示名と収集数は全ユーザーに公開されます。参加は任意です。</p><label for="mv104Name">ランキングに公開する名前</label><div class="mv104Actions"><input id="mv104Name" type="text" maxlength="24" placeholder="ニックネームを入力"><button type="button" id="mv104Join">ランキングに登録・更新</button><button type="button" id="mv104Leave">参加を取り消す</button></div><button type="button" id="mv104Refresh">ランキング更新</button><p id="mv104Status" role="status"></p><ol id="mv104List"></ol>';
  mount.append(panel);
