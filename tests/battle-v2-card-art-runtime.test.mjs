@@ -208,8 +208,8 @@ test('battle plays louder effects on actual gestures and respects mute and train
  w.localStorage={getItem:key=>key==='mushiverse-battle-volume'?'1':null};
  const beforeTick=heard.length;h.tick();assert.ok(heard.length>=beforeTick);
  h.buttons[2].onclick();assert.equal(heard.at(-1)[0],'rps-scissors');assert.equal(heard.at(-1)[2],2.2);
- for(let i=0;i<9;i++)h.tick();assert.ok(heard.some(row=>row[0]==='hit-dealt'||row[0]==='hit-received'));
- h.settle();n.get('soundToggle').onclick();assert.ok(stops>0);const before=heard.length;
+ for(let i=0;i<9;i++)h.tick();h.settle();assert.ok(heard.some(row=>row[0]==='hit-dealt'||row[0]==='hit-received'));
+n.get('soundToggle').onclick();assert.ok(stops>0);const before=heard.length;
  h.buttons[2].onclick();assert.equal(heard.length,before);
  n.get('soundToggle').onclick();assert.equal(heard.at(-1)[0],'select');
  w.localStorage.getItem=key=>key==='mushiverse-gacha-mute'?'true':null;
