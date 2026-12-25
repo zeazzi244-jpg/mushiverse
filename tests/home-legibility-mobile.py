@@ -36,7 +36,8 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             assert page.locator("#mv116Hud").evaluate("e=>getComputedStyle(e).position")=="relative"
             plus=page.locator("#mv116CoinsPlus")
             expect(plus).to_be_visible()
-            assert plus.bounding_box()["width"]>=44 and plus.bounding_box()["x"]+plus.bounding_box()["width"]<=width+1
+            plus_box=plus.bounding_box()
+            assert plus_box["width"]>=44 and plus_box["x"]+plus_box["width"]<=width+1, ("shop button touch target",width,plus_box)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             expect(page.locator("#mv86AdvancedToggle")).to_have_attribute("aria-expanded","false")
             page.locator("#mv86AdvancedToggle").tap()
