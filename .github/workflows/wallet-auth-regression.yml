@@ -1,0 +1,24 @@
+name: Wallet authentication regression
+on:
+  push:
+    branches: [dev/battle-rebuild-v2-20261222]
+    paths:
+      - 'js/paid-gacha-wallet.js'
+      - 'js/coin-shop-links.js'
+      - 'supabase/functions/paid-gacha-wallet/index.ts'
+      - 'tests/wallet-auth-restoration.test.mjs'
+      - '.github/workflows/wallet-auth-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wallet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Wallet auth and owner isolation
+        run: node --test tests/wallet-auth-restoration.test.mjs tests/paid-gacha-wallet-integration.test.mjs
