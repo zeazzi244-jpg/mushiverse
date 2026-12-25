@@ -84,9 +84,26 @@ function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg){
   tone=1-.20*joint-.15*ankle+.10*jitter+.06*distal;
   shadow=1-.20*joint-.15*ankle;
   finish=metal-.05*joint-.06*distal;
+ }else if(g===0&&v.getUint8(k+12)===97){
+  // The actual compound-eye sphere: a shallow lens array and recessed
+  // circumocular rim. Isolate the authored eye material from ventral hair,
+  // antennae and head shield. No new triangles or higher texture resolution.
+  const cx=(kamui?68:73)/300*Math.sign(x),cy=(kamui?113:118)/300,cz=kamui?.37:.39;
+  const dx=(x-cx)/(kamui?11/300:12/300),dy=(y-cy)/(14/300),dz=(z-cz)/(kamui?.037:.038);
+  const front=soft(-.1,.85,dx*Math.sign(x)),vertical=Math.atan2(dy,dz),horizontal=Math.atan2(dx*Math.sign(x),Math.hypot(dy,dz));
+  const lens=(Math.cos(vertical*12)+Math.cos(horizontal*15+vertical*6)+Math.cos(horizontal*15-vertical*6))/3;
+  const collar=bump(dx*Math.sign(x)-.22,.22);
+  // A modest outward bulge and aligned lens facets improve the side
+  // silhouette while retaining the individual head scale.
+  x=cx+(x-cx)*1.055;y=cy+(y-cy)*1.025;z=cz+(z-cz)*1.075;
+  relief=.0021*lens*front-.0014*collar;
+  tone=.94+.19*lens*front-.16*collar;shadow=1-.19*collar-.07*(1-lens)*front;
  }else if(g===0&&metal>=.48&&metal<.70&&y>.27&&ax>.18){
-  // Antennal scape/flagellum and club segments, as opposed to body plastic.
-  const ring=.5+.5*Math.cos(ax*106+y*31);
+  // The scape, flagellum and flat club leaflets have distinct annular
+  // nodes; ridges are actual surface displacement, not painted stripes.
+  const ring=.5+.5*Math.cos(ax*106+y*31),club=soft(.35,.50,ax);
+  relief=(ring-.40)*(.0028+.0012*club);
+  z+=.004*club;
   tone=.85+.21*ring;shadow=.87+.13*ring;finish=metal-.06*(1-ring);
  }
  // Preserve the authored gold relief, never invent a uniform painted stripe.

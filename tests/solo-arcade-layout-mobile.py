@@ -22,13 +22,17 @@ MEASURE="""()=>{
  const targets=[...d.querySelectorAll('.soloHandSide[data-side="player"] [data-hand]')].map(inspect);
  const hp=[...d.querySelectorAll('.mvBattleV1Panel .rpsHp')].map(inspect);
  const timer=d.querySelector('#mvBattleV1ChoiceTimer');
- const info={width:innerWidth,height:innerHeight,arena:{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom},fitW:c.width*fit,fitH:c.height*fit,targets,hp,timer:timer?inspect(timer):null,readout:d.querySelector('.rpsRoundReadout')?.parentElement===a,scrollHeight:d.scrollHeight,clientHeight:d.clientHeight,phase:d.querySelector('.mvBattleV1Body').dataset.phase};
+ const prompt=inspect(d.querySelector('.soloHandPrompt')),charge=[...d.querySelectorAll('.soloSideSkill')].map(e=>Number(e.style.getPropertyValue('--solo-charge-ratio')));
+ const info={prompt,charge,width:innerWidth,height:innerHeight,arena:{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom},fitW:c.width*fit,fitH:c.height*fit,targets,hp,timer:timer?inspect(timer):null,readout:d.querySelector('.rpsRoundReadout')?.parentElement===a,scrollHeight:d.scrollHeight,clientHeight:d.clientHeight,phase:d.querySelector('.mvBattleV1Body').dataset.phase};
  return info;
 }"""
 def geometry(page,label,expect_timer=True):
     g=page.evaluate(MEASURE)
     print(label,g,flush=True)
     assert len(g['targets'])==3 and len(g['hp'])==2,g
+    assert len(g['charge'])==2 and all(0<=x<=1 for x in g['charge']),g
+    if g['height']>=721:
+        assert g['prompt']['bottom']<min(x['y'] for x in g['targets']),g
     # Real canvas uses nearly all field width; no giant empty ground strip.
     assert g['fitW']/g['arena']['w']>=.985,g
     assert g['fitH']/g['arena']['h']>=.985,g
