@@ -1,0 +1,30 @@
+name: Isolated gacha and account display validation
+on:
+  push:
+    branches: [dev/rikuto2-gacha-emergency-20261225]
+permissions:
+  contents: read
+jobs:
+  gacha:
+    if: github.ref == 'refs/heads/dev/rikuto2-gacha-emergency-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Gacha reveal and release tests
+        run: node --test tests/gacha-result-integration.test.mjs tests/release.test.mjs
+      - name: Install isolated browser fixture
+        if: always()
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Owner switch and gacha cabinet balance
+        if: always()
+        run: python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Existing cabinet balance fixture
+        if: always()
+        run: python3 tests/coin-wallet-display-mobile.py

@@ -187,7 +187,9 @@ test('gacha presentation supports skip, reduced motion and transparent rewards',
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /演出をスキップして結果を見る/, 'Skip control missing');
   assert.match(html, /抽選時に確定済み/, 'Fixed-result disclosure missing');
-  assert.match(html, /if\(reduced\)reveal\(\)/, 'Reduced-motion immediate reveal missing');
+  assert.match(html, /let phaseIndex=reduced\?2:0/, 'Static reduced-motion capsule must show the awarded tier');
+  assert.match(html, /if\(reduced\)\{[\s\S]*?timer=setTimeout\(reveal,1200\)/, 'Reduced-motion static reveal must be brief');
+  assert.match(html, /if\(!reduced\)phaseTimer=setInterval/, 'Reduced-motion must not start a phase interval');
   assert.match(html, /id="mvGachaReviewSafety"/, 'Accessibility styles missing');
   assert.doesNotMatch(html, /overlay\.addEventListener\('click',e=>\{if\(e\.target===overlay\)/, 'Accidental backdrop dismissal remains');
 });
