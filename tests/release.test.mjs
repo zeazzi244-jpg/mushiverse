@@ -209,7 +209,10 @@ test('gacha avoids early rarity audio spoilers and cleans up replaced overlays',
 test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /class="mv88MachinePaint"/, 'Machine reveal missing');
-  assert.match(html, /const awakening=top==='SSR' && !reduced/, 'Awakening must require SSR and motion permission');
+  assert.match(html, /const awakening=\(top==='SSR'\|\|top==='LR'\) && !reduced/, 'Awakening must require a genuinely awarded high rarity and motion permission');
+  assert.match(html, /const confirmed=\(ssrConfirmation\|\|top==='LR'\)&&phaseIndex>0&&!reduced/, 'SSR confirmation must be restricted to its variant and not suppress LR');
+  const wallet=readFileSync('js/paid-gacha-wallet.js','utf8');
+  assert.match(wallet, /const hasLR=receipt\.results\.some\(card=>card\?\.rarity==='LR'\);[\s\S]*?if\(hasLR\)\{[\s\S]*?mushiverseShowAlbaSeraph\?\.\(receipt,user\.id\)/, 'Server LR receipts must retain the separate legendary presentation');
   assert.match(html, /phaseIndex===2/, 'Awakening should be the final phase');
   assert.match(html, /capsule\.dataset\.capsuleTone=final\?top/, 'Final transformation should color the capsule only');
   assert.match(html, /prefers-reduced-motion:reduce/, 'Reduced-motion support missing');
