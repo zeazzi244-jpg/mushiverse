@@ -42,6 +42,9 @@ jobs:
       - name: Actual owner switching and delayed response isolation
         if: always()
         run: python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Native shop and balance rendering regression
+        if: always()
+        run: python3 tests/coin-shop-mobile.py
       - name: Actual battle screen and immediate result
         if: always()
         run: python3 tests/battle-first-mobile.py

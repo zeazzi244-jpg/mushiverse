@@ -59,7 +59,8 @@ localStorage.setItem('mushiverse-screen-ambience','false');
 localStorage.setItem('mushiverse-battle-mute','true');
 window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
  MushiverseCoins:{async openShop(){throw Error('Shop must not open in balance QA')},async closeShop(){},async addListener(){return {remove(){}}}},
- MushiverseHaptics:{async impact(){}}
+ MushiverseHaptics:{async impact(){}},
+ MushiverseAuthStorage:{async readSession(){return {state:'missing'}},async storeSession(){},async forgetSession(){}}
 }};
 const wallets={'qa-wallet-a':17,'qa-wallet-b':30};
 for(const [id,coins] of Object.entries(wallets)){
@@ -76,7 +77,11 @@ def run(page,url):
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(url,wait_until='domcontentloaded')
-    page.wait_for_function("typeof window.mushiverseCoinLinks?.wallet==='function'&&window.qaWallet.listeners.length>=2&&window.user===null")
+    try:
+        page.wait_for_function("typeof window.mushiverseCoinLinks?.wallet==='function'&&window.qaWallet.listeners.length>=2&&window.user===null")
+    except Exception:
+        print("Startup fixture diagnostics",page.evaluate("({owner:window.user?.id??null,db:!!window.db,subscribers:window.qaWallet?.listeners.length,coinLinks:!!window.mushiverseCoinLinks,shop:!!document.querySelector('#mv116Paid')})"),errors)
+        raise
     before=page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     assert page.evaluate("qaWallet.reads.length")==0,"wallet requested whilst signed out"
     # Deliver actual SDK sign-in callback. The startup/profile code restores user.
