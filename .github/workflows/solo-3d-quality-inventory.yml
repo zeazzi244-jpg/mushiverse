@@ -1,0 +1,25 @@
+name: Isolated 400-card model-quality inventory
+on:
+  push:
+    branches: [dev/rikuto2-solo-3d-quality-audit-20261225]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-quality-audit-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate and verify immutable catalogue model inventory
+        run: node --test tests/solo-3d-quality-audit.test.mjs
+      - name: Retain private development model-quality inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: solo3d-model-quality-inventory
+          path: test-artifacts/solo3d-quality/
+          if-no-files-found: error
+          retention-days: 3
