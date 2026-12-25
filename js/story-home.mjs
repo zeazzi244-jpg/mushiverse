@@ -32,7 +32,8 @@ function mount(){
  chapter.addEventListener('change',render);
  open.addEventListener('click',()=>{details.hidden=!details.hidden;open.textContent=details.hidden?'冒険を始める':'ステージ一覧を閉じる';if(!details.hidden)render();});
  details.append(chapter,status,list);section.append(heading,subtitle,open,details);
- const intro=home.querySelector('.mvSectionIntro');if(intro)intro.insertAdjacentElement('afterend',section);else home.append(section);
+ // Keep Story Mode first in the home content, ahead of profile and statistics.
+ home.prepend(section);
  for(const event of ['mushiverse:profile-account','mushiverse:story-progress'])document.addEventListener(event,()=>{if(!details.hidden)render();});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
