@@ -77,17 +77,17 @@ test('optional louder effect gain is capped and does not change default sound',a
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;}
 });
 
-test('battle music has a soft repeating instrumental loop and stops queued tones',async()=>{
+test('battle music has a fast metal loop and stops queued tones',async()=>{
  const prevW=globalThis.window,prevD=globalThis.document,prevI=globalThis.setInterval,prevC=globalThis.clearInterval;
  const starts=[],stops=[],peaks=[];let beat,cleared=0;
  const fake={state:'running',currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){},start(t){starts.push(t)},stop(t){stops.push(t)}}},createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(v){if(v>.001)peaks.push(v)}},connect(){},disconnect(){}}},suspend(){this.state='suspended';return Promise.resolve()}};
  try{globalThis.window={AudioContext:class{constructor(){return fake}}};globalThis.document={hidden:false};
- globalThis.setInterval=(fn,ms)=>{assert.equal(ms,270);beat=fn;return 42};globalThis.clearInterval=id=>{assert.equal(id,42);cleared++};
+ globalThis.setInterval=(fn,ms)=>{assert.equal(ms,125);beat=fn;return 42};globalThis.clearInterval=id=>{assert.equal(id,42);cleared++};
  const {startBattleMusic,stopBattleMusic,battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?music-loop-test');
- startBattleMusic(.75);assert.equal(starts.length,4);assert.ok(peaks.every(v=>v<=.05));
- startBattleMusic(.75);assert.equal(starts.length,4);beat();assert.equal(starts.length,6);
+ startBattleMusic(.75);assert.ok(starts.length>=7);assert.ok(peaks.every(v=>v<=.095));
+ const initial=starts.length;startBattleMusic(.75);assert.equal(starts.length,initial);beat();assert.ok(starts.length>initial);
  battleSfx('hit-dealt',0,2.2);assert.ok(peaks.at(-2)>.15);
- stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,14);
+ stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,starts.length);
  stopBattleSfx();assert.equal(fake.state,'suspended');
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
 });
