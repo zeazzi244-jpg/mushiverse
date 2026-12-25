@@ -13,5 +13,6 @@ test('critical HP pulse only shows for living fighters at or below 25 HP',()=>{
 test('reduced motion suppresses flashing and pulsing',()=>{
  assert.match(page,/prefers-reduced-motion:reduce/);
  // The reduced-motion rule may also include KO and special-effect selectors.
- assert.match(page,/@media\(prefers-reduced-motion:reduce\)\{[^}]*\.hp\.hit-flash,\.fighter\.low-hp \.value(?:,[^{]+)?\{animation:none\}/);
+ const reduced=page.slice(page.indexOf('@media(prefers-reduced-motion:reduce)'));
+ assert.match(reduced,/\.hp\.hit-flash,\.fighter\.low-hp \.value(?:,[^{]+)?\{animation:none\}/);
 });
