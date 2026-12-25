@@ -1,0 +1,24 @@
+name: Wallet end-to-end owner isolation QA
+on:
+  push:
+    branches: [dev/rikuto2-qa-wallet-e2e-20261225]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wallet-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build application bundle
+        run: npm run build:web
+      - name: Actual bundled home and gacha auth switch test (fixtures only)
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/wallet-owner-isolation-e2e-mobile.py
