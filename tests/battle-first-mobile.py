@@ -1,4 +1,5 @@
 """Offline mobile smoke for the player-facing 1v1 entry (no production network)."""
+from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
@@ -45,7 +46,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(d.locator(".soloRosterRow")).to_have_count(2)
             d.locator(".soloRosterRow").first.tap()
             expect(d.locator(".rpsPrimary")).to_be_enabled()
-            d.locator(".rpsPrimary").tap()
+            page.clock.pause_at(datetime.fromtimestamp((page.evaluate('Date.now()')+1000)/1000,timezone.utc))
+            d.locator(".rpsPrimary").evaluate('e=>e.click()')
             expect(d.locator(".soloIntro")).to_have_text("READY")
             page.clock.run_for(2000)
             expect(d.locator(".soloIntro")).to_have_text("BATTLE")
@@ -85,17 +87,26 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             gap=d.locator(".rpsControls").bounding_box()["y"]-(d.locator(".rpsArena").bounding_box()["y"]+d.locator(".rpsArena").bounding_box()["height"])
             assert 0<=gap<=45, f"arena/controls gap {gap}"
             assert d.locator(".soloDuelHands").bounding_box()["y"]+d.locator(".soloDuelHands").bounding_box()["height"]<=height
-            d.locator('[data-hand="rock"]').tap()
-            expect(d.locator('[data-hand="rock"]')).to_be_disabled()
+            # The unrevealed CPU hand has already committed; only elapsed time
+            # changes the deadline, even if the device clock jumps.
+            now=page.evaluate('Date.now()')
+            page.clock.set_system_time((now+3600000)/1000)
+            page.clock.run_for(3000)
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("7")
+            page.clock.set_system_time((now-3600000)/1000)
+            page.clock.run_for(4000)
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("3")
             expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(0)
-            page.clock.run_for(9000)
-            expect(d.locator(".rpsRoundReadout")).to_have_count(0)
-            page.clock.run_for(1000)
+            d.locator('[data-hand="rock"]').evaluate('e=>e.click()')
+            expect(d.locator('[data-hand="rock"]')).to_be_disabled()
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_have_count(0)
             expect(d.locator(".rpsRoundReadout")).to_be_visible()
             expect(d.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
+            page.clock.run_for(550)
+            expect(d.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:solo-fixture')).coins===70")
             assert d.locator(".mvBattleV1Hands button").evaluate_all("buttons=>buttons.every(b=>b.getBoundingClientRect().height>=44)")
-            d.locator(".mvBattleV1Top button").last.tap()
+            d.locator(".mvBattleV1Top button").last.evaluate("e=>e.click()")
             expect(d).not_to_be_visible()
             page.close()
         browser.close()

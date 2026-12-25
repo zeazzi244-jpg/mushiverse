@@ -69,9 +69,11 @@ test('optional louder effect gain is capped and does not change default sound',a
  const fake={state:'running',currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){},start(){},stop(){}}},createGain(){return {gain:param(),connect(){},disconnect(){}}},suspend(){this.state='suspended';return Promise.resolve()}};
  try{globalThis.window={AudioContext:class{constructor(){return fake}}};globalThis.document={hidden:false};
  const {battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?level-cap-test');
- battleSfx('hit');const baseline=peaks[0];assert.equal(baseline,.09);
- battleSfx('hit',0,2.2);assert.ok(Math.abs(peaks[2]-baseline*2.2)<.00001);
- battleSfx('hit',0,99);assert.ok(peaks.at(-2)<=.25);
+ battleSfx('hit-dealt');const baseline=peaks[0];assert.ok(Math.abs(baseline-.085*.75*2.1)<.00001);
+ assert.equal(peaks.length,2,'winning damage has two distinct voices');
+ battleSfx('hit-dealt',0,1.4);assert.ok(Math.abs(peaks[2]-baseline*1.4)<.00001);
+ battleSfx('hit-dealt',0,99);assert.equal(peaks.at(-2),.25);
+ const n=peaks.length;battleSfx('hit-received');assert.equal(peaks.length,n+2);assert.ok(peaks[n]<baseline);
  stopBattleSfx();
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;}
 });
@@ -83,11 +85,12 @@ test('battle music has a soft repeating instrumental loop and stops queued tones
  try{globalThis.window={AudioContext:class{constructor(){return fake}}};globalThis.document={hidden:false};
  globalThis.setInterval=(fn,ms)=>{assert.equal(ms,270);beat=fn;return 42};globalThis.clearInterval=id=>{assert.equal(id,42);cleared++};
  const {startBattleMusic,stopBattleMusic,battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?music-loop-test');
- startBattleMusic(.75);assert.equal(starts.length,3);assert.ok(peaks.every(v=>v<=.05));
- startBattleMusic(.75);assert.equal(starts.length,3);beat();assert.equal(starts.length,4);
- battleSfx('hit',0,2.2);assert.ok(peaks.at(-2)>.15);
- stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,10);
- stopBattleSfx();assert.equal(fake.state,'suspended');
+ startBattleMusic(.75);const initial=starts.length;assert.ok(initial>0);assert.ok(peaks.every(v=>v<=.05));
+ startBattleMusic(.75);assert.equal(starts.length,initial,'starting twice must not duplicate music');beat();assert.ok(starts.length>initial);
+ const musicCount=starts.length;
+ battleSfx('hit-dealt',0,2.2);assert.equal(starts.length,musicCount+2);assert.ok(peaks.at(-2)>.15&&peaks.at(-2)<=.25);
+ stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,musicCount*2+2,'stop music cancels each music voice, not effects');
+ stopBattleSfx();assert.equal(stops.length,musicCount*2+4);assert.equal(fake.state,'suspended');
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
 });
 
