@@ -17,7 +17,17 @@ jobs:
           node-version: '22'
       - name: Build offline iPhone web bundle
         run: npm run build:web
+      - name: Complete release regression suite
+        run: node --test tests/*.test.mjs
+      - name: Verify bundle identity and native release assets
+        if: always()
+        run: |
+          test -s www/index.html
+          node -e "const c=require('./capacitor.config.json'); if(c.appId!=='com.rikuto.mushiverse'||c.webDir!=='www'||c.server?.url) process.exit(1)"
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py
       - name: Complete battle regression suite
+        if: always()
         run: node --test tests/battle-*.test.mjs
       - name: Authentication, wallet, account isolation and signing guards
         if: always()
