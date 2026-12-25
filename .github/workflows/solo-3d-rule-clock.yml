@@ -1,0 +1,26 @@
+name: Isolated 3D pilot battle rule regression
+on:
+  push:
+    branches: [dev/rikuto2-solo-3d-rule-clock-20261225]
+permissions:
+  contents: read
+jobs:
+  rule:
+    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-rule-clock-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build original web bundle
+        run: npm run build:web
+      - name: Formal solo rules, storage safety and actual entry regression
+        run: node --test tests/battle-solo-*.test.mjs tests/battle-progress-storage-safety.test.mjs tests/battle-official-solo-contract.test.mjs
+      - name: Install isolated mobile browser fixture
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Actual 3D pilot battle entry on mobile browser
+        run: python3 tests/solo-3d-mobile.py

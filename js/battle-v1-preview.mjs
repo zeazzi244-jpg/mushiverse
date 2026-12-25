@@ -63,7 +63,8 @@ export function mountBattleV1Preview(){
  const titleFor=t=>t==='boss'?tr('ボス撃破','Boss slayer'):t==='streak3'?tr('3連勝','3-win streak'):tr('5連勝','5-win streak');
  const valid=()=>dialog.open&&accountKey===walletKey();
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
- const now=()=>Date.now();
+ // All battle deadlines measure elapsed foreground time, never wall-clock changes.
+ const now=()=>globalThis.performance.now();
  function stopAudio(suspend=true){track.stop();stopBattleSfx({suspend});}
  function cleanup(suspendAudio=true,keepTrack=false){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopBattleSfx({suspend:suspendAudio});if(!keepTrack)stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
@@ -134,7 +135,7 @@ export function mountBattleV1Preview(){
   cleanup(false,true); // Keep the battle-entry track and audio unlock, without restarting it.
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
-  storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
+  storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+Date.now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
   if(audio){startBattleMusic();battleSfx('battle-start');}
   enter('ready',READY_MS);dialog.scrollTop=0;
  }
