@@ -12,20 +12,21 @@
   let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock;
   const gachaTrack = 'assets/audio/gacha-bubble-pop.mp3';
   let gachaBuffer, gachaLoading, gachaUnavailable = false;
-  const beat = 60 / 108, bars = 8, sampleRate = 12000;
+  const beat = 60 / 140, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
-  // Lucky Turn: warm, mid-tempo arcade funk, composed for MUSHIVERSE.
-  // Each phrase is [offset in beats, MIDI note, length in seconds].
+  // Dark Metal x EDM: original eight-bar minor-key home/launch loop.
+  // Heavy palm-muted guitar-like harmonics, sub bass and four-on-floor kick.
+  // The gacha-only bundled track is deliberately unchanged.
   const score = [
-    [40, [55,59,62,66], [[.5,64,.39],[1.5,67,.24],[2.0,69,.43],[3.25,71,.23]]],
-    [45, [55,59,61,64], [[.25,69,.36],[1.25,67,.23],[1.75,66,.38],[3,64,.38]]],
-    [38, [57,61,64,66], [[.5,66,.38],[1.5,69,.24],[2,73,.48],[3.25,71,.24]]],
-    [47, [57,59,62,66], [[.25,69,.38],[1.25,66,.28],[2.25,62,.47]]],
-    [43, [54,57,59,62], [[.5,67,.32],[1.25,69,.23],[2,71,.44],[3.25,74,.24]]],
-    [42, [54,57,61,64], [[.25,73,.36],[1.25,71,.25],[2,69,.37],[3.25,66,.25]]],
-    [40, [55,59,62,66], [[.5,64,.32],[1.25,66,.25],[2,67,.4],[3.25,69,.25]]],
-    [45, [55,59,61,64], [[.25,71,.31],[1.25,69,.25],[2,67,.25],[2.75,66,.27],[3.5,64,.24]]]
+    [40,[52,55,59],[[0,64,.26],[.75,67,.16],[1.5,64,.22],[2.5,62,.24],[3.25,59,.20]]],
+    [40,[52,55,59],[[0,64,.22],[1,67,.18],[1.75,69,.28],[2.75,67,.23],[3.5,64,.17]]],
+    [43,[55,59,62],[[0,67,.26],[.75,69,.18],[1.5,71,.26],[2.5,69,.22],[3.25,67,.20]]],
+    [38,[50,53,57],[[0,62,.28],[1,65,.17],[1.75,69,.26],[2.75,65,.22],[3.5,62,.19]]],
+    [36,[48,52,55],[[0,60,.25],[.75,64,.17],[1.5,67,.23],[2.5,72,.25],[3.25,67,.19]]],
+    [38,[50,53,57],[[0,62,.25],[1,65,.18],[1.75,69,.25],[2.75,74,.20],[3.5,69,.16]]],
+    [43,[55,59,62],[[0,67,.25],[.75,71,.18],[1.5,74,.27],[2.5,71,.21],[3.25,67,.19]]],
+    [40,[52,55,59],[[0,76,.29],[1,74,.18],[1.75,71,.23],[2.75,67,.24],[3.5,64,.19]]]
   ];
 
   function saved() {
@@ -38,9 +39,9 @@
     const track = context.createBuffer(2, Math.round(bars * 4 * beat * sampleRate), sampleRate);
     const left = track.getChannelData(0), right = track.getChannelData(1);
     const frames = left.length;
-    const lead = [[1,1],[2,.10],[3,.035]], bass = [[1,1],[2,.35],[3,.075]];
-    const keys = [[1,1],[2,.075]], rim = [[1,1],[1.61,.24]];
-    const taps = [[1,1],[1.5,.10]], drum = [[1,1],[2,.10]];
+    const lead = [[1,1],[2,.72],[3,.43],[4,.23],[5,.12]], bass = [[1,1],[2,.42],[3,.14]];
+    const keys = [[1,1],[2,.62],[3,.30],[4,.14]], rim = [[1,1],[1.61,.24]];
+    const taps = [[1,1],[1.5,.28],[2.2,.12]], drum = [[1,1],[2,.28],[3,.09]];
     const fadeIn = Math.round(.015 * sampleRate);
     const fadeOut = Math.round(.032 * sampleRate);
     function mix(at, freq, length, volume, pan, partials, decay, pitchDrop = 0) {
@@ -63,20 +64,20 @@
     for (const [bar, [root, chord, melody]] of score.entries()) {
       const start = bar * 4;
       for (const [offset, note, hold] of melody) {
-        mix(start + offset, hz(note), hold, .195, -.12, lead, 4.8);
-        mix(start + offset, hz(note) * 1.003, hold * .84, .062, .31, lead, 6);
+        mix(start + offset, hz(note), hold, .145, -.28, lead, 11);
+        mix(start + offset, hz(note) * 1.008, hold * .84, .072, .34, lead, 12);
       }
-      for (const [offset, note, hold, level] of [[0,root,.36,.23],[.75,root+12,.16,.16],[1.5,root+7,.20,.17],[2.5,root,.30,.21],[3.5,root+12,.17,.16]]) {
+      for (const [offset, note, hold, level] of [[0,root,.32,.29],[.5,root,.15,.20],[1,root,.26,.26],[1.5,root+7,.16,.19],[2,root,.32,.29],[2.5,root,.14,.20],[3,root+7,.27,.24],[3.5,root,.16,.21]]) {
         mix(start + offset, hz(note), hold, level, 0, bass, 6.7);
       }
-      for (const [offset, length] of [[.5,.28],[1.75,.23],[2.75,.31],[3.5,.20]]) {
+      for (const [offset, length] of [[0,.15],[.5,.12],[1,.13],[1.5,.12],[2,.16],[2.5,.12],[3,.14],[3.5,.12]]) {
         for (const [index, note] of chord.entries()) {
-          mix(start + offset + index / 110, hz(note), length, .056, index % 2 ? -.40 : .42, keys, 8.8);
+          mix(start + offset + index / 110, hz(note), length, .065, index % 2 ? -.48 : .48, keys, 15);
         }
       }
-      for (const offset of [0,2,2.8]) mix(start + offset, 56, .17, offset===2.8?.11:.175, 0, drum, 16, 3.8);
+      for (const offset of [0,1,2,3]) mix(start + offset, 52, .19, .22, 0, drum, 18, 4.2);
       for (const offset of [1,3]) mix(start + offset, 208, .105, .089, -.14, rim, 25, 3.3);
-      for (const offset of [.55,1.55,2.55,3.55]) mix(start + offset, 920, .058, .033, .32, taps, 38);
+      for (const offset of [.5,1.5,2.5,3.5]) mix(start + offset, 1400, .045, .041, .32, taps, 43);
     }
     buffer = track;
     return buffer;
