@@ -76,6 +76,35 @@ export function insectMesh(card, species='', pose='idle') {
       if(j<rings-1)triangles.push([vertices[b],vertices[b+slices],vertices[a+slices],color,metal]);
     }
   }
+  // No.001: 紅玻璃ルーメル — individually sculpted seven-spotted beetle.
+  // Its domed, split elytra and seven raised markings are not shared with other cards.
+  if(identity==='mv-classic-001'||identity==='紅玻璃ルーメル'){
+    const crimson=4, obsidian=215;
+    shell([0,-.18,-.08],[.34,.49,.19],0,obsidian,.24);
+    shell([0,.28,.04],[.27,.24,.20],0,obsidian,.28);
+    shell([0,.57,.06],[.20,.17,.14],0,obsidian,.22);
+    for(const side of [-1,1]){
+      // Two distinct convex wing cases with a visible central seam.
+      shell([side*.165,-.20,.15],[.19,.43,.28],-side*.055,crimson,.94);
+      for(const [x,y] of [[.13,-.46],[.20,-.22],[.11,.035]]){
+        shell([side*x,y,.418-(Math.abs(x-.16)*.32+Math.abs(y+.20)*.11)],
+          [.065,.065,.019],0,obsidian,.12);
+      }
+      shell([side*.115,.61,.16],[.048,.052,.03],0,14,.25);
+      // Three pairs of jointed legs, tucked under the wing cases.
+      for(let i=0;i<3;i++){
+        const y=.14-i*.25, kneeX=side*(.42+i*.025);
+        shell([side*.29,y-.02,-.11],[.19,.045,.045],side*.28,obsidian,.25);
+        shell([kneeX,y-.09,-.13],[.055,.055,.055],0,obsidian,.2);
+        shell([side*.54,y-.19,-.16],[.14,.029,.031],side*.62,obsidian,.18);
+      }
+      shell([side*.19,.75,.02],[.025,.18,.025],-side*.33,obsidian,.2);
+    }
+    // Seventh central spot and raised sutural seam.
+    shell([0,.12,.385],[.055,.055,.022],0,obsidian,.14);
+    shell([0,-.20,.433],[.014,.38,.012],0,obsidian,.18);
+    return triangles;
+  }
   function limb(x,y,tx,ty,r,z) {
     shell([(x+tx)/2,(y+ty)/2,z],[Math.hypot(tx-x,ty-y)/2+r,r,r],Math.atan2(ty-y,tx-x),mythic?44:(hue+11)%360,.4);
   }
