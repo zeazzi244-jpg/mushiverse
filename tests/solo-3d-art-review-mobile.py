@@ -29,6 +29,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             a=d.locator('.rpsArena');expect(a).to_have_attribute('data-renderer','webgl');expect(a.locator('.rpsCard img')).to_have_count(0);expect(d.locator('.mvBattleV1Panel')).to_have_count(2)
             expect(d.locator('.mvBattleV1Panels')).to_contain_text(player);expect(d.locator('.mvBattleV1Panels')).to_contain_text(cpu)
             page.screenshot(path=str(out/f'art-review-pair-{i}.png'))
-            a.screenshot(path=str(out/f'art-review-arena-{i}.png'));page.close()
+            a.screenshot(path=str(out/f'art-review-arena-{i}.png'))
+            if i==1:
+                # Literal crops of the official WebGL canvas/arena; not a
+                # mockup, replay or art-card image. Both keep original pixels.
+                box=a.bounding_box()
+                for label,x in [('kamui',0.00),('volne',0.46)]:
+                    page.screenshot(path=str(out/f'anatomy-{label}-closeup.png'),clip={'x':box['x']+box['width']*x,'y':box['y']+box['height']*.22,'width':box['width']*.54,'height':box['height']*.49})
+            page.close()
         browser.close()
 print('Two actual official 3D screen captures for the four art-referenced insects passed.')

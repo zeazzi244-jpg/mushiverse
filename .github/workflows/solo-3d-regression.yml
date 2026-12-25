@@ -1,7 +1,7 @@
 name: Solo 3D regression (isolated)
 on:
   push:
-    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225, dev/rikuto2-solo-3d-pilot-integrated-20261225, dev/rikuto2-solo-3d-polished-pilot-20261225]
+    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225, dev/rikuto2-solo-3d-pilot-integrated-20261225, dev/rikuto2-solo-3d-polished-pilot-20261225, dev/rikuto2-solo-3d-detail-integrated-20261225]
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
           retention-days: 3
 
   pilot-qa:
-    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-polished-pilot-20261225'
+    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-polished-pilot-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-detail-integrated-20261225'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -89,5 +89,41 @@ jobs:
             test-artifacts/pilot-motion/
             test-artifacts/solo3d-pilot-motion/
             test-artifacts/solo3d/
+          if-no-files-found: ignore
+          retention-days: 3
+
+  detail-review:
+    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-detail-integrated-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline development app
+        run: npm run build:web
+      - name: Install mobile test browser
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Inspect actual pilot geometry and texture in four views
+        run: python3 tests/solo-3d-pilot-closeup-mobile.py
+      - name: Verify actual arcade HUD at multiple iPhone sizes
+        if: always()
+        run: python3 tests/solo-arcade-layout-mobile.py
+      - name: Verify natural finish in WebGL and lightweight rendering
+        if: always()
+        run: python3 tests/solo-pilot-satin-mobile.py
+      - name: Retain review captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-detail-review
+          path: test-artifacts/
           if-no-files-found: ignore
           retention-days: 3

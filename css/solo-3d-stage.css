@@ -208,3 +208,118 @@ body.forceReduce .soloPilotDust,body.mvGachaEco .soloPilotDust{display:none!impo
  .mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{aspect-ratio:1.36}
  .mvBattleV1Playing:not([data-phase=result]) .rpsArena[data-visual-mode="3d"]{aspect-ratio:auto}
 }
+
+/* Arcade command deck: the stage's box follows the real 640:528 model
+   viewport instead of stretching into a tall empty forest. The spare vertical
+   room belongs to tactile controls, not blank soil. No model scale change. */
+@media (orientation:portrait){
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{
+  flex:0 0 auto;aspect-ratio:640/528!important;min-height:0!important;
+  height:auto;padding:0!important;
+  background-position:center;background-size:cover;
+  border-radius:12px;
+ }
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{
+  inset:0;width:100%;height:100%;object-position:center;object-fit:contain;
+ }
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer{
+  bottom:6px;min-height:40px;min-width:106px;line-height:1.05;
+  font-size:clamp(1.23rem,6.3vw,2rem);font-variant-numeric:tabular-nums;
+  background:#07180fe9;border:1px solid #b8d692;
+  box-shadow:0 2px 10px #0009,inset 0 1px #e3ffd13b;
+ }
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{
+  top:8%;font-size:.6rem;opacity:.68;
+ }
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsDamage{
+  bottom:16%;font-size:clamp(1.4rem,6.3vw,2.1rem);
+ }
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsRoundReadout{
+  position:absolute;left:6px;right:6px;bottom:5px;z-index:6;min-height:29px;
+  box-sizing:border-box;padding:4px 8px;justify-content:center;text-align:center;
+  background:#121b18ed;border-color:#b49a62;color:#fff4d4;
+  border-radius:7px;pointer-events:none;font-size:clamp(.68rem,3vw,.79rem);
+  text-shadow:0 1px 2px #000;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands{
+  gap:7px;align-items:stretch;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide{
+  padding:6px;gap:5px;align-content:stretch;grid-template-rows:auto auto minmax(0,1fr);
+  border-radius:13px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSideLabel{
+  display:block;padding:1px 4px;letter-spacing:.09em;font-size:.8rem;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill{
+  min-height:44px;border-radius:8px;font-weight:850;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill[data-ready=true]{
+  min-height:50px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandPrompt{
+  padding:3px 2px;font-size:.79rem;line-height:1.2;
+ }
+}
+/* Tall portrait: fixed field, elastic deck. Both phases retain the same
+   stadium geometry, so revealed hands never shift the target buttons. */
+@media (orientation:portrait) and (min-height:721px){
+ .mvBattleV1Dialog.soloBattleFocus:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Body:not([data-phase=result]){
+  grid-template-rows:auto auto auto auto minmax(0,1fr);align-content:stretch;
+  gap:7px;
+ }
+ .mvBattleV1Playing:not([data-phase=result]) .rpsCenter:has(.rpsArena[data-visual-mode="3d"]){
+  overflow:visible;min-height:0;flex:none;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelControls{
+  display:flex;flex-direction:column;gap:5px;min-height:0;justify-content:space-between;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands{
+  flex:1 1 auto;min-height:0;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide :is(.mvBattleV1Hands,.soloFoeHands){
+  grid-template-rows:repeat(2,minmax(60px,1fr));min-height:0;gap:5px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands :is(.mvBattleV1Hands button,.soloCpuHand){
+  min-height:60px;padding:3px 2px;border-radius:14px;font-size:clamp(.72rem,3vw,.9rem);
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands .rpsHandDrawing{
+  width:min(100%,clamp(40px,13vw,58px));max-height:58px;
+ }
+}
+/* Small portrait device: one three-hand row per side. The 44px minimum
+   remains intact; the full 3D field keeps near-full-width silhouettes. */
+@media (orientation:portrait) and (max-height:720px){
+ .mvBattleV1Dialog.soloBattleFocus:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Body:not([data-phase=result]){
+  padding:calc(env(safe-area-inset-top) + 3px) 5px calc(env(safe-area-inset-bottom) + 4px);
+  gap:4px;min-height:0;align-content:start;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Top{
+  padding-bottom:2px;gap:4px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel{
+  padding:3px 5px;gap:1px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel small{font-size:.72rem}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .mvBattleV1Panel .rpsHp{height:11px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands{gap:3px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide{
+  padding:2px;gap:2px;border-radius:8px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSideLabel{font-size:.72rem;padding:0}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloSideSkill{min-height:35px;padding:2px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) button.soloSideSkill[data-ready=true]{min-height:44px}
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandSide :is(.mvBattleV1Hands,.soloFoeHands){
+  grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:2px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands :is([data-hand],[data-cpu-option]){
+  grid-column:auto;grid-row:auto;min-width:44px;min-height:44px;
+  padding:2px 1px;border-radius:8px;
+  font-size:clamp(.60rem,2.7vw,.75rem);
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloDuelHands .rpsHandDrawing{
+  width:min(100%,30px);max-height:30px;
+ }
+ .mvBattleV1Playing:has(.rpsArena[data-visual-mode="3d"]) .soloHandPrompt{font-size:.67rem;padding:1px}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloRoundTimer{min-height:32px;bottom:4px}
+}

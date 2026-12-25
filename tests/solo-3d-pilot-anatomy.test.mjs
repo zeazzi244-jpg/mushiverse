@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {authoredPilotFootContacts,authoredPilotIndexedData,authoredPilotHighInfo,authoredPilotInfo} from '../js/solo-sculpt-pilots.mjs';
+import {authoredPilotFootContacts,authoredPilotIndexedData,authoredPilotHighInfo,authoredPilotInfo,authoredPilotAnatomyInfo} from '../js/solo-sculpt-pilots.mjs';
 import {solo3dPose,groundedPilotPose} from '../js/solo-3d-stage.mjs';
 
 test('both independently sculpted insect pilots plant all six tarsi at the same soil plane in both LODs',()=>{
@@ -76,5 +76,29 @@ test('side-fallen knockout retracts all six legs and supports the body rather th
   assert.ok(bodyLow-low<.025,'body itself, not stretched feet or jaw, supports the fallen pose');
   assert.ok(bodySum/restSum<1.25,'body stays close to ground rather than hanging on extended tarsi');
   assert.ok(bodyCount>100&&changed>100,'volumetric torso retained, actual articulated components moved');
+ }
+});
+
+test('both pilot LODs gain actual closed indexed joint, tarsal, antenna and plate geometry in their original model budget',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true]){
+  const card={id},info=authoredPilotAnatomyInfo(card,high),mesh=authoredPilotIndexedData(card,'idle',high);
+  for(const name of ['scutellum','antennalLamella','jawRootRidge'])assert.ok(info.groups[name].triangles>0,name);
+  for(const name of ['knee','tarsus','femur','tibialKeel','clawBase'])assert.equal(!!info.groups[name],high);
+  const added=info.vertexCount-info.baseVertexCount;
+  assert.ok(high?added>450&&added<520:added>=70&&added<80);
+  assert.equal(Object.values(info.groups).reduce((n,g)=>n+g.vertices,0),added);
+  assert.equal(mesh.data.length,info.vertexCount*14);assert.ok(mesh.data.byteLength+mesh.indices.byteLength<1024*1024);
+  let edges=new Map(),count=0;
+  for(let i=info.baseTriangleCount*3;i<mesh.indices.length;i+=3){
+   const [a,b,c]=mesh.indices.subarray(i,i+3);
+   assert.ok(a>=info.baseVertexCount&&b>=info.baseVertexCount&&c>=info.baseVertexCount);
+   assert.ok(a<info.vertexCount&&b<info.vertexCount&&c<info.vertexCount);
+   for(const [u,v] of [[a,b],[b,c],[c,a]]){const k=u<v?u+':'+v:v+':'+u;edges.set(k,(edges.get(k)??0)+1);}
+   const p=[a,b,c].map(k=>mesh.data.subarray(k*14,k*14+3));
+   let u=p[1].map((n,j)=>n-p[0][j]),v=p[2].map((n,j)=>n-p[0][j]);
+   if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-7)count++;
+  }
+  assert.ok([...edges.values()].every(n=>n===2),'new detail is indexed closed geometry, not planes or strokes');
+  assert.ok(count>(info.triangleCount-info.baseTriangleCount)*.97,'non-degenerate detail triangles');
  }
 });

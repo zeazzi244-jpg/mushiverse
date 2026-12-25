@@ -2,9 +2,13 @@
 // same procedural 3D mesh in model-space rather than substituting card art.
 // Only pose sprites are cached, not 400 meshes or images. The CPU path is
 // intentionally lower-detail/8fps motion; prefer hardware where available.
-import {stageVertexData,solo3dPose,groundedPilotPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE,STAGE_CANVAS_WIDTH,STAGE_CANVAS_HEIGHT} from './solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,groundedPilotPose,createPilotSupportCache,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE,STAGE_CANVAS_WIDTH,STAGE_CANVAS_HEIGHT} from './solo-3d-stage.mjs';
 import {insectSpecies} from './battle-insect-mesh.mjs';
-export const SOFTWARE_SPRITE_LIMIT=8,SOFTWARE_FRAME_INTERVAL=125;
+export const SOFTWARE_SPRITE_LIMIT=8,SOFTWARE_FRAME_INTERVAL=125,SOFTWARE_ROTATION_STEP=.04;
+export function quantizedSoftwarePilotPose(pose){
+ const snap=(value,step)=>Math.round((value??0)/step)*step;
+ return {...pose,tilt:snap(pose.tilt,.06),yaw:snap(pose.yaw,SOFTWARE_ROTATION_STEP),roll:snap(pose.roll,SOFTWARE_ROTATION_STEP)};
+}
 const SW=320,SH=224,OX=SW/2,OY=SH*.70,PPU=100;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const light=[-.30,-.65,.92],ln=Math.hypot(...light);
@@ -20,17 +24,27 @@ export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0,roll=0){
   }
   const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),rx=co*x0-si*y0,ry=si*x0+co*y0,z0=data[i+5]+data[i+15]+data[i+25],ny=cr*ry-sr*z0,rz=sr*ry+cr*z0,nx=ct*rx+st*rz,nz=-st*rx+ct*rz;
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
-  const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(metal>.9?.11:.035)*diffuse;
+  const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(pilot?.018:metal>.9?.11:.035)*diffuse;
   const pigment=[6,7,8].map(k=>(data[i+k]+data[i+10+k]+data[i+20+k])/3);
   if(pilot){
-   const y=(data[i+1]+data[i+11]+data[i+21])/3,z=(data[i+2]+data[i+12]+data[i+22])/3;
+   // Approximate the same layered material at triangle centres; no texture,
+   // extra canvas, pixel loop or resolution increase in recovery mode.
+   const y=(data[i+1]+data[i+11]+data[i+21])/3,z=(data[i+2]+data[i+12]+data[i+22])/3,x=(data[i]+data[i+10]+data[i+20])/3;
    const golden=pilot===1&&pigment[0]>1.65*pigment[2]&&pigment[0]>.23;
    const amber=pilot===1&&y<-.06&&z>.23&&metal>.9;
    const lightness=.79+.47*clamp((.299*pigment[0]+.587*pigment[1]+.114*pigment[2])*1.7,0,1);
-   const x=(Math.abs(data[i])+Math.abs(data[i+10])+Math.abs(data[i+20]))/3,band=clamp((x-.07)/.21,0,1)*.69;
+   const band=clamp((Math.abs(x)-.07)/.21,0,1)*.69;
    const base=golden?[.45,.255,.082]:amber?[.70-.28*band,.43-.23*band,.11-.048*band]:pilot===1?[.076,.059,.045]:[.119,.090,.063];
    const underside=1-clamp((z-.035)/.195,0,1);
-   pigment.splice(0,3,...base.map((v,k)=>v*lightness*(1-underside*[.15,.21,.25][k])));
+   const mottle=.5+.5*Math.sin(x*17+y*12+Math.sin(z*19)*.9)*Math.cos(y*21-z*13);
+   // Lower spatial frequency than hardware avoids aliasing on coarse facets.
+   const wear=.5+.5*Math.sin(x*38+y*9+Math.sin(y*16)*.6);
+   const hard=clamp((metal-.53)/.37,0,1);
+   const norm=Math.hypot(nx,ny,nz)||1,nv=clamp((-ny*STAGE_CAMERA_Z+nz*STAGE_CAMERA_Y)/norm,0,1);
+   const edge=(1-nv)**5,reflect=Math.max(0,(-nx*.16-ny*.79+nz*.59)/norm);
+   const reflected=(.022+.028*reflect**3+.045*edge)*hard*(.75+.25*mottle)*(1-.18*wear);
+   // Screen-facing light is reflected, never an emissive overlay.
+   pigment.splice(0,3,...base.map((v,k)=>(v*lightness*(1-underside*[.15,.21,.25][k])*(.80+.30*mottle)*(1-.07*wear*hard)+reflected*[1,.94,.79][k])));
   }
   const color=pigment.map(v=>Math.round(clamp(v*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});
@@ -51,9 +65,9 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  let canvas,ctx;
  try{canvas=document.createElement('canvas');canvas.width=STAGE_CANVAS_WIDTH;canvas.height=STAGE_CANVAS_HEIGHT;canvas.className='solo3dCanvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','昆虫3D対戦（軽量描画）');ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;}
  catch{return null;}
- const cache=new Map(),ppu=canvas.width*STAGE_VIEW_SCALE/2;let frame=0,closed=false,suspended=false,last=null,started=0,duration=1,held=null,drawnAt=-Infinity,serial=0,drawFrames=0,peakSprites=0;
+ const cache=new Map(),support=createPilotSupportCache(),ppu=canvas.width*STAGE_VIEW_SCALE/2;let frame=0,closed=false,suspended=false,last=null,started=0,duration=1,held=null,drawnAt=-Infinity,serial=0,drawFrames=0,peakSprites=0;
  function cancel(){serial++;if(frame)cancelAnimationFrame(frame);frame=0;}
- function dispose(){if(closed)return;closed=true;cancel();for(const c of cache.values()){c.width=0;c.height=0;}cache.clear();canvas.width=0;canvas.height=0;last=null;}
+ function dispose(){if(closed)return;closed=true;cancel();for(const c of cache.values()){c.width=0;c.height=0;}cache.clear();support.clear();canvas.width=0;canvas.height=0;last=null;}
  function fail(){if(!closed){dispose();onFallback();}return false;}
  function getSprite(card,pose){
   const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0,pose.roll??0]);
@@ -67,12 +81,12 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  function xy(p){return [canvas.width/2+p.x*ppu,canvas.height/2-(p.z*STAGE_CAMERA_Z+p.y*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET)*ppu];}
  function shadow(p){const [x,y]=xy({...p,z:0});ctx.fillStyle='rgba(12,8,4,.50)';ctx.beginPath();ctx.ellipse(x,y,ppu*.80*p.scale,ppu*.19*p.scale,0,0,Math.PI*2);ctx.fill();}
  function model(card,p){const s=getSprite(card,p),[x,y]=xy(p),scale=ppu/PPU*p.scale;ctx.save();try{ctx.translate(x,y);ctx.rotate(p.meshTilt==null?p.tilt:0);ctx.scale(scale,scale);ctx.drawImage(s,-OX,-OY);}finally{ctx.restore();}}
- // Art pilots use quantised true model-space pitch (8fps fallback), not a
- // flat sprite rotation that disagrees with terrain contact. The existing
- // eight-entry LRU bounds intermediate frames and memory.
- function poseFor(card,side,t){const pose=solo3dPose(side,last.phase,last.event,t,card,side==='player'?cpu:player),tilt=Math.round(pose.tilt/.06)*.06;
-  const candidate={...pose,tilt},grounded=groundedPilotPose(card,candidate,false);
-  return grounded!==candidate?{...grounded,meshTilt:tilt}:pose;
+ // Art pilots use quantised true model-space angles (8fps fallback).
+ // A continuous yaw/roll previously changed every sprite cache key. Snap
+ // both to 2.3 degree steps, and ground the identical model-space rotation.
+ function poseFor(card,side,t){const pose=solo3dPose(side,last.phase,last.event,t,card,side==='player'?cpu:player);
+  const candidate=quantizedSoftwarePilotPose(pose),grounded=groundedPilotPose(card,candidate,false,support);
+  return grounded!==candidate?{...grounded,meshTilt:candidate.tilt}:pose;
  }
  function draw(t){
   if(closed||!last)return false;if(suspended||document.hidden)return true;
@@ -103,7 +117,7 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  function pause(){if(closed||suspended)return;held=progress();suspended=true;cancel();}
  function resume(){if(closed)return false;if(document.hidden)return true;suspended=false;if(held!==null){started=performance.now()-held*duration;held=null;}const ok=draw(progress());if(ok)schedule();return ok;}
  function refresh(){const ok=draw(progress());if(ok)schedule();return ok;}
- const metrics=()=>Object.freeze({spriteCount:cache.size,peakSprites,estimatedRgbaBytes:cache.size*SW*SH*4,drawFrames,frameScheduled:!!frame});
+ const metrics=()=>Object.freeze({spriteCount:cache.size,peakSprites,estimatedRgbaBytes:cache.size*SW*SH*4,drawFrames,frameScheduled:!!frame,pilotSupport:support.metrics()});
  if(!present('ready')){dispose();return null;}
  return {canvas,engine:'software',present,refresh,pause,resume,dispose,metrics};
 }

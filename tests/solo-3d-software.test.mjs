@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stageVertexData} from '../js/solo-3d-stage.mjs';
-import {createSoloSoftwareStage,projectSoftwareMesh,SOFTWARE_SPRITE_LIMIT,SOFTWARE_FRAME_INTERVAL} from '../js/solo-3d-software.mjs';
+import {createSoloSoftwareStage,projectSoftwareMesh,SOFTWARE_SPRITE_LIMIT,SOFTWARE_FRAME_INTERVAL,quantizedSoftwarePilotPose,SOFTWARE_ROTATION_STEP} from '../js/solo-3d-software.mjs';
 const card={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 const foe={id:'小型テントウ',rarity:'N',species:'ladybird'};
 test('software projection uses finite depth-sorted 3D vertices with opposite facing and no art assets',()=>{
@@ -56,4 +56,48 @@ test('software art pilot pitch changes projected depth as well as screen coordin
  assert.ok(tilted.every(t=>t.xy.every(Number.isFinite)&&Number.isFinite(t.depth)));
  assert.notDeepEqual(tilted.map(t=>t.depth),flat.map(t=>t.depth));
  assert.notDeepEqual(tilted.map(t=>t.xy),flat.map(t=>t.xy));
+});
+
+test('satin cuticle pigment responds to local mesostructure only on pilot IDs',()=>{
+ const triangle=(x,y,z)=>[x,y,z,0,0,1,.14,.09,.04,.96,x+.01,y,z,0,0,1,.14,.09,.04,.96,x,y+.01,z,0,0,1,.14,.09,.04,.96];
+ const data=Float32Array.from(Array.from({length:15},(_,i)=>triangle(.08+i*.012,-.40+i*.008,.35)).flat());
+ const ordinary=projectSoftwareMesh(data),a=projectSoftwareMesh(data,1,0,1),b=projectSoftwareMesh(data,1,0,2);
+ assert.equal(new Set(ordinary.map(v=>v.fill)).size,1);
+ assert.ok(new Set(a.map(v=>v.fill)).size>=5);
+ assert.ok(new Set(b.map(v=>v.fill)).size>=5);
+ assert.notDeepEqual(a.map(v=>v.fill),b.map(v=>v.fill));
+ for(const p of [a,b])for(let i=0;i<p.length;i++){
+  assert.deepEqual(p[i].xy,ordinary[i].xy);
+  assert.equal(p[i].depth,ordinary[i].depth);
+  const rgb=p[i].fill.match(/\d+/g).map(Number);
+  assert.ok(rgb.every(v=>v>=0&&v<=255)&&rgb[0]>=rgb[2]);
+ }
+});
+
+test('software pilot angles reuse visually close cache keys without changing model pose',()=>{
+ const a={pose:'strike',tilt:.122,yaw:.230,roll:.011,scale:1},b={...a,tilt:.128,yaw:.232,roll:.015};
+ const qa=quantizedSoftwarePilotPose(a),qb=quantizedSoftwarePilotPose(b);
+ assert.deepEqual(qa,qb,'small variations share stable pose key');
+ assert.equal(qa.pose,a.pose);assert.equal(qa.scale,a.scale);
+ for(let i=0;i<129;i++){
+  const tilt=-.6+i*.01,yaw=-.4+i*.00625,roll=-.32+i*.005;
+  const q=quantizedSoftwarePilotPose({...a,tilt,yaw,roll});
+  assert.ok(Math.abs(q.tilt-tilt)<=.030001);
+  assert.ok(Math.abs(q.yaw-yaw)<=SOFTWARE_ROTATION_STEP/2+1e-6);
+  assert.ok(Math.abs(q.roll-roll)<=SOFTWARE_ROTATION_STEP/2+1e-6);
+ }
+ const geometry=stageVertexData({id:'神威クワガタ'}),projected=projectSoftwareMesh(geometry,1,qa.yaw,1,qa.tilt,qa.roll);
+ assert.equal(projected.length,geometry.length/30);assert.ok(projected.every(p=>p.xy.every(Number.isFinite)&&Number.isFinite(p.depth)));
+});
+
+test('authored software scene releases cached XYZ support together with sprites',()=>{
+ const original=globalThis.document;
+ const ctx={beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},ellipse(){},save(){},restore(){},translate(){},rotate(){},scale(){},clearRect(){},drawImage(){}};
+ try{
+  globalThis.document={hidden:false,createElement:()=>({width:0,height:0,setAttribute(){},getContext:()=>ctx})};
+  const scene=createSoloSoftwareStage({player:{id:'神威クワガタ'},cpu:{id:'嵐峰角ヴォルネ'},reducedMotion:true});
+  assert.ok(scene);assert.equal(scene.metrics().pilotSupport.builds,2);
+  assert.ok(scene.metrics().pilotSupport.bytes>0&&scene.metrics().spriteCount===2);
+  scene.dispose();assert.equal(scene.metrics().pilotSupport.bytes,0);assert.equal(scene.metrics().pilotSupport.count,0);assert.equal(scene.metrics().spriteCount,0);
+ }finally{if(original===undefined)delete globalThis.document;else globalThis.document=original}
 });

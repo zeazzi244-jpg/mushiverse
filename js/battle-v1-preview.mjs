@@ -465,7 +465,10 @@ export function mountBattleV1Preview(){
    readout.textContent=impact.outcome===0?w.tie:(impact.outcome===1?w.you:game.boss?'BOSS':'CPU')+' · '+w.win+' / −'+impact.damage+(impact.knockout?' · KO':'');
    if(impact.effect){const actor=impact.outcome===1?player:cpu;readout.append(make('small',(lang()==='ja'?actor.effect.ja:actor.effect.en)+(impact.healed?' +'+impact.healed+' HP':''),'soloEffect'));}
    if(impact.blocked)readout.append(make('small',tr('守護で軽減 ','Shield blocked ')+impact.blocked,'soloShield'));
-   middle.append(readout);
+   // In portrait the 3D readout is a stadium caption, not a new layout row.
+   // Keep card-art fallback and result layout unchanged.
+   if(arena.dataset.visualMode==='3d'&&phase==='impact'&&globalThis.matchMedia?.('(orientation: portrait)').matches)arena.append(readout);
+   else middle.append(readout);
   }
   if(phase==='result'){
    const won=game.winner==='player',totals={dealt:game.damageDealt||0,taken:game.damageTaken||0};
