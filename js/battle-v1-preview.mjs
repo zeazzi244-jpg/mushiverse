@@ -75,7 +75,7 @@ export function mountBattleV1Preview(){
  const valid=()=>dialog.open&&accountKey===walletKey();
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
- function stopAudio(suspend=true){stopBattleSfx({suspend});}
+ function stopAudio(suspend=true){stopKoNarration();stopBattleSfx({suspend});}
  function cleanup(suspendAudio=true){stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
