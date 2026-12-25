@@ -50,3 +50,39 @@ export function animateStrike(attacker,defender,direction,special,species='charg
     defender.animate(frames.defender,{duration:Math.round(duration*.55),delay:Math.round(duration*.2),easing:'ease-out'});
   }catch{/* Motion is optional; the battle must remain playable. */}
 }
+
+/* Presentation timing is independent of the already-settled game result. The
+   reduced-motion path preserves a short, readable reveal and static contact. */
+export function arcadeBeatTiming(event,quiet=false){
+ if(quiet)return Object.freeze({reveal:280,lunge:0,contact:270});
+ if(!event?.outcome)return Object.freeze({reveal:380,lunge:0,contact:300});
+ return Object.freeze({reveal:420,lunge:event.skillUsed?480:240,contact:event.skillUsed?720:480});
+}
+export function arcadeBeatFrames(direction=1,event={},species='charge',step='lunge'){
+ const sign=direction<0?-1:1,special=event.skillUsed===true;
+ const tilt={stag:4,rhino:-5,mantis:6,wing:2,charge:2}[species]??2;
+ const home='translate(0,0) rotate(0deg) scale(1)';
+ const peak='translate('+sign*(special?32:24)+'%,'+(species==='wing'?-5:0)+'%) rotate('+(sign*tilt)+'deg) scale('+(special?1.09:1.045)+')';
+ const recoil='translate('+sign*(special?12:8)+'%,2%) rotate('+sign*(special?7:4)+'deg) scale(.965)';
+ if(step==='lunge')return {
+  attacker:[{transform:home,offset:0},{transform:'translateX('+(-sign*(special?9:5))+'%) scale(.97)',offset:.34},{transform:peak,offset:1}],
+  defender:null
+ };
+ return {
+  attacker:[{transform:peak,offset:0},{transform:peak,offset:.12},{transform:home,offset:.82},{transform:home,offset:1}],
+  defender:event.knockout?[{transform:home,opacity:1,offset:0},{transform:recoil,opacity:1,offset:.18},{transform:'translateY(6%) rotate('+sign*5+'deg)',opacity:.48,offset:1}]:
+   [{transform:home,offset:0},{transform:recoil,offset:.19},{transform:'translateX('+(-sign*1)+'%) rotate('+(-sign*1)+'deg)',offset:.58},{transform:home,offset:1}]
+ };
+}
+export function animateArcadeBeat(attacker,defender,direction,event,species,step,duration,elapsed=0){
+ if(quietMotion()||!attacker?.animate||!defender?.animate)return;
+ const frames=arcadeBeatFrames(direction,event,species,step);
+ try{
+  const options={duration,easing:step==='lunge'?'cubic-bezier(.44,.02,.38,1)':'ease-out',fill:'both'};
+  const a=attacker.animate(frames.attacker,options);
+  if(a)a.currentTime=Math.max(0,Math.min(duration,elapsed));
+  if(frames.defender){
+   const d=defender.animate(frames.defender,options);if(d)d.currentTime=Math.max(0,Math.min(duration,elapsed));
+  }
+ }catch{/* Paint/static presentation must never prevent a round. */}
+}

@@ -49,6 +49,12 @@ jobs:
           echo "Screenshot language: $locale"
       - name: Rarity art in real battle screen and LR assist
         run: python3 tests/battle-card-rarity-mobile.py
+      - name: Actual owner-safe card battle and contact integrity
+        run: python3 tests/battle-arcade-integrity-mobile.py
+      - name: Actual normal and special turn recording
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/battle-arcade-demo-mobile.py
       - name: Existing battle mobile smoke (320,390,428)
         if: always()
         run: python3 tests/battle-first-mobile.py

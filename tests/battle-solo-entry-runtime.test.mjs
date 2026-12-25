@@ -131,16 +131,24 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.ok(root.querySelector('#mvBattleV1ChoiceTimer').classList.contains('mvBattleV1TimeLow'));
   assert.equal(root.querySelector('.rpsRoundReadout'),null);
   assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,0);
+  const shownHp=()=>root.querySelectorAll('.rpsHp').map(n=>n.getAttribute('aria-valuenow'));
+  const beforeHp=shownHp();
   const obsolete=currentHand(),beforeCues=noteStarts;selected();
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null,'both confirmed, no remaining wait');
   assert.equal(currentHand().disabled,true);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
-  assert.equal(noteStarts-beforeCues,5,'hand + reveal + actual hit-dealt cues (no unsupported hit)');
+  assert.equal(noteStarts-beforeCues,3,'hand and dual reveal only; no premature hit');
+  assert.deepEqual(shownHp(),beforeHp,'HP is held for the readable reveal');
+  assert.equal(root.querySelector('.rpsDamage'),null,'no damage before contact');
   const settledReadout=root.querySelector('.rpsRoundReadout').textContent;
   obsolete.click();assert.equal(root.querySelector('.rpsRoundReadout').textContent,settledReadout,'duplicate click cannot settle twice');
   assert.equal(root.querySelectorAll('.mvBattleV1Panel').length,2);
   assert.equal(all(dialog,n=>n.getAttribute('data-hand-art') && n.parent?.dataset.handShown).length,2);
   assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,1);
-  advance(550);
+  advance(279);assert.deepEqual(shownHp(),beforeHp);assert.equal(root.querySelector('.rpsDamage'),null);
+  assert.equal(noteStarts-beforeCues,3,'nothing fires ahead of contact');
+  advance(1);assert.equal(noteStarts-beforeCues,5,'contact plays actual hit-dealt once');
+  assert.ok(Number(shownHp()[1])<Number(beforeHp[1]));assert.ok(root.querySelector('.rpsDamage'));
+  advance(270);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
   // Simulate a queued timer delayed until the exact 10-second limit.

@@ -810,3 +810,72 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  @keyframes soloRarityTwinkle{0%,100%{opacity:var(--rarity-opacity);transform:scale(.76)}50%{opacity:.16;transform:scale(.54)}58%{opacity:.95;transform:scale(1.12)}}
  @keyframes soloRarityFoil{0%,18%{transform:translateX(-80%);opacity:0}32%{opacity:.7}75%{opacity:.62}100%{transform:translateX(80%);opacity:0}}
 }
+
+/* Original card-duel arcade rhythm. Read the revealed winning hand first,
+   then see the lunge and the contact. No result overlay hides the artwork. */
+.mvBattleV1Playing .rpsArena[data-visual-mode=art]{padding-bottom:59px}
+.mvBattleV1Playing .rpsArena[data-impact-stage] .soloVersusBadge{opacity:0}
+.soloRevealPair{
+ position:absolute;left:7px;right:7px;bottom:4px;display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(85px,auto) minmax(0,1fr);
+ gap:5px;align-items:center;z-index:6;pointer-events:none;
+}
+.soloRevealSide{
+ min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
+ border:1px solid #877b66;border-radius:8px;padding:2px 4px;
+ background:#131b1be8;color:#e6e3d9;font-size:clamp(.66rem,3vw,.84rem);
+ font-weight:850;line-height:1.1;
+}
+.soloRevealSide[data-reveal-side=player]{grid-column:1;grid-row:1}
+.soloRevealSide[data-reveal-side=cpu]{grid-column:3;grid-row:1}
+.soloRevealSide[data-won=true]{border:2px solid #d9f3ae;background:#23412a;color:#ecffd7}
+.soloRevealPair[data-outcome="0"] .soloRevealSide{border-color:#d8c39b}
+.soloRevealSide .rpsHandDrawing{width:clamp(32px,10vw,46px);height:clamp(32px,10vw,46px);flex:none}
+.soloRevealSide span{min-width:0;overflow-wrap:anywhere}
+.soloRevealVerdict{
+ grid-column:2;grid-row:1;font-size:clamp(.76rem,3.6vw,1rem);line-height:1.2;
+ text-align:center;color:#f8f0d1;text-shadow:0 2px #000;
+}
+.soloRevealPair[data-outcome="1"] .soloRevealVerdict{color:#d4ffa4}
+.soloRevealPair[data-outcome="-1"] .soloRevealVerdict{color:#ffb5a8}
+.rpsRoundReadout[data-outcome]{display:flex;align-items:center;justify-content:center;gap:4px 10px;min-height:38px;text-align:center}
+.rpsRoundReadout[data-outcome] .soloRoundVerdict{font-size:clamp(.88rem,4.2vw,1.14rem);font-weight:900}
+.rpsRoundReadout[data-outcome="1"] .soloRoundVerdict{color:#caffae}
+.rpsRoundReadout[data-outcome="-1"] .soloRoundVerdict{color:#ffb9a9}
+.rpsRoundReadout[data-outcome="0"] .soloRoundVerdict{color:#f4dfab}
+.rpsRoundReadout .soloRoundReason{font-size:.78rem;color:#f6eddd;font-weight:750}
+.rpsRoundReadout .soloRoundDamage{flex-basis:auto;color:#ffe09b;font-size:1.12rem;font-weight:900;white-space:nowrap}
+.mvBattleV1Playing .rpsArena[data-impact-stage] .rpsCard .rpsRevealedHand{display:none}
+.mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-attacker=player] .rpsCard[data-side=player],
+.mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-attacker=cpu] .rpsCard[data-side=cpu],
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-attacker=player] .rpsCard[data-side=player],
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-attacker=cpu] .rpsCard[data-side=cpu]{z-index:3}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsKnockout{animation:none}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsImpact{
+ z-index:4;top:34%;width:30%;pointer-events:none;
+ background:radial-gradient(circle,var(--flash,#ffd18e) 1%,transparent 56%);
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-tier=R]{--flash:#93dfff}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-tier=SR]{--flash:#e5b8ff}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-tier=SSR]{--flash:#ffe18a}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-tier=LR]{--flash:#ffffed}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-special=true] .rpsImpact{
+ width:42%;top:29%;border-width:4px;
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage] .soloRaritySpark{animation:none}
+.mvBattleV1Playing .rpsArena[data-impact-stage] .soloRarityFX::before{animation:none}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .soloRaritySpark{animation-iteration-count:2}
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-impact-stage=lunge][data-special=true][data-attacker=player] .rpsCard[data-side=player] .soloRarityFX::before,
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-impact-stage=lunge][data-special=true][data-attacker=cpu] .rpsCard[data-side=cpu] .soloRarityFX::before{
+  animation:soloRarityFoil .48s ease-out 1 both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .rpsArena[data-impact-stage=contact][data-special=true] .rpsImpact{animation-duration:.72s}
+}
+@media(max-height:720px){
+ .mvBattleV1Playing .rpsArena[data-visual-mode=art]{padding-bottom:48px}
+ .soloRevealPair{left:3px;right:3px;gap:3px;grid-template-columns:minmax(0,1fr) minmax(64px,auto) minmax(0,1fr)}
+ .soloRevealSide{gap:3px;padding:1px 2px}
+ .soloRevealSide .rpsHandDrawing{width:32px;height:32px}
+ .rpsRoundReadout[data-outcome]{min-height:30px;gap:2px 5px;padding:2px 5px}
+}

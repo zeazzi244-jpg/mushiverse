@@ -1,7 +1,8 @@
 import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
-import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
+import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js';
+import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
 import {battleSfx,battleCardSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
@@ -57,7 +58,7 @@ export function mountBattleV1Preview(){
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
  const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
- let timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
+ let timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
  let audio=false,accountKey=null,search='',sort='power',rosterPage=0,demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
@@ -70,13 +71,13 @@ export function mountBattleV1Preview(){
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
  function stopAudio(suspend=true){stopBattleSfx({suspend});}
- function cleanup(suspendAudio=true){stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function cleanup(suspendAudio=true){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio);game=null;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
-  if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();}
+  if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();stopBattleHaptics();}
   else if(valid()){if(audio&&game&&phase!=='result')startBattleMusic();render();beginClock();}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
@@ -109,6 +110,22 @@ export function mountBattleV1Preview(){
   if(phase==='play'&&hand&&cpuHand){advance();return;}
   if(timer===null)updateClock();
  }
+ // Settlement is synchronous on both commitments; this timeline delays only
+ // the visible HP/gauge change and contact effects, never the combat result.
+ function startImpactStep(step){
+  if(!valid()||document.hidden||!impact||!impactTiming)return;
+  impactStep=step;
+  if(step==='lunge'&&impact.skillUsed&&audio){try{battleSfx('special-ready');}catch{}}
+  if(step==='contact'&&impact.outcome!==0){
+   const attacker=impact.outcome===1?game.player[0]:game.cpu[0];
+   battleHaptic(impact.skillUsed||impact.knockout?'heavy':'medium');
+   if(audio)try{
+    battleCardSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity);
+    if(impact.knockout)battleSfx('ko',.14);
+   }catch{}
+  }
+  enter('impact',impactTiming[step]);
+ }
  function advance(){
   stopClock();
   if(!valid()||document.hidden)return;
@@ -116,9 +133,13 @@ export function mountBattleV1Preview(){
   if(phase==='battle'){enter('play',SOLO_TURN_MS);return;}
   if(phase==='play'){resolve();return;}
   if(phase==='impact'){
-   impact=null;
-   if(game.winner){phase='result';stopBattleMusic();render();resultAudioTimer=setTimeout(()=>{resultAudioTimer=null;if(phase==='result')stopBattleSfx();},1100);}
-   else enter('play',SOLO_TURN_MS);
+   if(impactStep==='reveal'){startImpactStep(impactTiming.lunge?'lunge':'contact');return;}
+   if(impactStep==='lunge'){startImpactStep('contact');return;}
+   impact=null;impactStep=null;impactTiming=null;impactBefore=null;
+   if(game.winner){
+    phase='result';stopBattleMusic();if(audio)try{battleSfx(game.winner==='player'?'win':'loss');}catch{}
+    render();resultAudioTimer=setTimeout(()=>{resultAudioTimer=null;if(phase==='result')stopBattleSfx();},1100);
+   }else enter('play',SOLO_TURN_MS);
   }
  }
  function chooseOpponent(card){return storyStage?storyOpponent(storyStage,opponents):chooseSoloOpponent(card,opponents,{boss,difficulty});}
@@ -313,8 +334,12 @@ export function mountBattleV1Preview(){
   box.append(make('h3',side==='player'?w.you:game.boss?'BOSS':'CPU'),make('strong',card.id,'mvBattleV1CardName'),make('small',card.rarity+' · '+tr('つよさ','Power')+' '+card.power));
   const hp=make('div',undefined,'rpsHp');hp.setAttribute('role','meter');hp.setAttribute('aria-label',card.id+' HP');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',String(card.maxHp));hp.setAttribute('aria-valuenow',String(card.hp));
   const fill=make('span');const ratio=card.hp/card.maxHp;fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.25?'low':ratio<=.5?'mid':'high';hp.append(fill);
-  if(impact&&((impact.outcome===1&&side==='cpu')||(impact.outcome===-1&&side==='player'))&&!quietMotion()){
-   try{fill.animate?.([{transform:'scaleX('+Math.max(0,impact.before/card.maxHp)+')'},{transform:fill.style.transform}],{duration:420,easing:'ease-out'});}catch{}
+  if(impactStep==='contact'&&impactBefore&&!quietMotion()){
+   const before=impactBefore[side].hp;
+   if(before!==card.hp)try{
+    const move=fill.animate?.([{transform:'scaleX('+Math.max(0,before/card.maxHp)+')'},{transform:fill.style.transform}],{duration:Math.min(320,impactTiming.contact),easing:'ease-out'});
+    if(move)move.currentTime=Math.min(320,Math.max(0,impactTiming.contact-(deadline?Math.max(0,deadline-now()):remaining)));
+   }catch{}
   }
   box.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));if(card.shield)box.append(make('small',tr('守護','Shield')+' −'+card.shield+'%','soloShield'));
   return box;
@@ -332,6 +357,23 @@ export function mountBattleV1Preview(){
   if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
   return node;
  }
+ function revealReason(w){
+  if(impact.outcome===0)return {title:w.tie,reason:w[impact.playerHand]+' × '+w[impact.cpuHand]};
+  const win=impact.outcome===1,actor=win?w.you:game.boss?'BOSS':tr('あいて','Opponent');
+  const winnerHand=win?impact.playerHand:impact.cpuHand,loserHand=win?impact.cpuHand:impact.playerHand;
+  return {title:tr(actor+'の'+w.win+'！',actor+' · '+w.win+'!'),reason:tr(w[winnerHand]+' は '+w[loserHand]+' に勝つ',w[winnerHand]+' > '+w[loserHand])};
+ }
+ function revealPair(w){
+  const pair=make('div',undefined,'soloRevealPair');
+  pair.setAttribute('aria-hidden','true');pair.dataset.outcome=String(impact.outcome);
+  for(const [side,h,label] of [['player',impact.playerHand,w.you],['cpu',impact.cpuHand,game.boss?'BOSS':tr('あいて','Opponent')]]){
+   const item=make('div',undefined,'soloRevealSide');
+   item.dataset.revealSide=side;item.dataset.won=String(impact.outcome===(side==='player'?1:-1));
+   const art=battleHandArt(h);item.append(art,make('span',label));pair.append(item);
+  }
+  const verdict=make('strong',impact.outcome===0?w.tie:impact.outcome===1?tr('あなたの勝ち','YOU WIN'):tr('あいての勝ち','CPU WINS'),'soloRevealVerdict');
+  pair.append(verdict);return pair;
+ }
  function render(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;
@@ -339,15 +381,17 @@ export function mountBattleV1Preview(){
   if(game||phase==='prep'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){if(game)startBattleMusic();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
-  const player=game.player[0],cpu=game.cpu[0];
+  const contacting=impactStep==='contact';
+  const player=game.player[0],cpu=game.cpu[0],displayPlayer=impactBefore&&!contacting?impactBefore.player:player,displayCpu=impactBefore&&!contacting?impactBefore.cpu:cpu;
   const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));if(storyStage)status.append(make('span',tr('階層 ','Stage ')+storyStage.number+'/100'));
   if(openingMatchup){const badge=make('span',tr('相性：','Matchup: ')+matchupLabel(openingMatchup),'soloOpeningMatchup');badge.dataset.advantage=openingMatchup.advantage;badge.setAttribute('aria-label',tr('開始時の通常攻撃の相性：','Initial normal-attack matchup: ')+matchupLabel(openingMatchup));status.append(badge);}
   body.append(status);
-  const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(player,'player',w),hud(cpu,'cpu',w));body.append(panels);
+  const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(displayPlayer,'player',w),hud(displayCpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
-  const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):target===side?(impact.knockout?'knockout':'recoil'):target?(impact.skillUsed?'special':'strike'):'idle';
-  const left=fighter(player,'player',target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
+  const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):contacting&&target===side?'recoil':'idle';
+  const left=fighter(player,'player',contacting&&target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',contacting&&target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
+  if(impact){arena.dataset.impactStage=impactStep;arena.append(revealPair(w));}
   const versus=make('span','VS','soloVersusBadge');versus.setAttribute('aria-hidden','true');arena.append(versus);
   // Keep the clock within the actual battlefield, below the fighters. It
   // never competes with the upper HUD, hand controls or KO/readout.
@@ -372,19 +416,29 @@ export function mountBattleV1Preview(){
   if(phase==='ready'||phase==='battle'){const word=make('strong',phase==='ready'?(game.boss?'BOSS READY':'READY'):'BATTLE','soloIntro');word.setAttribute('role','status');arena.append(word);}
   if(target){
    const attacker=target==='cpu'?player:cpu,move=soloMove(attacker);
-   arena.dataset.target=target;arena.dataset.kind=impact.kind;arena.dataset.tier=attacker.rarity;arena.dataset.species=move.choreography;arena.dataset.attacker=target==='cpu'?'player':'cpu';arena.dataset.signature=String(move.signature);arena.style.setProperty?.('--solo-vfx-angle',(move.signature%360)+'deg');arena.style.setProperty?.('--solo-vfx-scale',String(.75+(move.signature%53)/100));
-   if(impact.knockout)arena.dataset.knockout='true';
-   const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
-   if(impact.skillUsed){const banner=make('strong',lang()==='ja'?move.name:move.en,'rpsSpecialBanner');arena.append(banner);}
-   animateStrike(target==='cpu'?left:right,target==='cpu'?right:left,target==='cpu'?1:-1,impact.skillUsed,move.choreography);
+   arena.dataset.tier=attacker.rarity;arena.dataset.species=move.choreography;arena.dataset.attacker=target==='cpu'?'player':'cpu';arena.dataset.signature=String(move.signature);arena.dataset.special=String(impact.skillUsed);
+   arena.style.setProperty?.('--solo-vfx-angle',(move.signature%360)+'deg');arena.style.setProperty?.('--solo-vfx-scale',String(.75+(move.signature%53)/100));
+   if(contacting){
+    arena.dataset.target=target;arena.dataset.kind=impact.kind;
+    if(impact.knockout)arena.dataset.knockout='true';
+    const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
+   }
+   if(impact.skillUsed&&impactStep!=='reveal'){const banner=make('strong',lang()==='ja'?move.name:move.en,'rpsSpecialBanner');arena.append(banner);}
+   if(impactStep!=='reveal'){
+    const elapsed=Math.max(0,impactTiming[impactStep]-(deadline?Math.max(0,deadline-now()):remaining));
+    animateArcadeBeat(target==='cpu'?left:right,target==='cpu'?right:left,target==='cpu'?1:-1,impact,move.choreography,impactStep,impactTiming[impactStep],elapsed);
+   }
   }
   middle.append(arena);
   if(game.assist)middle.append(make('p',tr('アルバセラフの加護：攻撃×2・防御×3','Alba Seraph assist: attack ×2 · defense ×3'),'soloAssistNotice'));
   if(impact){
-   const readout=make('p',undefined,'rpsRoundReadout');readout.setAttribute('role','status');
-   readout.textContent=impact.outcome===0?w.tie:(impact.outcome===1?w.you:game.boss?'BOSS':'CPU')+' · '+w.win+' / −'+impact.damage+(impact.knockout?' · KO':'');
-   if(impact.effect){const actor=impact.outcome===1?player:cpu;readout.append(make('small',(lang()==='ja'?actor.effect.ja:actor.effect.en)+(impact.healed?' +'+impact.healed+' HP':''),'soloEffect'));}
-   if(impact.blocked)readout.append(make('small',tr('守護で軽減 ','Shield blocked ')+impact.blocked,'soloShield'));
+   const readout=make('p',undefined,'rpsRoundReadout');readout.dataset.outcome=String(impact.outcome);readout.dataset.beat=impactStep;
+   if(impactStep!=='lunge')readout.setAttribute('role','status');
+   const result=revealReason(w);
+   readout.append(make('strong',result.title,'soloRoundVerdict'),make('span',result.reason,'soloRoundReason'));
+   if(contacting&&impact.outcome!==0)readout.append(make('b','−'+impact.damage+' HP'+(impact.knockout?' · KO':''),'soloRoundDamage'));
+   if(contacting&&impact.effect){const actor=impact.outcome===1?player:cpu;readout.append(make('small',(lang()==='ja'?actor.effect.ja:actor.effect.en)+(impact.healed?' +'+impact.healed+' HP':''),'soloEffect'));}
+   if(contacting&&impact.blocked)readout.append(make('small',tr('守護で軽減 ','Shield blocked ')+impact.blocked,'soloShield'));
    middle.append(readout);
   }
   if(phase==='result'){
@@ -417,7 +471,7 @@ export function mountBattleV1Preview(){
   body.append(middle);
   if(phase==='result')return;
   const footer=make('div',undefined,'rpsControls soloDuelControls');
-  const playerReady=player.gauge>=100,cpuReady=cpu.gauge>=100;
+  const playerReady=displayPlayer.gauge>=100,cpuReady=displayCpu.gauge>=100;
   const playerSpecial=!!impact?.skillUsed&&impact.outcome===1,cpuSpecial=!!impact?.skillUsed&&impact.outcome===-1;
   const groups=make('div',undefined,'soloDuelHands');
   const own=make('section',undefined,'soloHandSide');own.dataset.side='player';
@@ -425,12 +479,12 @@ export function mountBattleV1Preview(){
   own.append(make('strong',tr('あなた','You'),'soloHandSideLabel'));
   foe.append(make('strong',game.boss?'BOSS':tr('あいて','Opponent'),'soloHandSideLabel'));
   const move=soloMove(player);
-  const skillLabel=playerSpecial?tr('必殺技 発動！','SPECIAL!'):pendingSkill?tr('必殺技 セット済み','Special armed'):playerReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+player.gauge+'%';
+  const skillLabel=playerSpecial?tr('必殺技 発動！','SPECIAL!'):pendingSkill?tr('必殺技 セット済み','Special armed'):playerReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+displayPlayer.gauge+'%';
   const skill=button(skillLabel,()=>{if(!valid()||document.hidden||phase!=='play'||hand||!deadline||now()>=deadline)return;pendingSkill=!pendingSkill;render();},'rpsSkill soloSideSkill');
   skill.disabled=phase!=='play'||!playerReady||!!hand;skill.setAttribute('aria-pressed',String(pendingSkill));
   skill.setAttribute('aria-label',skillLabel+' · '+(lang()==='ja'?move.name+'：'+move.effect.jaDetail:move.en+': '+move.effect.enDetail));
   skill.dataset.ready=String(playerReady||playerSpecial);skill.dataset.fired=String(playerSpecial);own.append(skill);
-  const enemyLabel=cpuSpecial?tr('必殺技 発動！','SPECIAL!'):cpuReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+cpu.gauge+'%';
+  const enemyLabel=cpuSpecial?tr('必殺技 発動！','SPECIAL!'):cpuReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+displayCpu.gauge+'%';
   const enemySkill=make('span',enemyLabel,'soloSideSkill soloCpuSkill');
   enemySkill.dataset.ready=String(cpuReady||cpuSpecial);enemySkill.dataset.fired=String(cpuSpecial);foe.append(enemySkill);
   const hands=make('div',undefined,'mvBattleV1Hands');
@@ -457,7 +511,7 @@ export function mountBattleV1Preview(){
    icon.append(battleHandArt(value),make('small',w[value]));enemyHands.append(icon);
   }
   own.append(hands);foe.append(enemyHands);groups.append(own,foe);footer.append(groups);
-  const message=impact?tr('ふたりの手を公開！','Both hands revealed!'):hand?tr('手を決めたよ！ 相手の確定を待とう。','Hand locked. Waiting for the opponent.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
+  const message=impact?(impactStep==='reveal'?tr('ふたりの手を公開！','Both hands revealed!'):impactStep==='lunge'?tr('攻撃！','Attack!'):tr('結果を確認！','Round result!')):hand?tr('手を決めたよ！ 相手の確定を待とう。','Hand locked. Waiting for the opponent.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
   const prompt=make('p',message,'soloHandPrompt');
   prompt.setAttribute('role','status');footer.append(prompt);body.append(footer);
  }
@@ -465,6 +519,7 @@ export function mountBattleV1Preview(){
   if(!valid()||phase!=='play'||game.winner)return;
   const automatic=!hand;
   const chosen=hand||HANDS[Math.floor(Math.random()*HANDS.length)],foe=cpuHand||chooseCpuHand(game,Math.random,difficulty);
+  impactBefore={player:{...game.player[0]},cpu:{...game.cpu[0]}};
   game=resolveSoloRound(game,chosen,foe,{special:pendingSkill&&!automatic,cpuSkill:game.cpu[0].gauge>=100,automatic});
   played ||= !automatic;if(!automatic)manualTurns++;hand=null;cpuHand=null;pendingSkill=false;impact=game.history.at(-1);
   if(game.winner&&played&&!demo&&selected&&!selected.loan&&(!config.stillOwned||config.stillOwned(selected.name))){
@@ -489,17 +544,12 @@ export function mountBattleV1Preview(){
   }
   if(audio){
    try{
-    const cues=battleCueTiming(impact);
     battleSfx('rps-reveal');
     if(automatic)battleSfx('timeout');
-    // 'hit' is not a registered cue; distinguish winning and receiving damage.
     if(impact.outcome===0)battleSfx('tie',.12);
-    else{const attacker=impact.outcome===1?game.player[0]:game.cpu[0];battleCardSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity,.12);}
-    if(impact.knockout)battleSfx('ko',cues.knockout);
-    if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
    }catch{}
   }
-  enter('impact',quietMotion()?550:impact.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS);
+  impactTiming=arcadeBeatTiming(impact,quietMotion());startImpactStep('reveal');
  }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
