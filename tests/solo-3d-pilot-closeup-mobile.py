@@ -26,7 +26,8 @@ async () => {
  const W=960,H=720,aspect=W/H;
  const ids=[{id:'AI-093',name:'神威クワガタ',rarity:'SSR'},{id:'mv-classic-094',name:'嵐峰角ヴォルネ',rarity:'SSR'}];
  const angles=[{label:'side',yaw:0,roll:0},{label:'dorsal',yaw:0,roll:1.14},
-  {label:'front',yaw:-1.30,roll:.23},{label:'rear-oblique',yaw:1.02,roll:.60}];
+  {label:'front',yaw:-1.30,roll:.23},{label:'rear-oblique',yaw:1.02,roll:.60},
+  {label:'ventral',yaw:0,roll:-1.92}];
  const p=WebGLRenderingContext.prototype,states=new WeakMap(),results=[];
  const original={};for(const n of ['getUniformLocation','uniform1f','uniform3f','drawElements','drawArrays','texImage2D'])original[n]=p[n];
  const state=gl=>{if(!states.has(gl))states.set(gl,{locations:{},names:new WeakMap(),values:{},texture:null});return states.get(gl);};
@@ -131,7 +132,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         shots=page.evaluate(REVIEW)
         browser.close()
 
-assert len(shots)==8,len(shots)
+assert len(shots)==10,len(shots)
 metrics=[]
 for shot in shots:
     m=shot['metrics'];name=m['model']+'-'+m['angle']
@@ -148,4 +149,4 @@ for m in metrics:
     assert m['detachedRatio']<.15,('fragmented opaque silhouette; review limbs manually',m)
     assert m['maxLum']-m['minLum']>20 and m['rgbBins']>12,('flat/no material contrast',m)
     assert any(t['width']>=128 and t['height']>=128 and t['bytes']>0 for t in m['textureUploads']),('no actual material texture',m)
-print('Eight actual production shader close-ups passed; QA camera and transparent background only, not a battle screen or iPhone capture.')
+print('Ten actual production shader close-ups passed; QA camera and transparent background only, not a battle screen or iPhone capture.')

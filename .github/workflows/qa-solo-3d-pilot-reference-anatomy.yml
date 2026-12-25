@@ -1,0 +1,44 @@
+name: Pilot reference anatomy QA (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-qa-reference-anatomy-20261225]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  anatomy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actual authored geometry and UV checks
+        run: |
+          npm run build:web
+          node --test tests/solo-3d-pilot-reference-anatomy.test.mjs tests/solo-3d-pilot-anatomy.test.mjs tests/solo-3d-pilot-closeup.test.mjs
+      - name: Real production shader side, dorsal, front, rear, ventral inspection
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/solo-3d-pilot-closeup-mobile.py
+      - name: Actual battle screen motion, contact, KO and GPU release
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/solo-3d-full-motion-qa-mobile.py
+      - name: Private anatomy review renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-reference-anatomy-qa
+          path: |
+            test-artifacts/solo3d-closeup/
+            test-artifacts/solo3d-pilot-motion/
+          if-no-files-found: ignore
+          retention-days: 3
