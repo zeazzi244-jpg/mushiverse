@@ -235,7 +235,10 @@ if(uPilotKind>2.5){
  float mottle=.5+.5*sin(vLocal.x*9.+vLocal.y*7.+vLocal.z*5.);
  base*=mix(vec3(.88,.86,.83),vec3(1.13,1.10,1.07),mottle);
  base*=1.-pilotDot*.10*hard;
- float rough=clamp(mix(.51,.245,plate)+.04*mottle+.075*pilotDot,.24,.58);
+ // The rounded pronotum is a little rougher than the smooth wing cases.
+ // Gradual material boundaries follow the existing anatomical partition.
+ float thorax=smoothstep(.04,.15,vLocal.y)*(1.-smoothstep(.31,.43,vLocal.y))*plate;
+ float rough=clamp(mix(.51,.245,plate)+.042*thorax+.04*mottle+.075*pilotDot,.24,.58);
  vec3 f0=vec3(.042);
  float nv=max(.025,dot(n,view)),nl=max(0.,dot(n,light));vec3 halfv=normalize(light+view);
  float nh=max(.001,dot(n,halfv)),vh=max(0.,dot(view,halfv));
@@ -265,7 +268,7 @@ if(uPilotKind>2.5){
  float grazing=smoothstep(.15,.78,1.-nv);
  vec3 film=mix(vec3(.99,.84,.55),vec3(.75,.83,.65),grazing);
  film=mix(film,mix(vec3(.87,.75,.53),vec3(.72,.80,.67),grazing),step(3.5,uPilotKind));
- canopy*=mix(vec3(1.),film,.17*plate);
+ canopy*=mix(vec3(1.),film,.17*plate)*(1.-.105*thorax);
  // AO stays in the existing topology; no fake luminous edge or new shell seam.
  vec3 result=indirect+direct+canopy*dielectric*mix(.29,.94,plate)*ao;
  result+=vec3(.033,.021,.010)*mottle*plate*hard*(1.-edge)*ao*.12;

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -28,8 +28,8 @@ jobs:
           python3 -m pip install --disable-pip-version-check playwright==1.62.0
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
           CUTICLE_CAPTURE=after python3 tests/solo-pilot-smooth-mobile.py
-          git show HEAD^:js/solo-3d-stage.mjs > www/js/solo-3d-stage.mjs
-          git show HEAD^:js/solo-3d-software.mjs > www/js/solo-3d-software.mjs
+          git show 4eb1d29462160b66ed8dbc5a2b372a6e1f23968a:js/solo-3d-stage.mjs > www/js/solo-3d-stage.mjs
+          git show 4eb1d29462160b66ed8dbc5a2b372a6e1f23968a:js/solo-3d-software.mjs > www/js/solo-3d-software.mjs
           CUTICLE_CAPTURE=before python3 tests/solo-pilot-smooth-mobile.py
       - uses: actions/upload-artifact@v4
         if: always()

@@ -42,7 +42,8 @@ export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0,roll=0){
    const hard=clamp((metal-.53)/.37,0,1);
    const norm=Math.hypot(nx,ny,nz)||1,nv=clamp((-ny*STAGE_CAMERA_Z+nz*STAGE_CAMERA_Y)/norm,0,1);
    const edge=(1-nv)**5,reflect=Math.max(0,(-nx*.16-ny*.79+nz*.59)/norm);
-   const reflected=(.020+.044*reflect**3+.055*edge)*hard*(.92+.08*mottle);
+   const thorax=clamp((y-.04)/.11,0,1)*(1-clamp((y-.31)/.12,0,1))*hard;
+   const reflected=(.020+.044*reflect**(3-.30*thorax)+.055*edge)*hard*(.92+.08*mottle)*(1-.105*thorax);
    const grazing=clamp((1-nv-.15)/.63,0,1);
    const film=[1-.035*grazing,.94+.035*grazing,.79+.060*grazing];
    // Screen-facing light is reflected, never an emissive overlay.
