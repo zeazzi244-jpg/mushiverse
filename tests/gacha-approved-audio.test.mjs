@@ -99,6 +99,7 @@ test('skip before confirmation, mute, hidden and owner changes invalidate pendin
   a=>a.setMute(true),
   a=>{a.document.hidden=true;a.send('visibilitychange');},
   a=>a.send('mushiverse:profile-account'),
+  a=>a.send('mushiverse:battle-audio-open'),
   a=>a.send('mushiverse:gacha-audio-close'),
   a=>a.windowEvents.get('pagehide')()
  ]){
@@ -128,4 +129,12 @@ test('bad local asset never substitutes a high confirmation sound; existing ordi
  a.start();a.reveal('SR',false,false);
  assert.ok(a.oscillators.length>0,'ordinary reveal remains audible');
  assert.equal(a.confirmations().length,0);assert.equal(a.requests.length,1);
+});
+
+test('a battle overlay cancels an active gacha confirmation before route attributes change',async()=>{
+ const a=harness();a.start();a.confirm('SSR');await flush();
+ const sting=a.confirmations()[0];assert.ok(sting);
+ assert.equal(a.document.body.dataset.screen,'gacha');
+ a.send('mushiverse:battle-audio-open');assert.equal(sting.stops.length,1);
+ a.confirm('SSR');await flush();assert.equal(a.confirmations().length,1);
 });

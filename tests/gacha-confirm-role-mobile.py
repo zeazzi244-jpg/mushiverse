@@ -72,8 +72,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         # Shared earned and purchased balances each exercise the real server entry.
         local_snapshot=local();funds(550,0);fresh_ssr(single,1,"shared")
         assert wallet()["free"]==500 and wallet()["spent"]==50
+        funds(600,0);fresh_ssr(ten,10,"shared")
+        assert wallet()["free"]==150 and wallet()["spent"]==500
+        funds(0,600);fresh_ssr(single,1,"shared")
+        assert wallet()["paid"]==550 and wallet()["spent"]==550
         funds(0,600);fresh_ssr(ten,10,"shared")
-        assert wallet()["paid"]==150 and wallet()["spent"]==500 and local()==local_snapshot
+        assert wallet()["paid"]==150 and wallet()["spent"]==1000 and local()==local_snapshot
         # Valid fresh LR receipt opens platinum exactly once for one and ten.
         def fresh_lr(btn,n,expected_serial):
             wait_source(btn,"shared");before=count();draw(btn)
@@ -85,12 +89,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(alba).to_have_count(0);page.clock.run_for(10000);assert count()==before+1
         page.evaluate("qaGacha.rarity='LR'");funds(550,0);fresh_lr(single,1,"001/003")
         funds(0,600);fresh_lr(ten,10,"002/003")
-        assert wallet()["spent"]==1000 and local()==local_snapshot
+        assert wallet()["spent"]==1500 and local()==local_snapshot
         # Replayed and recovered SSR may show the actual card, not the cinematic/sting.
         page.evaluate("qaGacha.rarity='SSR';qaGacha.replayNext=true");funds(100,0)
         wait_source(single,"shared");before=count();audio_before=event_count("mushiverse:gacha-audio-start")
-        draw(single);expect(overlay).to_be_visible();page.clock.run_for(1300)
+        draw(single);expect(overlay).to_be_visible();expect(overlay).to_have_attribute("data-presentation-mode","recovered");page.clock.run_for(1300)
         expect(overlay.locator(".mv88Card-SSR")).to_have_count(1);expect(role).to_have_count(0)
+        assert overlay.locator(".mv88Card-SSR").first.evaluate("e=>getComputedStyle(e).animationName")=="none"
         assert count()==before and event_count("mushiverse:gacha-audio-start")==audio_before
         close_ssr()
         # Lost response after settlement: same receipt recovered, no extra debit or role.
@@ -102,6 +107,9 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         page.clock.run_for(1300);expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)
         expect(role).to_have_count(0);assert wallet()["spent"]==spent+50 and count()==before
         assert event_count("mushiverse:gacha-audio-start")==audio_before
+        requests=page.evaluate("qaGacha.actions.filter(x=>['unified_draw','unified_receipt'].includes(x.action)).slice(-2)")
+        assert requests[0]["action"]=="unified_draw" and requests[1]["action"]=="unified_receipt"
+        assert requests[0]["draw_id"]==requests[1]["draw_id"] and requests[0]["owner"]==requests[1]["owner"]==A
         close_ssr()
         # Delayed old-owner receipt: account change suppresses the old role and sound.
         funds(100,0);wait_source(single,"shared");page.evaluate("qaGacha.delayNext=true")

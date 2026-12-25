@@ -343,6 +343,9 @@
   // visibilitychange is not guaranteed. Do not leave queued notes playing.
   window.addEventListener('pagehide', cancel);
   document.addEventListener('mushiverse:profile-account', cancel);
+  // A battle can open a modal before navigation changes the screen attribute.
+  // Immediately silence active/pending gacha confirmation, never overlap it.
+  document.addEventListener('mushiverse:battle-audio-open', cancel);
   if(typeof MutationObserver==='function'&&document.body)new MutationObserver(()=>{if(!inGacha())cancel();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
   // The app can mute gacha sounds mid-animation; silence already queued notes
   // immediately instead of waiting for the next cue to read the new volume.
