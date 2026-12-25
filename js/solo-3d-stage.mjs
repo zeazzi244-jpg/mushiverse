@@ -14,7 +14,7 @@ export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
 export const STAGE_IDLE_PULSE_MS=650;
 export const STAGE_IDLE_FRAME_INTERVAL=100;
-export const STAGE_CAMERA_Z=.94,STAGE_CAMERA_Y=.342,STAGE_GROUND_OFFSET=.20,STAGE_VIEW_SCALE=.48;
+export const STAGE_CAMERA_Z=.94,STAGE_CAMERA_Y=.342,STAGE_GROUND_OFFSET=.20,STAGE_VIEW_SCALE=.465;
 // Fixed backing sizes, not DPR-scaling: 338k pixels maximum on each renderer.
 export const STAGE_CANVAS_WIDTH=640,STAGE_CANVAS_HEIGHT=528;
 // Resolve the project's immutable card ID for presentation only. Legacy saves
@@ -90,7 +90,7 @@ export function soloModelScale(card){
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
 export function solo3dPose(side,phase,event,t=1,card={},opponentCard=null){
- const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.15:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
+ const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.23:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
  const id=pilotMotionIdentity(card);
  if(id)return pilotMotionPose(base,id,side,phase,event,t,pilotMotionIdentity(opponentCard));
