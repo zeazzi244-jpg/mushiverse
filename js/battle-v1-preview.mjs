@@ -2,7 +2,7 @@ import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
-import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
+import {battleSfx,battleCardSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
@@ -136,7 +136,7 @@ export function mountBattleV1Preview(){
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+Date.now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
-  if(audio){startBattleMusic();battleSfx('select');}
+  if(audio){startBattleMusic();battleSfx('select');battleCardSfx('card-appear',game.assist?'LR':game.player[0].rarity,.12);}
   enter('ready',READY_MS);dialog.scrollTop=0;
  }
  function back(){cleanup();selected=null;opponent=null;demo=false;render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
@@ -493,7 +493,8 @@ export function mountBattleV1Preview(){
     battleSfx('rps-reveal');
     if(automatic)battleSfx('timeout');
     // 'hit' is not a registered cue; distinguish winning and receiving damage.
-    battleSfx(impact.outcome===0?'tie':impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',.12);
+    if(impact.outcome===0)battleSfx('tie',.12);
+    else{const attacker=impact.outcome===1?game.player[0]:game.cpu[0];battleCardSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity,.12);}
     if(impact.knockout)battleSfx('ko',cues.knockout);
     if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
    }catch{}
