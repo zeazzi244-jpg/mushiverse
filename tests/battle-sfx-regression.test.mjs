@@ -71,7 +71,7 @@ test('optional louder effect gain is capped and does not change default sound',a
  const {battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?level-cap-test');
  battleSfx('hit-dealt');const baseline=peaks[0];assert.ok(Math.abs(baseline-.085*.75*2.7)<.00001);
  const previousPeaks=peaks.length;
- battleSfx('hit-dealt',0,2.2);assert.ok(Math.abs(peaks[previousPeaks]-baseline*2.2)<.00001);
+ battleSfx('hit-dealt',0,2.2);assert.ok(Math.abs(peaks[previousPeaks]-Math.min(.25,baseline*2.2))<.00001);
  battleSfx('hit-dealt',0,99);assert.ok(peaks.at(-2)<=.25);
  stopBattleSfx();
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;}
