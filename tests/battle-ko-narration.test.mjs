@@ -15,3 +15,8 @@ test('narrator supports cleanup and missing-asset fallback',()=>{
  assert.match(narrator,/export function stopKoNarration/);
  assert.match(narrator,/audio\.addEventListener\('error',fallback/);
 });
+
+test('muting or closing battle cancels narration',()=>{
+ assert.match(battle,/function stopAudio\(suspend=true\)\{stopKoNarration\(\);stopBattleSfx\(\{suspend\}\);\}/);
+ assert.match(battle,/function cleanup\(suspendAudio=true\)/);
+});
