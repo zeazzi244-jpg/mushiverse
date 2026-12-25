@@ -81,6 +81,13 @@ export function createSoloBattle(own,opponent,{assist=false,boss=false}={}){
 export function lockSoloHand(current,hand){
  return current||(['rock','scissors','paper'].includes(hand)?hand:null);
 }
+// Special-move affinity: attack beats guard, guard beats balance, balance beats attack.
+export function specialAffinity(attacker,defender){
+ const a=attacker?.profile,b=defender?.profile;
+ if(!['attack','guard','balance'].includes(a)||!['attack','guard','balance'].includes(b))return 'neutral';
+ if(a===b)return 'neutral';
+ return (a==='attack'&&b==='guard')||(a==='guard'&&b==='balance')||(a==='balance'&&b==='attack')?'strong':'weak';
+}
 // Solo-only rule: defense genuinely reduces damage; a named special changes the winning insect's effect.
 // Legacy team engines and saved decks are unaffected. All effects are bounded; ties never deal damage.
 export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,automatic=false}={}){
@@ -89,7 +96,7 @@ export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,aut
  const player=[{...game.player[0]}],cpu=[{...game.cpu[0]}];
  const actor=outcome===1?player[0]:outcome===-1?cpu[0]:null;
  const target=outcome===1?cpu[0]:outcome===-1?player[0]:null;
- let damage=0,before=0,after=0,used=false,healed=0,blocked=0,effect=null;
+ let damage=0,before=0,after=0,used=false,healed=0,blocked=0,effect=null,affinity='neutral';
  if(!outcome){player[0].gauge=clamp(player[0].gauge+10,0,100);cpu[0].gauge=clamp(cpu[0].gauge+10,0,100);}
  else{
   before=target.hp;
@@ -97,8 +104,11 @@ export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,aut
   effect=used?actor.effect:null;
   const defenseFactor=effect?.key==='pierce'?1-effect.magnitude/100:1;
   let raw=Math.max(1,actor.attack-target.defense*.42*defenseFactor);
-  if(used)raw*=1.20+(effect.key==='burst'?effect.magnitude/100:0);
-  const cap=Math.max(1,Math.floor(target.maxHp*(used ? .32 : .24)));
+  if(used){
+   affinity=specialAffinity(actor,target);
+   raw*=(1.20+(effect.key==='burst'?effect.magnitude/100:0))*(affinity==='strong'?1.4:affinity==='weak'?.8:1);
+  }
+  const cap=Math.max(1,Math.floor(target.maxHp*(used ? (affinity==='strong'?.42:.32) : .24)));
   const floor=Math.max(1,Math.floor(target.maxHp*(used ? .12 : .07)));
   const preShield=clamp(Math.round(raw),floor,cap);
   damage=Math.min(before,Math.max(1,Math.round(preShield*(1-(target.shield||0)/100))));
@@ -111,7 +121,7 @@ export function resolveSoloRound(game,hand,foe,{special=false,cpuSkill=false,aut
   target.gauge=clamp(target.gauge+15,0,100);
  }
  const winner=cpu[0].hp===0?'player':player[0].hp===0?'cpu':null;
- const event={turn:game.turn+1,playerHand:hand,cpuHand:foe,outcome,damage,before,after,skillUsed:used,kind:!outcome?'tie':used?'special':'attack',winner,playerIndex:0,cpuIndex:0,knockout:!!target&&target.hp===0,automatic,effect:effect?.key??null,healed,blocked};
+ const event={turn:game.turn+1,playerHand:hand,cpuHand:foe,outcome,damage,before,after,skillUsed:used,kind:!outcome?'tie':used?'special':'attack',winner,playerIndex:0,cpuIndex:0,knockout:!!target&&target.hp===0,automatic,effect:effect?.key??null,affinity,healed,blocked};
  return {...game,player,cpu,turn:event.turn,winner,damageDealt:(game.damageDealt||0)+(outcome===1?damage:0),damageTaken:(game.damageTaken||0)+(outcome===-1?damage:0),history:[...game.history.slice(-79),event]};
 }
 
