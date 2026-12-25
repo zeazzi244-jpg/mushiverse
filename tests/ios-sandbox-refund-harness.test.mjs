@@ -107,3 +107,41 @@ test('emergency signing gate rejects anything but latest successful exact-SHA va
   await assert.rejects(execute([candidate], 1, {...context, eventName: 'push'}), /identity not verified/);
   await assert.rejects(check({rest: {actions: {async listWorkflowRuns(){throw Error('GitHub API unavailable');}}}}, context, {info(){}}), /GitHub API unavailable/);
 });
+
+test('local signing restore independently allows only the manual emergency internal lane', async () => {
+  const {signingRefAllowed} = await import('../scripts/restore-ios-signing.mjs');
+  const branch = 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225';
+  const mode = {GITHUB_REF: branch, GITHUB_EVENT_NAME: 'workflow_dispatch', TESTFLIGHT_INTERNAL: 'true',
+    REVIEW_CANDIDATE: 'false', NET_RECEIPT_INTERNAL: 'false', SANDBOX_REFUND_INTERNAL: 'false'};
+  assert.equal(signingRefAllowed(mode), true);
+  for (const ref of ['refs/heads/dev/rikuto2-solo-3d-foundation-20261224', 'refs/heads/unknown',
+    'refs/tags/dev/rikuto2-wallet-emergency-internal-20261225', undefined]) {
+    assert.equal(signingRefAllowed({...mode, GITHUB_REF: ref}), false);
+  }
+  for (const event of ['push', 'pull_request', '', undefined]) {
+    assert.equal(signingRefAllowed({...mode, GITHUB_EVENT_NAME: event}), false);
+  }
+  for (const value of ['false', 'TRUE', '', undefined]) {
+    assert.equal(signingRefAllowed({...mode, TESTFLIGHT_INTERNAL: value}), false);
+  }
+  for (const flag of ['REVIEW_CANDIDATE', 'NET_RECEIPT_INTERNAL', 'SANDBOX_REFUND_INTERNAL']) {
+    for (const value of ['true', 'FALSE', '', undefined]) {
+      assert.equal(signingRefAllowed({...mode, [flag]: value}), false);
+    }
+  }
+  // Preserve the pre-existing main and two legacy internal lanes.
+  assert.equal(signingRefAllowed({GITHUB_REF: 'refs/heads/main'}), true);
+  for (const ref of ['refs/heads/dev/battle-first-navigation', 'refs/heads/dev/battle-rebuild-v2-20261222']) {
+    assert.equal(signingRefAllowed({GITHUB_REF: ref, TESTFLIGHT_INTERNAL: 'true'}), true);
+    assert.equal(signingRefAllowed({GITHUB_REF: ref, TESTFLIGHT_INTERNAL: 'true', REVIEW_CANDIDATE: 'true'}), false);
+    assert.equal(signingRefAllowed({GITHUB_REF: ref, TESTFLIGHT_INTERNAL: 'false'}), false);
+  }
+  const script = read('../scripts/restore-ios-signing.mjs');
+  assert.match(script, /async function prepare\(\)\{\s+if\(!signingRefAllowed\(\)\) throw Error\('Unexpected signing branch or mode'\);\s+const dir/);
+  const workflow = read('../.github/workflows/ios-signed-archive.yml');
+  const gate = workflow.indexOf('Require exact emergency wallet and battle validation before signing');
+  const owner = workflow.indexOf('Verify the owner-only internal audience before signing');
+  const restore = workflow.indexOf('Import identity into temporary keychain');
+  assert.ok(gate >= 0 && gate < owner && owner < restore, 'exact validation and owner-only audience must precede keychain access');
+  assert.match(workflow, /run: \|[\s\S]*?node scripts\/restore-ios-signing\.mjs/);
+});
