@@ -259,10 +259,10 @@ test('authored pilot support correction preserves intended clearance for both re
   const poses=[solo3dPose(side,'ready',null,1,card),solo3dPose(side,'play',null,.25,card),solo3dPose(side,'result','player',1,card),...[.1,.3,.42,.55,.91,1].map(t=>solo3dPose(side,'impact',event,t,card))];
   for(const p of poses){
    const q=groundedPilotPose(card,p,high),{data,stride}=authoredPilotIndexedData(card,p.pose,high);
-   assert.equal(q.x,p.x);assert.equal(q.tilt,p.tilt);assert.equal(q.pose,p.pose);
-   const co=Math.cos(p.yaw??0),si=Math.sin(p.yaw??0),st=Math.sin(p.tilt),ct=Math.cos(p.tilt);
+   assert.ok(Math.abs(q.x)<=Math.abs(p.x)+1e-6);assert.equal(q.tilt,p.tilt);assert.equal(q.pose,p.pose);
+   const co=Math.cos(p.yaw??0),si=Math.sin(p.yaw??0),st=Math.sin(p.tilt),ct=Math.cos(p.tilt),cr=Math.cos(p.roll??0),sr=Math.sin(p.roll??0);
    let min=Infinity;
-   for(let i=0;i<data.length;i+=stride){const x=co*p.facing*data[i+1]+si*p.facing*data[i];min=Math.min(min,q.z+q.scale*(-st*x+ct*data[i+2]));}
+   for(let i=0;i<data.length;i+=stride){const x=co*p.facing*data[i+1]+si*p.facing*data[i];const z=sr*(si*p.facing*data[i+1]-co*p.facing*data[i])+cr*data[i+2];min=Math.min(min,q.z+q.scale*(-st*x+ct*z));}
    assert.ok(Math.abs(min-(p.z+.006))<1e-5,id+' '+side+' '+p.pose+' '+min);
   }
  }

@@ -33,7 +33,7 @@ test('receiver remains on soil until contact, low jaw clamp differs from lift, K
  assert.ok(take(volne,kamui,.60).z>take(kamui,volne,.60).z+.12,'long jaw lift');
  assert.ok(take(volne,kamui,.60,true).z>take(volne,kamui,.60,false).z);
  for(const [card,other] of [[kamui,volne],[volne,kamui]]){
-  assert.equal(take(other,card,.84,true,true).pose,'knockout');
+  assert.equal(take(other,card,.84,true,true).pose,'knockout');assert.ok(take(other,card,1,true,true).roll>1.3,'KO rolls onto its side');
   assert.equal(take(other,card,.84,false,false).pose,'landing');
   assert.deepEqual(take(other,card,1,true,true),solo3dPose('cpu','result','player',1,card,other));
   assert.deepEqual(take(other,card,1,false,false),solo3dPose('cpu','ready',null,1,card,other));
@@ -44,16 +44,19 @@ test('both directions, both LODs, every phase maintain actual mesh clearance and
  function minZ(card,p,high){
   const key=JSON.stringify([card.id,p.pose,high]);
   if(!cache.has(key))cache.set(key,authoredPilotIndexedData(card,p.pose,high));
-  const {data,stride}=cache.get(key),co=Math.cos(p.yaw),si=Math.sin(p.yaw),ct=Math.cos(p.tilt),st=Math.sin(p.tilt);
-  let min=Infinity;
+  const {data,stride}=cache.get(key),co=Math.cos(p.yaw),si=Math.sin(p.yaw),ct=Math.cos(p.tilt),st=Math.sin(p.tilt),cr=Math.cos(p.roll??0),sr=Math.sin(p.roll??0);
+  let min=Infinity,maxX=0;
   for(let i=0;i<data.length;i+=stride){
    const rx=co*p.facing*data[i+1]+si*p.facing*data[i];
-   min=Math.min(min,p.z+p.scale*(-st*rx+ct*data[i+2]));
+   const rz=sr*(si*p.facing*data[i+1]-co*p.facing*data[i])+cr*data[i+2];
+   min=Math.min(min,p.z+p.scale*(-st*rx+ct*rz));
+   maxX=Math.max(maxX,Math.abs(p.x+p.scale*(ct*rx+st*rz)));
   }
+  assert.ok(maxX<=.94/.44+1e-6,"full posed mesh is inside horizontal safe area");
   return min;
  }
- for(const [card,other] of [[kamui,volne],[volne,kamui]])for(const side of ['player','cpu'])for(const powerful of [false,true])for(const ko of [false,true]){
-  const outcome=ko?(side==='player'?-1:1):side==='player'?1:-1;
+ for(const [card,other] of [[kamui,volne],[volne,kamui]])for(const side of ['player','cpu'])for(const powerful of [false,true])for(const ko of [false,true])for(const defend of [false,true]){
+  const outcome=ko||defend?(side==='player'?-1:1):side==='player'?1:-1;
   let previous;
   for(let tick=0;tick<=25;tick++){
    const p=solo3dPose(side,'impact',hit(powerful,ko,outcome),tick/25,card,other);

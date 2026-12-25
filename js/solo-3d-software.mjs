@@ -10,15 +10,15 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const light=[-.30,-.65,.92],ln=Math.hypot(...light);
 // Exactly the side-on orthographic projection of the GPU renderer, expressed
 // in pixels. The depth-sort draws the far triangles before near triangles.
-export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0){
- const triangles=[],co=Math.cos(yaw),si=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
+export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0,roll=0){
+ const triangles=[],co=Math.cos(yaw),si=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),cr=Math.cos(roll),sr=Math.sin(roll);
  for(let i=0;i<data.length;i+=30){
   const xy=[],depths=[];
   for(let j=0;j<3;j++){
-   const p=i+j*10,xx=facing*data[p+1],yy=-facing*data[p],rx=co*xx-si*yy,y=si*xx+co*yy,rz=data[p+2],x=ct*rx+st*rz,z=-st*rx+ct*rz;
+   const p=i+j*10,xx=facing*data[p+1],yy=-facing*data[p],rx=co*xx-si*yy,ry=si*xx+co*yy,y=cr*ry-sr*data[p+2],rz=sr*ry+cr*data[p+2],x=ct*rx+st*rz,z=-st*rx+ct*rz;
    xy.push(OX+x*PPU,OY-(z*STAGE_CAMERA_Z+y*STAGE_CAMERA_Y)*PPU);depths.push(y*STAGE_CAMERA_Z-z*STAGE_CAMERA_Y);
   }
-  const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),rx=co*x0-si*y0,ny=si*x0+co*y0,rz=data[i+5]+data[i+15]+data[i+25],nx=ct*rx+st*rz,nz=-st*rx+ct*rz;
+  const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),rx=co*x0-si*y0,ry=si*x0+co*y0,z0=data[i+5]+data[i+15]+data[i+25],ny=cr*ry-sr*z0,rz=sr*ry+cr*z0,nx=ct*rx+st*rz,nz=-st*rx+ct*rz;
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
   const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(metal>.9?.11:.035)*diffuse;
   const pigment=[6,7,8].map(k=>(data[i+k]+data[i+10+k]+data[i+20+k])/3);
@@ -37,11 +37,11 @@ export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0){
  }
  triangles.sort((a,b)=>b.depth-a.depth);return triangles;
 }
-function sprite(card,pose,facing,yaw=0,tilt=0){
+function sprite(card,pose,facing,yaw=0,tilt=0,roll=0){
  const c=document.createElement('canvas');c.width=SW;c.height=SH;
  const ctx=c.getContext('2d',{alpha:true});if(!ctx)throw Error('model canvas unavailable');
  const id=String(card.catalogueId??card.id??card.name),pilot=['AI-093','神威クワガタ'].includes(id)?1:['mv-classic-094','嵐峰角ヴォルネ'].includes(id)?2:0;
- const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing,yaw,pilot,tilt);
+ const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing,yaw,pilot,tilt,roll);
  if(!triangles.length)throw Error('empty model');
  for(const {xy,fill} of triangles){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(xy[0],xy[1]);ctx.lineTo(xy[2],xy[3]);ctx.lineTo(xy[4],xy[5]);ctx.closePath();ctx.fill();}
  return c;
@@ -56,9 +56,9 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  function dispose(){if(closed)return;closed=true;cancel();for(const c of cache.values()){c.width=0;c.height=0;}cache.clear();canvas.width=0;canvas.height=0;last=null;}
  function fail(){if(!closed){dispose();onFallback();}return false;}
  function getSprite(card,pose){
-  const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0]);
+  const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0,pose.roll??0]);
   if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
-  const s=sprite(card,pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0);
+  const s=sprite(card,pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0,pose.roll??0);
   while(cache.size>=SOFTWARE_SPRITE_LIMIT){const oldest=cache.keys().next().value,c=cache.get(oldest);cache.delete(oldest);c.width=0;c.height=0;}
   cache.set(key,s);peakSprites=Math.max(peakSprites,cache.size);return s;
  }
