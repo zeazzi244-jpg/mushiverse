@@ -74,9 +74,13 @@ test('finite rendering uses one canvas, bounded mesh cache, depth, and disposes 
   globalThis.requestAnimationFrame=fn=>{queued.set(++id,fn);return id};globalThis.cancelAnimationFrame=n=>queued.delete(n);
   const stage=createSolo3dStage({player:beetle,cpu:{...beetle,id:'対戦相手'},assist:{id:'アルバセラフ',rarity:'LR',species:'butterfly'}});
   assert.ok(stage);assert.equal(draws,5);assert.equal(queued.size,0,'no idle RAF');
-  stage.present('impact',{outcome:1,skillUsed:true},720);assert.equal(queued.size,1);assert.ok(live.size<=9);
+  const before=stage.metrics().drawFrames;
+  stage.present('impact',{outcome:1,skillUsed:true},720,true);
+  assert.equal(stage.metrics().drawFrames,before,'deferred phase must not draw into the detached canvas');
+  assert.equal(queued.size,0,'wait for the attached refresh before scheduling');
+  assert.equal(stage.refresh(),true);assert.equal(stage.metrics().drawFrames,before+1,'one draw after reattachment');assert.equal(queued.size,1);assert.ok(live.size<=9);
   stage.pause();assert.equal(queued.size,0);stage.resume();assert.equal(queued.size,1,'resume continues the interrupted action');
-  stage.dispose();assert.equal(live.size,0);assert.equal(disposed,1);assert.equal(queued.size,0);
+  stage.dispose();assert.equal(live.size,0);assert.equal(disposed,1);assert.equal(queued.size,0);assert.equal(stage.canvas.width,0);assert.equal(stage.canvas.height,0);
  }finally{for(const [k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
 });
 test('formal mount returns before creating the legacy dialog or installing team observers',()=>{

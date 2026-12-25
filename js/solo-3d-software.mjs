@@ -58,8 +58,10 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  function getSprite(card,pose){
   const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0]);
   if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
-  const s=sprite(card,pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0);
+  // Evict backing stores before allocating the next sprite, not afterward.
+  // On iOS this avoids bouncing over the intended canvas memory ceiling.
   while(cache.size>=SOFTWARE_SPRITE_LIMIT){const oldest=cache.keys().next().value,c=cache.get(oldest);cache.delete(oldest);c.width=0;c.height=0;}
+  const s=sprite(card,pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0);
   cache.set(key,s);peakSprites=Math.max(peakSprites,cache.size);return s;
  }
  function xy(p){return [canvas.width/2+p.x*ppu,canvas.height/2-(p.z*STAGE_CAMERA_Z+p.y*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET)*ppu];}
@@ -86,15 +88,21 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
    if(draw(t)&&t<1)frame=requestAnimationFrame(tick);
   });
  }
- function present(phase,event=null,ms=900){if(closed)return false;
-  if(last?.phase===phase&&last.event===event){if(suspended||document.hidden)return true;if(held!==null)return resume();const ok=draw(progress());if(ok)schedule();return ok;}
+ function present(phase,event=null,ms=900,deferUntilRefresh=false){if(closed)return false;
+  if(last?.phase===phase&&last.event===event){
+   if(suspended||document.hidden)return true;
+   if(held!==null){if(!deferUntilRefresh)return resume();started=performance.now()-held*duration;held=null;}
+   if(deferUntilRefresh)return true;
+   const ok=draw(progress());if(ok)schedule();return ok;
+  }
   cancel();last={phase,event};started=performance.now();duration=phase==='play'?STAGE_IDLE_PULSE_MS:Math.max(1,Math.min(1800,ms));held=null;
   if(suspended||document.hidden){held=animating()?0:1;return true;}
+  if(deferUntilRefresh)return true;
   const ok=draw(progress());if(ok)schedule();return ok;
  }
  function pause(){if(closed||suspended)return;held=progress();suspended=true;cancel();}
  function resume(){if(closed)return false;if(document.hidden)return true;suspended=false;if(held!==null){started=performance.now()-held*duration;held=null;}const ok=draw(progress());if(ok)schedule();return ok;}
- function refresh(){return draw(progress());}
+ function refresh(){const ok=draw(progress());if(ok)schedule();return ok;}
  const metrics=()=>Object.freeze({spriteCount:cache.size,peakSprites,estimatedRgbaBytes:cache.size*SW*SH*4,drawFrames,frameScheduled:!!frame});
  if(!present('ready')){dispose();return null;}
  return {canvas,engine:'software',present,refresh,pause,resume,dispose,metrics};

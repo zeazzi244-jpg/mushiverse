@@ -367,11 +367,11 @@ export function mountBattleV1Preview(){
    let attemptedSoftware=false;
    if(!scene3d&&!preferSoftware){scene3d=newScene(false);if(!scene3d)preferSoftware=true;}
    if(!scene3d&&preferSoftware){attemptedSoftware=true;scene3d=newScene(true);}
-   let shown=scene3d?.present(phase,event,duration)===true;
+   let shown=scene3d?.present(phase,event,duration,true)===true;
    // A context can be lost during present(), before its queued rerender.
    // Try the software scene immediately with the same committed round.
    if(!shown&&visualMode==='3d'&&!preferSoftware){disposeScene();preferSoftware=true;}
-   if(!shown&&visualMode==='3d'&&preferSoftware&&!scene3d&&!attemptedSoftware){scene3d=newScene(true);shown=scene3d?.present(phase,event,duration)===true;}
+   if(!shown&&visualMode==='3d'&&preferSoftware&&!scene3d&&!attemptedSoftware){scene3d=newScene(true);shown=scene3d?.present(phase,event,duration,true)===true;}
    if(shown&&scene3d){
     arena.dataset.visualMode='3d';arena.dataset.renderer=scene3d.engine;arena.append(scene3d.canvas);
     const badge=make('span',scene3d.engine==='software'?tr('3D 軽量','3D Lite'):'3D','soloRendererTag');

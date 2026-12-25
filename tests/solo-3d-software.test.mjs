@@ -12,16 +12,25 @@ test('software projection uses finite depth-sorted 3D vertices with opposite fac
 });
 test('software stage is bounded, animates and releases all canvases without persistent idle work',()=>{
  const original={document:globalThis.document,performance:globalThis.performance,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame};
- let now=0,id=0,draws=0;const jobs=new Map(),canvases=[];
+ let now=0,id=0,draws=0,peakCanvases=0;const jobs=new Map(),canvases=[];
  const ctx={beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},ellipse(){},save(){},restore(){},translate(){},rotate(){},scale(){},clearRect(){draws++;},drawImage(){}};
  try{
-  globalThis.performance={now:()=>now};globalThis.document={hidden:false,createElement:()=>{const c={width:0,height:0,setAttribute(){},getContext:t=>t==='2d'?ctx:null};canvases.push(c);return c;}};
+  globalThis.performance={now:()=>now};globalThis.document={hidden:false,createElement:()=>{
+   let w=0,h=0;const track=()=>{peakCanvases=Math.max(peakCanvases,canvases.filter(c=>c.width>0&&c.height>0).length);};
+   const c={get width(){return w;},set width(v){w=v;track();},get height(){return h;},set height(v){h=v;track();},setAttribute(){},getContext:t=>t==='2d'?ctx:null};
+   canvases.push(c);return c;
+  }};
   globalThis.requestAnimationFrame=fn=>{jobs.set(++id,fn);return id};globalThis.cancelAnimationFrame=id=>jobs.delete(id);
   const step=ms=>{now+=ms;for(const [i,f] of [...jobs])if(jobs.delete(i))f(now);};
   const scene=createSoloSoftwareStage({player:card,cpu:foe});assert.ok(scene);assert.equal(scene.engine,'software');assert.equal(jobs.size,0);
-  scene.present('play');assert.equal(jobs.size,1);for(let i=0;i<6;i++)step(SOFTWARE_FRAME_INTERVAL);assert.equal(jobs.size,0);
+  const beforePlay=draws;scene.present('play',null,900,true);assert.equal(draws,beforePlay,'no detached software raster');assert.equal(jobs.size,0);
+  assert.equal(scene.refresh(),true);assert.equal(draws,beforePlay+1,'one attached software raster');assert.equal(jobs.size,1);
+  for(let i=0;i<6;i++)step(SOFTWARE_FRAME_INTERVAL);assert.equal(jobs.size,0);
   const before=draws;scene.present('impact',{outcome:1,skillUsed:true},900);for(let i=0;i<10;i++)step(100);assert.equal(jobs.size,0);assert.ok(draws-before<=10);assert.ok(scene.metrics().spriteCount<=SOFTWARE_SPRITE_LIMIT);
   scene.present('impact',{outcome:-1,skillUsed:true},900);step(100);scene.pause();const stopped=draws;step(900);assert.equal(draws,stopped);assert.equal(jobs.size,0);scene.resume();assert.equal(jobs.size,1);
+  scene.present('result','player');scene.present('result','cpu');
+  for(const outcome of [1,-1]){scene.present('impact',{outcome,skillUsed:true,knockout:true},900);for(let i=0;i<10;i++)step(100);}
+  assert.equal(peakCanvases,SOFTWARE_SPRITE_LIMIT+1,'only the visible canvas plus bounded cached sprites may allocate pixels');
   scene.dispose();assert.equal(jobs.size,0);assert.equal(scene.metrics().spriteCount,0);assert.ok(canvases.every(c=>c.width===0&&c.height===0));
  }finally{for(const[k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v;}}
 });

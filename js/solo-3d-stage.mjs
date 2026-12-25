@@ -319,7 +319,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    for(const tex of pilotTextures.values())release(()=>gl.deleteTexture(tex.texture));pilotTextures.clear();if(neutralTexture)release(()=>gl.deleteTexture(neutralTexture));
    if(shadowBuffer)release(()=>gl.deleteBuffer(shadowBuffer));if(vs)release(()=>gl.deleteShader(vs));if(fs)release(()=>gl.deleteShader(fs));if(program)release(()=>gl.deleteProgram(program));
    release(()=>{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext()});}
-  buffers.clear();meshBytes=0;last=null;
+  buffers.clear();meshBytes=0;last=null;canvas.width=0;canvas.height=0;
  }
  function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:[...pilotTextures.values()].reduce((sum,t)=>sum+t.bytes,0),drawFrames,frameScheduled:!!frame});}
  function fallback(){if(closed)return;dispose();onFallback();}
@@ -421,18 +421,27 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   };
   frame=requestAnimationFrame(tick);
  }
- function present(phase,event=null,duration=900){
+ // The battle dialog rebuilds its DOM before reattaching the same canvas.
+ // In that path, stage the pose without rasterizing a detached backing store;
+ // refresh() performs the one visible draw and starts the same animation.
+ function present(phase,event=null,duration=900,deferUntilRefresh=false){
   if(closed)return false;
+  if(deferUntilRefresh&&!suspended&&!document.hidden&&gl.isContextLost?.()){fallback();return false;}
   if(last?.phase===phase&&last?.event===event){
    if(suspended||document.hidden)return true;
-   if(heldProgress!==null)return resume();
+   if(heldProgress!==null){
+    if(!deferUntilRefresh)return resume();
+    actionStart=performance.now()-heldProgress*actionDuration;heldProgress=null;
+   }
+   if(deferUntilRefresh)return true;
    const ok=draw(progress());if(ok)schedule();return ok;
   }
   cancel();last={phase,event};actionDuration=phase==='play'?STAGE_IDLE_PULSE_MS:Math.max(1,Math.min(1800,duration));actionStart=performance.now();heldProgress=null;
   if(suspended||document.hidden){heldProgress=animating()?0:1;return true;}
+  if(deferUntilRefresh)return true;
   const ok=draw(progress());if(ok)schedule();return ok;
  }
- function refresh(){if(closed)return false;if(suspended||document.hidden)return true;return draw(progress());}
+ function refresh(){if(closed)return false;if(suspended||document.hidden)return true;const ok=draw(progress());if(ok)schedule();return ok;}
  function pause(){if(closed||suspended)return;heldProgress=progress();suspended=true;cancel();}
  function resume(){
   if(closed)return false;if(document.hidden)return true;
