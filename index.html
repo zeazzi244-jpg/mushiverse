@@ -700,6 +700,30 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <div class="mvMarketContent"></div>
 </details><script src="js/card-market.js"></script>
 </div></section>
+<script>
+// Hide obsolete duplicate actions in the collection. Navigation remains in the bottom bar.
+// Observe because collection actions may be inserted after initial page load.
+(() => {
+  const clean = () => {
+    const collection = document.getElementById('collection');
+    if (!collection) return;
+    for (const el of collection.querySelectorAll('button, a, [role="button"]')) {
+      const label = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/^昆虫カード対戦\s*[・·]\s*CPU$/.test(label) || /^⬆?\s*カード強化$/.test(label)) {
+        el.remove();
+      }
+    }
+  };
+  const start = () => {
+    const collection = document.getElementById('collection');
+    if (!collection) return;
+    clean();
+    new MutationObserver(clean).observe(collection, {childList:true,subtree:true});
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+})();
+</script>
 <section id="profile"><button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
 <h2 style="margin:0 0 10px">💎 現在の会員プラン</h2>
 <p id="mvMembershipLabel" role="status" aria-live="polite">会員状態を確認中…</p>
