@@ -34,7 +34,7 @@ test('bounded platinum aura, arrival only at intro, blessing only with actual pl
  assert.equal(attachSoloMythicEffects(arena,{doc,enabled:true}),a);assert.equal(arena.children.length,1);
  const nodes=walk(a),sparks=nodes.find(n=>n.attrs.class==='mythicSpark');
  assert.equal(sparks.children.length,MAX_MYTHIC_PARTICLES);
- assert.ok(nodes.length<40);assert.equal(nodes.filter(n=>n.name==='svg').length,1);
+ assert.ok(nodes.length<42);assert.equal(nodes.filter(n=>n.name==='svg').length,1);
  assert.equal(nodes.some(n=>n.name==='canvas'||n.name==='image'||n.name==='filter'),false);
  assert.ok(nodes.some(n=>n.textContent==='白金の加護'));
  const css=nodes.find(n=>n.name==='style').textContent;

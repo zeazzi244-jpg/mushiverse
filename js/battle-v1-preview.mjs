@@ -66,13 +66,13 @@ export function mountBattleV1Preview(){
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
  function stopAudio(suspend=true){track.stop();stopBattleSfx({suspend});}
- function cleanup(suspendAudio=true,keepTrack=false){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopBattleSfx({suspend:suspendAudio});if(!keepTrack)stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function cleanup(suspendAudio=true,keepTrack=false){body.querySelector('.soloMythicFx')?.remove?.();disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopBattleSfx({suspend:suspendAudio});if(!keepTrack)stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())dialog.close();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
-  if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();try{scene3d?.pause();}finally{stopAudio();}}
+  if(document.hidden){body.querySelector('.soloMythicFx')?.setAttribute('data-paused','true');if(deadline)remaining=Math.max(0,deadline-now());stopClock();try{scene3d?.pause();}finally{stopAudio();}}
   else if(valid()){try{scene3d?.resume();if(audio&&phase!=='result')startBattleMusic();render();}finally{beginClock();}}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});

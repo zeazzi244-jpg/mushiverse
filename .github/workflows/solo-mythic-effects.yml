@@ -16,7 +16,7 @@ jobs:
       - name: Build local web bundle and test existing battle contracts
         run: |
           npm run build:web
-          node --test tests/solo-mythic-effects.test.mjs tests/solo-3d-stage.test.mjs tests/solo-3d-software.test.mjs tests/battle-official-solo-contract.test.mjs
+          node --test tests/solo-mythic-effects.test.mjs tests/solo-3d-stage.test.mjs tests/solo-3d-software.test.mjs tests/battle-official-solo-contract.test.mjs tests/release-bundle-privacy.test.mjs
       - name: Test actual LR and normal battle entry in offline fixture
         run: |
           if ! fc-list :lang=ja | grep -q .; then

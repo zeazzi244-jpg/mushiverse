@@ -11,6 +11,7 @@ const css=`
 .soloMythicFx{position:absolute;inset:0 0 34px;pointer-events:none;z-index:2;overflow:hidden}
 .soloMythicFx svg{position:absolute;left:50%;top:59%;width:100%;height:auto;max-height:100%;aspect-ratio:2/1;transform:translate(-50%,-59%);overflow:hidden}
 @media(max-height:600px){.soloMythicFx{bottom:36px}}
+.soloMythicFx[data-paused="true"] *{animation-play-state:paused!important}
 .soloMythicFx .mythicRing,.soloMythicFx .mythicFlare,.soloMythicFx .mythicSpark,.soloMythicFx .mythicRay{transform-box:fill-box;transform-origin:center}
 .soloMythicFx:not([data-reduced="true"])[data-cue="arrival"] .mythicRing{animation:mvSeraphRing .72s ease-out both}
 .soloMythicFx:not([data-reduced="true"])[data-cue="arrival"] .mythicSpark{animation:mvSeraphFloat .72s ease-out both}
@@ -53,8 +54,14 @@ export function createSoloMythicEffects({doc=globalThis.document,enabled=false,p
  const p=solo3dPose('assist',phase,null,1,SERAPH);
  // The exact fighter canvas uses a 2:1 orthographic frame in both renderers.
  const x=fmt(360*(1+p.x*.44)),y=fmt(180-360*.44*(p.z*STAGE_CAMERA_Z+p.y*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET));
+ const defs=svgNode(doc,'defs'),gradient=svgNode(doc,'radialGradient',{id:'soloSeraphGlow'});
+ gradient.append(svgNode(doc,'stop',{offset:'0%','stop-color':'#fffef4','stop-opacity':.28}),
+  svgNode(doc,'stop',{offset:'48%','stop-color':'#ffe8ab','stop-opacity':.14}),
+  svgNode(doc,'stop',{offset:'100%','stop-color':'#efd48b','stop-opacity':0}));
+ defs.append(gradient);svg.append(defs);
  const halo=svgNode(doc,'g',{transform:`translate(${x} ${y})`});
  svg.append(halo);
+ halo.append(ellipse(doc,0,-10,58,50,{fill:'url(#soloSeraphGlow)'}));
  // Thin, tilted nested elliptical rims suggest depth; leave the actual white
  // butterfly mesh uncovered. Gold only at rims, with platinum highlights.
  const rings=svgNode(doc,'g',{class:'mythicRing',fill:'none'});
@@ -76,8 +83,8 @@ export function createSoloMythicEffects({doc=globalThis.document,enabled=false,p
  halo.append(sparks);
  if(cue==='arrival'){
   const label=svgNode(doc,'g',{class:'mythicRing'});
-  label.append(serifText(doc,0,-45,'ALBA SERAPH',12,'#fffbea'),
-    serifText(doc,0,46,locale==='ja'?'創世の白蝶':'Platinum guardian',8.5,'#f9dfa3'));
+  label.append(serifText(doc,0,-55,'ALBA SERAPH',16,'#fffbea'),
+    serifText(doc,0,49,locale==='ja'?'創世の白蝶':'Platinum guardian',11,'#f9dfa3'));
   halo.append(label);
  }
  if(cue==='blessing'){
@@ -90,11 +97,13 @@ export function createSoloMythicEffects({doc=globalThis.document,enabled=false,p
   halo.append(flare);
   const ray=svgNode(doc,'g',{class:'mythicRay',fill:'none'});
   ray.append(path(doc,`M ${x+35} ${y+12} Q 240 ${y-30} 365 ${y+13} Q 480 ${y+38} 555 ${y+24}`,
+   {stroke:'#ffecad','stroke-width':9,opacity:.17,'stroke-linecap':'round'}),
+   path(doc,`M ${x+35} ${y+12} Q 240 ${y-30} 365 ${y+13} Q 480 ${y+38} 555 ${y+24}`,
    {stroke:'#e3bd6a','stroke-width':2.6,opacity:.7,'stroke-linecap':'round'}),
    path(doc,`M ${x+34} ${y+17} Q 240 ${y-22} 365 ${y+16} Q 480 ${y+33} 555 ${y+24}`,
    {stroke:'#fffbe6','stroke-width':1.05,opacity:.95,'stroke-linecap':'round'}));
   svg.append(ray);
-  svg.append(serifText(doc,272,76,locale==='ja'?'白金の加護':'Platinum Blessing',17,'#fff2bd'));
+  svg.append(serifText(doc,272,76,locale==='ja'?'白金の加護':'Platinum Blessing',23,'#fff6d8'));
  }
  return root;
 }

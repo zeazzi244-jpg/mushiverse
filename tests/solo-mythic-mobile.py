@@ -42,7 +42,7 @@ WebGLRenderingContext.prototype.drawElements=function(...args){window.__stageDra
             if assist:
                 expect(fx).to_have_attribute('data-cue','arrival');expect(fx).to_have_attribute('data-reduced','true')
                 expect(fx.locator('svg')).to_have_count(1);expect(fx.locator('.mythicSpark path')).to_have_count(12)
-                assert fx.evaluate("e=>e.querySelectorAll('*').length<40")
+                assert fx.evaluate("e=>e.querySelectorAll('*').length<42")
                 assert fx.evaluate("e=>e.getAnimations({subtree:true}).length===0")
                 page.screenshot(path=str(out/f'mythic-arrival-{width}-{backend}.png'))
             page.clock.run_for(3000)
@@ -84,7 +84,7 @@ WebGLRenderingContext.prototype.drawElements=function(...args){window.__stageDra
                 expect(a).not_to_have_attribute('data-mythic-fx','true')
                 page.screenshot(path=str(out/f'normal-special-{width}-{backend}.png'))
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:mythic-fixture')).coins===70")
-            d.locator('.mvBattleV1Top button').last.evaluate('e=>e.click()');expect(d).not_to_be_visible();expect(page.locator('.soloMythicFx')).to_have_count(0)
+            d.locator('.mvBattleV1Top button').last.evaluate('e=>e.click()');expect(d).not_to_be_visible();page.clock.run_for(50);expect(page.locator('.soloMythicFx')).to_have_count(0)
             print('actual entry',width,backend,'assist',assist,'arrival/idle/real special/close passed',flush=True)
             page.close()
         browser.close()

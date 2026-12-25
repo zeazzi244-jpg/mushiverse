@@ -150,7 +150,7 @@ for (const match of html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+\.(?:mjs|js|c
 }
 
 // Keep an explicit release gate for the retained and formal 3D entry points.
-for(const relative of ['battle-v2.html','js/battle-webgl-model.mjs','js/battle-insect-mesh.mjs','js/battle-sfx.mjs','js/battle-special-signatures.mjs','js/solo-3d-stage.mjs','js/solo-3d-software.mjs','js/solo-insect-geometry.mjs','js/solo-model-palettes.mjs']){
+for(const relative of ['battle-v2.html','js/battle-webgl-model.mjs','js/battle-insect-mesh.mjs','js/battle-sfx.mjs','js/battle-special-signatures.mjs','js/solo-3d-stage.mjs','js/solo-3d-software.mjs','js/solo-mythic-effects.mjs','js/solo-insect-geometry.mjs','js/solo-model-palettes.mjs']){
  const asset=join(staging,relative);
  if(!existsSync(asset)||!lstatSync(asset).isFile()||!lstatSync(asset).size)throw Error('Release bundle is missing formal 3D battle dependency: '+relative);
 }
