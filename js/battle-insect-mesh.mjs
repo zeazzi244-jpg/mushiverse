@@ -76,33 +76,40 @@ export function insectMesh(card, species='', pose='idle') {
       if(j<rings-1)triangles.push([vertices[b],vertices[b+slices],vertices[a+slices],color,metal]);
     }
   }
-  // No.001: 紅玻璃ルーメル — individually sculpted seven-spotted beetle.
-  // Its domed, split elytra and seven raised markings are not shared with other cards.
+  // No.001: 紅玻璃ルーメル. Unique sculpt and six pose-dependent joint sets.
   if(identity==='mv-classic-001'||identity==='紅玻璃ルーメル'){
     const crimson=4, obsidian=215;
-    shell([0,-.18,-.08],[.34,.49,.19],0,obsidian,.24);
-    shell([0,.28,.04],[.27,.24,.20],0,obsidian,.28);
-    shell([0,.57,.06],[.20,.17,.14],0,obsidian,.22);
+    const action=pose==='special'?1:pose==='strike'?.72:pose==='victory'?.45:0;
+    const stagger=pose==='recoil'?.18:pose==='knockout'?.36:0;
+    const lift=pose==='victory'?.10:pose==='knockout'?-.14:0;
+    shell([0,-.18,-.08+lift],[.34,.49,.19],0,obsidian,.24);
+    shell([0,.28,.04+lift],[.27,.24,.20],0,obsidian,.28);
+    shell([0,.57,.06+lift],[.20,.17,.14],0,obsidian,.22);
     for(const side of [-1,1]){
-      // Two distinct convex wing cases with a visible central seam.
-      shell([side*.165,-.20,.15],[.19,.43,.28],-side*.055,crimson,.94);
-      for(const [x,y] of [[.13,-.46],[.20,-.22],[.11,.035]]){
-        shell([side*x,y,.418-(Math.abs(x-.16)*.32+Math.abs(y+.20)*.11)],
-          [.065,.065,.019],0,obsidian,.12);
+      shell([side*.165,-.20,.15+lift],[.19,.43,.28],-side*.055,crimson,.94);
+      // Three spots on each wing cover, plus one on the midline.
+      for(const [x,y,z] of [[.12,-.46,.392],[.20,-.22,.432],[.11,.035,.405]]){
+        shell([side*x,y,z+lift],[.062,.063,.014],0,obsidian,.12);
       }
-      shell([side*.115,.61,.16],[.048,.052,.03],0,14,.25);
-      // Three pairs of jointed legs, tucked under the wing cases.
+      shell([side*.115,.61,.16+lift],[.048,.052,.03],0,14,.25);
       for(let i=0;i<3;i++){
-        const y=.14-i*.25, kneeX=side*(.42+i*.025);
-        shell([side*.29,y-.02,-.11],[.19,.045,.045],side*.28,obsidian,.25);
-        shell([kneeX,y-.09,-.13],[.055,.055,.055],0,obsidian,.2);
-        shell([side*.54,y-.19,-.16],[.14,.029,.031],side*.62,obsidian,.18);
+        const y=.14-i*.25;
+        const kneeX=side*(.42+i*.025+action*.10-stagger*.13);
+        const kneeY=y-.09+action*(i===0?.16:-.10);
+        const footX=side*(.57+action*.16-stagger*.23);
+        const footY=y-.19+action*(i===0?.27:-.12)-stagger*.14;
+        // Femur, knee, tibia and tarsus change position per attack pose.
+        shell([side*.29,y-.02,-.11+lift],[.19,.045,.045],side*(.28+action*.12),obsidian,.25);
+        shell([kneeX,kneeY,-.13+lift],[.055,.055,.055],0,obsidian,.2);
+        const dx=footX-kneeX,dy=footY-kneeY;
+        shell([(footX+kneeX)/2,(footY+kneeY)/2,-.16+lift],
+          [Math.hypot(dx,dy)/2+.02,.03,.031],Math.atan2(dy,dx)-Math.PI/2,obsidian,.18);
+        shell([footX+side*.055,footY-.035,-.17+lift],[.075,.022,.022],side*.25,obsidian,.17);
       }
-      shell([side*.19,.75,.02],[.025,.18,.025],-side*.33,obsidian,.2);
+      shell([side*.19,.75+action*.06,.02+lift],[.025,.18,.025],-side*.33,obsidian,.2);
     }
-    // Seventh central spot and raised sutural seam.
-    shell([0,.12,.385],[.055,.055,.022],0,obsidian,.14);
-    shell([0,-.20,.433],[.014,.38,.012],0,obsidian,.18);
+    shell([0,.12,.385+lift],[.055,.055,.022],0,obsidian,.14);
+    shell([0,-.20,.433+lift],[.014,.38,.012],0,obsidian,.18);
     return triangles;
   }
   function limb(x,y,tx,ty,r,z) {
