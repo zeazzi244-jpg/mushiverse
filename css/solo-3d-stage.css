@@ -181,3 +181,30 @@
  .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloPilotDust{display:none!important;animation:none!important}
 }
 body.forceReduce .soloPilotDust,body.mvGachaEco .soloPilotDust{display:none!important;animation:none!important}
+
+/* Cinematic macro arena: the static original woodland and live geometry share
+   the same low orthographic camera and centre. Never stretch the forest,
+   avoid the fake floating platform and oversized foreground void. */
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{
+ background:linear-gradient(180deg,#0712081a,transparent 24%,transparent 76%,#17130930),url('battle/forest-clearing-detail.webp') center/cover no-repeat;
+ box-shadow:inset 0 0 24px #08110b78;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{
+ height:100%;object-fit:contain;object-position:center center;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{
+ top:11%;opacity:.66;min-width:26px;padding:2px 4px;font-size:.61rem;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .rpsDamage{
+ bottom:12%;font-size:clamp(1.5rem,6.2vw,2.2rem);
+}
+.mvBattleV1Playing[data-phase="result"] .rpsArena[data-visual-mode="3d"] .soloVersusBadge{display:none}
+@media(max-height:600px){
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{height:100%;object-position:center center}
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:9%}
+}
+
+@media(orientation:portrait) and (min-height:601px){
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"]{aspect-ratio:1.36}
+ .mvBattleV1Playing:not([data-phase=result]) .rpsArena[data-visual-mode="3d"]{aspect-ratio:auto}
+}

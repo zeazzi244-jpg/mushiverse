@@ -1,0 +1,39 @@
+name: Solo forest composition regression (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-solo-3d-forest-composition-20261225]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  composition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and test release inputs
+        run: npm run test:release
+      - name: Exercise real iPhone-sized pilot and fallback battles
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/solo-pilot-motion-mobile.py
+          python3 tests/solo-3d-mobile.py
+      - name: Store actual pilot UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: solo-forest-composition-frames
+          path: |
+            test-artifacts/pilot-motion/
+            test-artifacts/solo3d/
+          if-no-files-found: ignore
+          retention-days: 3

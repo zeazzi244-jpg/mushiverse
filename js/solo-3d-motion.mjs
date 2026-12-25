@@ -90,7 +90,7 @@ export function pilotDustPlan(player,cpu,event){
 }
 // Convert the renderer's real world ground coordinates into the displayed
 // object-fit canvas rectangle. This remains exact at different mobile ratios.
-export function pilotGroundPixel(x,y,canvasWidth,canvasHeight,cameraY,groundOffset){
+export function pilotGroundPixel(x,y,canvasWidth,canvasHeight,cameraY,groundOffset,viewScale=.48){
  const aspect=canvasWidth/canvasHeight;
- return [canvasWidth*(.5+x*.22),canvasHeight*(.5-(y*cameraY-groundOffset)*.22*aspect)];
+ return [canvasWidth*(.5+x*viewScale/2),canvasHeight*(.5-(y*cameraY-groundOffset)*viewScale/2*aspect)];
 }

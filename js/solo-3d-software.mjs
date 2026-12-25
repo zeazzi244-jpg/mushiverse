@@ -2,7 +2,7 @@
 // same procedural 3D mesh in model-space rather than substituting card art.
 // Only pose sprites are cached, not 400 meshes or images. The CPU path is
 // intentionally lower-detail/8fps motion; prefer hardware where available.
-import {stageVertexData,solo3dPose,groundedPilotPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from './solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,groundedPilotPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE,STAGE_CANVAS_WIDTH,STAGE_CANVAS_HEIGHT} from './solo-3d-stage.mjs';
 import {insectSpecies} from './battle-insect-mesh.mjs';
 export const SOFTWARE_SPRITE_LIMIT=8,SOFTWARE_FRAME_INTERVAL=125;
 const SW=320,SH=224,OX=SW/2,OY=SH*.70,PPU=100;
@@ -49,9 +49,9 @@ function sprite(card,pose,facing,yaw=0,tilt=0,roll=0){
 export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=false,onFallback=()=>{}}){
  player=resolveSoloModelCard(player);cpu=resolveSoloModelCard(cpu);if(assist)assist=resolveSoloModelCard(assist);
  let canvas,ctx;
- try{canvas=document.createElement('canvas');canvas.width=640;canvas.height=320;canvas.className='solo3dCanvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','昆虫3D対戦（軽量描画）');ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;}
+ try{canvas=document.createElement('canvas');canvas.width=STAGE_CANVAS_WIDTH;canvas.height=STAGE_CANVAS_HEIGHT;canvas.className='solo3dCanvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','昆虫3D対戦（軽量描画）');ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;}
  catch{return null;}
- const cache=new Map(),ppu=canvas.width*.44/2;let frame=0,closed=false,suspended=false,last=null,started=0,duration=1,held=null,drawnAt=-Infinity,serial=0,drawFrames=0,peakSprites=0;
+ const cache=new Map(),ppu=canvas.width*STAGE_VIEW_SCALE/2;let frame=0,closed=false,suspended=false,last=null,started=0,duration=1,held=null,drawnAt=-Infinity,serial=0,drawFrames=0,peakSprites=0;
  function cancel(){serial++;if(frame)cancelAnimationFrame(frame);frame=0;}
  function dispose(){if(closed)return;closed=true;cancel();for(const c of cache.values()){c.width=0;c.height=0;}cache.clear();canvas.width=0;canvas.height=0;last=null;}
  function fail(){if(!closed){dispose();onFallback();}return false;}

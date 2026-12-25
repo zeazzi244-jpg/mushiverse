@@ -9,7 +9,7 @@ import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-t
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
 
 import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
-import {createSolo3dStage,solo3dPose,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from './solo-3d-stage.mjs';
+import {createSolo3dStage,solo3dPose,groundedPilotPose,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE} from './solo-3d-stage.mjs';
 import {pilotMotionIdentity,pilotImpactDuration,pilotDustPlan,pilotGroundPixel,PILOT_CONTACT_POINT} from './solo-3d-motion.mjs';
 import {createSoloSoftwareStage} from './solo-3d-software.mjs';
 import {createSoloBattleTrack} from './solo-battle-track.mjs';
@@ -89,8 +89,8 @@ export function mountBattleV1Preview(){
   const duration=visualImpactDuration(event),elapsed=Math.max(0,duration-(deadline?Math.max(0,deadline-now()):remaining));
   for(const plan of bursts){
    const card=plan.side==='player'?player:cpu,other=plan.side==='player'?cpu:player;
-   const pose=solo3dPose(plan.side,'impact',event,plan.sample,card,other);
-   const [x,y]=pilotGroundPixel(pose.x,pose.y+.08,width,height,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET);
+   const pose=groundedPilotPose(card,solo3dPose(plan.side,'impact',event,plan.sample,card,other));
+   const [x,y]=pilotGroundPixel(pose.x,pose.y+.08,width,height,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET,STAGE_VIEW_SCALE);
    const life=Math.min(230,Math.max(120,duration*(1-plan.t))),delay=duration*plan.t-elapsed;
    if(delay+life<=0)continue;
    const dust=make('i',undefined,'soloPilotDust');dust.setAttribute('aria-hidden','true');
