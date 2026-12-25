@@ -4,6 +4,14 @@ let context=null;
 let generation=0;
 const voices=new Set(),musicVoices=new Set();
 let musicTimer=null,musicPending=false,musicGeneration=0;
+let musicMode='battle';
+export function setBattleMusicMode(mode){
+  const next=['prep','battle','crisis'].includes(mode)?mode:'battle';
+  if(next===musicMode)return;
+  musicMode=next;
+  if(musicTimer!==null||musicPending){stopBattleMusic();startBattleMusic();}
+}
+
 function volume(){
  try{
   const storage=window.localStorage;
@@ -117,9 +125,10 @@ export function startBattleMusic(requestedVolume=volume()){
       if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
       try{
         const position=step%metalRiff.length;
-        const hz=metalRiff[position];
+        const crisis=musicMode==='crisis',prep=musicMode==='prep';
+        const hz=metalRiff[(position+(crisis?7:prep?3:0))%metalRiff.length]*(crisis?1.12246:1);
         // Tight, palm-muted sixteenth-note riff; power-chord accents on each beat.
-        metalNote(ctx,hz,.125,.038*amplitude);
+        metalNote(ctx,hz,crisis?.17:.125,(crisis?.052:prep?.031:.038)*amplitude);
         if(step%4===0){
           metalNote(ctx,hz*1.5,.235,.019*amplitude);
           metalNote(ctx,hz*2,.21,.014*amplitude);
@@ -128,9 +137,13 @@ export function startBattleMusic(requestedVolume=volume()){
         tone(ctx,{frequency:metalBass[position%metalBass.length],end:metalBass[position%metalBass.length]*.98,
           duration:.17,type:'sawtooth',volume:.027*amplitude,music:true,pluck:true});
         // Double-kick on eighth notes; snare backbeat and short metallic hi-hat.
-        tone(ctx,{frequency:145,end:45,duration:.095,type:'sine',volume:.095*amplitude,music:true});
+        tone(ctx,{frequency:145,end:45,duration:.095,type:'sine',volume:(crisis?.12:prep?.073:.095)*amplitude,music:true});
         if(step%4===2)tone(ctx,{frequency:220,end:110,duration:.105,type:'triangle',volume:.052*amplitude,music:true});
         tone(ctx,{frequency:4800,end:2400,duration:.038,type:'square',volume:.006*amplitude,music:true});
+        if(crisis&&step%4===0){
+          tone(ctx,{frequency:55,end:39,duration:.32,type:'sine',volume:.085*amplitude,music:true});
+          tone(ctx,{frequency:311,end:294,duration:.36,type:'sawtooth',volume:.012*amplitude,music:true});
+        }
         step++;
       }catch{stopBattleMusic()}
     };
