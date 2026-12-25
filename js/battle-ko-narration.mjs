@@ -1,6 +1,6 @@
 // Original MUSHIVERSE KO voice playback. A missing asset never blocks combat.
 // Approved assets: high-rise V2, normal and boss versions.
-const files={normal:'./assets/audio/mushiverse_ko_narrator_high_rise_v2.wav',boss:'./assets/audio/mushiverse_boss_ko_narrator_high_rise_v2.wav'};
+const files={normal:'../assets/audio/mushiverse_ko_narrator_high_rise_v2.wav',boss:'../assets/audio/mushiverse_boss_ko_narrator_high_rise_v2.wav'};
 let active=null,token=0;
 export function stopKoNarration(){
  token++;
