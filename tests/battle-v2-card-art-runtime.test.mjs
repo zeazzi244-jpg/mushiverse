@@ -186,8 +186,8 @@ test('verified Alba Seraph is an optional assist and is never selectable as a co
  assert.equal(n.get('previewPlayerAttack').textContent,'52');assert.equal(n.get('previewPlayerDefense').textContent,'30');assert.equal(n.get('previewAssist').hidden,false);h.begin();
  assert.equal(w.testState().assist,true);assert.equal(n.get('assistBanner').hidden,false);
  const effective=w.testEffectiveStats({atk:26,def:10});assert.equal(effective.atk,52);assert.equal(effective.def,30);
- h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
- h.settle();n.get('assistToggle').checked=false;n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
+ h.buttons[2].onclick();h.countdown();h.settle();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
+n.get('assistToggle').checked=false;n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
  n.get('assistToggle').checked=true;n.get('applyDeck').onclick();assert.equal(w.testState().assist,true);
  h.listeners.get('message')({...message,data:{...message.data,cards:cards.slice(1)}});assert.equal(w.testState().assist,false);assert.equal(n.get('assistBanner').hidden,true);
 });
