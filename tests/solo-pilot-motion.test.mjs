@@ -91,3 +91,26 @@ test('only physical pilot attacks receive bounded visual time and exactly two gr
   }
  }
 });
+
+test('close idle combatants retain a visible jaw gap without sacrificing large silhouettes',()=>{
+ function span(card,side,other,high,phase='ready',event=null,t=1){
+  const pose=groundedPilotPose(card,solo3dPose(side,phase,event,t,card,other),high);
+  const {data,stride}=authoredPilotIndexedData(card,pose.pose,high);
+  const co=Math.cos(pose.yaw),si=Math.sin(pose.yaw),ct=Math.cos(pose.tilt),st=Math.sin(pose.tilt);
+  let lo=Infinity,hi=-Infinity;
+  for(let i=0;i<data.length;i+=stride){
+   const x=co*pose.facing*data[i+1]+si*pose.facing*data[i];
+   const y=(pose.x+pose.scale*(ct*x+st*data[i+2]))*STAGE_VIEW_SCALE;
+   lo=Math.min(lo,y);hi=Math.max(hi,y);
+  }
+  return [lo,hi];
+ }
+ for(const [a,b] of [[kamui,volne],[volne,kamui]])for(const high of [false,true]){
+  const left=span(a,'player',b,high),right=span(b,'cpu',a,high);
+  const gap=right[0]-left[1],width=right[1]-left[0];
+  assert.ok(gap>=.018&&gap<=.048,'visible jaw gap at rest: '+gap);
+  assert.ok(width>=1.80&&width<=1.88+1e-6,'both insects fill at least 90% of view: '+width);
+  const attack=span(a,'player',b,high,'impact',hit(),CONTACT_POINT);
+  assert.ok(attack[1]>=right[0],'jaw contact still reaches opposing silhouette');
+ }
+});
