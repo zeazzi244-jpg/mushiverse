@@ -1,0 +1,36 @@
+name: Pilot composition visual QA (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-qa-pilot-composition-20261225]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Offline build
+        run: npm run build:web
+      - name: Full-motion live WebGL composition and ground audit
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/solo-3d-full-motion-qa-mobile.py
+      - name: Retain private composition measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-pilot-composition-qa
+          path: test-artifacts/solo3d-pilot-motion/
+          if-no-files-found: ignore
+          retention-days: 3
