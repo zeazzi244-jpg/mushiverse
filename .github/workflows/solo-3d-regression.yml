@@ -1,7 +1,7 @@
 name: Solo 3D regression (isolated)
 on:
   push:
-    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225]
+    branches: [dev/rikuto2-solo-3d-natural-anatomy-20261225]
   workflow_dispatch:
 permissions:
   contents: read
