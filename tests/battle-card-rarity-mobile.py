@@ -14,6 +14,11 @@ class Quiet(SimpleHTTPRequestHandler):
 
 OUT = Path("rarity-artifacts")
 OUT.mkdir(exist_ok=True)
+CAPTURE_LOCALE = "ja" if environ.get("RARITY_CAPTURE_LOCALE","ja")=="ja" else "en"
+(OUT/"capture-locale.txt").write_text("Full battle capture locale: "+CAPTURE_LOCALE+"\n",encoding="utf-8")
+# Hide existing battle overlays exclusively inside the isolated inspection crops.
+# The full battle screenshots immediately afterward retain the real READY/VS display.
+CARD_INSPECTION_STYLE = ".soloIntro,.soloVersusBadge{visibility:hidden!important}"
 COUNTS = {"N": 0, "R": 2, "SR": 4, "SSR": 6, "LR": 8}
 EXPECTED_EDGES = {"N":"#92aa94","R":"#8fd6f2","SR":"#d6a0ff","SSR":"#efb954","LR":"#f8efde"}
 
@@ -35,7 +40,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         for tier in COUNTS:
             page=browser.new_page(viewport={"width":428,"height":926},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion="no-preference")
             page.route("**/*",lambda route: route.continue_() if route.request.url.startswith(url+"/") else route.abort())
-            page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('mushiverse-solo-tutorial-v1:user:rarity-fixture','done')")
+            page.add_init_script(f"localStorage.setItem('mushiverse-language-v1','{CAPTURE_LOCALE}');localStorage.setItem('mushiverse-solo-tutorial-v1:user:rarity-fixture','done')")
             page.goto(url,wait_until="domcontentloaded")
             page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function' && window.mushiverseGachaCatalogue?.length>100")
             page.evaluate("""tier => {
@@ -77,12 +82,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
               return img?.complete && img.naturalWidth>0 || !!art?.querySelector('svg');
             }""")
             # Save actual game render and card crop for user preview.
-            card.screenshot(path=str(OUT/f"{tier}-card.png"),animations="disabled")
+            card.screenshot(path=str(OUT/f"{tier}-card.png"),animations="disabled",style=CARD_INSPECTION_STYLE)
             page.screenshot(path=str(OUT/f"{tier}-battle.png"),animations="disabled")
             if tier=="SSR":
                 frames=[]
                 for _ in range(12):
-                    card.screenshot(path=str(OUT/"_motion.png"),animations="allow")
+                    card.screenshot(path=str(OUT/"_motion.png"),animations="allow",style=CARD_INSPECTION_STYLE)
                     with Image.open(OUT/"_motion.png") as frame:
                         f=frame.convert("RGB");f.thumbnail((300,450));frames.append(f.copy())
                     sleep(.18)
