@@ -5,6 +5,7 @@ on:
     paths:
       - 'js/paid-gacha-wallet.js'
       - 'js/coin-shop-links.js'
+      - 'tests/coin-cabinet-server-fallback.test.mjs'
       - 'supabase/functions/paid-gacha-wallet/index.ts'
       - 'tests/wallet-auth-restoration.test.mjs'
       - '.github/workflows/wallet-auth-regression.yml'
@@ -21,4 +22,4 @@ jobs:
         with:
           node-version: '22'
       - name: Wallet auth and owner isolation
-        run: node --test tests/wallet-auth-restoration.test.mjs tests/paid-gacha-wallet-integration.test.mjs
+        run: node --test tests/wallet-auth-restoration.test.mjs tests/paid-gacha-wallet-integration.test.mjs tests/coin-cabinet-server-fallback.test.mjs
