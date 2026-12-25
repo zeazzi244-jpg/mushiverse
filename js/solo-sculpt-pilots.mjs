@@ -10,8 +10,118 @@ const STRIDE=14,models=new Map();
 function identity(card){const id=card?.catalogueId??card?.id,name=String(card?.name??card?.id);return id==='AI-093'||name==='神威クワガタ'?'AI-093':id==='mv-classic-094'||name==='嵐峰角ヴォルネ'?'mv-classic-094':null;}
 export function authoredPilotInfo(card){const id=identity(card),m=encoded[id];return m?Object.freeze({id,vertexCount:m.vertexCount,triangleCount:m.triangleCount,groupCount:Object.keys(m.pivots).length}):null;}
 export function authoredPilotHighInfo(card){const id=identity(card),m=highEncoded[id];return m?Object.freeze({id,vertexCount:m.vertexCount,triangleCount:m.triangleCount,groupCount:Object.keys(m.pivots).length}):null;}
+// Individually authored limb centre-lines, derived from the sculpt's
+// original left leg controls. They are mirrored only across the abdomen.
+// Both low and high LODs use the same anatomical proportions so fallback
+// cannot look like another insect.
+const PILOT_LEGS={
+ 'AI-093':[
+  [[185,275,.26],[143,250,.34],[112,255,.24],[79,237,.11],[51,220,.023],[44,223,.007]],
+  [[183,303,.25],[126,307,.34],[93,332,.23],[61,356,.09],[43,373,.023],[42,384,.008]],
+  [[187,319,.24],[128,382,.34],[105,431,.23],[80,481,.085],[62,527,.023],[66,539,.008]]],
+ 'mv-classic-094':[
+  [[185,274,.29],[135,241,.39],[104,244,.27],[71,224,.11],[45,203,.023],[40,205,.007]],
+  [[180,302,.27],[119,305,.36],[87,337,.25],[56,361,.10],[36,379,.023],[37,392,.007]],
+  [[187,321,.25],[122,378,.36],[99,431,.26],[67,484,.096],[53,534,.024],[57,547,.007]]]
+};
+const clamp01=n=>Math.max(0,Math.min(1,n));
+const soft=(a,b,x)=>{const t=clamp01((x-a)/(b-a));return t*t*(3-2*t);};
+const pilotLegPath=(id,group)=>PILOT_LEGS[id][(group-3)%3].map(([x,y,z])=>[(x-240)/300*(group<6?1:-1),(335-y)/300,z]);
+// Shape the actual closed mesh rather than adding a card texture/camera sprite.
+// Only six leg groups and the two sculpt IDs are eligible. All transformations
+// happen once, in rest space, before any joint pose or GPU buffer allocation.
+function refinePilotRest(id,m,v,ix){
+ const kamui=id==='AI-093',n=m.vertexCount,paths=new Map();
+ for(let g=3;g<=8;g++)paths.set(g,pilotLegPath(id,g));
+ const minima=new Float64Array(9).fill(Infinity);
+ const write=(k,x,y,z)=>{v.setInt16(k,Math.round(x*10000),true);v.setInt16(k+2,Math.round(y*10000),true);v.setInt16(k+4,Math.round(z*10000),true);};
+ for(let i=0;i<n;i++){
+  const k=i*STRIDE,g=v.getUint8(k+13),metal=v.getUint8(k+12)/255;
+  let x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000,z=v.getInt16(k+4,true)/10000;
+  const pivot=m.pivots[g];
+  if(g>=3&&g<=8){
+   const path=paths.get(g);let best=Infinity,seg=0,t=0,cx=x,cy=y,cz=z;
+   for(let j=0;j<path.length-1;j++){
+    const a=path[j],b=path[j+1],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=dx*dx+dy*dy+dz*dz;
+    const q=clamp01(((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/l);
+    const px=a[0]+dx*q,py=a[1]+dy*q,pz=a[2]+dz*q;
+    const d=(x-px)**2+(y-py)**2+(z-pz)**2;
+    if(d<best){best=d;seg=j;t=q;cx=px;cy=py;cz=pz;}
+   }
+   // Thick thigh/coxal muscle envelope and tapered tibia with raised
+   // knee articulation. Retain the fine multi-pronged tarsal tips.
+   const envelope=seg<2?(kamui?.23:.15):seg<4?(kamui?.10:.18):0;
+   const inflate=1+envelope*(.35+.65*Math.sin(Math.PI*t))*soft(0,.55,seg+t);
+   x=cx+(x-cx)*inflate;y=cy+(y-cy)*inflate;z=cz+(z-cz)*inflate;
+   const reach=soft(0,1.35,seg+t);
+   const row=(g-3)%3,spread=kamui?[.91,.91,.94][row]:[.94,.92,.96][row];
+   x+=(pivot[0]+(x-pivot[0])*spread-x)*reach;
+   y+=(pivot[1]+(y-pivot[1])*(kamui?.97:.985)-y)*reach;
+   // Less glossy, naturally brown distal cuticle than the wing covers.
+   const tint=kamui?[.095,.065,.041]:[.104,.069,.044];
+   const detail=.78+.22*soft(0,.45,z)+.10*Math.sin(x*27+y*33+g);
+   for(let c=0;c<3;c++)v.setUint8(k+9+c,Math.round(Math.max(0,Math.min(1,tint[c]*detail*.76+v.getUint8(k+9+c)/255*.24))*255));
+   if(z<.17)v.setUint8(k+12,Math.round(255*Math.min(metal,.78-.10*(1-soft(.02,.17,z)))));
+  }else if(g===1||g===2){
+   // The curved, thicker crescent jaw of Kamui is shorter than Volne's
+   // branch-like antler mandible. Lower both from the overly upright pose.
+   const extension=Math.max(0,y-pivot[1]),nearTip=soft(.045,.56,extension);
+   y-=extension*nearTip*(kamui?.095:.026);
+   z-=(z-pivot[2])*nearTip*(kamui?.105:.152);
+  }else if(g===0&&metal>.78&&y<.06&&Math.abs(x)<.39){
+   // Shape the paired elytra, not the head/eyes/antennae or leg roots.
+   // Flatten Kamui's warm wing shields, retain the deeper convex
+   // dark abdomen of Volne. Preserve the left/right median shell seam.
+   const abdomen=1-soft(-.20,.055,y),dorsal=soft(.23,.39,z);
+   const influence=abdomen*dorsal*(1-soft(.30,.39,Math.abs(x)));
+   x*=1+(kamui?.061:-.025)*influence;
+   z+=(kamui?-.027:.012)*influence;
+   // Modulate real per-vertex chitin pigment without making the model
+   // flash white or use another card's color. Rest-space variation stays
+   // fixed across animation; the existing atlas/AO still supplies detail.
+   const grain=.90+.12*Math.sin(y*26+x*18)+.035*Math.sin(y*97-x*51);
+   for(let c=0;c<3;c++)v.setUint8(k+9+c,Math.round(Math.max(0,Math.min(255,v.getUint8(k+9+c)*grain))));
+  }
+  write(k,x,y,z);
+  if(g>=3&&g<=8)minima[g]=Math.min(minima[g],v.getInt16(k+4,true)/10000);
+ }
+ // Individually calibrate the six tarsal contact planes: maintain actual
+ // articulation/foot silhouette and a common lowest z=.006 in rest pose.
+ // The correction tapers out through the tibiae so it cannot detach coxae.
+ for(let i=0;i<n;i++){
+  const k=i*STRIDE,g=v.getUint8(k+13);if(g<3||g>8)continue;
+  const z=v.getInt16(k+4,true)/10000,shift=(.006-minima[g])*(1-soft(.025,.13,z));
+  v.setInt16(k+4,Math.round((z+shift)*10000),true);
+ }
+ // Recompute smooth area-weighted normal directions from the deformed
+ // triangle mesh; temporary sums are released here and do not expand the
+ // persistent model/cache or its indexed vertex GPU budget.
+ const acc=new Float64Array(n*3);
+ for(let i=0;i<ix.byteLength;i+=6){
+  const a=ix.getUint16(i,true),b=ix.getUint16(i+2,true),c=ix.getUint16(i+4,true);
+  const at=a*STRIDE,bt=b*STRIDE,ct=c*STRIDE;
+  const ux=v.getInt16(bt,true)-v.getInt16(at,true),uy=v.getInt16(bt+2,true)-v.getInt16(at+2,true),uz=v.getInt16(bt+4,true)-v.getInt16(at+4,true);
+  const wx=v.getInt16(ct,true)-v.getInt16(at,true),wy=v.getInt16(ct+2,true)-v.getInt16(at+2,true),wz=v.getInt16(ct+4,true)-v.getInt16(at+4,true);
+  const nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
+  for(const q of [a,b,c]){acc[q*3]+=nx;acc[q*3+1]+=ny;acc[q*3+2]+=nz;}
+ }
+ for(let a=0;a<n;a++){
+  const k=a*STRIDE,at=a*3,len=Math.hypot(acc[at],acc[at+1],acc[at+2]);
+  if(!len)continue;
+  const original=[v.getInt8(k+6),v.getInt8(k+7),v.getInt8(k+8)];
+  const sign=acc[at]*original[0]+acc[at+1]*original[1]+acc[at+2]*original[2]>=0?1:-1;
+  for(let c=0;c<3;c++)v.setInt8(k+6+c,Math.round(acc[at+c]/len*127*sign));
+ }
+}
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const m=high?highEncoded[id]:encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const ao=m.ao?decode(m.ao):null;if(ao&&ao.length!==m.vertexCount)throw Error('invalid authored AO');const out={m,v,ix,ao};models.set(key,out);return out;}
+function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const m=high?highEncoded[id]:encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const ao=m.ao?decode(m.ao):null;if(ao&&ao.length!==m.vertexCount)throw Error('invalid authored AO');refinePilotRest(id,m,v,ix);const out={m,v,ix,ao};models.set(key,out);return out;}
+// Read-only geometry QA: exact lowest point per anatomical leg group.
+export function authoredPilotFootContacts(card,high=true){
+ const id=identity(card);if(!id)return null;
+ const {m,v}=load(id,high),out=Array(6).fill(Infinity);
+ for(let i=0;i<m.vertexCount;i++){const k=i*STRIDE,g=v.getUint8(k+13);if(g>=3&&g<=8)out[g-3]=Math.min(out[g-3],v.getInt16(k+4,true)/10000);}
+ return out;
+}
 export function authoredPilotVertexData(card,pose='idle'){return buildPilotGeometry(card,pose,false);}
 export function authoredPilotIndexedData(card,pose='idle',high=true){return buildPilotGeometry(card,pose,true,high);}
 function buildPilotGeometry(card,pose,indexed,high=false){

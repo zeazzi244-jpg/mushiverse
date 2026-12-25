@@ -31,6 +31,11 @@ return {auth:{onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}
 localStorage.setItem('mushiverse-battle-mute','true');
 localStorage.setItem('mushiverse-screen-ambience','false');
 window.__stageDraws=0;window.__stagePixels=[];const original=WebGLRenderingContext.prototype.drawArrays,indexed=WebGLRenderingContext.prototype.drawElements;
+window.__stageRaster={webgl:{detached:0,connected:0},software:{detached:0,connected:0}};
+const glClear=WebGLRenderingContext.prototype.clear,swClear=CanvasRenderingContext2D.prototype.clearRect;
+function countRaster(ctx,backend){if(ctx.canvas.classList.contains('solo3dCanvas'))window.__stageRaster[backend][ctx.canvas.isConnected?'connected':'detached']++;}
+WebGLRenderingContext.prototype.clear=function(...args){countRaster(this,'webgl');return glClear.apply(this,args)};
+CanvasRenderingContext2D.prototype.clearRect=function(...args){countRaster(this,'software');return swClear.apply(this,args)};
 function audit(fn,countArg,args){window.__stageDraws++;const result=fn.apply(this,args);
 if(this.canvas.classList.contains('solo3dCanvas')&&args[countArg]>96&&window.__stagePixels.length<2){const b=new Uint8Array(this.drawingBufferWidth*this.drawingBufferHeight*4);this.readPixels(0,0,this.drawingBufferWidth,this.drawingBufferHeight,this.RGBA,this.UNSIGNED_BYTE,b);let n=0;for(let i=3;i<b.length;i+=4)if(b[i])n++;window.__stagePixels.push(n);}
 return result;}
@@ -99,6 +104,12 @@ WebGLRenderingContext.prototype.drawArrays=function(...args){return audit.call(t
                     pixels=arena.locator('.solo3dCanvas').evaluate("""c=>{const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let l=0,r=0;for(let i=3;i<a.length;i+=4)if(a[i]>=250){if(((i-3)/4)%c.width<c.width/2)l++;else r++;}return [l,r];}""")
                     assert min(pixels)>100,pixels
                     print("Software mesh",width,"opaque left/right pixels",pixels)
+                # A live control/language rebuild detaches then reattaches
+                # the canvas. Exactly one attached render, never a discarded
+                # background raster (measured inside the actual context).
+                raster_delta=page.evaluate("""backend=>{const before={...window.__stageRaster[backend]};document.dispatchEvent(new Event('mushiverse:language-changed'));const after=window.__stageRaster[backend];return {detached:after.detached-before.detached,connected:after.connected-before.connected};}""",backend)
+                assert raster_delta=={"detached":0,"connected":1},(backend,width,raster_delta)
+                print("Control rebuild raster count",backend,width,raster_delta)
                 page.screenshot(path=str(out/f"battle-{width}-{backend}.png"))
                 assert arena.bounding_box()["height"]>=120
                 # Actual 3D arcade layout: HUD above arena, timer within it,

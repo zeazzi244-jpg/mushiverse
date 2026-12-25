@@ -7,7 +7,8 @@ import {pilotCuticleColor,pilotOcclusion,pilotAtlasIdentity,pilotAtlasData,PILOT
 import {authoredPilotVertexData,authoredPilotInfo,authoredPilotIndexedData} from './solo-sculpt-pilots.mjs';
 import detailKamui from './solo-detail-kamui.mjs';
 import detailVolne from './solo-detail-volne.mjs';
-export const CONTACT_POINT=.42;
+import {PILOT_CONTACT_POINT,pilotMotionIdentity,pilotMotionPose} from './solo-3d-motion.mjs';
+export const CONTACT_POINT=PILOT_CONTACT_POINT;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
@@ -86,9 +87,11 @@ export function soloModelScale(card){
 }
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
-export function solo3dPose(side,phase,event,t=1,card={}){
+export function solo3dPose(side,phase,event,t=1,card={},opponentCard=null){
  const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
+ const id=pilotMotionIdentity(card);
+ if(id)return pilotMotionPose(base,id,side,phase,event,t,pilotMotionIdentity(opponentCard));
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
  // A brief settling stance at round start: real model-space motion, no
@@ -122,13 +125,14 @@ export function solo3dPose(side,phase,event,t=1,card={}){
 const supportHulls=new Map();
 function pilotSupportHull(card,pose,high){
  const info=authoredPilotInfo(card);
- const key=JSON.stringify([info.id,pose.pose,pose.facing,pose.yaw??0,high]);
+ const key=JSON.stringify([info.id,pose.pose,pose.facing,pose.yaw??0,pose.roll??0,high]);
  if(supportHulls.has(key)){const found=supportHulls.get(key);supportHulls.delete(key);supportHulls.set(key,found);return found;}
  const {data,stride}=authoredPilotIndexedData(card,pose.pose,high);
  const co=Math.cos(pose.yaw??0),si=Math.sin(pose.yaw??0),facing=pose.facing;
- const points=[];
+ const points=[],cr=Math.cos(pose.roll??0),sr=Math.sin(pose.roll??0);
  for(let i=0;i<data.length;i+=stride){
-  points.push([co*facing*data[i+1]+si*facing*data[i],data[i+2]]);
+  const x=co*facing*data[i+1]+si*facing*data[i],y=si*facing*data[i+1]-co*facing*data[i];
+  points.push([x,sr*y+cr*data[i+2]]);
  }
  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
  const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -152,14 +156,21 @@ function pilotSupportHull(card,pose,high){
 export function groundedPilotPose(card,pose,high=true){
  if(!authoredPilotInfo(card)||pose.scale<.4)return pose;
  const hull=pilotSupportHull(card,pose,high),sn=Math.sin(pose.tilt),cs=Math.cos(pose.tilt);
- let lowest=Infinity;
- for(const [x,z] of hull)lowest=Math.min(lowest,-sn*x+cs*z);
- return Number.isFinite(lowest)?{...pose,z:pose.z+.006-lowest*pose.scale}:pose;
+ let lowest=Infinity,minX=Infinity,maxX=-Infinity;
+ for(const [x,z] of hull){
+  lowest=Math.min(lowest,-sn*x+cs*z);
+  const projected=pose.scale*(cs*x+sn*z);
+  minX=Math.min(minX,projected);maxX=Math.max(maxX,projected);
+ }
+ // The real vertex silhouette, not the model centre, stays inside a 3%
+ // safe margin of the orthographic stage. This also covers both LODs.
+ const safeX=(1-.06)/.44;
+ return Number.isFinite(lowest)?{...pose,x:clamp(pose.x,-safeX-minX,safeX-maxX),z:pose.z+.006-lowest*pose.scale}:pose;
 }
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;attribute vec4 aUV;
-uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uYaw;uniform float uAspect;uniform mediump float uShadow;
+uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uYaw;uniform float uRoll;uniform float uAspect;uniform mediump float uShadow;
 varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec4 vAuthoredUV;
-vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float a=cos(uYaw),b=sin(uYaw);q=vec3(a*q.x-b*q.y,b*q.x+a*q.y,q.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
+vec3 turn(vec3 p){vec3 q=vec3(uFacing*p.y,-uFacing*p.x,p.z);float a=cos(uYaw),b=sin(uYaw);q=vec3(a*q.x-b*q.y,b*q.x+a*q.y,q.z);float r=cos(uRoll),d=sin(uRoll);q=vec3(q.x,r*q.y-d*q.z,d*q.y+r*q.z);float c=cos(uTilt),s=sin(uTilt);return vec3(c*q.x+s*q.z,q.y,-s*q.x+c*q.z);}
 void main(){vec3 world=uOrigin+turn(aPosition)*uScale;vWorld=world;vLocal=aPosition;vNormal=turn(aNormal);vColor=aColor;vMetal=aMetal;vAuthoredUV=aUV;
 if(uShadow<0.){vec3 ground=vec3(world.x+.21*world.z,world.y+.30*world.z,0.);gl_Position=vec4(ground.x*.44,(ground.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,.92,1.0);}
 else gl_Position=vec4(world.x*.44,(world.z*${STAGE_CAMERA_Z}+world.y*${STAGE_CAMERA_Y}-${STAGE_GROUND_OFFSET})*.44*uAspect,(world.y*${STAGE_CAMERA_Z}-world.z*${STAGE_CAMERA_Y})*.38,1.0);}`;
@@ -309,7 +320,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   const shadow=[];for(let i=0;i<32;i++){const v=a=>[.53*Math.cos(a),.97*Math.sin(a),0,0,0,1,0,0,0,0];shadow.push(0,0,0,0,0,1,0,0,0,1,...v(i*Math.PI/16),...v((i+1)*Math.PI/16));}
   shadowBuffer=gl.createBuffer();if(!shadowBuffer)throw Error('shadow unavailable');gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(shadow),gl.STATIC_DRAW);
   attrs=['aPosition','aNormal','aColor','aMetal','aUV'].map(n=>gl.getAttribLocation(program,n));
-  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uYaw','uAspect','uShadow','uPilotKind','uPilotAtlas'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  uniform=Object.fromEntries(['uOrigin','uFacing','uScale','uTilt','uYaw','uRoll','uAspect','uShadow','uPilotKind','uPilotAtlas'].map(n=>[n,gl.getUniformLocation(program,n)]));
  }catch{dispose();return null;}
 
  function cancel(){session++;if(frame)cancelAnimationFrame(frame);frame=0;}
@@ -319,7 +330,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    for(const tex of pilotTextures.values())release(()=>gl.deleteTexture(tex.texture));pilotTextures.clear();if(neutralTexture)release(()=>gl.deleteTexture(neutralTexture));
    if(shadowBuffer)release(()=>gl.deleteBuffer(shadowBuffer));if(vs)release(()=>gl.deleteShader(vs));if(fs)release(()=>gl.deleteShader(fs));if(program)release(()=>gl.deleteProgram(program));
    release(()=>{if(!gl.isContextLost?.())gl.getExtension?.('WEBGL_lose_context')?.loseContext()});}
-  buffers.clear();meshBytes=0;last=null;
+  buffers.clear();meshBytes=0;last=null;canvas.width=0;canvas.height=0;
  }
  function metrics(){return Object.freeze({meshBytes,peakMeshBytes,meshCount:buffers.size,pilotTextureCount:pilotTextures.size,pilotTextureBytes:[...pilotTextures.values()].reduce((sum,t)=>sum+t.bytes,0),drawFrames,frameScheduled:!!frame});}
  function fallback(){if(closed)return;dispose();onFallback();}
@@ -347,10 +358,10 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
  }
  function drawMesh(b){if(b.indexBuffer){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.indexBuffer);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_SHORT,0);}else gl.drawArrays(gl.TRIANGLES,0,b.count);}
  function position(pose){
-  gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);gl.uniform1f(uniform.uYaw,pose.yaw??0);
+  gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);gl.uniform1f(uniform.uYaw,pose.yaw??0);gl.uniform1f(uniform.uRoll,pose.roll??0);
  }
  function drawShadow(pose){
-  attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+Math.max(0,pose.z)*.38)});
+  attributes(shadowBuffer);position({...pose,z:0,tilt:0,roll:0,scale:pose.scale*(1+Math.max(0,pose.z)*.38)});
   gl.uniform1f(uniform.uShadow,clamp(.99-pose.z*.70,.25,.99));gl.drawArrays(gl.TRIANGLES,0,96);
  }
  function castPilotShadow(card,pose){
@@ -397,7 +408,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    gl.uniform1f(uniform.uAspect,canvas.width/canvas.height);
    // A single canvas / context draws only both active insects and, if already
    // authorized by the battle rules, the small noncombat LR companion.
-   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player)),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu));
+   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player,cpu)),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu,player));
    // Projected, following shadows keep feet anchored through takeoff/landing.
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    drawShadow(left);drawShadow(right);gl.depthMask(true);castPilotShadow(player,left);castPilotShadow(cpu,right);gl.disable(gl.BLEND);
@@ -421,18 +432,27 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   };
   frame=requestAnimationFrame(tick);
  }
- function present(phase,event=null,duration=900){
+ // The battle dialog rebuilds its DOM before reattaching the same canvas.
+ // In that path, stage the pose without rasterizing a detached backing store;
+ // refresh() performs the one visible draw and starts the same animation.
+ function present(phase,event=null,duration=900,deferUntilRefresh=false){
   if(closed)return false;
+  if(deferUntilRefresh&&!suspended&&!document.hidden&&gl.isContextLost?.()){fallback();return false;}
   if(last?.phase===phase&&last?.event===event){
    if(suspended||document.hidden)return true;
-   if(heldProgress!==null)return resume();
+   if(heldProgress!==null){
+    if(!deferUntilRefresh)return resume();
+    actionStart=performance.now()-heldProgress*actionDuration;heldProgress=null;
+   }
+   if(deferUntilRefresh)return true;
    const ok=draw(progress());if(ok)schedule();return ok;
   }
   cancel();last={phase,event};actionDuration=phase==='play'?STAGE_IDLE_PULSE_MS:Math.max(1,Math.min(1800,duration));actionStart=performance.now();heldProgress=null;
   if(suspended||document.hidden){heldProgress=animating()?0:1;return true;}
+  if(deferUntilRefresh)return true;
   const ok=draw(progress());if(ok)schedule();return ok;
  }
- function refresh(){if(closed)return false;if(suspended||document.hidden)return true;return draw(progress());}
+ function refresh(){if(closed)return false;if(suspended||document.hidden)return true;const ok=draw(progress());if(ok)schedule();return ok;}
  function pause(){if(closed||suspended)return;heldProgress=progress();suspended=true;cancel();}
  function resume(){
   if(closed)return false;if(document.hidden)return true;

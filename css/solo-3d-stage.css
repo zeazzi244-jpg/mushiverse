@@ -156,3 +156,28 @@
    Retain original HUD/hand assets rather than copying the reference UI. */
 .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .solo3dCanvas{object-position:center 59%}
 .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloVersusBadge{top:17%}
+
+/* Short, low earth puffs at the model-space foot push/landing points. They
+   are measured from the visible canvas (not a fixed viewport percentage).
+   Two composited elements per physical pilot hit; no continuous emitters. */
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloPilotDust{
+ position:absolute;z-index:2;pointer-events:none;
+ width:clamp(22px,10vw,47px);height:clamp(7px,3.4vw,16px);opacity:0;
+ background:radial-gradient(ellipse at 32% 67%,#b69b736e 0 22%,transparent 62%),radial-gradient(ellipse at 67% 75%,#ae916864 0 26%,transparent 63%),radial-gradient(ellipse at 51% 46%,#d2b58e52 0 18%,transparent 56%);
+ transform:translate(-50%,-72%) scale(.4);transform-origin:center bottom;
+ animation:soloPilotEarth .22s ease-out both;
+}
+@keyframes soloPilotEarth{
+ 0%{opacity:0;transform:translate(-50%,-72%) scale(.4)}
+ 23%{opacity:.85;transform:translate(-50%,-72%) scale(var(--pilot-dust-scale,1))}
+ 100%{opacity:0;transform:translate(calc(-50% + var(--pilot-dust-drift,0px)),-105%) scale(1.55)}
+}
+/* A small, warm contact mark, timed to the jaw strike rather than the reveal.
+   Higher-tier abilities keep their existing distinct visual assets. */
+.mvBattleV1Playing .rpsArena[data-visual-mode="3d"][data-pilot-motion] .rpsImpact{
+ width:15%;left:42.5%;right:auto;top:43%;border-color:#d5bf8a;box-shadow:0 0 9px #d4b78b65;
+}
+@media(prefers-reduced-motion:reduce){
+ .mvBattleV1Playing .rpsArena[data-visual-mode="3d"] .soloPilotDust{display:none!important;animation:none!important}
+}
+body.forceReduce .soloPilotDust,body.mvGachaEco .soloPilotDust{display:none!important;animation:none!important}
