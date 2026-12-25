@@ -30,9 +30,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                   const c=document.querySelector('#inspection'),gl=c.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});
                   if(!gl)throw Error('inspection WebGL unavailable');
                   const compile=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
-                  const vs=compile(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec3 n;attribute vec3 color;attribute float ao;uniform float side;varying vec3 normal;varying vec3 rgb;varying float shade;
+                  const vs=compile(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec3 n;attribute vec3 color;attribute float ao;uniform mediump float side;varying mediump vec3 normal;varying mediump vec3 rgb;varying mediump float shade;
                     void main(){gl_Position=vec4(p.x*side*.86,(p.y-.12)*.86,-p.z*side,1.);normal=n;rgb=color;shade=ao;}`);
-                  const fs=compile(gl.FRAGMENT_SHADER,`precision mediump float;uniform float side;varying vec3 normal;varying vec3 rgb;varying float shade;
+                  const fs=compile(gl.FRAGMENT_SHADER,`precision mediump float;uniform mediump float side;varying mediump vec3 normal;varying mediump vec3 rgb;varying mediump float shade;
                     void main(){vec3 n=normalize(normal);if(!gl_FrontFacing)n=-n;
                       float lit=max(dot(n,normalize(vec3(-.25,-.35,side))),0.);float gloss=pow(max(dot(n,normalize(vec3(-.18,.25,side))),0.),22.);
                       vec3 diffuse=pow(max(rgb,vec3(.035)),vec3(1.6));
