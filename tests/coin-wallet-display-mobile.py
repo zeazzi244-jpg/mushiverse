@@ -13,6 +13,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         browser=pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
         page=browser.new_page(viewport={'width':375,'height':667},is_mobile=True,has_touch=True,reduced_motion='reduce')
         page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+        page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja'); localStorage.setItem('mushiverse-screen-ambience','false');")
+        page.set_default_timeout(10000)
         page.goto(url,wait_until='domcontentloaded')
         page.evaluate("""()=>{
           window.fixture={id:'owner-test-a',free:1950000,paid:50000,fail:false,calls:[]};
@@ -40,9 +42,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         expect_balance(37)
         page.evaluate("()=>window.mushiverseCoinLinks.wallet('owner-test-a',2000000,true)")
         expect_balance(37)
-        page.evaluate("()=>{fixture.fail=true;document.dispatchEvent(new Event('mushiverse:profile-account'));}")
-        page.wait_for_function("document.querySelector('#mv116Paid')?.hidden && document.querySelector('#mv77Coins .mv118CoinRow > span:last-child')?.textContent.includes('端末保存分')")
-        page.evaluate("()=>{fixture.fail=false;document.dispatchEvent(new Event('mushiverse:profile-account'));}")
+        if page.locator('#mvPaidCoinPanel').is_hidden():page.locator('#mvGachaOptionsToggle').click()
+        page.evaluate('fixture.fail=true')
+        count=page.evaluate('fixture.calls.length')
+        page.locator('#mvPaidCoinRefresh').evaluate('e=>e.click()')
+        page.wait_for_function('n=>fixture.calls.length>n',arg=count)
+        try:
+            page.wait_for_function("document.querySelector('#mv116Paid')?.hidden && !document.querySelector('#mv77Coins .mv118CoinRow > span:last-child')?.textContent.includes('37') && document.querySelector('#mv77Coins .mv118CoinRow > span:last-child')?.textContent.includes('7')")
+        except Exception:
+            print(page.evaluate("()=>({home:document.querySelector('#mv116Paid')?.outerHTML,cabinet:document.querySelector('#mv77Coins')?.textContent,local:document.querySelector('#mv116Coins')?.textContent,message:document.querySelector('#mvPaidCoinMessage')?.textContent,actions:fixture.calls})"),flush=True)
+            raise
+        page.evaluate('fixture.fail=false')
+        page.locator('#mvPaidCoinRefresh').evaluate('e=>e.click()')
         expect_balance(37)
         assert page.evaluate("fixture.calls.every(x=>['unified_status','legendary_status'].includes(x))")
         browser.close()
