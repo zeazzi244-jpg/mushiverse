@@ -40,7 +40,66 @@ const pilotLegPath=(id,group)=>PILOT_LEGS[id][(group-3)%3].map(([x,y,z])=>[(x-24
 // Shape the actual closed mesh rather than adding a card texture/camera sprite.
 // Only six leg groups and the two sculpt IDs are eligible. All transformations
 // happen once, in rest space, before any joint pose or GPU buffer allocation.
-function refinePilotRest(id,m,v,ix){
+// Rest-space micro anatomy, derived from each authored plate and joint.
+// Variation follows the actual curved surface. No extra triangles, textures,
+// per-frame work, or group reassignment. Contact adjustment remains last.
+function cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg){
+ const kamui=id==='AI-093',metal=v.getUint8(k+12)/255,ax=Math.abs(x);
+ const nx=v.getInt8(k+6)/127,ny=v.getInt8(k+7)/127,nz=v.getInt8(k+8)/127;
+ const bump=(p,w)=>Math.exp(-((p/w)**2));
+ const jitter=Math.sin(37*x+19*y+13*z)*Math.sin(26*y-15*x+11*z);
+ let relief=0,tone=1,shadow=1,finish=metal;
+ if(g===0&&metal>.78&&ax<.36&&y<.51){
+  const dorsal=soft(.17,.34,z),headJoin=.27+.065*(ax/.34)**2,thoraxJoin=.018-.052*(ax/.35)**2;
+  const seam=Math.max(bump(y-headJoin,.028),bump(y-thoraxJoin,.024));
+  const elytra=1-soft(-.075,.025,y);
+  const center=elytra*bump(x,.018),rim=elytra*bump(ax-(kamui?.255:.275),.034);
+  // Longitudinal growth ridges taper towards the shoulder and tip. Rounded
+  // pits break highlights without randomizing/restlessly shimmering normals.
+  const t=clamp01((-.02-y)/.81),swell=Math.sin(Math.PI*(.12+.82*t));
+  const across=ax/(.10+.20*swell);
+  const stria=Math.cos(across*(kamui?17:23)+.53*Math.sin(y*14));
+  const pit=(.5+.5*Math.sin(x*83+y*29))*(.5+.5*Math.cos(y*78-x*41));
+  const dorsalElytra=elytra*dorsal;
+  relief=dorsal*(.0032*jitter-.0044*seam)+dorsalElytra*(.0042*stria-.0032*pit-.0038*center);
+  tone=1+dorsal*(.12*jitter-.16*seam)+dorsalElytra*(.085*stria-.12*pit-.16*center-.07*rim);
+  shadow=1-dorsal*(.24*seam+.16*center+.08*rim)-dorsalElytra*.10*pit;
+  // Keep shell material separated from legs; subtly varying cuticle hardness.
+  finish=metal-.035*dorsal*(.3+.7*pit)-.03*seam;
+ }else if(g===1||g===2){
+  const hinge=m.pivots[g],dist=Math.hypot(x-hinge[0],y-hinge[1],z-hinge[2]);
+  const root=bump(dist-.055,.035),tip=soft(kamui?.49:.63,kamui?.66:.84,dist);
+  const ridge=.5+.5*Math.sin(dist*44+z*24);
+  relief=(.0028*jitter+.0021*ridge)*(1-tip);
+  tone=.94+.16*ridge-.17*root+.10*tip;
+  shadow=1-.20*root-.05*(1-ridge);
+  finish=metal-.05*root-.04*tip;
+ }else if(g>=3&&g<=8&&leg){
+  const {seg,t}=leg, distal=soft(2.4,4.2,seg+t),joint=Math.max(bump(t,.14),bump(t-1,.14));
+  // Coxa/femur sockets, tibial annulations, fine darker tarsal articulations.
+  const ring=.5+.5*Math.cos(t*(seg>=3?6:3)*Math.PI*2);
+  const ankle=distal*ring;
+  relief=(.0016*jitter+.0012*(1-joint))*(1-distal)*soft(.022,.045,z);
+  tone=1-.20*joint-.15*ankle+.10*jitter+.06*distal;
+  shadow=1-.20*joint-.15*ankle;
+  finish=metal-.05*joint-.06*distal;
+ }else if(g===0&&metal>=.48&&metal<.70&&y>.27&&ax>.18){
+  // Antennal scape/flagellum and club segments, as opposed to body plastic.
+  const ring=.5+.5*Math.cos(ax*106+y*31);
+  tone=.85+.21*ring;shadow=.87+.13*ring;finish=metal-.06*(1-ring);
+ }
+ // Preserve the authored gold relief, never invent a uniform painted stripe.
+ const gold=v.getUint8(k+9)>65&&v.getUint8(k+9)>1.7*v.getUint8(k+11);
+ if(gold){relief*=.40;tone=.94+(tone-.94)*.45;shadow=Math.max(shadow,.88);finish=Math.max(finish,.78);}
+ // Leg toes must not move their lowest contact after detail.
+ if(g>=3&&g<=8)relief*=soft(.016,.055,z);
+ x+=nx*relief;y+=ny*relief;z+=nz*relief;
+ for(let c=0;c<3;c++)v.setUint8(k+9+c,Math.round(Math.max(0,Math.min(255,v.getUint8(k+9+c)*tone))));
+ v.setUint8(k+12,Math.round(255*clamp01(finish)));
+ ao[i]=Math.max(76,Math.min(255,Math.round(ao[i]*shadow)));
+ return [x,y,z];
+}
+function refinePilotRest(id,m,v,ix,ao){
  const kamui=id==='AI-093',n=m.vertexCount,paths=new Map();
  for(let g=3;g<=8;g++)paths.set(g,pilotLegPath(id,g));
  const minima=new Float64Array(9).fill(Infinity);
@@ -48,7 +107,7 @@ function refinePilotRest(id,m,v,ix){
  for(let i=0;i<n;i++){
   const k=i*STRIDE,g=v.getUint8(k+13),metal=v.getUint8(k+12)/255;
   let x=v.getInt16(k,true)/10000,y=v.getInt16(k+2,true)/10000,z=v.getInt16(k+4,true)/10000;
-  const pivot=m.pivots[g];
+  const pivot=m.pivots[g];let leg=null;
   if(g>=3&&g<=8){
    const path=paths.get(g);let best=Infinity,seg=0,t=0,cx=x,cy=y,cz=z;
    for(let j=0;j<path.length-1;j++){
@@ -58,6 +117,7 @@ function refinePilotRest(id,m,v,ix){
     const d=(x-px)**2+(y-py)**2+(z-pz)**2;
     if(d<best){best=d;seg=j;t=q;cx=px;cy=py;cz=pz;}
    }
+   leg={seg,t};
    // Thick thigh/coxal muscle envelope and tapered tibia with raised
    // knee articulation. Retain the fine multi-pronged tarsal tips.
    const envelope=seg<2?(kamui?.23:.15):seg<4?(kamui?.10:.18):0;
@@ -92,6 +152,7 @@ function refinePilotRest(id,m,v,ix){
    const grain=.90+.12*Math.sin(y*26+x*18)+.035*Math.sin(y*97-x*51);
    for(let c=0;c<3;c++)v.setUint8(k+9+c,Math.round(Math.max(0,Math.min(255,v.getUint8(k+9+c)*grain))));
   }
+  [x,y,z]=cuticleDetail(id,m,v,k,g,x,y,z,ao,i,leg);
   write(k,x,y,z);
   if(g>=3&&g<=8)minima[g]=Math.min(minima[g],v.getInt16(k+4,true)/10000);
  }
@@ -124,7 +185,7 @@ function refinePilotRest(id,m,v,ix){
  }
 }
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const m=high?highEncoded[id]:encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const ao=m.ao?decode(m.ao):null;if(ao&&ao.length!==m.vertexCount)throw Error('invalid authored AO');refinePilotRest(id,m,v,ix);const out={m,v,ix,ao};models.set(key,out);return out;}
+function load(id,high=false){const key=id+(high?':high':':low');if(models.has(key))return models.get(key);const m=high?highEncoded[id]:encoded[id],verts=decode(m.vertices),tri=decode(m.indices);if(verts.length!==m.vertexCount*STRIDE||tri.length!==m.triangleCount*6)throw Error('invalid authored pilot asset');const v=new DataView(verts.buffer),ix=new DataView(tri.buffer);const ao=m.ao?decode(m.ao):new Uint8Array(m.vertexCount).fill(255);if(ao.length!==m.vertexCount)throw Error('invalid authored AO');refinePilotRest(id,m,v,ix,ao);const out={m,v,ix,ao};models.set(key,out);return out;}
 // Read-only geometry QA: exact lowest point per anatomical leg group.
 export function authoredPilotFootContacts(card,high=true){
  const id=identity(card);if(!id)return null;
@@ -165,13 +226,13 @@ function buildPilotGeometry(card,pose,indexed,high=false){
    const gold=rgb[0]>rgb[2]*1.7&&rgb[0]>65;
    if(!gold&&metal>.65){
     if(group===1||group===2){
-      cellX=1;cellY=1;w=clamp((restY-.40)/.73,0,1);u=clamp((restZ-.25)*1.15+.23,0,1);weight=.63;
+      cellX=1;cellY=1;w=clamp((restY-.40)/.73,0,1);u=clamp((restZ-.25)*1.15+.23,0,1);weight=.42;
     }else if(group===0&&restY<.04&&Math.abs(restX)<.36){
-      w=clamp((.04-restY)/.88,0,1);const width=.33*Math.max(.13,Math.sin(Math.PI*(.10+.85*w)));u=clamp(restX/(2*width)+.5,0,1);weight=.79;
+      w=clamp((.04-restY)/.88,0,1);const width=.33*Math.max(.13,Math.sin(Math.PI*(.10+.85*w)));u=clamp(restX/(2*width)+.5,0,1);weight=.47;
     }else if(group===0&&restY<.33&&Math.abs(restX)<.36){
-      cellX=1;u=clamp(restX/.63+.5,0,1);w=clamp((.33-restY)/.34,0,1);weight=.80;
+      cellX=1;u=clamp(restX/.63+.5,0,1);w=clamp((.33-restY)/.34,0,1);weight=.46;
     }else if(group===0&&restY<.57&&Math.abs(restX)<.28){
-      cellY=1;u=clamp(restX/.52+.5,0,1);w=clamp((.52-restY)/.30,0,1);weight=.75;
+      cellY=1;u=clamp(restX/.52+.5,0,1);w=clamp((.52-restY)/.30,0,1);weight=.46;
     }
    }
    out[j++]=(cellX+.015+.97*u)*.5;out[j++]=(cellY+.015+.97*w)*.5;out[j++]=weight;out[j++]=ao?ao[a]/255:1;
