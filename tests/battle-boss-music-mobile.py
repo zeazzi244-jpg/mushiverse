@@ -115,8 +115,7 @@ def test_boss(page,url):
       const wallet=JSON.parse(localStorage.getItem(key));wallet.storyProgress={cleared:Array.from({length:9},(_,i)=>'forest-'+String(i+1).padStart(2,'0')),settled:[]};
       localStorage.setItem(key,JSON.stringify(wallet));
       localStorage.setItem('mushiverse-solo-growth-v1:user:'+id,JSON.stringify({xp:100000,wins:0,cards:{}}));
-      const deck=window.mushiverseGachaCatalogue.map(([name,rarity])=>({name,rarity}));
-      window.mushiverseOpenBattlePreview(wallet.cards,{opponents:deck,storyStageId:'forest-10',locale:()=> 'ja'});
+      return window.mushiverseOpenStoryBattle('forest-10');
     }""")
     expect(d).to_be_visible()
     expect(d.locator('.soloStoryInfo')).to_contain_text('10/100')
