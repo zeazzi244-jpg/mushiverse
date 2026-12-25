@@ -31,3 +31,4 @@ jobs:
           python3 -m pip install --disable-pip-version-check playwright==1.62.0
           export CHROMIUM="$(command -v google-chrome || command -v chromium)"
           python3 tests/coin-wallet-display-mobile.py
+          python3 tests/coin-shop-mobile.py
