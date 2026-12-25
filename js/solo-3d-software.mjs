@@ -68,7 +68,7 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  // Art pilots use quantised true model-space pitch (8fps fallback), not a
  // flat sprite rotation that disagrees with terrain contact. The existing
  // eight-entry LRU bounds intermediate frames and memory.
- function poseFor(card,side,t){const pose=solo3dPose(side,last.phase,last.event,t,card),tilt=Math.round(pose.tilt/.06)*.06;
+ function poseFor(card,side,t){const pose=solo3dPose(side,last.phase,last.event,t,card,side==='player'?cpu:player),tilt=Math.round(pose.tilt/.06)*.06;
   const candidate={...pose,tilt},grounded=groundedPilotPose(card,candidate,false);
   return grounded!==candidate?{...grounded,meshTilt:tilt}:pose;
  }

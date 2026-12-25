@@ -7,7 +7,8 @@ import {pilotCuticleColor,pilotOcclusion,pilotAtlasIdentity,pilotAtlasData,PILOT
 import {authoredPilotVertexData,authoredPilotInfo,authoredPilotIndexedData} from './solo-sculpt-pilots.mjs';
 import detailKamui from './solo-detail-kamui.mjs';
 import detailVolne from './solo-detail-volne.mjs';
-export const CONTACT_POINT=.42;
+import {PILOT_CONTACT_POINT,pilotMotionIdentity,pilotMotionPose} from './solo-3d-motion.mjs';
+export const CONTACT_POINT=PILOT_CONTACT_POINT;
 export const STAGE_MESH_LIMIT=8;
 export const STAGE_GPU_MESH_BYTES=4*1024*1024;
 export const STAGE_FRAME_INTERVAL=1000/30;
@@ -86,9 +87,11 @@ export function soloModelScale(card){
 }
 // The mesh points +Y toward its head. Turn each model toward its opponent,
 // with real depth and a fixed oblique camera; a support model stays out of combat.
-export function solo3dPose(side,phase,event,t=1,card={}){
+export function solo3dPose(side,phase,event,t=1,card={},opponentCard=null){
  const sign=side==='player'?1:-1,family=modelFamily(card),scale=soloModelScale(card),base={x:-sign*((['神威クワガタ','嵐峰角ヴォルネ'].includes(String(card?.name??card?.id))?1.27:1.17)-Math.max(0,1-scale)*.22),y:0,z:0,scale,facing:sign,tilt:0,yaw:authoredPilotInfo(card)?-sign*.23:0,pose:'idle'};
  if(side==='assist')return {x:-1.63,y:.64,z:.40,scale:.28,facing:1,tilt:0,yaw:0,pose:'idle'};
+ const id=pilotMotionIdentity(card);
+ if(id)return pilotMotionPose(base,id,side,phase,event,t,pilotMotionIdentity(opponentCard));
  const fallen={...base,x:base.x-sign*.21,z:.015,pose:'knockout',tilt:sign*.54};
  if(phase==='result')return event===side?{...base,pose:'victory'}:fallen;
  // A brief settling stance at round start: real model-space motion, no
@@ -397,7 +400,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    gl.uniform1f(uniform.uAspect,canvas.width/canvas.height);
    // A single canvas / context draws only both active insects and, if already
    // authorized by the battle rules, the small noncombat LR companion.
-   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player)),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu));
+   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player,cpu)),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu,player));
    // Projected, following shadows keep feet anchored through takeoff/landing.
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    drawShadow(left);drawShadow(right);gl.depthMask(true);castPilotShadow(player,left);castPilotShadow(cpu,right);gl.disable(gl.BLEND);

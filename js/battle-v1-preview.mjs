@@ -9,7 +9,8 @@ import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-t
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
 
 import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
-import {createSolo3dStage} from './solo-3d-stage.mjs';
+import {createSolo3dStage,solo3dPose,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from './solo-3d-stage.mjs';
+import {pilotMotionIdentity,pilotImpactDuration,pilotDustPlan,pilotGroundPixel,PILOT_CONTACT_POINT} from './solo-3d-motion.mjs';
 import {createSoloSoftwareStage} from './solo-3d-software.mjs';
 import {createSoloBattleTrack} from './solo-battle-track.mjs';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
@@ -64,6 +65,42 @@ export function mountBattleV1Preview(){
  const valid=()=>dialog.open&&accountKey===walletKey();
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  const now=()=>Date.now();
+ // Motion duration changes only for physical pilot 3D impacts. The rules,
+ // 10-second decision clock, immediate reveal and HP calculation are untouched.
+ function visualImpactDuration(event,reduced=quietMotion()){
+  if(reduced)return 550;
+  const pilot=visualMode==='3d'&&game?pilotImpactDuration(game.player[0],game.cpu[0],event):null;
+  return pilot??(event?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS);
+ }
+ function mountPilotDust(arena,player,cpu,event){
+  try{
+  if(phase!=='impact'||quietMotion()||arena.dataset.visualMode!=='3d')return;
+  const bursts=pilotDustPlan(player,cpu,event),canvas=arena.querySelector('.solo3dCanvas');
+  if(!bursts.length||!canvas?.getBoundingClientRect||!arena.getBoundingClientRect||!globalThis.getComputedStyle)return;
+  const box=canvas.getBoundingClientRect(),area=arena.getBoundingClientRect();
+  const scale=Math.min(box.width/canvas.width,box.height/canvas.height);
+  if(!(scale>0))return;
+  // Object-fit contain and object-position match the renderer at real screen dimensions.
+  const width=canvas.width*scale,height=canvas.height*scale,align=globalThis.getComputedStyle(canvas).objectPosition.split(/\s+/).map(x=>parseFloat(x)/100);
+  const left=box.left-area.left+(box.width-width)*(Number.isFinite(align[0])?align[0]:.5);
+  const top=box.top-area.top+(box.height-height)*(Number.isFinite(align[1])?align[1]:.5);
+  const duration=visualImpactDuration(event),elapsed=Math.max(0,duration-(deadline?Math.max(0,deadline-now()):remaining));
+  for(const plan of bursts){
+   const card=plan.side==='player'?player:cpu,other=plan.side==='player'?cpu:player;
+   const pose=solo3dPose(plan.side,'impact',event,plan.sample,card,other);
+   const [x,y]=pilotGroundPixel(pose.x,pose.y+.08,width,height,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET);
+   const life=Math.min(230,Math.max(120,duration*(1-plan.t))),delay=duration*plan.t-elapsed;
+   if(delay+life<=0)continue;
+   const dust=make('i',undefined,'soloPilotDust');dust.setAttribute('aria-hidden','true');
+   dust.style.left=(left+x)+'px';dust.style.top=(top+y)+'px';
+   dust.style.animationDelay=delay+'ms';dust.style.animationDuration=life+'ms';
+   dust.style.setProperty('--pilot-dust-scale',String(plan.scale));
+   dust.style.setProperty('--pilot-dust-drift',(plan.side==='player'?-9:9)+'px');
+   arena.append(dust);
+  }
+  }catch{/* Decorative effects must not interrupt a round. */}
+ }
+
  function stopAudio(suspend=true){track.stop();stopBattleSfx({suspend});}
  function cleanup(suspendAudio=true,keepTrack=false){disposeScene();stopClock();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopBattleSfx({suspend:suspendAudio});if(!keepTrack)stopBattleMusic();game=null;phase='prep';impact=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
@@ -353,7 +390,7 @@ export function mountBattleV1Preview(){
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
   if(visualMode==='3d'){
    const options={player,cpu,assist:game.assist?{id:SERAPH,rarity:'LR',species:'butterfly'}:null,reducedMotion:quietMotion()};
-   const event=phase==='result'?game.winner:impact,duration=quietMotion()?550:impact?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS;
+   const event=phase==='result'?game.winner:impact,duration=visualImpactDuration(impact);
    function newScene(software){
     let candidate;
     const onFallback=()=>{
@@ -405,7 +442,15 @@ export function mountBattleV1Preview(){
    const attacker=target==='cpu'?player:cpu,move=soloMove(attacker);
    arena.dataset.target=target;arena.dataset.kind=impact.kind;arena.dataset.tier=attacker.rarity;arena.dataset.species=move.choreography;arena.dataset.attacker=target==='cpu'?'player':'cpu';arena.dataset.signature=String(move.signature);arena.style.setProperty?.('--solo-vfx-angle',(move.signature%360)+'deg');arena.style.setProperty?.('--solo-vfx-scale',String(.75+(move.signature%53)/100));
    if(impact.knockout)arena.dataset.knockout='true';
-   const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
+   const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');
+   if(arena.dataset.visualMode==='3d'&&pilotMotionIdentity(attacker)){
+    arena.dataset.pilotMotion=pilotMotionIdentity(attacker);
+    if(!quietMotion()){
+     const duration=visualImpactDuration(impact),elapsed=Math.max(0,duration-(deadline?Math.max(0,deadline-now()):remaining));
+     burst.style.animationDelay=(duration*PILOT_CONTACT_POINT-elapsed)+'ms';
+    }
+   }
+   arena.append(burst);
    if(impact.skillUsed){const banner=make('strong',lang()==='ja'?move.name:move.en,'rpsSpecialBanner');arena.append(banner);}
    if(arena.dataset.visualMode==='art')animateStrike(target==='cpu'?left:right,target==='cpu'?right:left,target==='cpu'?1:-1,impact.skillUsed,move.choreography);
   }
@@ -493,6 +538,7 @@ export function mountBattleV1Preview(){
   const message=impact?tr('ふたりの手を公開！','Both hands revealed!'):hand?tr('手を決めたよ！ 相手の確定を待とう。','Hand locked. Waiting for the opponent.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
   const prompt=make('p',message,'soloHandPrompt');
   prompt.setAttribute('role','status');footer.append(prompt);body.append(footer);
+  mountPilotDust(arena,player,cpu,impact);
  }
  function resolve(){
   if(!valid()||phase!=='play'||game.winner)return;
@@ -520,7 +566,7 @@ export function mountBattleV1Preview(){
    }catch{progressFailed=true;}
    if(storyStage||progressAward)document.dispatchEvent(new Event('mushiverse:story-progress'));
   }
-  const reduced=quietMotion(),impactDuration=reduced?550:impact.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS;
+  const reduced=quietMotion(),impactDuration=visualImpactDuration(impact,reduced);
   if(audio)for(const cue of officialBattleAudioCues(impact,{durationMs:impactDuration,reduced,assisted:game.assist}))battleSfx(cue.kind,cue.delay,cue.level);
   enter('impact',impactDuration);
  }

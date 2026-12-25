@@ -1,0 +1,38 @@
+name: Pilot motion regression (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-solo-3d-pilot-motion-20261225]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and run motion/render entry regressions
+        run: |
+          npm run build:web
+          node --test tests/solo-pilot-motion.test.mjs tests/solo-3d-stage.test.mjs tests/solo-3d-software.test.mjs tests/battle-solo-entry-runtime.test.mjs tests/release-bundle-privacy.test.mjs
+      - name: Render real pilot choreography at iPhone 12 Pro Max CSS size
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          fi
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/solo-pilot-motion-mobile.py
+      - name: Store actual development motion frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-motion-frames
+          path: test-artifacts/pilot-motion/
+          if-no-files-found: ignore
+          retention-days: 3
