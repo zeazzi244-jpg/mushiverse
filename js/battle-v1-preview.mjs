@@ -1,3 +1,4 @@
+import {battleMusicMode} from './battle-music-mode.mjs';
 import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
@@ -87,9 +88,9 @@ export function mountBattleV1Preview(){
  function enter(next,ms){stopClock();phase=next;remaining=ms;if(audio&&game&&next!=='result')updateMusicMode();render();beginClock();}
  function updateMusicMode(){
   if(!audio)return;
-  const p=game?.player?.[0],c=game?.cpu?.[0];
-  const danger=[p,c].some(f=>f&&f.maxHp>0&&f.hp>0&&f.hp/f.maxHp<=.30);
-  setBattleMusicMode(!game?'prep':danger?'crisis':'battle');
+  const mode=battleMusicMode(game,phase);
+  if(mode==='silent'){stopBattleMusic();return;}
+  setBattleMusicMode(mode);
   startBattleMusic();
  }
  function updateClock(){
