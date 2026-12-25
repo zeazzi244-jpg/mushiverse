@@ -11,6 +11,10 @@
   let audio;
   let output;
   let grain;
+  const confirmTrack='assets/audio/mushiverse-gold-confirm.mp3';
+  let confirmBuffer,confirmLoading,confirmUnavailable=false;
+  let confirmSource,confirmGain,confirmRequest=false,confirmGeneration=0;
+  const inGacha=()=>document.body?.dataset?.screen==='gacha';
   // Prevent delayed phase events from restarting audio after reveal or close.
   let drawOpen = false;
   const active = new Set();
@@ -47,6 +51,66 @@
     }
     active.clear();
   }
+
+  // This approved confirmation sting owns a separate one-shot gain so the
+  // ordinary fanfare stop at final reveal does not truncate an earned sting.
+  function cancelConfirmation(){
+    confirmGeneration++;
+    const source=confirmSource,gain=confirmGain;
+    confirmSource=undefined;confirmGain=undefined;
+    try{source?.stop();}catch{}
+    try{source?.disconnect();gain?.disconnect();}catch{}
+  }
+
+  function loadConfirmation(){
+    if(confirmBuffer)return Promise.resolve(confirmBuffer);
+    if(confirmLoading)return confirmLoading;
+    if(confirmUnavailable||!inGacha()||!audio||typeof window.fetch!=='function'||typeof audio.decodeAudioData!=='function')return Promise.resolve(null);
+    const owner=audio;
+    let fetchResult;
+    try{fetchResult=window.fetch(confirmTrack,{cache:'force-cache'});}catch{confirmUnavailable=true;return Promise.resolve(null);}
+    const loading=Promise.resolve(fetchResult).then(response=>{
+      if(!response.ok)throw new Error('Confirmation sound unavailable');return response.arrayBuffer();
+    }).then(bytes=>{
+      if(bytes.byteLength!==43301)throw new Error('Confirmation sound size mismatch');return owner.decodeAudioData(bytes);
+    }).then(decoded=>{
+      if(owner!==audio)return null;
+      if(!(decoded?.duration>=1.6&&decoded.duration<=2))throw new Error('Invalid confirmation sound');
+      confirmBuffer=decoded;return decoded;
+    }).catch(()=>{if(owner===audio)confirmUnavailable=true;return null;})
+      .finally(()=>{if(confirmLoading===loading)confirmLoading=undefined;});
+    confirmLoading=loading;return loading;
+  }
+
+  function playConfirmed(detail){
+    if(!drawOpen||confirmRequest||!inGacha()||document.hidden||!['SSR','LR'].includes(detail?.rarity)||
+      !Number.isInteger(detail?.count)||detail.count<1||detail.count>10)return;
+    // Only the settled result presentation may emit the confirmed event.
+    // Block duplicate callbacks and prevent a delayed decode/resume replay.
+    confirmRequest=true;turn++;stop();
+    if(!volume()||!audio)return;
+    const current=confirmGeneration,owner=audio;
+    const valid=()=>current===confirmGeneration&&owner===audio&&inGacha()&&!document.hidden&&volume()>0;
+    void loadConfirmation().then(async decoded=>{
+      if(!decoded||!valid())return;
+      if(owner.state!=='running'){try{await owner.resume();}catch{return;}}
+      if(!valid()||owner.state!=='running')return;
+      let source,gain;
+      try{
+        source=owner.createBufferSource();gain=owner.createGain();source.buffer=decoded;source.loop=false;
+        gain.gain.setValueAtTime(volume()*1.25,owner.currentTime);
+        source.connect(gain);gain.connect(owner.destination);
+        confirmSource=source;confirmGain=gain;
+        source.onended=()=>{if(confirmSource===source){confirmSource=undefined;confirmGain=undefined;}try{source.disconnect();gain.disconnect();}catch{}};
+        source.start();
+      }catch{
+        if(confirmSource===source){confirmSource=undefined;confirmGain=undefined;}
+        try{source?.stop();source?.disconnect();gain?.disconnect();}catch{}
+      }
+    }).catch(()=>{});
+  }
+
+  document.addEventListener('mushiverse:gacha-confirmed-high-rarity',({detail})=>playConfirmed(detail));
 
   function release(source) {
     const nodes = cleanupBySource.get(source) || [];
@@ -156,6 +220,7 @@
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
     drawOpen = true;
+    confirmRequest=false;cancelConfirmation();
     stop();
     if (!volume() || document.hidden) return;
     try {
@@ -164,6 +229,7 @@
         audio = undefined;
         output = undefined;
         grain = undefined;
+        confirmBuffer=undefined;confirmLoading=undefined;confirmUnavailable=false;
       }
       if (!audio) {
         audio = new Context();
@@ -178,6 +244,9 @@
           samples[i] = seed / 2147483648 - 1;
         }
       }
+      // Warm the small approved sting during the draw; it is not played until the
+      // actual SSR/LR confirmation label appears.
+      void loadConfirmation();
       if (audio.state !== 'running') {
         // Some WebViews throw synchronously rather than returning a rejected promise.
         try { void Promise.resolve(audio.resume()).catch(() => {}); } catch { /* Retry on the next gesture. */ }
@@ -188,6 +257,8 @@
       audio = undefined;
       output = undefined;
       grain = undefined;
+      confirmBuffer=undefined;confirmLoading=undefined;confirmUnavailable=false;
+      cancelConfirmation();
       try { if (failedContext) void Promise.resolve(failedContext.close()).catch(() => {}); } catch { /* Already closed. */ }
       console.warn('MUSHIVERSE gacha audio initialization failed:', error);
     }
@@ -195,7 +266,7 @@
 
   let turn = 0;
   document.addEventListener('mushiverse:gacha-audio-prelude', () => {
-    if (!drawOpen) return;
+    if (!drawOpen || confirmRequest) return;
     const current = ++turn;
     if (audio?.state === 'running') cue(crank);
     else if (audio && volume()) {
@@ -208,7 +279,7 @@
   });
 
   document.addEventListener('mushiverse:gacha-audio-phase', ({detail}) => {
-    if (!drawOpen || ![0, 1, 2].includes(detail)) return;
+    if (!drawOpen || confirmRequest || ![0, 1, 2].includes(detail)) return;
     // iOS may suspend Web Audio between the prelude and the capsule animation.
     // Resume on this gesture when possible, but never play a stale phase after
     // a newer draw, reveal, close, or visibility change.
@@ -237,6 +308,10 @@
     drawOpen = false;
     turn++;
     stop();
+    const high=['SSR','LR'].includes(detail?.rarity);
+    if(detail?.skipped===true){cancelConfirmation();if(high)return;}
+    if(high&&(confirmRequest||detail?.confirmedEffect===true))return; // no second high fanfare
+    cancelConfirmation();
     const notes = fanfares[detail?.rarity];
     if (!notes) return;
     const finish = () => cue(time => {
@@ -260,13 +335,15 @@
   function cancel() {
     drawOpen = false;
     turn++;
-    stop();
+    stop();cancelConfirmation();
   }
   document.addEventListener('mushiverse:gacha-audio-close', cancel);
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancel(); });
   // pagehide also fires on iOS navigation/BFCache transitions where
   // visibilitychange is not guaranteed. Do not leave queued notes playing.
   window.addEventListener('pagehide', cancel);
+  document.addEventListener('mushiverse:profile-account', cancel);
+  if(typeof MutationObserver==='function'&&document.body)new MutationObserver(()=>{if(!inGacha())cancel();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
   // The app can mute gacha sounds mid-animation; silence already queued notes
   // immediately instead of waiting for the next cue to read the new volume.
   function updateVolume(event) {
@@ -278,7 +355,10 @@
     const level = volume();
     if (!level) {
       turn++; // Invalidate pending resume callbacks when muted.
-      stop();
+      stop();cancelConfirmation();
+    }
+    if (audio?.state === 'running' && confirmGain) {
+      try { confirmGain.gain.setValueAtTime(level*1.25,audio.currentTime); } catch {}
     }
     if (audio?.state === 'running' && output) {
       try { output.gain.setValueAtTime(level, audio.currentTime); }
@@ -299,4 +379,4 @@
   });
 })();
 
-// Bubble Pop music is managed by screen-ambience.js. This file handles draw/reveal effects only.
+// GOLDEN MOMENT remains owned by screen-ambience.js; this file handles one-shot draw/reveal sounds.

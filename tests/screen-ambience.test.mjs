@@ -9,14 +9,14 @@ const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
 function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[], requests=[];
-  const decoded={duration:39.492,kind:"bubble-pop"};
+  const decoded={duration:48.039184,kind:"golden-moment"};
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
   const levels=[];
   const document={
     readyState:'complete', documentElement:{lang:'ja'}, hidden:false,
     body:{dataset:{screen:'gacha'},classList:{contains:name=>name==='mv128Kids'&&kids}},
-    head:{append(){}}, addEventListener:(name,fn)=>listeners.set(name,fn),
+    head:{append(){}}, addEventListener:(name,fn)=>listeners.set(name,[...(listeners.get(name)||[]),fn]),
     getElementById:id=>sections[id],
     createElement(){return {setAttribute(k,v){this[k]=v},addEventListener(_name,fn){this.tap=fn}}}
   };
@@ -32,13 +32,13 @@ function harness({on,defer=false,native=false,autoplay,media=false,mediaError=fa
     createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(v){levels.push(v)},cancelScheduledValues(){},setTargetAtTime(v){levels.push(v)}}};}
   }
-  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(8))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
+  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(1153610))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
     document,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){watchers.push(fn)} observe(){}}});
   return {document,buffers,sources,store,sections,lifecycle,levels,requests,decoded,
     kids(value){kids=value;watchers.forEach(fn=>fn());},
     created:()=>created,resumed:()=>resumed,unlock:()=>resolve(),
-    send:(event,attrs)=>listeners.get(event)(attrs),go(screen){document.body.dataset.screen=screen;watchers.forEach(fn=>fn());}};
+    send:(event,attrs)=>(listeners.get(event)||[]).forEach(fn=>fn(attrs)),go(screen){document.body.dataset.screen=screen;watchers.forEach(fn=>fn());}};
 }
 
 test('app uses one soundtrack across all screens without restarting it',()=>{
@@ -158,10 +158,10 @@ test('autoplay-restricted first launch waits for a trusted tap without a pending
 });
 
 
-test('approved bundled Bubble Pop is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
- const asset=readFileSync('www/assets/audio/gacha-bubble-pop.mp3');
- assert.equal(asset.length,722924);
- assert.equal(createHash('sha256').update(asset).digest('hex'),'26f4149188efcdc3ad8ef59853f60f3babe9154994573835cad96f3f84470105');
+test('approved bundled GOLDEN MOMENT is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
+ const asset=readFileSync('www/assets/audio/mushiverse-golden-moment.mp3');
+ assert.equal(asset.length,1153610);
+ assert.equal(createHash('sha256').update(asset).digest('hex'),'3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7');
  const app=harness({on:true,media:true});
  app.go('collection');app.send('click',{isTrusted:true});
  assert.equal(app.requests.length,0);
@@ -169,17 +169,17 @@ test('approved bundled Bubble Pop is gacha-only, replaces shared music without o
  app.go('gacha');
  await new Promise(setImmediate);
  assert.equal(app.requests.length,1);
- assert.equal(app.requests[0].url,'assets/audio/gacha-bubble-pop.mp3');
+ assert.equal(app.requests[0].url,'assets/audio/mushiverse-golden-moment.mp3');
  assert.equal(app.sources.length,2);
  assert.equal(app.sources[0].stops.length,1);
  assert.equal(app.sources[1].buffer,app.decoded);
  assert.equal(app.sources[1].loop,true);
- assert.equal(app.levels.at(-1),.92);
+ assert.equal(app.levels.at(-1),.92*.35);
  app.send('mushiverse:gacha-audio-start');
  assert.equal(app.levels.at(-1),0);
  assert.equal(app.sources.length,2);
  app.send('mushiverse:gacha-audio-close');
- assert.equal(app.levels.at(-1),.92);
+ assert.equal(app.levels.at(-1),.92*.35);
  app.go('profile');
  assert.equal(app.sources[1].stops.length,1);
  assert.equal(app.sources[2].buffer,app.buffers[0]);
@@ -207,10 +207,13 @@ test('a failed bundled media load keeps the original soundtrack and does not ret
  assert.equal(app.sources.length,1);
 });
 
-test('there is exactly one Bubble Pop playback owner: shared ambience, not a second player mixed into effects',()=>{
- assert.ok(source.includes("assets/audio/gacha-bubble-pop.mp3"));
+test('there is exactly one GOLDEN MOMENT playback owner; the old approved file stays archived',()=>{
+ assert.ok(source.includes("assets/audio/mushiverse-golden-moment.mp3"));
+ assert.ok(!source.includes("assets/audio/gacha-bubble-pop.mp3"));
+ const old=readFileSync("assets/audio/gacha-bubble-pop.mp3");
+ assert.equal(createHash("sha256").update(old).digest("hex"),"26f4149188efcdc3ad8ef59853f60f3babe9154994573835cad96f3f84470105");
  const effects=readFileSync('www/js/forest-gacha-audio.js','utf8');
- assert.ok(!effects.includes("assets/audio/gacha-bubble-pop.mp3"));
+ assert.ok(!effects.includes("assets/audio/mushiverse-golden-moment.mp3"));
 });
 
 test('battle overlay ducks the app-wide soundtrack without restarting it and restores on close',()=>{
@@ -219,4 +222,22 @@ test('battle overlay ducks the app-wide soundtrack without restarting it and res
  app.go('collection');assert.equal(app.levels.at(-1),0);assert.deepEqual(app.sources[0].stops,[]);
  app.send('mushiverse:battle-audio-close');assert.ok(app.levels.at(-1)>0);assert.equal(app.sources.length,1);
  const battle=readFileSync('www/js/battle-v1-preview.mjs','utf8');assert.match(battle,/mushiverse:battle-audio-open/);assert.match(battle,/mushiverse:battle-audio-close/);
+});
+
+test('gacha mute and volume update GOLDEN MOMENT only, ordinary screens retain their prior mix',async()=>{
+ const app=harness({on:true,media:true});
+ app.send('click',{isTrusted:true});await new Promise(setImmediate);
+ const loop=app.sources.at(-1);
+ assert.equal(loop.buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.35);
+ app.store.set('mushiverse-gacha-volume','0.6');
+ app.send('input',{isTrusted:true,target:{matches:()=>true}});
+ assert.equal(app.levels.at(-1),.92*.6);assert.equal(app.sources.at(-1),loop);
+ app.store.set('mushiverse-gacha-mute','true');
+ app.send('change',{isTrusted:true,target:{matches:()=>true}});
+ assert.equal(loop.stops.length,1);
+ app.go('profile');assert.equal(app.sources.at(-1).buffer,app.buffers[0]);assert.equal(app.levels.at(-1),.28);
+ app.go('gacha');assert.equal(app.sources.at(-1).stops.length,1,'muted gacha remains silent');
+ app.store.set('mushiverse-gacha-mute','false');
+ app.send('click',{isTrusted:true,target:{closest:selector=>selector==='#mv100AudioToggle'}});
+ assert.equal(app.sources.at(-1).buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.6);
 });

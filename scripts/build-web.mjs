@@ -109,6 +109,16 @@ const bossTrack=readFileSync(bossTrackPath);
 if(bossTrack.length!==848918||createHash('sha256').update(bossTrack).digest('hex')!=='1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de'){
   throw new Error('Release bundle boss soundtrack does not match the approved original');
 }
+// User-approved exact gacha soundtrack and separately confirmed high-rarity sting.
+for(const [relative,size,digest] of [
+ ['assets/audio/mushiverse-golden-moment.mp3',1153610,'3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7'],
+ ['assets/audio/mushiverse-gold-confirm.mp3',43301,'7f6127a508cddf57dbcea5092c1b4d9f01983fc7fc32f01c1dca7fad245dd97f']
+]){
+ const file=join(staging,relative);
+ if(!existsSync(file)||!lstatSync(file).isFile())throw new Error('Release bundle is missing approved gacha audio: '+relative);
+ const content=readFileSync(file);
+ if(content.length!==size||createHash('sha256').update(content).digest('hex')!==digest)throw new Error('Release bundle gacha audio does not match approved original: '+relative);
+}
 // Every tier and the cabinet must be available offline in Capacitor.
 const gachaImages = [
   'assets/gacha/forest-machine.webp',
