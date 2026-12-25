@@ -2,7 +2,7 @@ import {HANDS} from './battle-modes-engine.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateStrike,quietMotion,IMPACT_MS,SPECIAL_IMPACT_MS,battleCueTiming} from './battle-motion.js';
-import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
+import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,setBattleMusicMode,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,soloPreferredHand,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
@@ -81,10 +81,17 @@ export function mountBattleV1Preview(){
  document.addEventListener('visibilitychange',()=>{
   if(!dialog.open)return;
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();}
-  else if(valid()){if(audio&&game&&phase!=='result')startBattleMusic();render();beginClock();}
+  else if(valid()){if(audio&&phase!=='result')updateMusicMode();render();beginClock();}
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
- function enter(next,ms){stopClock();phase=next;remaining=ms;render();beginClock();}
+ function enter(next,ms){stopClock();phase=next;remaining=ms;if(audio&&game&&next!=='result')updateMusicMode();render();beginClock();}
+ function updateMusicMode(){
+  if(!audio)return;
+  const p=game?.player?.[0],c=game?.cpu?.[0];
+  const danger=[p,c].some(f=>f&&f.maxHp>0&&f.hp>0&&f.hp/f.maxHp<=.30);
+  setBattleMusicMode(!game?'prep':danger?'crisis':'battle');
+  startBattleMusic();
+ }
  function updateClock(){
   if(!valid()||document.hidden||!game){stopClock();return;}
   const ms=Math.max(0,deadline-now());
@@ -112,7 +119,7 @@ export function mountBattleV1Preview(){
  }
  function chooseOpponent(card){return storyStage?storyOpponent(storyStage,opponents):chooseSoloOpponent(card,opponents,{boss,difficulty});}
  function storyAvailable(){return !storyStage||['available','cleared'].includes(storyStageStatus(storyStage,readStoryProgress(localStorage,accountKey),readSoloProgress(localStorage,growthKey()).xp));}
- function selectCard(card){if(!valid())return;selected=card;opponent=chooseOpponent(card);notice='';render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
+ function selectCard(card){if(!valid())return;if(audio){setBattleMusicMode('prep');startBattleMusic();}selected=card;opponent=chooseOpponent(card);notice='';render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
  function start(){
   if(!valid()||!selected||!opponent||game&&phase!=='result')return;
   if(storyStage&&!storyAvailable()){notice=tr('この階層はまだ挑戦できません。','This stage is still locked.');cleanup();render();return;}
@@ -125,7 +132,7 @@ export function mountBattleV1Preview(){
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
-  if(audio){startBattleMusic();battleSfx('select');}
+  if(audio){setBattleMusicMode('battle');startBattleMusic();battleSfx('select');}
   enter('ready',READY_MS);dialog.scrollTop=0;
  }
  function back(){cleanup();selected=null;opponent=null;demo=false;render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
@@ -475,6 +482,7 @@ export function mountBattleV1Preview(){
    if(storyStage||progressAward)document.dispatchEvent(new Event('mushiverse:story-progress'));
   }
   if(audio){
+   if(!game.winner)updateMusicMode();
    const cues=battleCueTiming(impact);battleSfx(impact.outcome===0?'tie':impact.skillUsed?'special':'hit');
    if(impact.knockout)battleSfx('ko',cues.knockout);
    if(game.winner)battleSfx(game.winner==='player'?'win':'loss',cues.verdict);
