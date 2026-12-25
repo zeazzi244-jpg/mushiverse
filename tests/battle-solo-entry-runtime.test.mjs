@@ -41,6 +41,9 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   window.mushiverseBattle.mount(anchor,[['甲虫','N'],['乙虫','SR'],['未所持虫','N']],()=>cards,()=> 'ja',{singleOnly:true});
   // A malformed navigation payload must not crash or mutate the player's wallet.
   assert.doesNotThrow(()=>window.mushiverseOpenBattlePreview(cards,null));
+  assert.equal(root.querySelector('.mvBattleV1Dialog').open,true);
+  assert.match(root.querySelector('[role=alert]')?.textContent??root.querySelector('.soloTutorial').textContent,/対戦相手を読み込めません/);
+  root.querySelector('.rpsPrimary').click();
   assert.equal(root.querySelector('.mvBattleV1Dialog').open,false);
   assert.deepEqual(JSON.parse(data.get(key)),{coins:70,cards});
   const entry=document.getElementById('mvDuelOpen');entry.click();
