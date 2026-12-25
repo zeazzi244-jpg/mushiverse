@@ -879,3 +879,109 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  .soloRevealSide .rpsHandDrawing{width:32px;height:32px}
  .rpsRoundReadout[data-outcome]{min-height:30px;gap:2px 5px;padding:2px 5px}
 }
+
+/* Pressure is a readable, finite presentation: the actual ten-second
+   monotonic deadline and immediate dual lock are never extended. */
+.mvBattleV1Playing .rpsArena .soloRoundTimer{
+ display:flex;align-items:center;justify-content:center;gap:5px;
+ min-height:47px;min-width:136px;padding:3px 10px 8px;bottom:5px;
+ line-height:1;color:#fff2cb;
+}
+.soloClockLabel,.soloClockUnit{font-size:.73rem;font-weight:850;white-space:pre}
+.soloClockNumber{font-size:clamp(1.8rem,7.7vw,2.3rem);font-variant-numeric:tabular-nums;line-height:1;color:#fff4cd;min-width:1ch;text-align:center}
+.soloClockTrack{
+ position:absolute;inset:auto 6px 3px;height:3px;border-radius:3px;background:#fff2c529;overflow:hidden;
+}
+.soloClockTrack::before{
+ content:"";display:block;height:100%;background:#c9a96a;
+ width:100%;transform-origin:left center;transform:scaleX(var(--clock-fraction,1));
+}
+.mvBattleV1Playing .rpsArena .soloRoundTimer.mvBattleV1TimeLow{
+ color:#ffe1d1;background:#51212af5;border:2px solid #ff9e7f;
+ box-shadow:0 0 10px #ef5a3860,inset 0 1px #fff3;
+}
+.mvBattleV1TimeLow .soloClockNumber{color:#fff1d6}
+.mvBattleV1TimeLow .soloClockTrack::before{background:#ffad76}
+.mvBattleV1Playing[data-clock-pressure=urgent] .rpsArena[data-visual-mode=art]{
+ border-color:#e77758;box-shadow:0 0 0 1px #5b211b,inset 0 0 18px #60251c70;
+}
+.mvBattleV1Playing[data-clock-pressure=urgent] .soloDuelHands .mvBattleV1Hands button:not(:disabled){
+ border-color:#f6b383;box-shadow:0 0 0 1px #5c2b25;
+}
+.mvBattleV1Playing .mvBattleV1Panel[data-health=critical]{
+ border-color:#ef8f74;background:linear-gradient(155deg,#46251f,#1b1515 80%);
+ box-shadow:inset 0 0 10px #8a352339;
+}
+.mvBattleV1Playing .mvBattleV1Panel[data-health=ko]{
+ border-color:#89706a;background:#251d20;
+}
+.mvBattleV1Playing .mvBattleV1Panel[data-health=critical] .rpsHp{
+ background:#421a1c;box-shadow:0 0 0 1px #ef936280;
+}
+.mvBattleV1Playing .mvBattleV1Panel[data-health=critical] .rpsHp>span{
+ background:linear-gradient(#ffd1a1,#fa7151 42%,#b83b40);
+}
+.soloDangerLabel{
+ display:inline-block;margin-inline-start:4px;padding:1px 4px;
+ border-radius:4px;border:1px solid #ed9d88;background:#51242b;
+ color:#fff0d8;font-size:.62rem;font-weight:900;line-height:1.15;vertical-align:middle;white-space:nowrap;
+}
+.soloClashBadge{
+ flex:none;padding:2px 6px;border-radius:5px;border:1px solid #ed9d88;
+ background:#53262c;color:#ffedce;font-size:.75rem;letter-spacing:.03em;font-weight:900;
+}
+.mvBattleV1Playing[data-stakes=clash] .rpsArena[data-visual-mode=art]{
+ border-color:#df8c65;box-shadow:0 0 0 1px #603129,inset 0 0 16px #6e321f55;
+}
+.soloTensionVeil{
+ position:absolute;z-index:2;inset:4px 4px 59px;pointer-events:none;
+ background:radial-gradient(ellipse at center,#10151b05 10%,#11172125 50%,#09090e48 100%);
+}
+.rpsArena[data-impact-stage=lunge][data-special=true] .soloTensionVeil{
+ background:radial-gradient(ellipse at center,#19121c22 12%,#12121a60 68%,#0c0b136a 100%);
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=reveal][data-attacker=player] .rpsCard[data-side=player],
+.mvBattleV1Playing .rpsArena[data-impact-stage=reveal][data-attacker=cpu] .rpsCard[data-side=cpu]{
+ z-index:3;box-shadow:0 0 10px var(--rarity-halo,#ffd69c66),0 0 0 1px var(--rarity-edge,#e8c17f);
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-special=true][data-attacker=player] .rpsCard[data-side=player],
+.mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-special=true][data-attacker=cpu] .rpsCard[data-side=cpu]{
+ box-shadow:0 0 8px var(--rarity-light,#fff3c1),0 0 17px var(--rarity-halo,#ffc86775),inset 0 0 0 2px var(--rarity-edge);
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-special=true] .rpsSpecialBanner{
+ border:2px solid #ffe4aa;background:linear-gradient(110deg,#29222d,#4c2c27,#211c29);
+ color:#fff2d7;box-shadow:0 3px 10px #0008;
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsDamage{
+ inset:auto auto 10% 50%;transform:translateX(-50%);width:max-content;max-width:92%;
+ padding:3px 6px;border-radius:7px;border:1px solid #eea57e;background:#241014e8;
+ font-size:clamp(1.35rem,10vw,2.75rem);line-height:1.05;color:#fff0b5;
+ text-shadow:0 2px #2c110c;filter:none;
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsImpact{
+ background:radial-gradient(circle,transparent 10%,var(--flash,#ffd18e) 12%,transparent 29%,transparent 44%,var(--flash,#ffd18e) 46%,transparent 53%);
+ width:34%;border-width:3px;
+}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact][data-special=true] .rpsImpact{
+ width:44%;border-width:4px;
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .soloRoundTimer[data-seconds="3"] .soloClockNumber{animation:soloClockPressure3 .28s ease-out both}
+ body:not(.forceReduce):not(.mvGachaEco) .soloRoundTimer[data-seconds="2"] .soloClockNumber{animation:soloClockPressure2 .28s ease-out both}
+ body:not(.forceReduce):not(.mvGachaEco) .soloRoundTimer[data-seconds="1"] .soloClockNumber{animation:soloClockPressure1 .28s ease-out both}
+ @keyframes soloClockPressure3{0%{transform:scale(.9)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+ @keyframes soloClockPressure2{0%{transform:scale(.9)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+ @keyframes soloClockPressure1{0%{transform:scale(.9)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+}
+@media(max-height:720px){
+ .mvBattleV1Playing .rpsArena .soloRoundTimer{min-height:39px;min-width:110px;padding:2px 7px 7px;bottom:3px;gap:3px}
+ .soloClockNumber{font-size:1.65rem}
+ .soloClockLabel,.soloClockUnit{font-size:.65rem}
+ .soloTensionVeil{bottom:48px}
+ .soloClashBadge{font-size:.65rem;padding:1px 4px}
+ .soloDangerLabel{font-size:.58rem;padding:1px 3px;margin-inline-start:3px}
+}
+@media(max-width:340px){
+ .soloClashBadge{font-size:.59rem;padding:1px 3px}
+ .mvBattleV1Playing .mvBattleV1Panel .rpsValue{font-size:.68rem}
+}

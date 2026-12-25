@@ -16,9 +16,9 @@ test('card choreography joins lunge peak to contact start, then recoils only aft
   const l=arcadeBeatFrames(direction,event,species,'lunge'),c=arcadeBeatFrames(direction,event,species,'contact');
   assert.equal(l.defender,null);
   assert.equal(l.attacker.at(-1).transform,c.attacker[0].transform);
-  assert.match(l.attacker.at(-1).transform,new RegExp('translate\\('+direction*(special?32:24)+'%'));
+  assert.match(l.attacker.at(-1).transform,new RegExp('translate\\('+direction*(special?36:28)+'%'));
   assert.equal(c.defender[0].offset,0);
-  assert.equal(c.defender[1].offset,.19);
+  assert.equal(c.defender[1].offset,.14);
   assert.equal(c.attacker.at(-1).transform,c.defender.at(-1).transform);
   const ko=arcadeBeatFrames(direction,{...event,knockout:true},species,'contact');
   assert.equal(ko.defender[0].opacity,1);

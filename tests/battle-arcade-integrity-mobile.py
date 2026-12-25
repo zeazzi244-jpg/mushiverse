@@ -86,6 +86,7 @@ def test(page,url):
         expect(d.locator('.rpsCard[data-art=true]')).to_have_count(2)
         expect(d.locator('.mvBattleV1Panel')).to_have_count(2)
         expect(d.locator('#mvBattleV1ChoiceTimer')).to_contain_text('10')
+        expect(body).to_have_attribute('data-clock-pressure','normal')
         expect(d.locator('.soloCpuHand[data-revealed=true]')).to_have_count(0)
         expect(d.locator('.rpsRevealedHand')).to_have_count(0)
         expect(d.locator('.mvBattleV1Hands [data-revealed=true]')).to_have_count(0)
@@ -155,10 +156,18 @@ def test(page,url):
     # precommitted CPU remains concealed until the full 10s deadline. The
     # deterministic fixture also auto-selects paper (tie).
     initial_hp=hp_pair()
-    page.clock.run_for(9990)
+    page.clock.run_for(7000)
+    expect(d.locator('#mvBattleV1ChoiceTimer')).to_have_attribute('data-seconds','3')
+    expect(body).to_have_attribute('data-clock-pressure','urgent')
+    expect(d.locator('.soloCpuHand[data-revealed=true]')).to_have_count(0)
+    assert d.locator('.soloClockNumber').evaluate("e=>getComputedStyle(e).animationName")=='soloClockPressure3'
+    page.emulate_media(reduced_motion="reduce")
+    assert d.locator('.soloClockNumber').evaluate("e=>getComputedStyle(e).animationName")=='none'
+    page.emulate_media(reduced_motion="no-preference")
+    page.clock.run_for(2990)
     phase('play');expect(d.locator('.soloCpuHand[data-revealed=true]')).to_have_count(0)
     page.clock.run_for(10)
-    phase('impact');assert hp_pair()==initial_hp
+    phase('impact');expect(body).to_have_attribute('data-clock-pressure','idle');assert hp_pair()==initial_hp
     expect(d.locator('.soloCpuHand[data-revealed=true]')).to_have_count(1);wallets()
     advance_impact();waiting()
     # A voluntary tie cannot deal damage; both hands still reveal together.

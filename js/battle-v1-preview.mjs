@@ -3,7 +3,7 @@ import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js';
 import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
-import {battleSfx,battleCardSfx,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
+import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
@@ -82,13 +82,32 @@ export function mountBattleV1Preview(){
  });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;lastTickSeconds=null;render();beginClock();}
+ // Visual pressure never changes the deadline, selected hand or combat rules.
+ function paintChoiceClock(clock,ms){
+  const seconds=Math.max(0,Math.ceil(ms/1000));
+  const urgent=seconds<=3;
+  const digit=clock.querySelector('.soloClockNumber');if(digit)digit.textContent=String(seconds);
+  clock.dataset.seconds=String(seconds);
+  clock.classList.toggle('mvBattleV1TimeLow',urgent);
+  clock.setAttribute('aria-label',words().seconds.replace('{n}',seconds));
+  clock.style.setProperty?.('--clock-fraction',String(Math.max(0,Math.min(1,ms/SOLO_TURN_MS))));
+  body.dataset.clockPressure=urgent?'urgent':'normal';
+ }
+ function makeChoiceClock(w,ms){
+  const clock=make('span',undefined,'mvBattleV1ChoiceTimer soloRoundTimer');
+  clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');
+  const [before='',after='']=w.seconds.split('{n}');
+  const label=make('span',before,'soloClockLabel'),digit=make('strong',undefined,'soloClockNumber'),unit=make('span',after,'soloClockUnit');
+  const track=make('i',undefined,'soloClockTrack');track.setAttribute('aria-hidden','true');
+  clock.append(label,digit,unit,track);paintChoiceClock(clock,ms);return clock;
+ }
  function updateClock(){
   timer=null;
   if(!valid()||!game){stopClock();return;}
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();return;}
   const ms=Math.max(0,deadline-now());
   if(ms===0){
-   if(phase==='play'&&lastTickSeconds!==0){lastTickSeconds=0;try{if(audio)battleSfx('countdown');}catch{}}
+   if(phase==='play'&&lastTickSeconds!==0){lastTickSeconds=0;try{if(audio)battleCountdownSfx(0);}catch{}}
    advance();return;
   }
   // Keep the countdown alive even if optional rendering or audio fails.
@@ -96,8 +115,8 @@ export function mountBattleV1Preview(){
   const seconds=Math.ceil(ms/1000);
   try{
    const el=body.querySelector('#mvBattleV1ChoiceTimer');
-   if(el){el.textContent=words().seconds.replace('{n}',seconds);el.classList.toggle('mvBattleV1TimeLow',ms<=3000);}
-   if(phase==='play'){if(audio&&lastTickSeconds!==null&&seconds<lastTickSeconds)battleSfx('countdown');lastTickSeconds=seconds;}
+   if(el)paintChoiceClock(el,ms);
+   if(phase==='play'){if(audio&&lastTickSeconds!==null&&seconds<lastTickSeconds)battleCountdownSfx(seconds);lastTickSeconds=seconds;}
   }catch{}
  }
  function beginClock(){
@@ -115,12 +134,12 @@ export function mountBattleV1Preview(){
  function startImpactStep(step){
   if(!valid()||document.hidden||!impact||!impactTiming)return;
   impactStep=step;
-  if(step==='lunge'&&impact.skillUsed&&audio){try{battleSfx('special-ready');}catch{}}
+  if(step==='lunge'&&audio){try{battleWindupSfx(impact.skillUsed);}catch{}}
   if(step==='contact'&&impact.outcome!==0){
    const attacker=impact.outcome===1?game.player[0]:game.cpu[0];
    try{battleHaptic(impact.skillUsed||impact.knockout?'heavy':'medium');}catch{}
    if(audio)try{
-    battleCardSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity);
+    battleContactSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity);
     if(impact.knockout)battleSfx('ko',.14);
    }catch{}
   }
@@ -331,9 +350,11 @@ export function mountBattleV1Preview(){
  }
  function hud(card,side,w){
   const box=make('section',undefined,'mvBattleV1Panel');box.dataset.side=side;
+  const ratio=card.hp/card.maxHp;
+  box.dataset.health=card.hp===0?'ko':ratio<=.35?'critical':ratio<=.5?'warning':'normal';
   box.append(make('h3',side==='player'?w.you:game.boss?'BOSS':'CPU'),make('strong',card.id,'mvBattleV1CardName'),make('small',card.rarity+' · '+tr('つよさ','Power')+' '+card.power));
   const hp=make('div',undefined,'rpsHp');hp.setAttribute('role','meter');hp.setAttribute('aria-label',card.id+' HP');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',String(card.maxHp));hp.setAttribute('aria-valuenow',String(card.hp));
-  const fill=make('span');const ratio=card.hp/card.maxHp;fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.25?'low':ratio<=.5?'mid':'high';hp.append(fill);
+  const fill=make('span');fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.35?'low':ratio<=.5?'mid':'high';hp.append(fill);
   if(impactStep==='contact'&&impactBefore&&!quietMotion()){
    const before=impactBefore[side].hp;
    if(before!==card.hp)try{
@@ -341,7 +362,10 @@ export function mountBattleV1Preview(){
     if(move)move.currentTime=Math.min(320,Math.max(0,impactTiming.contact-(deadline?Math.max(0,deadline-now()):remaining)));
    }catch{}
   }
-  box.append(hp,make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue'));if(card.shield)box.append(make('small',tr('守護','Shield')+' −'+card.shield+'%','soloShield'));
+  const value=make('span','HP '+card.hp+' / '+card.maxHp,'rpsValue');
+  if(box.dataset.health==='critical')value.append(make('small',tr('ピンチ','DANGER'),'soloDangerLabel'));
+  if(box.dataset.health==='ko')value.append(make('small','KO','soloDangerLabel'));
+  box.append(hp,value);if(card.shield)box.append(make('small',tr('守護','Shield')+' −'+card.shield+'%','soloShield'));
   return box;
  }
  function fighter(card,side,hit,w,pose='idle'){
@@ -376,14 +400,19 @@ export function mountBattleV1Preview(){
  }
  function render(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
-  body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;
+  body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;body.dataset.clockPressure='idle';body.dataset.stakes='normal';
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):phase==='prep'?tr('バトル準備','Battle setup'):w.title));
   if(game||phase==='prep'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){if(game)startBattleMusic();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const contacting=impactStep==='contact';
   const player=game.player[0],cpu=game.cpu[0],displayPlayer=impactBefore&&!contacting?impactBefore.player:player,displayCpu=impactBefore&&!contacting?impactBefore.cpu:cpu;
+  const low=card=>card.hp>0&&card.hp/card.maxHp<=.35;
+  if(low(displayPlayer)&&low(displayCpu))body.dataset.stakes='clash';
+  else if(low(displayPlayer))body.dataset.stakes='player-danger';
+  else if(low(displayCpu))body.dataset.stakes='cpu-danger';
   const status=make('div',undefined,'mvBattleV1TopStatus');status.append(make('span',w.turn+' '+(phase==='impact'||phase==='result'?game.turn:game.turn+1)));if(storyStage)status.append(make('span',tr('階層 ','Stage ')+storyStage.number+'/100'));
+  if(body.dataset.stakes==='clash')status.append(make('strong',tr('大接戦！','CLOSE DUEL!'),'soloClashBadge'));
   if(openingMatchup){const badge=make('span',tr('相性：','Matchup: ')+matchupLabel(openingMatchup),'soloOpeningMatchup');badge.dataset.advantage=openingMatchup.advantage;badge.setAttribute('aria-label',tr('開始時の通常攻撃の相性：','Initial normal-attack matchup: ')+matchupLabel(openingMatchup));status.append(badge);}
   body.append(status);
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(displayPlayer,'player',w),hud(displayCpu,'cpu',w));body.append(panels);
@@ -391,15 +420,18 @@ export function mountBattleV1Preview(){
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
   const pose=side=>phase==='result'?(game.winner===side?'victory':'knockout'):contacting&&target===side?'recoil':'idle';
   const left=fighter(player,'player',contacting&&target==='player'?impact:null,w,pose('player')),right=fighter(cpu,'cpu',contacting&&target==='cpu'?impact:null,w,pose('cpu'));arena.append(left,right);
-  if(impact){arena.dataset.impactStage=impactStep;arena.append(revealPair(w));}
+  if(impact){
+   arena.dataset.impactStage=impactStep;arena.append(revealPair(w));
+   if(target&&impactStep!=='contact'){
+    const veil=make('span',undefined,'soloTensionVeil');veil.setAttribute('aria-hidden','true');arena.append(veil);
+   }
+  }
   const versus=make('span','VS','soloVersusBadge');versus.setAttribute('aria-hidden','true');arena.append(versus);
   // Keep the clock within the actual battlefield, below the fighters. It
   // never competes with the upper HUD, hand controls or KO/readout.
   if(phase==='play'){
    const ms=deadline?Math.max(0,deadline-now()):remaining;
-   const clock=make('span',w.seconds.replace('{n}',Math.ceil(ms/1000)),'mvBattleV1ChoiceTimer soloRoundTimer');
-   clock.id='mvBattleV1ChoiceTimer';clock.setAttribute('role','timer');clock.classList.toggle('mvBattleV1TimeLow',ms<=3000);
-   arena.append(clock);
+   arena.append(makeChoiceClock(w,ms));
   }
 
   if(game.assist){
@@ -517,6 +549,7 @@ export function mountBattleV1Preview(){
  }
  function resolve(){
   if(!valid()||phase!=='play'||game.winner)return;
+  try{cancelBattleTension();}catch{}
   const automatic=!hand;
   const chosen=hand||HANDS[Math.floor(Math.random()*HANDS.length)],foe=cpuHand||chooseCpuHand(game,Math.random,difficulty);
   impactBefore={player:{...game.player[0]},cpu:{...game.cpu[0]}};
@@ -544,7 +577,7 @@ export function mountBattleV1Preview(){
   }
   if(audio){
    try{
-    battleSfx('rps-reveal');
+    battleSfx('rps-reveal',0,1.35);
     if(automatic)battleSfx('timeout');
     if(impact.outcome===0)battleSfx('tie',.12);
    }catch{}

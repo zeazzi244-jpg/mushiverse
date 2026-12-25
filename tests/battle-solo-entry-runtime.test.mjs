@@ -129,12 +129,19 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/7/);
   advance(4000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/3/);
   assert.ok(root.querySelector('#mvBattleV1ChoiceTimer').classList.contains('mvBattleV1TimeLow'));
+  assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').dataset.seconds,'3');
+  assert.equal(root.querySelector('.mvBattleV1Body').dataset.clockPressure,'urgent');
+  document.hidden=true;for(const cb of events.get('visibilitychange')||[])cb();
+  advance(2000);assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').dataset.seconds,'3');
+  document.hidden=false;for(const cb of events.get('visibilitychange')||[])cb();await Promise.resolve();
+  assert.equal(root.querySelector('#mvBattleV1ChoiceTimer').dataset.seconds,'3');
   assert.equal(root.querySelector('.rpsRoundReadout'),null);
   assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,0);
   const shownHp=()=>root.querySelectorAll('.rpsHp').map(n=>n.getAttribute('aria-valuenow'));
   const beforeHp=shownHp();
   const obsolete=currentHand(),beforeCues=noteStarts;selected();
   assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null,'both confirmed, no remaining wait');
+  assert.equal(root.querySelector('.mvBattleV1Body').dataset.clockPressure,'idle');
   assert.equal(currentHand().disabled,true);assert.match(root.querySelector('.rpsRoundReadout').textContent,/勝ち/);
   assert.equal(noteStarts-beforeCues,3,'hand and dual reveal only; no premature hit');
   assert.deepEqual(shownHp(),beforeHp,'HP is held for the readable reveal');
@@ -146,7 +153,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(all(dialog,n=>n.dataset.cpuOption&&n.dataset.revealed==='true').length,1);
   advance(279);assert.deepEqual(shownHp(),beforeHp);assert.equal(root.querySelector('.rpsDamage'),null);
   assert.equal(noteStarts-beforeCues,3,'nothing fires ahead of contact');
-  advance(1);assert.equal(noteStarts-beforeCues,5,'contact plays actual hit-dealt once');
+  advance(1);assert.equal(noteStarts-beforeCues,6,'contact plays the actual hit and one added impact transient once');
   assert.ok(Number(shownHp()[1])<Number(beforeHp[1]));assert.ok(root.querySelector('.rpsDamage'));
   advance(270);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);

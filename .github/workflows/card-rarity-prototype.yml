@@ -51,7 +51,7 @@ jobs:
         run: python3 tests/battle-card-rarity-mobile.py
       - name: Actual owner-safe card battle and contact integrity
         run: python3 tests/battle-arcade-integrity-mobile.py
-      - name: Actual normal and special turn recording
+      - name: Actual close duel recording with real 3-second pressure
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
           python3 tests/battle-arcade-demo-mobile.py

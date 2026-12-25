@@ -62,16 +62,16 @@ export function arcadeBeatFrames(direction=1,event={},species='charge',step='lun
  const sign=direction<0?-1:1,special=event.skillUsed===true;
  const tilt={stag:4,rhino:-5,mantis:6,wing:2,charge:2}[species]??2;
  const home='translate(0,0) rotate(0deg) scale(1)';
- const peak='translate('+sign*(special?32:24)+'%,'+(species==='wing'?-5:0)+'%) rotate('+(sign*tilt)+'deg) scale('+(special?1.09:1.045)+')';
- const recoil='translate('+sign*(special?12:8)+'%,2%) rotate('+sign*(special?7:4)+'deg) scale(.965)';
+ const peak='translate('+sign*(special?36:28)+'%,'+(species==='wing'?-5:0)+'%) rotate('+(sign*tilt)+'deg) scale('+(special?1.11:1.055)+')';
+ const recoil='translate('+sign*(special?19:14)+'%,4%) rotate('+sign*(special?11:7)+'deg) scale(.95)';
  if(step==='lunge')return {
-  attacker:[{transform:home,offset:0},{transform:'translateX('+(-sign*(special?9:5))+'%) scale(.97)',offset:.34},{transform:peak,offset:1}],
+  attacker:[{transform:home,offset:0},{transform:'translateX('+(-sign*(special?12:7))+'%) scale(.97)',offset:.38},{transform:peak,offset:1}],
   defender:null
  };
  return {
-  attacker:[{transform:peak,offset:0},{transform:peak,offset:.12},{transform:home,offset:.82},{transform:home,offset:1}],
-  defender:event.knockout?[{transform:home,opacity:1,offset:0},{transform:recoil,opacity:1,offset:.18},{transform:'translateY(6%) rotate('+sign*5+'deg)',opacity:.48,offset:1}]:
-   [{transform:home,offset:0},{transform:recoil,offset:.19},{transform:'translateX('+(-sign*1)+'%) rotate('+(-sign*1)+'deg)',offset:.58},{transform:home,offset:1}]
+  attacker:[{transform:peak,offset:0},{transform:peak,offset:.08},{transform:home,offset:.68},{transform:home,offset:1}],
+  defender:event.knockout?[{transform:home,opacity:1,offset:0},{transform:recoil,opacity:1,offset:.13},{transform:'translateY(8%) rotate('+sign*7+'deg)',opacity:.48,offset:1}]:
+   [{transform:home,offset:0},{transform:recoil,offset:.14},{transform:'translateX('+(-sign*3)+'%) rotate('+(-sign*2)+'deg)',offset:.52},{transform:home,offset:1}]
  };
 }
 export function animateArcadeBeat(attacker,defender,direction,event,species,step,duration,elapsed=0){
