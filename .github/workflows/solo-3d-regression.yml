@@ -1,7 +1,7 @@
 name: Solo 3D regression (isolated)
 on:
   push:
-    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225, dev/rikuto2-solo-3d-pilot-integrated-20261225, dev/rikuto2-solo-3d-polished-pilot-20261225]
+    branches: [dev/rikuto2-solo-3d-pilot-grounding-20261225, dev/rikuto2-solo-3d-pilot-integrated-20261225, dev/rikuto2-solo-3d-polished-pilot-20261225, dev/rikuto2-solo-3d-pilot-anatomy-geometry-20261225]
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,7 +54,7 @@ jobs:
           retention-days: 3
 
   pilot-qa:
-    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-polished-pilot-20261225'
+    if: github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-integrated-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-polished-pilot-20261225' || github.ref == 'refs/heads/dev/rikuto2-solo-3d-pilot-anatomy-geometry-20261225'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
