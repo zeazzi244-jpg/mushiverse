@@ -36,15 +36,18 @@ export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0,roll=0){
    const band=clamp((Math.abs(x)-.07)/.21,0,1)*.69;
    const base=golden?[.45,.255,.082]:amber?[.70-.28*band,.43-.23*band,.11-.048*band]:pilot===1?[.076,.059,.045]:[.119,.090,.063];
    const underside=1-clamp((z-.035)/.195,0,1);
-   const mottle=.5+.5*Math.sin(x*17+y*12+Math.sin(z*19)*.9)*Math.cos(y*21-z*13);
-   // Lower spatial frequency than hardware avoids aliasing on coarse facets.
-   const wear=.5+.5*Math.sin(x*38+y*9+Math.sin(y*16)*.6);
+   const mottle=.5+.5*Math.sin(x*9+y*7+z*5);
+   // Deliberately omit subpixel punctures on coarse CPU triangles: retain
+   // softly varying pigment and broad angle-dependent reflected light.
    const hard=clamp((metal-.53)/.37,0,1);
    const norm=Math.hypot(nx,ny,nz)||1,nv=clamp((-ny*STAGE_CAMERA_Z+nz*STAGE_CAMERA_Y)/norm,0,1);
    const edge=(1-nv)**5,reflect=Math.max(0,(-nx*.16-ny*.79+nz*.59)/norm);
-   const reflected=(.022+.028*reflect**3+.045*edge)*hard*(.75+.25*mottle)*(1-.18*wear);
+   const thorax=clamp((y-.04)/.11,0,1)*(1-clamp((y-.31)/.12,0,1))*hard;
+   const reflected=(.020+.044*reflect**(3-.30*thorax)+.055*edge)*hard*(.92+.08*mottle)*(1-.105*thorax);
+   const grazing=clamp((1-nv-.15)/.63,0,1);
+   const film=[1-.035*grazing,.94+.035*grazing,.79+.060*grazing];
    // Screen-facing light is reflected, never an emissive overlay.
-   pigment.splice(0,3,...base.map((v,k)=>(v*lightness*(1-underside*[.15,.21,.25][k])*(.80+.30*mottle)*(1-.07*wear*hard)+reflected*[1,.94,.79][k])));
+   pigment.splice(0,3,...base.map((v,k)=>(v*lightness*(1-underside*[.15,.21,.25][k])*(.91+.19*mottle)+reflected*film[k])));
   }
   const color=pigment.map(v=>Math.round(clamp(v*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});

@@ -44,7 +44,7 @@ export function augmentPilotAnatomy(id,m,verts,tri,ao,legPath,high){
  if(high)for(let g=3;g<=8;g++){
   const path=legPath(id,g),row=(g-3)%3,side=g<6?-1:1;
   const knee=path[2],pre=lerp(knee,path[1],.17),post=lerp(knee,path[3],.18);
-  const r=(kamui?.038:.042)+(row===2?.002:0);
+  const r=(kamui?.037:.041)+(row===2?.002:0);
   tube('knee',[pre,knee,post],[r*.66,r,r*.67],g,chitin,.71,.9,5);
   if(high){
    const fem=lerp(path[0],path[1],.62),ra=(kamui?.036:.042)+(row===1?.002:0);
@@ -66,8 +66,15 @@ export function augmentPilotAnatomy(id,m,verts,tri,ao,legPath,high){
  }
  // Dorsal scutellum: a tapered three-dimensional plate tucked in the
  // pronotum/elytra junction, individually proportioned for each insect.
- const sc=kamui?[[0,.075,.454],[0,.025,.445],[0,-.025,.414]]:[[0,.080,.486],[0,.025,.470],[0,-.036,.450]];
- tube('scutellum',sc,kamui?[.035,.031,.007]:[.043,.037,.008],0,black,.82,.33,5);
+ const sc=kamui?[[0,.075,.469],[0,.018,.453],[0,-.045,.417]]:[[0,.080,.496],[0,.018,.478],[0,-.046,.452]];
+ tube('scutellum',sc,kamui?[.036,.025,.004]:[.044,.030,.004],0,black,.82,.33,5);
+ // Ventral thoracic sternum bridges the three pairs of coxae, while
+ // the abdominal sternite lies behind that thoracic plate. Distinct closed
+ // transverse pieces on the underside, not dorsal painted stripes.
+ const sternum=kamui?[[0,.255,.218],[0,.145,.173],[0,.035,.174]]:[[0,.273,.234],[0,.152,.188],[0,.028,.192]];
+ tube('thoracicSternum',sternum,kamui?[.092,.124,.085]:[.104,.142,.092],0,black,.70,.27,5);
+ const abdomen=kamui?[[0,-.045,.179],[0,-.132,.151],[0,-.225,.164]]:[[0,-.051,.184],[0,-.142,.156],[0,-.250,.165]];
+ tube('abdominalSternite',abdomen,kamui?[.095,.145,.110]:[.104,.154,.120],0,pigment,.66,.24,4);
  // Short club lamellae; reference species' antennae have dark paddle
  // leaflets. Seat them on the authored terminal club, not on the jaw.
  for(const s of [-1,1]){

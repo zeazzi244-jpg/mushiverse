@@ -82,10 +82,10 @@ test('side-fallen knockout retracts all six legs and supports the body rather th
 test('both pilot LODs gain actual closed indexed joint, tarsal, antenna and plate geometry in their original model budget',()=>{
  for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true]){
   const card={id},info=authoredPilotAnatomyInfo(card,high),mesh=authoredPilotIndexedData(card,'idle',high);
-  for(const name of ['scutellum','antennalLamella','jawRootRidge'])assert.ok(info.groups[name].triangles>0,name);
+  for(const name of ['scutellum','thoracicSternum','abdominalSternite','antennalLamella','jawRootRidge'])assert.ok(info.groups[name].triangles>0,name);
   for(const name of ['knee','tarsus','femur','tibialKeel','clawBase'])assert.equal(!!info.groups[name],high);
   const added=info.vertexCount-info.baseVertexCount;
-  assert.ok(high?added>450&&added<520:added>=70&&added<80);
+  assert.ok(high?added>500&&added<550:added>=100&&added<110);
   assert.equal(Object.values(info.groups).reduce((n,g)=>n+g.vertices,0),added);
   assert.equal(mesh.data.length,info.vertexCount*14);assert.ok(mesh.data.byteLength+mesh.indices.byteLength<1024*1024);
   let edges=new Map(),count=0;
@@ -118,5 +118,28 @@ test('compound eyes are bilateral rounded lens surfaces with socket shading in b
    assert.ok(Math.max(...ao)-Math.min(...ao)>.14,'recessed rim and array shading');
   }
   assert.ok(mesh.data.byteLength+mesh.indices.byteLength<1024*1024);
+ }
+});
+
+test('curved elytral crowns are anatomically smooth, not random radial star ridges, with distinct closed ventral plates',()=>{
+ for(const id of ['AI-093','mv-classic-094'])for(const high of [false,true]){
+  const mesh=authoredPilotIndexedData({id},'idle',high),info=authoredPilotAnatomyInfo({id},high),ring=high?48:24;
+  for(const start of [0,ring*(high?14:9)+2]){
+   const z=Array.from({length:ring},(_,j)=>mesh.data[(start+j)*14+2]);
+   const mean=z.reduce((a,b)=>a+b,0)/ring;
+   const rough=Math.sqrt(z.reduce((sum,b)=>sum+(b-mean)**2,0)/ring);
+   assert.ok(rough<.0015,'the dome crown retains its curvature without random star-shaped wrinkles: '+rough);
+   assert.ok(mean>.40,'dorsal shell is not flattened');
+  }
+  assert.equal(info.groups.thoracicSternum.triangles,30);
+  assert.equal(info.groups.abdominalSternite.triangles,24);
+  const ventral=[];
+  // Geometry directions are independently present: plate boundaries in
+  // actual indexed positions below the three coxal socket rows.
+  for(let i=info.baseVertexCount*14;i<mesh.data.length;i+=14){
+   const [x,y,z]=mesh.data.subarray(i,i+3);
+   if(Math.abs(x)<.15&&y<.28&&y>-.27&&z<.21)ventral.push(z);
+  }
+  assert.ok(ventral.length>15&&Math.min(...ventral)>.08,'underbody plates are physical and not on soil');
  }
 });

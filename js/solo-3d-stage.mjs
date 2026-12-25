@@ -180,15 +180,24 @@ void main(){if(uShadow<0.){gl_FragColor=vec4(.022,.015,.009,-uShadow);return;}if
 vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;
  // Fine sculpted chitin pits and hair-thin growth striae. Rest UV stays
  // fixed as the articulated part moves; highlights follow perturbed normals.
+ float pilotDot=0.;
+ // Small rounded punctures, staggered by cell rather than a repeating star or stripe.
+ // A resting UV field follows each cuticle plate as it articulates.
  if(uPilotKind>2.5&&vMetal>.58){
    vec3 tangent=normalize(cross(n,abs(n.z)>.90?vec3(1.,0.,0.):vec3(0.,0.,1.)));
    vec3 bitangent=cross(n,tangent);
-   vec2 d=vAuthoredUV.z>.05?vAuthoredUV.xy*256.:vLocal.xy*165.;
-   float ripple=sin(d.x*1.78+.55*sin(d.y*2.1))*cos(d.y*1.73);
-   float pit=sin(d.y*3.01+sin(d.x*2.4)*.65)*sin(d.x*2.35);
-   float longitudinal=sin(d.x*4.1+.25*sin(d.y*.8));
-   n=normalize(n+tangent*(ripple*.022+longitudinal*.014)+bitangent*pit*.018);
+   vec2 d=vAuthoredUV.z>.05?vAuthoredUV.xy*110.:vLocal.xy*65.;
+   vec2 cell=floor(d),q=fract(d);
+   // Bounded arithmetic is stable even on mediump-only mobile fragments.
+   vec2 jitter=fract((cell+vec2(13.7,47.1))*vec2(.19271,.41731)+fract(cell.yx*.3217));
+   q-=.5+(jitter-.5)*.34;
+   float radial=dot(q,q);
+   float point=1.-smoothstep(.011,.046,radial);
+   float shoulder=point*smoothstep(.002,.018,radial);
+   pilotDot=point*.65;
+   n=normalize(n+(tangent*q.x+bitangent*q.y)*shoulder*.055);
  }
+
 vec3 light=normalize(vec3(-.25,-.55,.82));vec3 view=normalize(vec3(0.,-${STAGE_CAMERA_Z},${STAGE_CAMERA_Y}));
 float diffuse=max(dot(n,light),0.0);float rim=pow(1.0-max(dot(n,view),0.0),3.0);
 // Model-local microtexture stays fixed to the shell while the insect moves.
@@ -221,15 +230,15 @@ if(uPilotKind>2.5){
  pigment=mix(pigment,vec3(.45,.255,.082),golden*.86);
  pigment*=mix(.79,1.26,clamp(luminance*1.7,0.,1.));
  vec3 base=pow(max(pigment,vec3(.015)),vec3(2.2));
- // Layered sclerotized chitin: matte joints, satin plates, worn highlights.
- // Model-space frequencies stay below a mobile pixel footprint; no new texture.
- float mottle=.5+.5*sin(vLocal.x*17.+vLocal.y*12.+sin(vLocal.z*19.)*.9)*cos(vLocal.y*21.-vLocal.z*13.);
- float striae=.5+.5*sin(vLocal.x*112.+sin(vLocal.y*20.)*1.2);
- float puncture=pow(abs(sin(vLocal.x*89.+vLocal.y*31.)*sin(vLocal.y*97.-vLocal.z*43.)),6.);
- float abrasion=clamp(.38*mottle+.27*striae+.35*puncture,0.,1.);
- base*=mix(vec3(.75,.72,.68),vec3(1.29,1.22,1.10),mottle);
- base*=1.-puncture*.15*hard;
- float rough=clamp(mix(.51,.27,plate)+.12*abrasion,.25,.59);
+ // Smooth sclerotized cuticle: broad, very faint pigment variations;
+ // finely rounded punctures change roughness but never form bright wrinkles.
+ float mottle=.5+.5*sin(vLocal.x*9.+vLocal.y*7.+vLocal.z*5.);
+ base*=mix(vec3(.88,.86,.83),vec3(1.13,1.10,1.07),mottle);
+ base*=1.-pilotDot*.10*hard;
+ // The rounded pronotum is a little rougher than the smooth wing cases.
+ // Gradual material boundaries follow the existing anatomical partition.
+ float thorax=smoothstep(.04,.15,vLocal.y)*(1.-smoothstep(.31,.43,vLocal.y))*plate;
+ float rough=clamp(mix(.51,.245,plate)+.042*thorax+.04*mottle+.075*pilotDot,.24,.58);
  vec3 f0=vec3(.042);
  float nv=max(.025,dot(n,view)),nl=max(0.,dot(n,light));vec3 halfv=normalize(light+view);
  float nh=max(.001,dot(n,halfv)),vh=max(0.,dot(view,halfv));
@@ -246,21 +255,24 @@ if(uPilotKind>2.5){
  // gaps between leaves. These move with the surface normals, not the card.
  vec3 reflected=reflect(-view,n);
  float upper=clamp(reflected.z,0.,1.);
- float gap=pow(max(dot(reflected,normalize(vec3(-.45,-.3,.83))),0.),14.);
- float streak=pow(max(dot(reflected,normalize(vec3(.60,-.15,.78))),0.),28.);
- float leafshade=.66+.34*sin(reflected.x*8.+reflected.y*4.+.7*sin(reflected.z*5.));
+ float gap=pow(max(dot(reflected,normalize(vec3(-.45,-.3,.83))),0.),8.);
+ float fillGap=pow(max(dot(reflected,normalize(vec3(.60,-.15,.78))),0.),11.);
+ float leafshade=.78+.22*clamp(reflected.z*.7-reflected.x*.3,0.,1.);
  vec3 canopy=mix(vec3(.045,.039,.030),vec3(.42,.47,.39),upper)*leafshade;
- canopy+=vec3(.98,.95,.85)*(gap*.60+streak*.44)*(1.-abrasion*.36);
+ canopy+=vec3(.98,.95,.85)*(gap*.63+fillGap*.39)*(1.-pilotDot*.13);
  float edge=pow(1.-nv,5.);
  vec3 dielectric=mix(vec3(.034,.037,.035),vec3(.19,.20,.17),edge);
- // A hint of fictional blue-violet structural iridescence only at grazing
- // angles, strongest on Volne. It cannot dominate the diffuse body color.
- vec3 irides=vec3(.08,.10,.24)*edge*step(3.5,uPilotKind)*hard*.11;
- // Meso-scale satin sheen is stronger on raised plate surfaces, while
- // the existing per-vertex occlusion still darkens seams and joint recesses.
- vec3 result=indirect+direct+canopy*dielectric*mix(.28,.9,plate)*ao+irides;
- result+=vec3(.045,.029,.014)*mottle*plate*hard*(1.-edge)*ao*.20;
- result*=mix(.82,1.0,mottle)*(1.-puncture*.035*hard);
+ // Approximate thin-film structural colour in the reflected light only,
+ // using a smooth colour transition with view angle, not hue-painted assets.
+ // Restrained warm gold on Kamui, olive-brown/neutral silver on Volne.
+ float grazing=smoothstep(.15,.78,1.-nv);
+ vec3 film=mix(vec3(.99,.84,.55),vec3(.75,.83,.65),grazing);
+ film=mix(film,mix(vec3(.87,.75,.53),vec3(.72,.80,.67),grazing),step(3.5,uPilotKind));
+ canopy*=mix(vec3(1.),film,.17*plate)*(1.-.105*thorax);
+ // AO stays in the existing topology; no fake luminous edge or new shell seam.
+ vec3 result=indirect+direct+canopy*dielectric*mix(.29,.94,plate)*ao;
+ result+=vec3(.033,.021,.010)*mottle*plate*hard*(1.-edge)*ao*.12;
+ result*=mix(.94,1.0,mottle)*(1.-pilotDot*.035*hard);
  // Thin cuticle warms subtly at the amber wing's side rim in sunlight.
  result+=vec3(.16,.072,.015)*amber*shellBand*pow(1.-nv,2.)*.13*ao;
  result=pow(clamp(result*(.81+.19*ao),0.,1.),vec3(.4545));
