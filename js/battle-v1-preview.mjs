@@ -315,7 +315,7 @@ export function mountBattleV1Preview(){
   node.dataset.art='true';
   const art=duelArt(card,side);
   if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
-  if(hit){node.append(make('strong','−'+hit.damage,'rpsDamage'));if(hit.knockout)node.classList.add('rpsKnockout');}
+  if(hit){const number=make('strong','−'+hit.damage,'rpsDamage');if(hit.skillUsed){number.classList.add('rpsSpecialDamage');if(hit.affinity==='strong')number.classList.add('rpsAffinityHeavy');}node.append(number);if(hit.skillUsed&&hit.affinity==='strong')node.append(make('strong',tr('相性抜群！ 大ダメージ！','SUPER EFFECTIVE!'),'rpsAffinityLabel'));if(hit.knockout)node.classList.add('rpsKnockout');}
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
   if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
   return node;
@@ -368,6 +368,7 @@ export function mountBattleV1Preview(){
   if(impact){
    const readout=make('p',undefined,'rpsRoundReadout');readout.setAttribute('role','status');
    readout.textContent=impact.outcome===0?w.tie:(impact.outcome===1?w.you:game.boss?'BOSS':'CPU')+' · '+w.win+' / −'+impact.damage+(impact.knockout?' · KO':'');
+   if(impact.skillUsed)readout.append(make('strong',tr('必殺技ダメージ：','Special damage: ')+impact.damage+(impact.affinity==='strong'?tr(' · 相性抜群！',' · SUPER EFFECTIVE!'):impact.affinity==='weak'?tr(' · 相性不利',' · Not very effective'):'') ,'soloSpecialDamageReadout'));
    if(impact.effect){const actor=impact.outcome===1?player:cpu;readout.append(make('small',(lang()==='ja'?actor.effect.ja:actor.effect.en)+(impact.healed?' +'+impact.healed+' HP':''),'soloEffect'));}
    if(impact.blocked)readout.append(make('small',tr('守護で軽減 ','Shield blocked ')+impact.blocked,'soloShield'));
    middle.append(readout);
