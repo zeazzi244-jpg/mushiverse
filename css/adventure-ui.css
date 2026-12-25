@@ -1833,3 +1833,12 @@ html body #mv116Hud #mv116CoinsPlus {
 html body[data-game-mode="gacha-battle"] #profile > #mvStoryHome {
   display:none!important;
 }
+
+/* Collection ranking follows the gacha dark/gold palette. */
+html body #gacha #mv104Ranking {background:#121b18;color:#f4f4ed;border:1px solid #a88b50;margin:12px auto;padding:12px;box-sizing:border-box;max-width:100%;}
+html body #gacha #mv104Ranking :is(h2,strong) {color:#ffe1a0;}
+html body #gacha #mv104Ranking :is(p,label) {color:#e2e8e1;}
+html body #gacha #mv104Ranking :is(button,input) {min-height:44px;max-width:100%;box-sizing:border-box;}
+html body #gacha #mv104Ranking input {background:#202923;color:#fff;border:1px solid #a88b50;}
+html body #gacha #mv104Ranking .mv104Actions {display:flex;flex-wrap:wrap;gap:8px;}
+html body #gacha #mv104Ranking .mv104Actions input {flex:1 1 100%;min-width:0;}
