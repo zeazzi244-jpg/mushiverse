@@ -521,15 +521,26 @@ export function mountBattleV1Preview(){
   }
   enter('impact',quietMotion()?550:impact.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS);
  }
+ function showEntryFailure(ja,en){
+  // Keep navigation recoverable even when the opponent catalogue is unavailable.
+  body.replaceChildren();
+  const panel=make('section',undefined,'soloTutorial');
+  panel.setAttribute('role','alert');
+  panel.append(make('h3',tr('バトルを開始できません','Battle unavailable')),
+    make('p',tr(ja,en)));
+  panel.append(button(tr('閉じて戻る','Close and return'),()=>dialog.close(),'rpsPrimary'));
+  body.append(panel);
+  dialog.showModal();
+ }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
   // External navigation can pass null or malformed options; do not crash the battle entry.
   options=options&&typeof options==='object'&&!Array.isArray(options)?options:{};
   cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
-  if(!opponents.length)return;
+  if(!opponents.length){showEntryFailure('対戦相手を読み込めませんでした。画面を閉じてもう一度お試しください。','Could not load opponents. Close this screen and try again.');return;}
   selected=null;opponent=null;assist=false;supportId=null;supportPickerOpen=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
-  if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;return;}
+  if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;showEntryFailure('この階層にはまだ挑戦できません。前の階層を確認してください。','This stage is not available yet. Check the previous stage.');return;}
   boss=storyStage?.boss===true;
   difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
   audio=!!options.music;tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';dialog.showModal();render();dialog.scrollTop=0;
