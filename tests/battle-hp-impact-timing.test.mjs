@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const page=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
-const resolve=page.slice(page.indexOf('function resolve('),page.indexOf("document.querySelectorAll('[data-move]')"));
+const start=page.indexOf('function resolve(');
+const resolve=page.slice(start,page.indexOf("document.querySelectorAll('[data-move]')",start));
 test('HP is updated after reveal, within guarded delayed impact',()=>{
  const reveal=resolve.indexOf("playCue('rps-reveal')");
  const timer=resolve.indexOf('impactTimer=setTimeout');

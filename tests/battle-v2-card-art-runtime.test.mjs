@@ -28,7 +28,7 @@ function harness(random=.99,mode='',autoBegin=true){
  const demo=()=>{listeners.get('message')({source:window.parent,origin:location.origin,data:{type:'mv-battle-owned-cards',cards:[]}});nodes.get('demoBattle').onclick()};
  const begin=()=>{nodes.get('beginBattle').onclick();for(let i=0;i<3;i++)tick()};
  if(autoBegin&&!mode){demo();begin()}
- return {nodes,buttons,window,location,listeners,parentEvents,posted,demo,begin,tick:()=>tick(),countdown:()=>{for(let i=0;i<10;i++)tick()},settle:()=>{for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()},dismissed:()=>dismissed};
+ return {nodes,buttons,window,location,listeners,parentEvents,posted,demo,begin,tick:()=>tick(),countdown:()=>{for(let i=0;i<10;i++)tick()},settleNext:()=>{const next=timeouts.entries().next().value;if(next&&timeouts.delete(next[0]))next[1]()},settle:()=>{for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()},dismissed:()=>dismissed};
 }
 test('entry shows actual offline art, two slots, 10 seconds, and completes without negative damage',()=>{
  const h=harness(),n=h.nodes;
@@ -90,18 +90,22 @@ test('draws are harmless, a win hurts only the opponent, and ordinary damage is 
  const tie=harness(),s=tie.window.testState();tie.buttons[1].onclick();tie.countdown();
  assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],125);assert.equal(s.wins,0);
  assert.match(tie.nodes.get('message').textContent,/あいこ.*ダメージなし/);
- const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();win.settle();
+ const win=harness(),w=win.window.testState();win.buttons[2].onclick();win.countdown();
+ assert.match(win.nodes.get('message').textContent,/勝ち/);assert.equal(w.enemyHp,190,'reveal does not apply damage yet');
+ win.settleNext();
  assert.equal(w.enemyHp,190-Math.max(Math.ceil(190*.09),Math.round((26-17+8)*.8)));assert.equal(w.playerHp[0],125);
- assert.match(win.nodes.get('message').textContent,/勝ち/);
- const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();loss.settle();
+ win.settle();assert.equal(w.turn,2);
+ const loss=harness(),l=loss.window.testState();loss.buttons[0].onclick();loss.countdown();
+ assert.match(loss.nodes.get('message').textContent,/負け/);assert.equal(l.playerHp[0],125);
+ loss.settleNext();
  assert.equal(l.enemyHp,190);assert.equal(l.playerHp[0],125-Math.min(Math.floor(125*.22),Math.round((44-10+8)*.8)));
- assert.match(loss.nodes.get('message').textContent,/負け/);
+ loss.settle();assert.equal(l.turn,2);
 });
 test('timer expiry remains a single loss and resets the clock',()=>{
  const h=harness(),s=h.window.testState();
- h.countdown();h.settle();
- assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],98);
- assert.match(h.nodes.get('message').textContent,/じかん切れ/);h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);
+ h.countdown();assert.match(h.nodes.get('message').textContent,/じかん切れ/);assert.equal(s.playerHp[0],125);
+ h.settleNext();assert.equal(s.enemyHp,190);assert.equal(s.playerHp[0],98);
+ h.settle();h.settle();assert.equal(s.turn,2);assert.equal(s.seconds,10);assert.equal(s.playerHp[0],98);
 });
 
 
@@ -187,7 +191,8 @@ test('verified Alba Seraph is an optional assist and is never selectable as a co
  assert.equal(n.get('previewPlayerAttack').textContent,'52');assert.equal(n.get('previewPlayerDefense').textContent,'30');assert.equal(n.get('previewAssist').hidden,false);h.begin();
  assert.equal(w.testState().assist,true);assert.equal(n.get('assistBanner').hidden,false);
  const effective=w.testEffectiveStats({atk:26,def:10});assert.equal(effective.atk,52);assert.equal(effective.def,30);
- h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
+ h.buttons[2].onclick();h.countdown();assert.equal(w.testState().enemyHp,190,'damage waits for hit feedback');
+ h.settleNext();assert.equal(w.testState().enemyHp,190-Math.min(Math.floor(190*.22),Math.round((52-17+8)*.8)));
  h.settle();n.get('assistToggle').checked=false;n.get('applyDeck').onclick();assert.equal(w.testState().assist,false);
  n.get('assistToggle').checked=true;n.get('applyDeck').onclick();assert.equal(w.testState().assist,true);
  h.listeners.get('message')({...message,data:{...message.data,cards:cards.slice(1)}});assert.equal(w.testState().assist,false);assert.equal(n.get('assistBanner').hidden,true);
@@ -207,9 +212,11 @@ test('battle plays louder effects on actual gestures and respects mute and train
  const h=harness(),n=h.nodes,w=h.window;const heard=[];let stops=0;
  w.mushiverseBattleV2Sfx={play:(...args)=>heard.push(args),stop:()=>stops++};
  w.localStorage={getItem:key=>key==='mushiverse-battle-volume'?'1':null};
- h.tick();assert.equal(heard.length,0);
- h.buttons[2].onclick();assert.equal(heard[0][0],'select');assert.equal(heard[0][2],2.2);
- for(let i=0;i<9;i++)h.tick();assert.ok(heard.some(row=>row[0]==='hit'));
+ h.tick();assert.deepEqual(heard[0],['countdown',0,2.2]);
+ h.buttons[2].onclick();assert.deepEqual(heard[1],['rps-scissors',0,2.2]);
+ for(let i=0;i<9;i++)h.tick();
+ assert.ok(heard.some(row=>row[0]==='rps-reveal'));assert.ok(!heard.some(row=>row[0]==='hit-dealt'));
+ h.settleNext();assert.ok(heard.some(row=>row[0]==='hit-dealt'));
  h.settle();n.get('soundToggle').onclick();assert.ok(stops>0);const before=heard.length;
  h.buttons[2].onclick();assert.equal(heard.length,before);
  n.get('soundToggle').onclick();assert.equal(heard.at(-1)[0],'select');
