@@ -27,7 +27,8 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             expect(page.locator("#mv86ProfileCard")).to_be_visible()
             expect(page.locator("#mv86AdvancedToggle")).to_be_visible()
             expect(page.locator("#mv128Settings")).to_be_hidden()
-            expect(page.locator("#profile")).to_be_visible()\n            expect(page.locator("#mv86ProfileCard h2")).to_be_visible()
+            expect(page.locator("#profile")).to_be_visible()
+            expect(page.locator("#mv86ProfileCard h2")).to_be_visible()
             assert page.locator("nav.nav button:visible").count()==4
             page.evaluate("window.scrollTo(0,0)")
             b=hud.bounding_box()
