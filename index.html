@@ -2158,7 +2158,7 @@ document.addEventListener('click',async e=>{
  if(e.target.closest?.('#copyGlobalMigration')){const payload=JSON.stringify(buildGlobalMigrationPayload(),null,2);try{await navigator.clipboard.writeText(payload);toast(globalLang()==='en'?'Migration JSON copied':'移行JSONをコピーしました')}catch{toast(globalLang()==='en'?'Copy failed':'コピーできませんでした')}return}
  if(e.target.closest?.('#exportGlobalMigration')){const payload=JSON.stringify(buildGlobalMigrationPayload(),null,2),blob=new Blob([payload],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`mushiverse-global-migration-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200);toast(globalLang()==='en'?'Migration JSON exported':'移行JSONを書き出しました');return}
 });
-let backendSync=null,authSubscribed=false,authRevision=0,backendResyncRequested=false;
+let backendSync=null,authSubscribed=false,authRevision=0,backendResyncRequested=false,initialSessionResolved=false;
 function applyStartupUser(next){
   const changed=user?.id!==next?.id||typeof window.user==='undefined';
   user=next;window.user=user;
@@ -2168,6 +2168,9 @@ function applyStartupUser(next){
 function syncStartupBackend(){
   if(!db||backendSync)return backendSync;
   backendSync=(async()=>{
+    // Capture before registering: an SDK callback can run synchronously and
+    // establish a newer identity than the initial restore request.
+    const revision=authRevision;
     // Register once, before restore, even if WKWebView is temporarily offline.
     if(!authSubscribed){
       db.auth.onAuthStateChange((event,session)=>{
@@ -2175,23 +2178,25 @@ function syncStartupBackend(){
         if(event==='INITIAL_SESSION'){
           // Missing/failed initial SDK callback is not an explicit sign-out.
           // getSession below resolves the restored state; a valid session may arrive first.
-          if(authRevision===0&&next&&user?.id!==next.id)applyStartupUser(next);
+          if(!initialSessionResolved&&authRevision===0&&next){
+            // A valid initial event is newer than any first in-flight lookup.
+            initialSessionResolved=true;authRevision++;applyStartupUser(next);
+          }
           return;
         }
         if(event!=='SIGNED_OUT'&&!next)return;
         if(event!=='SIGNED_OUT'&&user?.id===next?.id)return;
-        authRevision++;
+        initialSessionResolved=true;authRevision++;
         applyStartupUser(next);
         if(backendSync)backendResyncRequested=true;
         else setTimeout(()=>{void syncStartupBackend()},0);
       });
       authSubscribed=true;
     }
-    const revision=authRevision;
     // The SDK handles expiry and refresh; never restore identity from a cached user ID.
     const {data,error}=await db.auth.getSession();
     if(error&&error.name!=='AuthSessionMissingError')throw error;
-    if(revision===authRevision)applyStartupUser(data?.session?.user||null);
+    if(revision===authRevision){initialSessionResolved=true;applyStartupUser(data?.session?.user||null)}
     if(!navigator.onLine)return;
     await load();
     await syncBillingGuard();

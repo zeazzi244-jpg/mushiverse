@@ -1,0 +1,18 @@
+name: Isolated session identity race regression
+on:
+  push:
+    branches: [dev/rikuto2-auth-session-isolation-20261225]
+permissions:
+  contents: read
+jobs:
+  auth:
+    if: github.ref == 'refs/heads/dev/rikuto2-auth-session-isolation-20261225'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Synthetic auth and wallet runtime fixtures
+        run: node --test tests/auth-startup-restore.test.mjs tests/auth-startup-lock.test.mjs tests/wallet-auth-restoration.test.mjs tests/paid-gacha-wallet-integration.test.mjs tests/coin-cabinet-server-fallback.test.mjs

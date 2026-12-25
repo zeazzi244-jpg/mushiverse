@@ -44,3 +44,42 @@ test('explicit sign-out wins over stale in-flight result', async () => {
 test('missing session resolves to guest, not a saved account identifier', async () => {
   const h = harness(async () => signedOut); await h.run(); assert.equal(h.c.window.user, null);
 });
+
+test('resolved initial callback beats a stale null lookup', async () => {
+  let finish;
+  const h = harness(() => new Promise(r => { finish = r; }));
+  const p = h.run();
+  h.event('INITIAL_SESSION', signedIn.data.session);
+  assert.equal(h.c.window.user.id, 'synthetic-user');
+  finish(signedOut);
+  await p;
+  assert.equal(h.c.window.user.id, 'synthetic-user');
+});
+test('late initial callback cannot replace a completed restored account', async () => {
+  const h = harness(async () => signedIn);
+  await h.run();
+  h.event('INITIAL_SESSION', {user: {id:'different-account'}});
+  assert.equal(h.c.window.user.id, 'synthetic-user');
+});
+test('completed guest restore cannot be overwritten by a stale initial account', async () => {
+  const h = harness(async () => signedOut);
+  await h.run();
+  h.event('INITIAL_SESSION', signedIn.data.session);
+  assert.equal(h.c.window.user,null);
+});
+test('explicit different account sign-in wins over stale first account lookup', async () => {
+  let finish;
+  const h = harness(() => new Promise(r => { finish = r; }));
+  const p = h.run();
+  h.event('SIGNED_IN', {user: {id:'new-account'}});
+  finish(signedIn);
+  await p;
+  h.event('INITIAL_SESSION', signedIn.data.session);
+  assert.equal(h.c.window.user.id,'new-account');
+});
+test('synchronous initial callback wins over a stale getSession result', async () => {
+  const h = harness(async () => signedOut);
+  h.c.db.auth.onAuthStateChange=fn=>fn('INITIAL_SESSION',signedIn.data.session);
+  await h.run();
+  assert.equal(h.c.window.user.id,'synthetic-user');
+});
