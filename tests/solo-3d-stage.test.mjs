@@ -8,7 +8,7 @@ import {insectSpecies} from '../js/battle-insect-mesh.mjs';
 import {MODEL_PALETTES,modelPalette} from '../js/solo-model-palettes.mjs';
 import {pilotCuticleColor,pilotOcclusion,pilotAtlasData,pilotAtlasIdentity} from '../js/solo-pilot-cuticle.mjs';
 import {authoredPilotInfo,authoredPilotVertexData,authoredPilotIndexedData,authoredPilotHighInfo} from '../js/solo-sculpt-pilots.mjs';
-import {stageVertexData,solo3dPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,groundedPilotPose,createSolo3dStage,resolveSoloModelCard,soloModelScale,CONTACT_POINT} from '../js/solo-3d-stage.mjs';
 const beetle={id:'双隆角ヴァルト',rarity:'R',species:'rhinoceros-beetle'};
 test('all 400 named insects have unique finite real vertex data, without mutating the catalogue',()=>{
  const window={};const context={window,URL,document:{baseURI:'https://test.invalid/index.html'}};
@@ -251,4 +251,20 @@ test('the dense sculpt uses baked local mesh occlusion rather than uniform brigh
   assert.ok(Math.min(...ao)<.6&&Math.max(...ao)===1);
   assert.ok(ao.some(x=>x>.9)&&ao.some(x=>x<.75));
  }
+});
+
+test('authored pilot support correction preserves intended clearance for both render LODs and all motion phases',()=>{
+ for(const id of ['神威クワガタ','嵐峰角ヴォルネ'])for(const high of [false,true])for(const side of ['player','cpu']){
+  const card={id},event={outcome:1,skillUsed:true,knockout:true};
+  const poses=[solo3dPose(side,'ready',null,1,card),solo3dPose(side,'play',null,.25,card),solo3dPose(side,'result','player',1,card),...[.1,.3,.42,.55,.91,1].map(t=>solo3dPose(side,'impact',event,t,card))];
+  for(const p of poses){
+   const q=groundedPilotPose(card,p,high),{data,stride}=authoredPilotIndexedData(card,p.pose,high);
+   assert.equal(q.x,p.x);assert.equal(q.tilt,p.tilt);assert.equal(q.pose,p.pose);
+   const co=Math.cos(p.yaw??0),si=Math.sin(p.yaw??0),st=Math.sin(p.tilt),ct=Math.cos(p.tilt);
+   let min=Infinity;
+   for(let i=0;i<data.length;i+=stride){const x=co*p.facing*data[i+1]+si*p.facing*data[i];min=Math.min(min,q.z+q.scale*(-st*x+ct*data[i+2]));}
+   assert.ok(Math.abs(min-(p.z+.006))<1e-5,id+' '+side+' '+p.pose+' '+min);
+  }
+ }
+ const c={id:'other'},p=solo3dPose('player','ready',null,1,c);assert.equal(groundedPilotPose(c,p),p);
 });

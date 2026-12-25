@@ -40,3 +40,11 @@ test('reference-style pilot material keeps amber shell and dark chitin distinct 
  assert.ok(b.every(t=>{const [r,g,b]=rgb(t);return b<=r+2;}),'Volne dark natural pigment, not baked purple light');
  assert.notDeepEqual(a.map(t=>t.fill),original.map(t=>t.fill));
 });
+
+test('software art pilot pitch changes projected depth as well as screen coordinates',()=>{
+ const geometry=stageVertexData({id:'神威クワガタ'}),flat=projectSoftwareMesh(geometry,1,-.23,1),tilted=projectSoftwareMesh(geometry,1,-.23,1,.30);
+ assert.equal(tilted.length,flat.length);
+ assert.ok(tilted.every(t=>t.xy.every(Number.isFinite)&&Number.isFinite(t.depth)));
+ assert.notDeepEqual(tilted.map(t=>t.depth),flat.map(t=>t.depth));
+ assert.notDeepEqual(tilted.map(t=>t.xy),flat.map(t=>t.xy));
+});

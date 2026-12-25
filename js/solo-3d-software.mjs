@@ -2,7 +2,7 @@
 // same procedural 3D mesh in model-space rather than substituting card art.
 // Only pose sprites are cached, not 400 meshes or images. The CPU path is
 // intentionally lower-detail/8fps motion; prefer hardware where available.
-import {stageVertexData,solo3dPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from './solo-3d-stage.mjs';
+import {stageVertexData,solo3dPose,groundedPilotPose,resolveSoloModelCard,STAGE_IDLE_PULSE_MS,STAGE_CAMERA_Z,STAGE_CAMERA_Y,STAGE_GROUND_OFFSET} from './solo-3d-stage.mjs';
 import {insectSpecies} from './battle-insect-mesh.mjs';
 export const SOFTWARE_SPRITE_LIMIT=8,SOFTWARE_FRAME_INTERVAL=125;
 const SW=320,SH=224,OX=SW/2,OY=SH*.70,PPU=100;
@@ -10,15 +10,15 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const light=[-.30,-.65,.92],ln=Math.hypot(...light);
 // Exactly the side-on orthographic projection of the GPU renderer, expressed
 // in pixels. The depth-sort draws the far triangles before near triangles.
-export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0){
- const triangles=[],co=Math.cos(yaw),si=Math.sin(yaw);
+export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0,tilt=0){
+ const triangles=[],co=Math.cos(yaw),si=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
  for(let i=0;i<data.length;i+=30){
   const xy=[],depths=[];
   for(let j=0;j<3;j++){
-   const p=i+j*10,xx=facing*data[p+1],yy=-facing*data[p],x=co*xx-si*yy,y=si*xx+co*yy,z=data[p+2];
+   const p=i+j*10,xx=facing*data[p+1],yy=-facing*data[p],rx=co*xx-si*yy,y=si*xx+co*yy,rz=data[p+2],x=ct*rx+st*rz,z=-st*rx+ct*rz;
    xy.push(OX+x*PPU,OY-(z*STAGE_CAMERA_Z+y*STAGE_CAMERA_Y)*PPU);depths.push(y*STAGE_CAMERA_Z-z*STAGE_CAMERA_Y);
   }
-  const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),nx=co*x0-si*y0,ny=si*x0+co*y0,nz=data[i+5]+data[i+15]+data[i+25];
+  const x0=facing*(data[i+4]+data[i+14]+data[i+24]),y0=-facing*(data[i+3]+data[i+13]+data[i+23]),rx=co*x0-si*y0,ny=si*x0+co*y0,rz=data[i+5]+data[i+15]+data[i+25],nx=ct*rx+st*rz,nz=-st*rx+ct*rz;
   const diffuse=Math.max(0,(nx*light[0]+ny*light[1]+nz*light[2])/(Math.hypot(nx,ny,nz)*ln||1));
   const brightness=.76+.84*diffuse,metal=data[i+9],shine=metal*(metal>.9?.11:.035)*diffuse;
   const pigment=[6,7,8].map(k=>(data[i+k]+data[i+10+k]+data[i+20+k])/3);
@@ -27,19 +27,21 @@ export function projectSoftwareMesh(data,facing=1,yaw=0,pilot=0){
    const golden=pilot===1&&pigment[0]>1.65*pigment[2]&&pigment[0]>.23;
    const amber=pilot===1&&y<-.06&&z>.23&&metal>.9;
    const lightness=.79+.47*clamp((.299*pigment[0]+.587*pigment[1]+.114*pigment[2])*1.7,0,1);
-   const base=golden?[.45,.255,.082]:amber?[.57,.32,.095]:pilot===1?[.065,.054,.045]:[.105,.088,.073];
-   pigment.splice(0,3,...base.map(v=>v*lightness));
+   const x=(Math.abs(data[i])+Math.abs(data[i+10])+Math.abs(data[i+20]))/3,band=clamp((x-.07)/.21,0,1)*.69;
+   const base=golden?[.45,.255,.082]:amber?[.70-.28*band,.43-.23*band,.11-.048*band]:pilot===1?[.076,.059,.045]:[.119,.090,.063];
+   const underside=1-clamp((z-.035)/.195,0,1);
+   pigment.splice(0,3,...base.map((v,k)=>v*lightness*(1-underside*[.15,.21,.25][k])));
   }
   const color=pigment.map(v=>Math.round(clamp(v*brightness+shine,0,1)*255));
   triangles.push({xy,depth:(depths[0]+depths[1]+depths[2])/3,fill:`rgb(${color.join(',')})`});
  }
  triangles.sort((a,b)=>b.depth-a.depth);return triangles;
 }
-function sprite(card,pose,facing,yaw=0){
+function sprite(card,pose,facing,yaw=0,tilt=0){
  const c=document.createElement('canvas');c.width=SW;c.height=SH;
  const ctx=c.getContext('2d',{alpha:true});if(!ctx)throw Error('model canvas unavailable');
  const id=String(card.catalogueId??card.id??card.name),pilot=['AI-093','神威クワガタ'].includes(id)?1:['mv-classic-094','嵐峰角ヴォルネ'].includes(id)?2:0;
- const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing,yaw,pilot);
+ const triangles=projectSoftwareMesh(stageVertexData(card,pose),facing,yaw,pilot,tilt);
  if(!triangles.length)throw Error('empty model');
  for(const {xy,fill} of triangles){ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(xy[0],xy[1]);ctx.lineTo(xy[2],xy[3]);ctx.lineTo(xy[4],xy[5]);ctx.closePath();ctx.fill();}
  return c;
@@ -54,18 +56,25 @@ export function createSoloSoftwareStage({player,cpu,assist=null,reducedMotion=fa
  function dispose(){if(closed)return;closed=true;cancel();for(const c of cache.values()){c.width=0;c.height=0;}cache.clear();canvas.width=0;canvas.height=0;last=null;}
  function fail(){if(!closed){dispose();onFallback();}return false;}
  function getSprite(card,pose){
-  const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing,pose.yaw??0]);
+  const key=JSON.stringify([card.catalogueId??card.id??card.name,card.rarity,insectSpecies(card),pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0]);
   if(cache.has(key)){const s=cache.get(key);cache.delete(key);cache.set(key,s);return s;}
-  const s=sprite(card,pose.pose,pose.facing,pose.yaw??0);
+  const s=sprite(card,pose.pose,pose.facing,pose.yaw??0,pose.meshTilt??0);
   while(cache.size>=SOFTWARE_SPRITE_LIMIT){const oldest=cache.keys().next().value,c=cache.get(oldest);cache.delete(oldest);c.width=0;c.height=0;}
   cache.set(key,s);peakSprites=Math.max(peakSprites,cache.size);return s;
  }
  function xy(p){return [canvas.width/2+p.x*ppu,canvas.height/2-(p.z*STAGE_CAMERA_Z+p.y*STAGE_CAMERA_Y-STAGE_GROUND_OFFSET)*ppu];}
  function shadow(p){const [x,y]=xy({...p,z:0});ctx.fillStyle='rgba(12,8,4,.50)';ctx.beginPath();ctx.ellipse(x,y,ppu*.80*p.scale,ppu*.19*p.scale,0,0,Math.PI*2);ctx.fill();}
- function model(card,p){const s=getSprite(card,p),[x,y]=xy(p),scale=ppu/PPU*p.scale;ctx.save();try{ctx.translate(x,y);ctx.rotate(p.tilt);ctx.scale(scale,scale);ctx.drawImage(s,-OX,-OY);}finally{ctx.restore();}}
+ function model(card,p){const s=getSprite(card,p),[x,y]=xy(p),scale=ppu/PPU*p.scale;ctx.save();try{ctx.translate(x,y);ctx.rotate(p.meshTilt==null?p.tilt:0);ctx.scale(scale,scale);ctx.drawImage(s,-OX,-OY);}finally{ctx.restore();}}
+ // Art pilots use quantised true model-space pitch (8fps fallback), not a
+ // flat sprite rotation that disagrees with terrain contact. The existing
+ // eight-entry LRU bounds intermediate frames and memory.
+ function poseFor(card,side,t){const pose=solo3dPose(side,last.phase,last.event,t,card),tilt=Math.round(pose.tilt/.06)*.06;
+  const candidate={...pose,tilt},grounded=groundedPilotPose(card,candidate,false);
+  return grounded!==candidate?{...grounded,meshTilt:tilt}:pose;
+ }
  function draw(t){
   if(closed||!last)return false;if(suspended||document.hidden)return true;
-  try{ctx.clearRect(0,0,canvas.width,canvas.height);const left=solo3dPose('player',last.phase,last.event,t,player),right=solo3dPose('cpu',last.phase,last.event,t,cpu);
+  try{ctx.clearRect(0,0,canvas.width,canvas.height);const left=poseFor(player,'player',t),right=poseFor(cpu,'cpu',t);
    shadow(left);shadow(right);if(assist)model(assist,solo3dPose('assist',last.phase,last.event,t,assist));model(player,left);model(cpu,right);drawFrames++;drawnAt=performance.now();return true;
   }catch{return fail();}
  }

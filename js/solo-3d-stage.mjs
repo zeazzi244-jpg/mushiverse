@@ -115,6 +115,47 @@ export function solo3dPose(side,phase,event,t=1,card={}){
  }
  return {...base,x:base.x-sign*push,z:height,tilt:sign*arc*.44,pose:after<.70?'recoil':after<.91?'landing':'idle'};
 }
+// Art-pilot support hull: a tilted model's lowest world-space point is
+// determined by the actual closed mesh, not by its nominal centre or radius.
+// Cache only the convex x-z hull for the two art pilots (bounded across poses)
+// so every animation frame needs only a few scalar dot products.
+const supportHulls=new Map();
+function pilotSupportHull(card,pose,high){
+ const info=authoredPilotInfo(card);
+ const key=JSON.stringify([info.id,pose.pose,pose.facing,pose.yaw??0,high]);
+ if(supportHulls.has(key)){const found=supportHulls.get(key);supportHulls.delete(key);supportHulls.set(key,found);return found;}
+ const {data,stride}=authoredPilotIndexedData(card,pose.pose,high);
+ const co=Math.cos(pose.yaw??0),si=Math.sin(pose.yaw??0),facing=pose.facing;
+ const points=[];
+ for(let i=0;i<data.length;i+=stride){
+  points.push([co*facing*data[i+1]+si*facing*data[i],data[i+2]]);
+ }
+ points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const half=values=>{
+  const hull=[];
+  for(const p of values){
+   while(hull.length>=2&&turn(hull[hull.length-2],hull[hull.length-1],p)<=0)hull.pop();
+   hull.push(p);
+  }
+  return hull;
+ };
+ const lower=half(points),upper=half(points.reverse());
+ lower.pop();upper.pop();
+ const hull=lower.concat(upper);
+ if(supportHulls.size>=64)supportHulls.delete(supportHulls.keys().next().value);
+ supportHulls.set(key,hull);return hull;
+}
+// Keep the lowest point just above soil even at a wind-up, landing or KO.
+// The authored pose.z is the intended clearance during an airborne reaction,
+// not a pivot height. Normal non-pilot models and noncombat assists are unchanged.
+export function groundedPilotPose(card,pose,high=true){
+ if(!authoredPilotInfo(card)||pose.scale<.4)return pose;
+ const hull=pilotSupportHull(card,pose,high),sn=Math.sin(pose.tilt),cs=Math.cos(pose.tilt);
+ let lowest=Infinity;
+ for(const [x,z] of hull)lowest=Math.min(lowest,-sn*x+cs*z);
+ return Number.isFinite(lowest)?{...pose,z:pose.z+.006-lowest*pose.scale}:pose;
+}
 const VERTEX=`attribute vec3 aPosition;attribute vec3 aNormal;attribute vec3 aColor;attribute float aMetal;attribute vec4 aUV;
 uniform vec3 uOrigin;uniform float uFacing;uniform float uScale;uniform float uTilt;uniform float uYaw;uniform float uAspect;uniform mediump float uShadow;
 varying mediump vec3 vNormal;varying mediump vec3 vColor;varying mediump vec3 vWorld;varying mediump float vMetal;varying mediump vec3 vLocal;varying mediump vec4 vAuthoredUV;
@@ -156,12 +197,19 @@ if(uPilotKind>2.5){
  float golden=step(uPilotKind,3.5)*smoothstep(.03,.15,vColor.r-vColor.b*1.65)*smoothstep(.23,.40,vColor.r);
  float amber=step(uPilotKind,3.5)*smoothstep(.00,.06,-vLocal.y)*smoothstep(.16,.25,vLocal.z)*smoothstep(.90,.96,vMetal);
  float hard=smoothstep(.53,.90,vMetal),ao=clamp(vAuthoredUV.w,.30,1.);
- vec3 neutral=mix(vec3(.065,.054,.045),vec3(.105,.088,.073),step(3.5,uPilotKind));
- vec3 pigment=mix(neutral,vec3(.57,.32,.095),amber);
+ // Dark brown mandibles, legs and finer dark shell rim; mild warm
+ // amber along the wing centre leaves Kamui's head and pronotum distinct.
+ float underside=1.-smoothstep(.035,.23,vLocal.z);
+ float plate=hard*(1.-underside);
+ vec3 neutral=mix(vec3(.076,.059,.045),vec3(.119,.090,.063),step(3.5,uPilotKind));
+ neutral=mix(neutral,neutral*vec3(.80,.72,.66),underside*.75);
+ float shellBand=smoothstep(.07,.28,abs(vLocal.x));
+ vec3 ochre=mix(vec3(.70,.43,.11),vec3(.42,.20,.062),shellBand*.69);
+ vec3 pigment=mix(neutral,ochre,amber);
  pigment=mix(pigment,vec3(.45,.255,.082),golden*.86);
  pigment*=mix(.79,1.26,clamp(luminance*1.7,0.,1.));
  vec3 base=pow(max(pigment,vec3(.015)),vec3(2.2));
- float rough=clamp(mix(.43,.205,hard)+.055*grain+.035*pits,.19,.48);
+ float rough=clamp(mix(.45,.205,plate)+.070*grain+.048*pits,.19,.52);
  vec3 f0=vec3(.042);
  float nv=max(.025,dot(n,view)),nl=max(0.,dot(n,light));vec3 halfv=normalize(light+view);
  float nh=max(.001,dot(n,halfv)),vh=max(0.,dot(view,halfv));
@@ -182,13 +230,15 @@ if(uPilotKind>2.5){
  float streak=pow(max(dot(reflected,normalize(vec3(.60,-.15,.78))),0.),28.);
  float leafshade=.77+.23*sin(reflected.x*11.+reflected.y*5.);
  vec3 canopy=mix(vec3(.045,.039,.030),vec3(.42,.47,.39),upper)*leafshade;
- canopy+=vec3(.94,.91,.80)*(gap*.69+streak*.74);
+ canopy+=vec3(.98,.95,.85)*(gap*.82+streak*.86);
  float edge=pow(1.-nv,5.);
  vec3 dielectric=mix(vec3(.047),vec3(.25),edge);
  // A hint of fictional blue-violet structural iridescence only at grazing
  // angles, strongest on Volne. It cannot dominate the diffuse body color.
  vec3 irides=vec3(.08,.10,.24)*edge*step(3.5,uPilotKind)*hard*.11;
- vec3 result=indirect+direct+canopy*dielectric*mix(.42,1.,hard)*ao+irides;
+ vec3 result=indirect+direct+canopy*dielectric*mix(.42,1.,plate)*ao+irides;
+ // Thin cuticle warms subtly at the amber wing's side rim in sunlight.
+ result+=vec3(.16,.072,.015)*amber*shellBand*pow(1.-nv,2.)*.13*ao;
  result=pow(clamp(result*(.81+.19*ao),0.,1.),vec3(.4545));
  gl_FragColor=vec4(result,1.);return;
 }
@@ -300,12 +350,12 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
   gl.uniform3f(uniform.uOrigin,pose.x,pose.y,pose.z);gl.uniform1f(uniform.uFacing,pose.facing);gl.uniform1f(uniform.uScale,pose.scale);gl.uniform1f(uniform.uTilt,pose.tilt);gl.uniform1f(uniform.uYaw,pose.yaw??0);
  }
  function drawShadow(pose){
-  attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+pose.z*.38)});
-  gl.uniform1f(uniform.uShadow,Math.max(.25,.99-pose.z*.70));gl.drawArrays(gl.TRIANGLES,0,96);
+  attributes(shadowBuffer);position({...pose,z:0,tilt:0,scale:pose.scale*(1+Math.max(0,pose.z)*.38)});
+  gl.uniform1f(uniform.uShadow,clamp(.99-pose.z*.70,.25,.99));gl.drawArrays(gl.TRIANGLES,0,96);
  }
  function castPilotShadow(card,pose){
   const name=String(card?.name??card?.id);if(!['神威クワガタ','嵐峰角ヴォルネ'].includes(name))return;
-  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-Math.max(.16,.53-pose.z*.28));drawMesh(b);
+  const b=mesh(card,pose.pose);attributes(b.buffer,b.stride);position(pose);gl.uniform1f(uniform.uShadow,-clamp(.53-pose.z*.28,.16,.53));drawMesh(b);
  }
  function bindPilotMaterial(card){
   const id=pilotAtlasIdentity(card),authored=!!authoredPilotInfo(card);
@@ -347,7 +397,7 @@ export function createSolo3dStage({player,cpu,assist=null,reducedMotion=false,on
    gl.uniform1f(uniform.uAspect,canvas.width/canvas.height);
    // A single canvas / context draws only both active insects and, if already
    // authorized by the battle rules, the small noncombat LR companion.
-   const left=solo3dPose('player',last.phase,last.event,t,player),right=solo3dPose('cpu',last.phase,last.event,t,cpu);
+   const left=groundedPilotPose(player,solo3dPose('player',last.phase,last.event,t,player)),right=groundedPilotPose(cpu,solo3dPose('cpu',last.phase,last.event,t,cpu));
    // Projected, following shadows keep feet anchored through takeoff/landing.
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    drawShadow(left);drawShadow(right);gl.depthMask(true);castPilotShadow(player,left);castPilotShadow(cpu,right);gl.disable(gl.BLEND);
