@@ -25,6 +25,21 @@ test('power max 300, rarity and duplicate levels apply identically to actual sol
  assert.equal(game.player[0].power,300);
  assert.throws(()=>createSoloBattle(card(SERAPH,'LR'),card('乙')));
 });
+test('SSR level 1 outclasses N level 100 without removing rock-paper-scissors counterplay',()=>{
+ const low=card('同名比較','N',100),rare=card('同名比較','SSR',1);
+ const n=soloCardStats(low),ssr=soloCardStats(rare);
+ assert.equal(n.level,100);assert.equal(ssr.level,1);
+ assert.ok(ssr.hp>n.hp&&ssr.attack>n.attack&&ssr.defense>n.defense);
+ assert.ok(ssr.power>n.power&&ssr.power<=300);
+ // A fully trained common card can still win through correct hand choices.
+ let match=createSoloBattle(low,rare);
+ for(let turn=0;turn<100&&!match.winner;turn++)match=resolveSoloRound(match,'rock','scissors');
+ assert.equal(match.winner,'player');
+ // The rarer card is stronger even before it receives duplicate upgrades.
+ const boosted=soloCardStats(card('同名比較','SSR',100));
+ assert.ok(boosted.hp>=ssr.hp&&boosted.attack>=ssr.attack&&boosted.defense>=ssr.defense);
+ assert.equal(boosted.power,300);
+});
 test('all 400 catalogue names have unique special moves and finite power',()=>{
  const window={},context={window,URL,document:{baseURI:'https://test.invalid/index.html'}};
  for(const name of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js'])runInNewContext(readFileSync('js/'+name,'utf8'),context);
