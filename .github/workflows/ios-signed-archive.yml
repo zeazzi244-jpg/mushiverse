@@ -198,7 +198,9 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - name: Upload IPA to App Store Connect for TestFlight
-        if: env.REVIEW_CANDIDATE != 'true'
+        # xcodebuild -exportArchive already uploads internal builds with destination=upload.
+        # Running altool again expects an exported IPA that does not exist in upload mode.
+        if: env.TESTFLIGHT_INTERNAL != 'true' && env.REVIEW_CANDIDATE != 'true'
         shell: bash
         run: |
           set -euo pipefail
