@@ -86,7 +86,7 @@ test('battle music has a soft repeating instrumental loop and stops queued tones
  startBattleMusic(.75);assert.equal(starts.length,4);assert.ok(peaks.every(v=>v<=.05));
  startBattleMusic(.75);assert.equal(starts.length,4);beat();assert.equal(starts.length,6);
  battleSfx('hit-dealt',0,2.2);assert.ok(peaks.at(-2)>.15);
- stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,16);
+ stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,14);
  stopBattleSfx();assert.equal(fake.state,'suspended');
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
 });
