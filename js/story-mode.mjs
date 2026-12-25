@@ -10,8 +10,8 @@ export const STORY_STAGES=Object.freeze(Array.from({length:100},(_,i)=>{
  const id=number<=5?'forest-0'+number:STORY_CHAPTERS[chapter-1].slug+'-'+String(step).padStart(2,'0');
  const level=number<=5?[1,2,3,5,7][i]:Math.min(90,Math.max(7,Math.floor((number-1)*.9)+1));
  const xp=number<=5?[20,25,30,40,60][i]:30+number*3+(boss?30:0);
- const firstCoins=number<=5?[5,7,10,15,25][i]:Math.min(50,5+Math.floor(number/5)*2+(boss?10:0));
- const replayCoins=number<=5?[1,1,2,2,3][i]:Math.min(3,1+Math.floor(number/35));
+ const firstCoins=number<=5?[3,4,5,7,10][i]:Math.min(20,3+Math.floor(number/10)+(boss?5:0));
+ const replayCoins=1;
  return Object.freeze({id,number,chapter,step,title,level,xp,firstCoins,replayCoins,boss});
 }));
 const STAGE_BY_ID=new Map(STORY_STAGES.map(s=>[s.id,s]));
