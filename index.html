@@ -5322,7 +5322,14 @@ function refresh(){
  const p=window.mushiverseGameProfileProgress;
  const progress=p&&p.owner===(u?.id??null)?p:null;
  const xp=progress?.xp??0,next=progress?.nextXp??10;
- const displayName=u?(String(u.user_metadata?.display_name||u.user_metadata?.username||u.user_metadata?.full_name||'プレイヤー')):'ゲスト';
+ // Match the name edited in the visible profile, without changing account metadata.
+ let savedName='';
+ try{
+  const key='mushiverse-profile-v86:'+(u?.id?'user:'+u.id:'guest');
+  const profile=JSON.parse(localStorage.getItem(key)||'null');
+  savedName=typeof profile?.name==='string'?profile.name.trim().slice(0,30):'';
+ }catch{}
+ const displayName=savedName||(u?String(u.user_metadata?.display_name||u.user_metadata?.username||u.user_metadata?.full_name||'プレイヤー'):'ゲスト');
  $('mv116Name').textContent=displayName;
  if(!u&&typeof window.user==='undefined')$('mv116Name').textContent='ログイン確認中…';
  $('mv116Rank').textContent='Lv. '+(progress?.level??1)+' · カード収集';
