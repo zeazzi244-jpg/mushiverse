@@ -52,6 +52,36 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Require exact emergency wallet and battle validation before signing
+        if: github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const branch = 'dev/rikuto2-wallet-emergency-internal-20261225';
+            const validationWorkflow = 'wallet-emergency-validation.yml';
+            if (context.ref !== 'refs/heads/' + branch || context.eventName !== 'workflow_dispatch' || !/^[0-9a-f]{40}$/.test(context.sha)) {
+              throw new Error('Emergency validation identity not verified.');
+            }
+            const {data} = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: validationWorkflow, branch, head_sha: context.sha, per_page: 100
+            });
+            const runs = data?.workflow_runs;
+            if (!Array.isArray(runs) || runs.length === 0 || data.total_count !== runs.length) {
+              throw new Error('Complete emergency validation history unavailable.');
+            }
+            if (runs.some(run => run.head_sha !== context.sha || run.head_branch !== branch ||
+              run.name !== 'Emergency wallet and battle validation' ||
+              run.path !== '.github/workflows/' + validationWorkflow ||
+              !['push', 'workflow_dispatch'].includes(run.event) ||
+              !Number.isSafeInteger(run.id) || !Number.isFinite(Date.parse(run.created_at)))) {
+              throw new Error('Unexpected emergency validation run identity.');
+            }
+            const latest = [...runs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id)[0];
+            if (latest.status !== 'completed' || latest.conclusion !== 'success') {
+              throw new Error('Exact emergency wallet and battle validation must complete successfully before signing.');
+            }
+            core.info('Exact emergency wallet and battle validation passed.');
       - name: Verify the owner-only internal audience before signing
         if: inputs.battle_internal
         run: node scripts/check-owner-testflight.mjs

@@ -66,3 +66,44 @@ test('wallet emergency branch may sign only from manual owner-only battle TestFl
   assert.match(workflow, /Recheck internal distribution immediately before upload\s+if: inputs\.battle_internal\s+run: node scripts\/check-owner-testflight\.mjs/);
   assert.match(workflow, /Confirm the processed build is assigned only to the owner\s+if: inputs\.battle_internal\s+run: node scripts\/check-owner-testflight\.mjs --assign/);
 });
+
+test('emergency signing gate rejects anything but latest successful exact-SHA validation', async () => {
+  const workflow = read('../.github/workflows/ios-signed-archive.yml');
+  const start = workflow.indexOf('      - name: Require exact emergency wallet and battle validation before signing');
+  const end = workflow.indexOf('      - name: Verify the owner-only internal audience before signing', start);
+  assert.ok(start >= 0 && end > start, 'the validation gate must precede owner preflight and signing');
+  const step = workflow.slice(start, end);
+  assert.match(step, /if: github\.ref == 'refs\/heads\/dev\/rikuto2-wallet-emergency-internal-20261225'/);
+  assert.match(step, /github-token: \$\{\{ github\.token \}\}/);
+  assert.match(workflow, /permissions:\s+contents: read\s+actions: read/);
+  const lines = step.split('\n');
+  const body = lines.slice(lines.findIndex(line => line.trim() === 'script: |') + 1).map(line => line.trimStart()).join('\n');
+  const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+  const check = new AsyncFunction('github', 'context', 'core', body);
+  const branch = 'dev/rikuto2-wallet-emergency-internal-20261225';
+  const sha = 'a'.repeat(40);
+  const context = {ref: 'refs/heads/' + branch, sha, eventName: 'workflow_dispatch', repo: {owner: 'zeazzi244-jpg', repo: 'mushiverse'}};
+  const candidate = {id: 100, created_at: '2026-12-25T01:00:00Z', head_sha: sha, head_branch: branch,
+    name: 'Emergency wallet and battle validation', path: '.github/workflows/wallet-emergency-validation.yml',
+    event: 'push', status: 'completed', conclusion: 'success'};
+  const execute = (runs, total_count = runs.length, ctx = context) => check({rest: {actions: {
+    async listWorkflowRuns(args) {
+      assert.deepEqual(args, {...context.repo, workflow_id: 'wallet-emergency-validation.yml', branch, head_sha: sha, per_page: 100});
+      return {data: {total_count, workflow_runs: runs}};
+    }
+  }}}, ctx, {info(){}});
+  await execute([candidate]);
+  await execute([{...candidate, event: 'workflow_dispatch'}]);
+  await assert.rejects(execute([]), /validation history/);
+  await assert.rejects(execute([candidate], 2), /validation history/);
+  for (const patch of [{head_sha: 'b'.repeat(40)}, {head_branch: 'main'}, {name: 'Other validation'},
+    {path: '.github/workflows/other.yml'}, {event: 'pull_request'}]) {
+    await assert.rejects(execute([{...candidate, ...patch}]), /run identity/);
+  }
+  await assert.rejects(execute([{...candidate, status: 'in_progress', conclusion: null}]), /successfully/);
+  await assert.rejects(execute([{...candidate, conclusion: 'failure'}]), /successfully/);
+  await assert.rejects(execute([candidate, {...candidate, id: 101, created_at: '2026-12-25T01:01:00Z', conclusion: 'failure'}]), /successfully/);
+  await execute([{...candidate, conclusion: 'failure'}, {...candidate, id: 101, created_at: '2026-12-25T01:01:00Z'}]);
+  await assert.rejects(execute([candidate], 1, {...context, eventName: 'push'}), /identity not verified/);
+  await assert.rejects(check({rest: {actions: {async listWorkflowRuns(){throw Error('GitHub API unavailable');}}}}, context, {info(){}}), /GitHub API unavailable/);
+});
