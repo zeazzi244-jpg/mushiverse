@@ -1,0 +1,86 @@
+name: Online ranked trusted combat isolated
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-ranked-combat-v2-20261226']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Bootstrap only disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-phase1-bootstrap.sql
+      - name: Existing friend duel regression through trusted controller
+        run: node tests/friend-duel-server-fixture.mjs
+      - name: Reset friend fixture after its block test
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "delete from mushiverse_friend_duel.matches; delete from mushiverse_friends.blocks"
+          psql -v ON_ERROR_STOP=1 -c "update mushiverse_friends.pairs set state='accepted' where lo='00000000-0000-4000-8000-000000000005' and hi='00000000-0000-4000-8000-000000000006'"
+          psql -v ON_ERROR_STOP=1 -c "insert into public.gacha_earned_draws(draw_id,user_id,draw_count,coins_spent,results) values('C1','00000000-0000-4000-8000-000000000003',1,50,'[{\"card_id\":3,\"rarity\":\"N\"}]')"
+      - name: Existing V2 phase1 authenticated isolation regression
+        run: node tests/online-private-phase1-fixture.mjs
+      - name: Apply private combat phase2 only to disposable fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+      - name: Apply ranked candidate only to disposable fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_foundation_v2.sql
+      - name: Ranked V2 authenticated RPC, queue, Elo, same-pair cap and asset isolation
+        run: node tests/online-ranked-foundation-fixture.mjs
+      - name: Reset only synthetic ranked fixture data
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "TRUNCATE mushiverse_ranked_v2.reservations,mushiverse_ranked_v2.ranked_results,mushiverse_ranked_v2.pair_daily,mushiverse_ranked_v2.season_reward_ledger,mushiverse_ranked_v2.matches,mushiverse_ranked_v2.season_ratings,mushiverse_ranked_v2.verified_country"
+          psql -v ON_ERROR_STOP=1 -c "UPDATE mushiverse_ranked_v2.config SET enabled=false"
+      - name: Apply trusted ranked combat candidate only to disposable fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_combat_v2.sql
+      - name: Existing private combat through shared core (no Elo)
+        run: node tests/online-private-phase2-fixture.mjs
+      - name: Actual two-player ranked combat via trusted controller and Elo terminal trigger
+        run: node tests/online-ranked-combat-fixture.mjs
+  edge-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Candidates remain outside auto migrations
+        run: test -z "$(find supabase/migrations -iname '*online_ranked*')"
+      - name: Deno typecheck, bundle and offline private/ranked handlers
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/ranked-edge-audit"
+          mkdir -p "$d"
+          npm install --prefix "$d" --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.120.0
+          cp -R supabase js "$d/"
+          cp tests/online-private-edge-bundled-fixture.mjs tests/online-ranked-edge-bundled-fixture.mjs "$d/"
+          cd "$d"
+          mkdir bundles
+          for mode in private ranked; do
+            npm exec --yes --package=deno@2.9.6 -- deno check --node-modules-dir=manual --no-lock "supabase/functions/online-$mode-duel/index.ts"
+            npm exec --yes --package=deno@2.9.6 -- deno bundle --node-modules-dir=manual --no-lock --platform=deno -o "bundles/online-$mode-duel.mjs" "supabase/functions/online-$mode-duel/index.ts"
+            test -s "bundles/online-$mode-duel.mjs"
+            npm exec --yes --package=deno@2.9.6 -- deno run --no-lock --allow-env --allow-read=bundles "online-$mode-edge-bundled-fixture.mjs"
+          done
