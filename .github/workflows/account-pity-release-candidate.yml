@@ -42,6 +42,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-status-fixture.sql
           psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-pity-fixture.sql
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-pity-mixed-fresh.sql
       - name: Concurrent final slot and duplicate mixed-wallet ID
         run: |
           psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/unified-earned-gacha-race-setup.sql
@@ -67,7 +68,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm run build:web
-      - run: node --test tests/paid-gacha-wallet-integration.test.mjs tests/unified-earned-gacha.test.mjs tests/gacha-result-integration.test.mjs tests/wallet-auth-inflight-isolation.test.mjs tests/gacha-confirm-mechanism.test.mjs tests/gacha-approved-audio.test.mjs
+      - run: node --test tests/account-pity-edge-status.test.mjs tests/paid-gacha-wallet-integration.test.mjs tests/unified-earned-gacha.test.mjs tests/gacha-result-integration.test.mjs tests/wallet-auth-inflight-isolation.test.mjs tests/gacha-confirm-mechanism.test.mjs tests/gacha-approved-audio.test.mjs
       - run: |
           python3 -m pip install --disable-pip-version-check playwright==1.62.0
           echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
