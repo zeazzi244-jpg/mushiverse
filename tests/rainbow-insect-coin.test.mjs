@@ -37,7 +37,7 @@ test('the existing daily-bonus grant only signals a strictly successful save and
     const app={
       working:scenario.working, state:{coins:45,bonusDay:0,lastClaim:scenario.claimed?'2026-12-08':''}, BONUS_DAYS:365,
       today:()=> '2026-12-08', dayNumber:()=>0, bonusCoins:()=>10,
-      save:()=>scenario.saveResult, render(){}, message(){},
+      save:()=>scenario.saveResult, render(){return true;}, message(){},
       Event:class {constructor(name){this.type=name}}, document:{dispatchEvent:e=>events.push(e.type)}
     };
     runInNewContext(body+'\nclaim()',app);
