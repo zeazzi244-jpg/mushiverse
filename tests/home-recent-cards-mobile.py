@@ -29,7 +29,7 @@ SDK = """
  const client={
   auth:{
    onAuthStateChange(cb){s.listeners.push(cb);return {data:{subscription:{unsubscribe(){}}}};},
-   async getSession(){if(!s.initialReleased)await new Promise(resolve=>s.releaseInitial=()=>{s.initialReleased=true;resolve()});return {data:{session:sessionFor(s.owner)},error:null}},
+   async getSession(){if(!s.initialReleased)await (s.initialPromise??=new Promise(resolve=>s.releaseInitial=()=>{s.initialReleased=true;resolve()}));return {data:{session:sessionFor(s.owner)},error:null}},
    async getUser(){return {data:{user:users[s.owner]||null},error:null}},
   },
   functions:{async invoke(service,{body}={}){
