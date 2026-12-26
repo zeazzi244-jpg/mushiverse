@@ -104,3 +104,7 @@ for(const path of ['contact.html','privacy.html']){
  console.log(JSON.stringify({publicPage:path,httpStatus:response.status,https:new URL(response.url).protocol==='https:',expectedTitle:path==='contact.html'?/<title[^>]*>[^<]*お問い合わせ/.test(body):/<title[^>]*>[^<]*プライバシーポリシー/.test(body),mentions3D:mention(body)}));}
  catch{console.log(JSON.stringify({publicPage:path,unavailable:true}));}
 }
+
+// Read-only suitability of review-eligible audience gate. No owner confirmation implied.
+const reviewGroups=await attempt(()=>all('apps/'+APP+'/betaGroups',{'fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled'},get));
+console.log(JSON.stringify({reviewAudienceGateReadOnly:unwrap(reviewGroups,rows=>({groups:rows.length,external:rows.filter(g=>g.attributes?.isInternalGroup===false).length,unknownAudience:rows.filter(g=>typeof g.attributes?.isInternalGroup!=='boolean').length,publicLinkEnabled:rows.filter(g=>g.attributes?.publicLinkEnabled===true).length,nonOwnerInternal:rows.filter(g=>g.attributes?.isInternalGroup===true&&!ownerGroups?.safe.includes(g.id)).length,autoAccessUnknown:rows.filter(g=>typeof g.attributes?.hasAccessToAllBuilds!=='boolean').length})),actualOwnerDeviceVerified:false}));
