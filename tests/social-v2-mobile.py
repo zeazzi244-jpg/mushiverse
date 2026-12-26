@@ -100,6 +100,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             expect(dialog).to_be_hidden(timeout=12000);assert page.evaluate("qaSocialV2.handoffs[0]===qaSocialV2.room")
             header.locator('[data-mv-header-action=social-v2-invite]').tap()
             visible(dialog,'#mvSocialV2InviteCode');expect(dialog.locator('#mvSocialV2InviteProgress')).to_have_text('3 / 10')
+            expect(dialog.locator('[data-view=referral]')).to_be_enabled()
             page.wait_for_function("document.querySelector('#mvSocialV2ReferralInput')&&!document.querySelector('#mvSocialV2ReferralInput').disabled")
             page.evaluate("qaSocialV2.fast=true")
             dialog.locator('[data-view=referral]').tap()
