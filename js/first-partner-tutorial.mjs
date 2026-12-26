@@ -124,6 +124,8 @@ function mount(){
   schedule();
  });
  document.addEventListener('mushiverse:duel-inventory',schedule);
+ // Shared wallet refresh publishes on window; local acquisition publishes on document.
+ window.addEventListener('mushiverse:duel-inventory',schedule);
  document.addEventListener('mushiverse:home-opened',schedule);
  document.addEventListener('mushiverse:battle-audio-close',schedule);
  window.addEventListener('pageshow',schedule);

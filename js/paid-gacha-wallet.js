@@ -159,7 +159,7 @@
   window.mushiverseFirstPartnerServerEmpty=owner=>{
     if(!owner||owner!==account||!statusKnown||!isCurrent(owner,accountEpoch)||busy||
        page!==0||hasMore||draws.length||starterOffer?.draw||freeBalance||paidBalance)return false;
-    try{return !pendingRead();}catch{return false;}
+    try{return localStorage.getItem(pendingKey())===null&&sessionStorage.getItem(pendingKey())===null;}catch{return false;}
   };
   // An absent name is only evidence of NEW when the current owner's
   // verified receipt history is complete. Paginated or offline history can
