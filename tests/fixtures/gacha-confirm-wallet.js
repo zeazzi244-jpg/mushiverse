@@ -5,7 +5,7 @@
  const qa={owner:'gacha-role-a',wallets:{'gacha-role-a':initial(),'gacha-role-b':initial()},
   rarity:'SSR',events:[],actions:[],nextEdition:1,replayNext:false,loseNext:false,blockStatus:false,delayNext:false,release:null};
  window.qaGacha=qa;
- for(const event of ['mushiverse:gacha-confirmed-high-rarity','mushiverse:rarity-reveal','mushiverse:gacha-audio-start','mushiverse:gacha-audio-close']){
+ for(const event of ['mushiverse:gacha-new-card','mushiverse:gacha-confirmed-high-rarity','mushiverse:rarity-reveal','mushiverse:gacha-audio-start','mushiverse:gacha-audio-close']){
   document.addEventListener(event,e=>qa.events.push({type:event,detail:e.detail??null,at:Date.now()}));
  }
  window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
@@ -39,7 +39,7 @@
    const source=w.free>=cost?'free':'paid';if(w[source]<cost)return{data:{ok:false,error:'insufficient_balance'}};
    const idFor=tier=>window.mushiverseClassicCards.findIndex(c=>c.rarity===tier)+1;
    const results=Array.from({length:count},(_,i)=>{
-    const tier=i===0?qa.rarity:'N';
+    const tier=qa.sequence?.[i]??(i===0?qa.rarity:'N');
     return tier==='LR'?{card_id:101,rarity:'LR',edition:qa.nextEdition++}:{card_id:idFor(tier),rarity:tier};
    });
    if(results.some(r=>!r.card_id))throw Error('Fixture requires actual catalogue rarity');

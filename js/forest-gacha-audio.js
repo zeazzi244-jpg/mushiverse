@@ -216,7 +216,9 @@
     }
   }
 
+  const newCardCues=new Set();
   document.addEventListener('mushiverse:gacha-audio-start', () => {
+    newCardCues.clear();
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
     drawOpen = true;
@@ -301,6 +303,18 @@
         void Promise.resolve(audio.resume()).then(play).catch(() => {});
       } catch { /* Sound must never interrupt the capsule animation. */ }
     }
+  });
+
+  document.addEventListener('mushiverse:gacha-new-card',({detail})=>{
+    if(!drawOpen||!inGacha()||document.hidden||detail?.count!==10||!Number.isInteger(detail.index)||detail.index<1||detail.index>10||newCardCues.has(detail.index))return;
+    newCardCues.add(detail.index);
+    const current=++turn;
+    // Original single metallic collection ping (not a musical passage).
+    const play=()=>{if(drawOpen&&current===turn&&inGacha())cue(time=>{
+      noise(time,2850,.085,.075);bell(time,935,.36,.14);
+    })};
+    if(audio?.state==='running')play();
+    else if(audio&&volume()){try{void Promise.resolve(audio.resume()).then(play).catch(()=>{});}catch{}}
   });
 
   document.addEventListener('mushiverse:rarity-reveal', ({detail}) => {

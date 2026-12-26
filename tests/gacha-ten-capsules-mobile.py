@@ -117,7 +117,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert tones()==["N"]*count
                 if count==10:
                     assert overlay.locator(".mv88CapsuleLabel").all_text_contents()==["N"]*10
-                page.clock.run_for(1800);results(count)
+                page.clock.run_for(1800)
+                if count==10:
+                    expect(overlay).to_have_attribute("data-opened-count","1")
+                    expect(overlay.locator(".mv88IndividualCard")).to_be_visible()
+                    page.clock.run_for(6500)
+                results(count)
                 if width==428:
                     overlay.evaluate("e=>e.scrollTop=0")
                     page.screenshot(path=str(OUT/f"results-{count}.png"),animations="disabled")
@@ -151,6 +156,55 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             reduced=local()
             assert after["coins"]-reduced["coins"]==450 and len(reduced["cards"])-len(after["cards"])==10
             assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==500
+            if width==428:
+                page.emulate_media(reduced_motion="no-preference")
+                page.evaluate("qaGacha.sequence=['N','R','R','N','SR','SR','N','SSR','N','R'];qaGacha.setFunds(1000,0)")
+                b_before=page.evaluate("qaGacha.wallets['gacha-role-b']")
+                show(10,"shared")
+                page.clock.run_for(12255)
+                card=overlay.locator(".mv88IndividualCard")
+                expect(card).to_have_attribute("data-card-index","1")
+                expect(card).to_have_attribute("data-new","false")
+                expect(overlay.locator(".mv88CapsuleCell")).to_have_count(10)
+                expect(overlay.locator(".mv88Close")).to_be_visible()
+                page.clock.run_for(550)
+                expect(card).to_have_attribute("data-card-index","2")
+                expect(card).to_have_attribute("data-tier","R")
+                expect(card).to_have_attribute("data-new","true")
+                expect(card.locator(".mv88New")).to_be_visible()
+                page.screenshot(path=str(OUT/"individual-new.png"),animations="disabled")
+                page.clock.run_for(1700)
+                expect(card).to_have_attribute("data-card-index","2")
+                page.clock.run_for(100)
+                expect(card).to_have_attribute("data-card-index","3")
+                expect(card).to_have_attribute("data-new","false")
+                page.screenshot(path=str(OUT/"individual-duplicate.png"),animations="disabled")
+                overlay.locator(".mv88IndividualNext").evaluate("e=>e.click()")
+                expect(card).to_have_attribute("data-card-index","4")
+                page.clock.run_for(550)
+                expect(card).to_have_attribute("data-card-index","5")
+                expect(card).to_have_attribute("data-tier","SR")
+                expect(card).to_have_attribute("data-new","true")
+                page.clock.run_for(1800)
+                expect(card).to_have_attribute("data-card-index","6")
+                expect(card).to_have_attribute("data-new","false")
+                page.clock.run_for(4000)
+                results(10)
+                assert overlay.locator(".mv88Card .mv88New").count()==2
+                assert overlay.locator(".mv88Card strong").all_text_contents()==["N","R","R","N","SR","SR","N","SSR","N","R"]
+                assert page.evaluate("qaGacha.events.filter(e=>e.type==='mushiverse:gacha-new-card').map(e=>e.detail.index)")==[2,5]
+                close()
+                assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==950
+                # A separate settled draw can be skipped mid-opening, without
+                # repeating NEW or committing any additional award.
+                show(10,"shared");page.clock.run_for(12255)
+                expect(card).to_have_attribute("data-card-index","1")
+                overlay.locator(".mv88Close").evaluate("e=>e.click()")
+                results(10);page.clock.run_for(19000)
+                assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==1400
+                assert overlay.locator(".mv88Card .mv88New").count()==0
+                close()
+                assert local()==reduced and page.evaluate("qaGacha.wallets['gacha-role-b']")==b_before
             assert not errors,errors
             page.close()
             print(f"Actual capture {width}x{height}: single vs 10 separated capsules, actual SSR-only highlight, result count, reduced motion, no external traffic and fixture wallet safety")

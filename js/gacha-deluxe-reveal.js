@@ -23,6 +23,10 @@ const captions={
  result_prelude: ["ハンドルを回して、カプセルを取り出す…","The handle turns and a capsule appears…","손잡이가 돌아가고 캡슐이 나온다…","转动手柄，胶囊出现了…","轉動手柄，膠囊出現了…","La manivela gira y aparece una cápsula…","La manivelle tourne et une capsule apparaît…","Der Griff dreht sich und eine Kapsel erscheint…"],
  result_dialog: ["ガチャ結果","Gacha results","뽑기 결과","扭蛋结果","扭蛋結果","Resultados de la tirada","Résultats du tirage","Ziehungsergebnisse"],
  result_wait: ["光が集まっている…","Light is gathering…","빛이 모이고 있어요…","光芒正在汇聚…","光芒正在匯聚…","La luz se concentra…","La lumière se rassemble…","Das Licht sammelt sich…"],
+ result_individualLabel: ["カプセルを1個ずつ開ける","Open capsules individually","캡슐 하나씩 열기","逐个打开胶囊","逐個打開膠囊","Abrir cápsulas una a una","Ouvrir les capsules une à une","Kapseln einzeln öffnen"],
+ result_individualProgress: ["{n} / 10 枚目","Card {n} / 10","{n} / 10장","第 {n} / 10 张","第 {n} / 10 張","Carta {n} / 10","Carte {n} / 10","Karte {n} / 10"],
+ result_individualNext: ["次のカプセルを開ける","Open next capsule","다음 캡슐 열기","打开下一个胶囊","打開下一個膠囊","Abrir siguiente cápsula","Ouvrir la capsule suivante","Nächste Kapsel öffnen"],
+ result_individualDone: ["すべての結果を見る","View all results","모든 결과 보기","查看全部结果","查看全部結果","Ver todos los resultados","Voir tous les résultats","Alle Ergebnisse anzeigen"],
  result_skip: ["演出をスキップして結果を見る","Skip animation and view results","연출을 건너뛰고 결과 보기","跳过动画并查看结果","略過動畫並查看結果","Saltar animación y ver resultados","Passer l’animation et voir les résultats","Animation überspringen und Ergebnisse sehen"],
  result_back: ["ガチャに戻る","Back to gacha","뽑기로 돌아가기","返回扭蛋","返回扭蛋","Volver a la máquina","Revenir au gacha","Zurück zur Ziehung"],
  result_again: ["もう1回引く · 50コイン／券1枚","Draw again · 50 coins or 1 ticket","한 번 더 뽑기 · 50코인 또는 티켓 1장","再抽一次 · 50金币或1张券","再抽一次 · 50金幣或1張券","Tirar otra vez · 50 monedas o 1 boleto","Tirer encore · 50 pièces ou 1 ticket","Erneut ziehen · 50 Münzen oder 1 Ticket"],
@@ -103,6 +107,46 @@ const CSS=`
  border-radius:0;box-shadow:none;transform:translate(-50%,-50%);transform-origin:center;
  filter:drop-shadow(2px 3px 2px #241005c7);animation:mvWoodAxleSpin .78s cubic-bezier(.3,.72,.25,1) both;
 }
+
+/* A ten-draw opens actual capsules in receipt order. The same ten positions
+   remain visible; an opened shell changes appearance, not the award. */
+#mv88Reveal[data-individual="true"] .mv88Stage{
+ display:flex!important;flex-direction:column;align-items:center;gap:7px;
+ min-height:0!important;height:auto!important;padding:5px 0!important;
+}
+#mv88Reveal[data-individual="true"] .mv88Stage[hidden]{display:none!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleScene{
+ position:relative!important;inset:auto!important;min-height:0!important;
+ width:min(100%,290px)!important;height:auto!important;aspect-ratio:auto!important;overflow:visible!important;
+}
+#mv88Reveal[data-individual="true"] .mv88MachinePaint,#mv88Reveal[data-individual="true"] .mv88Halo{display:none!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid{
+ position:relative!important;inset:auto!important;transform:none!important;
+ grid-template-columns:repeat(5,minmax(0,1fr));gap:4px!important;
+ width:100%!important;max-width:none!important;padding:0!important;
+}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid .mv88CapsuleCell{min-height:0!important;gap:2px!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid .mv88CapsuleOrb{width:clamp(24px,8vw,36px)!important;height:auto!important;aspect-ratio:1;animation:none!important;transition:none!important;box-shadow:none}
+#mv88Reveal[data-individual="true"] .mv88CapsuleLabel{font-size:10px!important;}
+#mv88Reveal[data-individual="true"] .mv88CapsuleCell[data-open-state="opened"] .mv88CapsuleOrb{opacity:.42;clip-path:polygon(0 48%,100% 48%,100% 100%,0 100%);transform:translateY(-5px)}
+#mv88Reveal[data-individual="true"] .mv88CapsuleCell[data-open-state="current"] .mv88CapsuleOrb{animation:mvIndividualShell .28s ease-out both!important;clip-path:polygon(0 48%,100% 48%,100% 100%,0 100%);filter:brightness(1.5);transform:translateY(-5px)}
+#mv88Reveal .mv88Individual[hidden]{display:none!important}
+#mv88Reveal .mv88Individual{width:min(100%,310px);display:grid;justify-items:center;gap:7px}
+#mv88Reveal .mv88IndividualCard{position:relative;display:grid;justify-items:center;gap:4px;width:100%;min-width:0;color:#fff;--individual:#95a49c}
+#mv88Reveal .mv88IndividualCard[data-tier="R"]{--individual:#81bfd8}
+#mv88Reveal .mv88IndividualCard[data-tier="SR"]{--individual:#bf9af5}
+#mv88Reveal .mv88IndividualCard[data-tier="SSR"]{--individual:#e9c55a}
+#mv88Reveal .mv88IndividualCard[data-new="true"]{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--individual),transparent 50%))}
+#mv88Reveal .mv88IndividualName{font-size:clamp(13px,4.3vw,19px);margin:0;text-align:center;line-height:1.2;overflow-wrap:anywhere}
+#mv88Reveal .mv88IndividualTier{color:var(--individual);font-weight:900;line-height:1.1}
+#mv88Reveal .mv88IndividualArt{position:relative!important;width:min(62vw,190px,23dvh)!important;max-width:none!important;height:auto!important;margin:0!important;border:2px solid var(--individual);border-radius:11px;box-shadow:0 2px 18px #0008;overflow:hidden;animation:mvIndividualCard .27s ease-out both}
+#mv88Reveal .mv88IndividualArt img{display:block;width:100%;height:auto;object-fit:contain}
+#mv88Reveal .mv88IndividualCard .mv88New{position:absolute;top:0;right:0;font-size:14px;z-index:3}
+#mv88Reveal .mv88IndividualNext{width:100%;min-height:44px;border-radius:9px;border:1px solid #c5ad71;background:#24342b;color:#f5e9c2;font-weight:750}
+#mv88Reveal[data-individual="true"] .mv88Close{min-height:44px}
+@keyframes mvIndividualCard{from{transform:scale(.82);opacity:.3}to{transform:scale(1);opacity:1}}
+@keyframes mvIndividualShell{from{clip-path:none;transform:translateY(0) scale(1)}to{clip-path:polygon(0 48%,100% 48%,100% 100%,0 100%);transform:translateY(-5px) scale(.94)}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88IndividualArt,#mv88Reveal .mv88CapsuleCell[data-open-state="current"] .mv88CapsuleOrb{animation:none!important}}
 @keyframes mvWoodAxleSpin {
  0%{transform:translate(-50%,-50%) rotate(0deg)}
  66%{transform:translate(-50%,-50%) rotate(338deg)}

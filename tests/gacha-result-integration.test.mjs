@@ -163,7 +163,14 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   assert.equal(art.length,0);
   assert.equal(signals().length,shouldConfirm?1:0);
   timeouts.shift()();
+  if(draw.length===10){
+   assert.equal(stage.hidden,false);
+   assert.equal(overlay.dataset.openedCount,'1');
+   for(let i=1;i<=10;i++)timeouts.shift()();
+   assert.equal(overlay.dataset.openedCount,'10');
+   assert.deepEqual(art.slice(0,10),draw.map(c=>[c.name,c.rarity]));
+  }
   assert.equal(stage.hidden,true);
-  assert.deepEqual(art,draw.map(c=>[c.name,c.rarity]));
+  assert.deepEqual(art.slice(-draw.length),draw.map(c=>[c.name,c.rarity]));
  }
 });

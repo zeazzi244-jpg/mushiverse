@@ -15,6 +15,7 @@
   let accountEpoch = 0;
   let legendaryDialog;
   let starterOffer=null;
+  let recentConfirmedNames=new Set();
   let refreshAfterSwitch = false;
   let stockRequest;
   // A missing receipt may be submitted again only via the matching priced
@@ -25,6 +26,7 @@
   function resetAccountView() {
     stockRequest=null;
     starterOffer=null;
+    recentConfirmedNames.clear();
     missingReceipt=null;
     try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
     account=''; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; page=0; hasMore=false; drawsEnabled=false; refundHeld=false;
@@ -152,6 +154,36 @@
   // Neither the draw IDs nor any wallet state belong in the local deck.
   const historyWithStarter=()=>starterOffer?.draw?[starterOffer.draw,...draws]:draws;
   const duelHistory=()=>account && statusKnown && isCurrent(account,accountEpoch) ? historyWithStarter() : [];
+  // An absent name is only evidence of NEW when the current owner's
+  // verified receipt history is complete. Paginated or offline history can
+  // establish ownership but cannot establish absence.
+  const ownedReceiptSnapshot=()=>{
+    const names=new Set(recentConfirmedNames);
+    for(const row of duelHistory()){
+      for(const card of Array.isArray(row?.results)?row.results:[]){
+        const id=card?.card_id;
+        if(Number.isInteger(id)&&id>=1&&id<=100&&['N','R','SR','SSR'].includes(card.rarity)){
+          const name=window.mushiverseClassicCards?.[id-1]?.name;if(name)names.add(name);
+        }
+      }
+    }
+    return {names:[...names],complete:!window.user?.id||(statusKnown&&account===window.user.id&&isCurrent(account,accountEpoch)&&!hasMore)};
+  };
+  window.mushiverseGachaOwnedSnapshot=ownedReceiptSnapshot;
+  function ownedBeforeShared(owner){
+    const snapshot=ownedReceiptSnapshot();
+    const names=new Set(snapshot.names);
+    let complete=snapshot.complete;
+    try{
+      const raw=localStorage.getItem('mushiverse-v77-game:user:'+owner);
+      if(raw!==null){
+        const parsed=JSON.parse(raw);
+        if(!Array.isArray(parsed.cards))complete=false;
+        else for(const card of (window.mushiverseDisplayGachaCards?.(parsed.cards)??parsed.cards))if(typeof card?.name==='string')names.add(card.name);
+      }
+    }catch{complete=false}
+    return {names,complete};
+  }
   window.mushiverseHasDuelSeraph=()=>catalogueCertificates(duelHistory()).length>0;
   window.mushiverseDuelCards=()=>{
     const cards=new Map(), tiers=['N','R','SR','SSR'];
@@ -657,7 +689,7 @@
       return;
     }
     if(!isCurrent(user.id,epoch)) return;
-    if(account !== user.id) { starterOffer=null; missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
+    if(account !== user.id) { starterOffer=null; recentConfirmedNames.clear(); missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
       const requestPage=reset?0:page+1;
@@ -738,6 +770,7 @@
       try { pendingSave(pending); } catch { message('抽選IDを保存できません。もう一度お試しください。'); return; }
     }
     if(![1,10].includes(pending.count) || typeof pending.id!=='string') { message('未完了の抽選IDを確認できません。データを保持して再確認してください。');return; }
+    const preceding=ownedBeforeShared(user.id);
     missingReceipt=null;
     busy=true;render();
     try {
@@ -767,7 +800,10 @@
             const id=card?.card_id;
             const name=Number.isInteger(id)&&id>=1&&id<=100
               ?window.mushiverseClassicCards?.[id-1]?.name:null;
-            return name&&['N','R','SR','SSR'].includes(card.rarity)?{name,rarity:card.rarity}:null;
+            if(!name||!['N','R','SR','SSR'].includes(card.rarity))return null;
+            const isNew=!retry&&receipt.replayed===false&&preceding.complete&&!preceding.names.has(name);
+            preceding.names.add(name);recentConfirmedNames.add(name);
+            return {name,rarity:card.rarity,isNew};
           });
           if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards,{confirmEffects:!retry&&receipt.replayed===false});
         }
