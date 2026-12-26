@@ -1,0 +1,7 @@
+# Read-only Apple claim classification
+
+The historical purchase claim endpoint stages claims as pending with no trusted environment. The Sandbox credit endpoint verifies an Apple-signed JWS and writes only to the isolated test ledger, then returns a Sandbox receipt. It still requires a pending claim on replay. Do not infer Production fulfillment from a staged claim, alter its status/environment, re-credit it, request another purchase, or finish a native transaction from a report.
+
+The adjacent SQL is an operator-only aggregate SELECT. It distinguishes matched isolated Sandbox credits (same claim transaction, original transaction, owner, SKU100, 100 test coins and credited timestamp) from Production credit/authorization conflicts, mismatched Sandbox ledger rows, and unmatched pending claims. No personal IDs or transaction values are returned. It is not a migration, scheduled task, an Edge Function, or an app asset.
+
+Use it only in the existing authorized database read-only context. A matched ledger entry is not fresh Apple signature verification and does not establish current refund or revenue status. Unmatched/conflicting cases must remain pending for investigation with the original verified Apple evidence and existing idempotent settlement path; no speculative fulfillment. Historical completed Sandbox rows remain isolated from real coins. New Sandbox retries continue to use the existing verified-JWS flow.
