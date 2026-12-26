@@ -53,6 +53,8 @@ jobs:
         run: python3 tests/pre-draw-odds-mobile.py
       - name: Rarity art in real battle screen and LR assist
         run: python3 tests/battle-card-rarity-mobile.py
+      - name: Actual compact battle preparation A/B and controls at three resolutions
+        run: python3 tests/battle-prep-compact-mobile.py
       - name: Actual 2D battle art motion and cut-in at three resolutions
         run: python3 tests/battle-2d-effects-mobile.py
       - name: Actual owner-safe card battle and contact integrity
