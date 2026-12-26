@@ -47,16 +47,24 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare m mushiverse_friend_duel.matches%rowtype; p mushiverse_friends.pairs%rowtype; peer uuid;c jsonb;
  ts timestamptz; bad jsonb:='{"ok":false,"reason":"unavailable"}'; invalid jsonb:='{"ok":false,"reason":"invalid"}';
 begin
- if p_uid is null or p_action not in('list','invite','accept','decline','cancel','status','hand','initialize','settle') then return bad; end if;
+ if p_uid is null or p_action not in('list','cards','invite','accept','decline','cancel','status','hand','initialize','settle') then return bad; end if;
  if not mushiverse_friends.eligible(p_uid) then return bad; end if;
  perform pg_advisory_xact_lock(726061,1);
  ts:=clock_timestamp();
- if p_action='list' then
+ if p_action='cards' then
+  return jsonb_build_object('ok',true,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
+   (select jsonb_build_object('card_id',(c->>'card_id')::integer,'copies',least(count(*),100),
+      'rarity',(array_agg(c->>'rarity' order by array_position(array['N','R','SR','SSR'],c->>'rarity') desc))[1]) s
+    from (select results from public.gacha_earned_draws where user_id=p_uid union all select results from public.gacha_paid_draws where user_id=p_uid) receipts
+    cross join lateral jsonb_array_elements(receipts.results) c
+    where c->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(c->'card_id')='number' and c->>'rarity' in ('N','R','SR','SSR')
+    group by c->>'card_id') cards),'[]'::jsonb),'server_now',clock_timestamp());
+ elsif p_action='list' then
   -- Only participant rows; filter revoked connections, no card IDs/choices here.
   return jsonb_build_object('ok',true,'items',coalesce((select jsonb_agg(to_jsonb(x)) from
     (select id,relationship,case when a=p_uid then 'outgoing' else 'incoming' end direction,phase,deadline
      from mushiverse_friend_duel.matches where p_uid in(a,b) and phase in('invited','init','playing') and
-     mushiverse_friend_duel.allowed(relationship,a,b) and (phase<>'invited' or deadline>ts) order by created_at desc limit 20)x),'[]'::jsonb));
+     mushiverse_friend_duel.allowed(relationship,a,b) and (phase<>'invited' or deadline>ts) order by created_at desc limit 20)x),'[]'::jsonb),'server_now',clock_timestamp());
  elsif p_action='invite' then
   select * into p from mushiverse_friends.pairs where id=p_rel and p_uid in(lo,hi);
   if not found then return invalid; end if;
@@ -69,7 +77,7 @@ begin
    where (p_uid in(a,b) or peer in(a,b)) and phase in('invited','playing') and deadline<=ts
      and (phase='invited' or a_hand is null or b_hand is null);
   select * into m from mushiverse_friend_duel.matches where relationship=p_rel and a=p_uid and b=peer and phase='invited' and deadline>ts;
-  if found then return jsonb_build_object('ok',true,'match',to_jsonb(m));end if;
+  if found then return jsonb_build_object('ok',true,'match',to_jsonb(m),'server_now',clock_timestamp());end if;
   if exists(select 1 from mushiverse_friend_duel.matches where phase in('invited','init','playing') and (p_uid in(a,b) or peer in(a,b))) then return '{"ok":false,"reason":"busy"}'; end if;
   if (select count(*) from mushiverse_friend_duel.matches where a=p_uid and created_at>ts-interval '1 hour')>=10 then return '{"ok":false,"reason":"rate_limited"}'; end if;
   insert into mushiverse_friend_duel.matches(relationship,a,b,a_card,deadline) values(p_rel,p_uid,peer,c,ts+interval '5 minutes') returning * into m;
@@ -89,7 +97,7 @@ begin
   if p_action='status' then null;
   elsif p_action='accept' then
    if p_uid<>m.b then return invalid;end if;
-   if m.phase='init' or m.phase='playing' then return jsonb_build_object('ok',true,'match',to_jsonb(m));end if;
+   if m.phase='init' or m.phase='playing' then return jsonb_build_object('ok',true,'match',to_jsonb(m),'server_now',clock_timestamp());end if;
    if m.phase<>'invited' then return invalid;end if;
    c:=mushiverse_friend_duel.owned(p_uid,p_card);if c is null then return '{"ok":false,"reason":"not_owned"}';end if;
    -- Revalidate inviter ownership before beginning.
@@ -121,7 +129,7 @@ begin
   else return invalid;
   end if;
  end if;
- return jsonb_build_object('ok',true,'match',to_jsonb(m));
+ return jsonb_build_object('ok',true,'match',to_jsonb(m),'server_now',clock_timestamp());
 end$$;
 revoke all on function public.friend_duel_v1(uuid,text,uuid,uuid,integer,integer,text,boolean,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.friend_duel_v1(uuid,text,uuid,uuid,integer,integer,text,boolean,integer,jsonb) to service_role;

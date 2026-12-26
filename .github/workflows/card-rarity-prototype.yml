@@ -51,6 +51,8 @@ jobs:
         run: python3 tests/first-partner-tutorial-mobile.py
       - name: Actual home and collection duplicate controls with owner-safe detail training
         run: python3 tests/home-card-dedup-mobile.py
+      - name: Two independent friends duel mobile sessions
+        run: python3 tests/friend-duel-mobile.py
       - name: Mutual friends mobile dialog and availability
         run: python3 tests/mutual-friends-mobile.py
       - name: Referral tutorial contract and owner-safe Home entry

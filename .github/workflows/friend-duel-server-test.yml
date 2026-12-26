@@ -1,7 +1,7 @@
 name: Friend duel isolated server
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-friend-duel-server-20261226']
+    branches: ['dev/rikuto2-card-rarity-friend-duel-server-20261226','dev/rikuto2-card-rarity-friend-duel-ui-20261226']
   workflow_dispatch:
 permissions:
   contents: read

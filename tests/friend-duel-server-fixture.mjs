@@ -10,6 +10,8 @@ const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT publi
 const a='00000000-0000-4000-8000-000000000005',b='00000000-0000-4000-8000-000000000006',c='00000000-0000-4000-8000-000000000003';
 const rel=await psql("select id from mushiverse_friends.pairs where lo="+q(a)+" and hi="+q(b));
 const call=(uid,input,fn=rpc)=>friendDuel(fn,uid,input);
+assert.deepEqual((await call(a,{action:'cards'})).cards.map(x=>[x.card_id,x.rarity,x.copies]),[[1,'R',2]]);
+assert.deepEqual((await call(b,{action:'cards'})).cards.map(x=>[x.card_id,x.rarity,x.copies]),[[2,'N',1]]);
 const take=r=>{assert.equal(r.ok,true,JSON.stringify(r));return r.match};
 assert.equal((await call(c,{action:'invite',relationship:rel,card:1})).ok,false);
 assert.equal((await call(a,{action:'invite',relationship:rel,card:2})).reason,'not_owned');
@@ -24,7 +26,7 @@ assert.equal(take(await call(a,{action:'invite',relationship:rel,card:1})).id,in
 assert.equal((await call(b,{action:'accept',match:invite.id,card:1})).reason,'not_owned');
 let state=take(await call(b,{action:'accept',match:invite.id,card:2}));const id=state.id;
 assert.equal(state.phase,'playing');assert.equal(state.opponent.rarity,'R');assert.equal(state.opponent.level,2);
-assert.equal(state.own.rarity,'N');assert.equal(state.deadline!==null,true);
+assert.equal(state.own.rarity,'N');assert.equal(state.deadline!==null,true);assert.ok(Date.parse(state.deadline)-Date.parse((await call(b,{action:'status',match:id})).serverNow)<=10000);
 let one=take(await call(a,{action:'hand',match:id,turn:0,hand:'rock',special:false}));
 assert.equal(one.selected,true);assert.equal(one.lastRound,null);
 let other=take(await call(b,{action:'status',match:id}));assert.equal(other.opponentSelected,true);assert.equal(other.lastRound,null);assert.ok(!JSON.stringify(other).includes('"rock"'));
