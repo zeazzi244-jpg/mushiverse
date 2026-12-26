@@ -154,6 +154,13 @@
   // Neither the draw IDs nor any wallet state belong in the local deck.
   const historyWithStarter=()=>starterOffer?.draw?[starterOffer.draw,...draws]:draws;
   const duelHistory=()=>account && statusKnown && isCurrent(account,accountEpoch) ? historyWithStarter() : [];
+  // Read-only eligibility signal: unknown/partial history never means new.
+  // Existing 3-card server starter grants and all wallet RPCs stay unchanged.
+  window.mushiverseFirstPartnerServerEmpty=owner=>{
+    if(!owner||owner!==account||!statusKnown||!isCurrent(owner,accountEpoch)||busy||
+       page!==0||hasMore||draws.length||starterOffer?.draw||freeBalance||paidBalance)return false;
+    try{return !pendingRead();}catch{return false;}
+  };
   // An absent name is only evidence of NEW when the current owner's
   // verified receipt history is complete. Paginated or offline history can
   // establish ownership but cannot establish absence.

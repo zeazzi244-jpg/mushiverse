@@ -1,0 +1,52 @@
+// Local offline fixture for the real account form and wallet status.
+(() => {
+ const NEW='11111111-1111-4111-8111-111111111111',OLD='22222222-2222-4222-8222-222222222222',SKIP='33333333-3333-4333-8333-333333333333';
+ const emails={'new@example.test':NEW,'old@example.test':OLD,'skip@example.test':SKIP};
+ const created=()=>new Date().toISOString();
+ const initial={ [OLD]:{id:OLD,created_at:'2026-01-01T00:00:00Z',identities:[{id:OLD}],email:'old@example.test',is_anonymous:false}};
+ const accounts=()=>({...initial,...JSON.parse(sessionStorage.getItem('qa-first-accounts')||'{}')});
+ const current=()=>accounts()[sessionStorage.getItem('qa-first-session')]||null;
+ const session=()=>current()?{user:current(),access_token:'fixture-local-only'}:null;
+ const listeners=new Set(),events=[],actions=[];
+ const qa={NEW,OLD,SKIP,events,actions,blockWallet:false,blockRestore:sessionStorage.getItem('qa-first-delay')==='yes',releaseRestore:[]};
+ window.qaFirst=qa;
+ document.addEventListener('mushiverse:first-tutorial-complete',e=>events.push(e.detail));
+ const emit=(event)=>{for(const cb of [...listeners])cb(event,session());};
+ function query(){
+  const q={};
+  for(const method of ['select','eq','order','limit','range','in','is','ilike','filter','gte','lte','neq','or','match','not'])q[method]=()=>q;
+  q.single=q.maybeSingle=async()=>({data:null,error:null});
+  q.then=(yes,no)=>Promise.resolve({data:[],error:null}).then(yes,no);
+  return q;
+ }
+ const auth={
+  onAuthStateChange(cb){listeners.add(cb);return{data:{subscription:{unsubscribe:()=>listeners.delete(cb)}}};},
+  async getSession(){if(qa.blockRestore){await new Promise(resolve=>qa.releaseRestore.push(resolve));}return{data:{session:session()},error:null};},
+  async getUser(){return{data:{user:current()},error:null};},
+  async signUp({email}){
+   const id=emails[email];if(!id)return{error:{message:'unknown fixture email'}};
+   if(accounts()[id])return{data:{user:{...accounts()[id],identities:[]},session:null},error:null};
+   const user={id,created_at:created(),identities:[{id}],email,is_anonymous:false};
+   sessionStorage.setItem('qa-first-accounts',JSON.stringify({...accounts(),[id]:user}));
+   return{data:{user,session:null},error:null};
+  },
+  async signInWithPassword({email}){
+   const id=emails[email];if(!accounts()[id])return{error:{message:'not registered'}};
+   sessionStorage.setItem('qa-first-session',id);emit('SIGNED_IN');return{data:{session:session(),user:current()},error:null};
+  },
+  async signOut(){sessionStorage.removeItem('qa-first-session');emit('SIGNED_OUT');return{error:null};}
+ };
+ qa.allowRestore=()=>{qa.blockRestore=false;sessionStorage.removeItem('qa-first-delay');qa.releaseRestore.splice(0).forEach(resolve=>resolve());};
+ const db={auth,from:query,rpc:async()=>({data:null,error:null}),functions:{async invoke(service,{body}){
+  actions.push([service,body?.action,current()?.id??null]);
+  if(service!=='paid-gacha-wallet')return{data:{ok:true},error:null};
+  if(body.action==='legendary_status')return{data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:false}}};
+  if(body.action==='unified_status'){
+   if(qa.blockWallet)return{error:'fixture offline'};
+   const old=current()?.id===OLD;
+   return{data:{ok:true,balance:old?88:0,free_balance:old?88:0,paid_balance:0,draws_enabled:true,paid_draws_enabled:false,has_more:false,draws:[],starter:null}};
+  }
+  throw Error('No award/draw/payment calls are allowed in this fixture.');
+ }}};
+ window.supabase={createClient:()=>db};
+})();

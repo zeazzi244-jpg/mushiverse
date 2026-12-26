@@ -803,7 +803,7 @@ function authUI(){
  $('mvPostSignIn').hidden=Boolean(user);
  $('recordForm').querySelector('button[type="submit"]').disabled=!user;
  if(user){$('signOut').onclick=async()=>{try{const {error}=await db.auth.signOut();if(error)throw error}catch{toast(authText('ログアウトできませんでした。通信を確認して再試行してください。','Could not sign out. Check your connection and try again.'))}}}
- else {for(const [id,mode] of [['signUp','up'],['signIn','in']]){$(id).disabled=!db;$(id).onclick=async()=>{const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6){toast(authText('メールアドレスと6文字以上のパスワードを入力してください','Enter your email address and a password of at least 6 characters.'));return}$(id).disabled=true;const feedback=$('authFeedback');feedback.textContent=mode==='in'?authText('ログインしています…','Signing in…'):authText('登録しています…','Creating account…');try{const {data,error}=mode==='up'?await db.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname}):await db.auth.signInWithPassword({email,password});if(error)throw error;feedback.textContent='';toast(mode==='up'?authText('確認メールを送信しました。メールをご確認ください','Confirmation email sent. Check your inbox.'):authText('ログインしました','Signed in'));if(data?.session?.user){applyStartupUser(data.session.user);tab('home')}}catch(e){console.warn('MUSHIVERSE sign-in failed',e?.name||'Error',String(e?.message||'').slice(0,180));const interrupted=/abort|timed? ?out|failed to fetch|load failed|network/i.test(String(e?.message))||e?.name==='AbortError';const reason=interrupted?authText('通信が中断されました。接続を確認して、もう一度お試しください。','Connection interrupted. Check your connection and try again.'):authText('認証エラー：','Authentication error: ')+e.message;feedback.textContent=reason;toast(reason)}finally{const b=$(id);if(b)b.disabled=false}}}}
+ else {for(const [id,mode] of [['signUp','up'],['signIn','in']]){$(id).disabled=!db;$(id).onclick=async()=>{const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6){toast(authText('メールアドレスと6文字以上のパスワードを入力してください','Enter your email address and a password of at least 6 characters.'));return}$(id).disabled=true;const feedback=$('authFeedback');feedback.textContent=mode==='in'?authText('ログインしています…','Signing in…'):authText('登録しています…','Creating account…');try{const {data,error}=mode==='up'?await db.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname}):await db.auth.signInWithPassword({email,password});if(error)throw error;if(mode==='up')window.mushiverseRecordFreshSignup?.(data?.user??data?.session?.user);feedback.textContent='';toast(mode==='up'?authText('確認メールを送信しました。メールをご確認ください','Confirmation email sent. Check your inbox.'):authText('ログインしました','Signed in'));if(data?.session?.user){applyStartupUser(data.session.user);tab('home')}}catch(e){console.warn('MUSHIVERSE sign-in failed',e?.name||'Error',String(e?.message||'').slice(0,180));const interrupted=/abort|timed? ?out|failed to fetch|load failed|network/i.test(String(e?.message))||e?.name==='AbortError';const reason=interrupted?authText('通信が中断されました。接続を確認して、もう一度お試しください。','Connection interrupted. Check your connection and try again.'):authText('認証エラー：','Authentication error: ')+e.message;feedback.textContent=reason;toast(reason)}finally{const b=$(id);if(b)b.disabled=false}}}}
 }
 const MAP_GEO_CACHE_KEY='mushiverse_map_geocode_v2';
 let mapGeoCache={};
@@ -4148,6 +4148,46 @@ function save(){
   localStorage.setItem(key,next);walletSnapshot=next;return true;
  }catch{drawStatus(gachaResultText('saveError','保存に失敗しました。ブラウザの保存設定を確認してください。'));return false;}
 }
+
+ // The onboarding award is a single, owner-scoped DEVICE card. It is saved
+ // atomically with its grant marker, never through paid/starter RPCs.
+ function firstPartnerRecord(owner){
+  if(!owner||window.user?.id!==owner||!syncWallet())return null;
+  const entry=state.firstPartnerTutorial;
+  if(entry?.version!==1||!['pending','completed','skipped'].includes(entry.status)||
+     typeof entry.card?.name!=='string'||entry.card.rarity!=='N'||
+     !state.cards.some(card=>card?.name===entry.card.name&&card.rarity===entry.card.rarity))return null;
+  return {version:1,status:entry.status,card:{name:entry.card.name,rarity:entry.card.rarity}};
+ }
+ window.mushiverseFirstPartnerState=firstPartnerRecord;
+ window.mushiverseFirstPartnerAcquire=async(owner)=>{
+  if(!owner||window.user?.id!==owner)return null;
+  const existing=firstPartnerRecord(owner);if(existing)return existing;
+  let session;
+  try{const response=await window.db?.auth?.getSession();if(response?.error)return null;session=response?.data?.session;}catch{return null;}
+  if(!session?.access_token||session.user?.id!==owner||session.user.is_anonymous===true||
+     window.user?.id!==owner||!window.mushiverseHasFreshSignup?.(session.user)||
+     window.mushiverseFirstPartnerServerEmpty?.(owner)!==true||!syncWallet())return null;
+  if(state.firstPartnerTutorial||state.cards.length||state.history.length||state.coins||state.tickets||
+     state.streak||state.bonusDay||state.lastClaim||state.srPity||state.ssrPity)return null;
+  const partners=(window.mushiverseClassicCards??[]).filter(card=>card?.rarity==='N'&&typeof card.name==='string');
+  const partner=partners[Math.floor(Math.random()*partners.length)];
+  if(!partner)return null;
+  const before=state,card={name:partner.name,rarity:'N'};
+  state={...state,cards:[...state.cards,card],firstPartnerTutorial:{version:1,status:'pending',card}};
+  if(!save()){state=before;return null;}
+  window.mushiverseClearFreshSignup?.(owner);
+  render();document.dispatchEvent(new Event('mushiverse:duel-inventory'));
+  return firstPartnerRecord(owner);
+ };
+ window.mushiverseFirstPartnerFinish=(owner,status)=>{
+  if(!['completed','skipped'].includes(status)||firstPartnerRecord(owner)?.status!=='pending')return false;
+  const before=state;
+  state={...state,firstPartnerTutorial:{...state.firstPartnerTutorial,status}};
+  if(!save()){state=before;return false;}
+  render();return true;
+ };
+
 function message(t){const n=el('mv77Result');if(n)n.textContent=t}
 function drawStatus(t){message(t);const status=el('mvWoodStatus');if(status)status.textContent=t}
 function bonusCoins(day){
@@ -4796,6 +4836,8 @@ window.addEventListener('pageshow',clean);
 <script defer src="js/card-battle.js"></script>
 <link rel="stylesheet" href="css/battle-v1-preview.css">
 <script type="module" src="js/battle-v1-preview.mjs"></script>
+<link rel="stylesheet" href="css/first-partner-tutorial.css">
+<script type="module" src="js/first-partner-tutorial.mjs"></script>
 <script type="module" src="js/story-home.mjs"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
