@@ -55,7 +55,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         # Preserve the battle result/coin path and return through actual collection entry.
         d.locator('.mvBattleV1Top button').last.evaluate('e=>e.click()');expect(d).not_to_be_visible()
         page.locator('nav [data-tab="collection"]').evaluate('e=>e.click()')
-        training=page.locator('#mvTrainingOpen');expect(training).to_be_visible()
+        # The user removed the duplicate catalogue launcher; retain the same
+        # no-WebGL/owner-safe training checks through the owned-card detail.
+        expect(page.locator('#mvTrainingOpen')).not_to_be_visible()
+        page.locator('#mv90Filter').select_option('owned')
+        page.locator('#mv90CardList .mv90Tile').first.evaluate('e=>e.click()')
+        expect(page.locator('#mv90Dialog')).to_be_visible()
+        training=page.locator('#mv90Dialog .mv90TrainingAction');expect(training).to_be_visible()
         before=page.evaluate("localStorage.getItem('mushiverse-v77-game:user:2d-fixture')")
         training.evaluate('e=>e.click()')
         frame=page.frame_locator('#mvBattleV2Overlay iframe')
