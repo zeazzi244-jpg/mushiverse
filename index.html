@@ -4187,10 +4187,16 @@ function claim(){if(working)return;working=true;try{if(!render())return;const da
 function pick(){const roll=Math.floor(Math.random()*1000);let rarity=roll<1?'SSR':roll<20?'SR':roll<200?'R':'N';if(state.ssrPity>=99)rarity='SSR';else if(state.srPity>=29&&rarity!=='SSR')rarity='SR';const pool=pools[rarity];const [name,,,id]=pool[Math.floor(Math.random()*pool.length)];state.srPity=rarity==='SR'||rarity==='SSR'?0:state.srPity+1;state.ssrPity=rarity==='SSR'?0:state.ssrPity+1;return {name,rarity,...(id?{id}:{}),at:new Date().toISOString()}}
 function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{if(!render())return;const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||gachaResultText('insufficient','コインまたはチケットが足りません。');drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent=el('mv101Machine')?.dataset?.crankCount==='10'?'角のハンドルを回して10連引く':'角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(markNewCards(got,displayCards(before.cards)));message('')}finally{working=false;render()}}
 function markNewCards(results, owned){
- const other=window.mushiverseGachaOwnedSnapshot?.();
+ const other=typeof window==='undefined'?null:window.mushiverseGachaOwnedSnapshot?.();
  const seen=new Set([...owned.map(card=>card?.name),...(other?.names??[])]);
+ // Shared receipts can only award classic IDs 1..100 (and the separate LR).
+ // For other catalogue names, a complete local copy history proves absence
+ // even when shared receipt history is paginated.
+ const classic=typeof window==='undefined'?null:window.mushiverseClassicCards;
+ const sharedNames=Array.isArray(classic)&&classic.length===100?new Set(classic.map(card=>card.name)):null;
  return results.map(card=>{
-  const isNew=other?.complete!==false&&!seen.has(card.name);
+  const localExclusive=card.rarity!=='LR'&&sharedNames?.has(card.name)===false;
+  const isNew=(other?.complete!==false||localExclusive)&&!seen.has(card.name);
   seen.add(card.name);
   return {...card,isNew};
  });
@@ -4274,7 +4280,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   if(closed||revealed||!individualActive||document.getElementById('mv88Reveal')!==overlay)return;
   clearTimeout(timer);
   if(opened>=got.length){reveal(false);btn.focus({preventScroll:true});return;}
-  const index=opened++, card=got[index], item=tenCapsules[index];
+  const index=opened++, card=got[index];
   overlay.dataset.openedCount=String(opened);
   for(let i=0;i<tenCapsules.length;i++){
    tenCapsules[i].cell.dataset.openState=i===index?'current':i<index?'opened':'closed';
