@@ -769,7 +769,7 @@ function initializeBackendClient(){
   try{
     const auth=window.mushiverseAuthSession.authOptions(window);
     db=window.supabase?.createClient(SUPABASE_URL,KEY,{global:{fetch:backendFetch},auth});
-    if(auth.storage&&db)window.mushiverseClearNativeAuth=()=>auth.storage.clear();
+    if(auth.storage&&db)window.mushiverseClearNativeAuth=expectedUserId=>auth.storage.clear(expectedUserId??null);
   }
   catch(e){console.warn('MUSHIVERSE startup: client initialization',e?.name||'Error')}
   window.db=db;
@@ -796,7 +796,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // v70: make HTML escaping available to later script blocks.
 window.esc=esc;
 let user=null,records=[],likes=[],selectedPhoto=null,currentAiName=null,currentAiConfidence=null;
-let authRestorePending=true,authRestoreError=!db;
+let authRestorePending=true,authRestoreError=!db,authActionPending=false;
 // v68: expose the live record array to legacy scripts outside the core IIFE.
 // Getter follows reassignment after each Supabase refresh; no data is copied or reset.
 Object.defineProperty(window,'records',{configurable:true,enumerable:false,get:()=>records});
@@ -832,8 +832,17 @@ function authUI(){
  applyInlineTranslations();translateGlobalAuth();
  $('mvPostSignIn').hidden=Boolean(user);
  $('recordForm').querySelector('button[type="submit"]').disabled=!user;
- if(user){$('signOut').onclick=async()=>{try{const {error}=await db.auth.signOut();if(error)throw error}catch{toast(authText('ログアウトできませんでした。通信を確認して再試行してください。','Could not sign out. Check your connection and try again.'))}}}
- else {for(const [id,mode] of [['signUp','up'],['signIn','in']]){$(id).disabled=!db;$(id).onclick=async()=>{const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6){toast(authText('メールアドレスと6文字以上のパスワードを入力してください','Enter your email address and a password of at least 6 characters.'));return}$(id).disabled=true;const feedback=$('authFeedback');feedback.textContent=mode==='in'?authText('ログインしています…','Signing in…'):authText('登録しています…','Creating account…');try{const {data,error}=mode==='up'?await db.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname}):await db.auth.signInWithPassword({email,password});if(error)throw error;if(mode==='up')window.mushiverseRecordFreshSignup?.(data?.user??data?.session?.user);feedback.textContent='';toast(mode==='up'?authText('確認メールを送信しました。メールをご確認ください','Confirmation email sent. Check your inbox.'):authText('ログインしました','Signed in'));if(data?.session?.user){applyStartupUser(data.session.user);tab('home')}}catch(e){console.warn('MUSHIVERSE sign-in failed',e?.name||'Error',String(e?.message||'').slice(0,180));const interrupted=/abort|timed? ?out|failed to fetch|load failed|network/i.test(String(e?.message))||e?.name==='AbortError';const reason=interrupted?authText('通信が中断されました。接続を確認して、もう一度お試しください。','Connection interrupted. Check your connection and try again.'):authText('認証エラー：','Authentication error: ')+e.message;feedback.textContent=reason;toast(reason)}finally{const b=$(id);if(b)b.disabled=false}}}}
+ if(user){
+   const signOut=$('signOut');signOut.disabled=authActionPending;
+   signOut.onclick=async()=>{
+     if(authActionPending||window.mushiverseAuthCleanupBusy)return;
+     authActionPending=true;signOut.disabled=true;
+     try{const {error}=await db.auth.signOut();if(error)throw error}
+     catch{toast(authText('ログアウトできませんでした。通信を確認して再試行してください。','Could not sign out. Check your connection and try again.'))}
+     finally{authActionPending=false;for(const id of ['signOut','signUp','signIn']){const b=$(id);if(b)b.disabled=!db}}
+   }
+ }
+ else {for(const [id,mode] of [['signUp','up'],['signIn','in']]){$(id).disabled=!db||authActionPending;$(id).onclick=async()=>{if(authActionPending||window.mushiverseAuthCleanupBusy)return;const email=$('authEmail').value.trim(),password=$('authPassword').value;if(!email||password.length<6){toast(authText('メールアドレスと6文字以上のパスワードを入力してください','Enter your email address and a password of at least 6 characters.'));return}authActionPending=true;for(const key of ['signUp','signIn'])if($(key))$(key).disabled=true;const feedback=$('authFeedback');feedback.textContent=mode==='in'?authText('ログインしています…','Signing in…'):authText('登録しています…','Creating account…');try{const {data,error}=mode==='up'?await db.auth.signUp({email,password,emailRedirectTo:location.origin+location.pathname}):await db.auth.signInWithPassword({email,password});if(error)throw error;if(mode==='up')window.mushiverseRecordFreshSignup?.(data?.user??data?.session?.user);feedback.textContent='';toast(mode==='up'?authText('確認メールを送信しました。メールをご確認ください','Confirmation email sent. Check your inbox.'):authText('ログインしました','Signed in'));if(data?.session?.user){applyStartupUser(data.session.user);tab('home')}}catch(e){console.warn('MUSHIVERSE sign-in failed',e?.name||'Error',String(e?.message||'').slice(0,180));const interrupted=/abort|timed? ?out|failed to fetch|load failed|network/i.test(String(e?.message))||e?.name==='AbortError';const reason=interrupted?authText('通信が中断されました。接続を確認して、もう一度お試しください。','Connection interrupted. Check your connection and try again.'):authText('認証エラー：','Authentication error: ')+e.message;feedback.textContent=reason;toast(reason)}finally{authActionPending=false;for(const key of ['signOut','signUp','signIn']){const b=$(key);if(b)b.disabled=!db}}}}}
 }
 const MAP_GEO_CACHE_KEY='mushiverse_map_geocode_v2';
 let mapGeoCache={};
@@ -2259,7 +2268,7 @@ function init(){
   window.addEventListener('pageshow',event=>{if(event.persisted)void syncStartupBackend()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncStartupBackend()});
   setInterval(()=>{if(!document.hidden)void syncStartupBackend()},60000);
-  void syncStartupBackend();
+  if(db)void syncStartupBackend();
 }
 document.addEventListener('DOMContentLoaded',()=>{
   init();

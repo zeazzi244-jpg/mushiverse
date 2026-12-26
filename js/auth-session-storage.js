@@ -23,42 +23,54 @@
     }
     const readLegacy = key => legacy?.getItem(key) ?? null;
     const forgetLegacy = key => { try { legacy?.removeItem(key); } catch { /* Native tombstone blocks legacy resurrection. */ } };
+    async function read(key) {
+      const result = await bridge.readSession({ key });
+      if (result?.state === 'value' && typeof result.value === 'string') {
+        forgetLegacy(key);
+        return result.value;
+      }
+      if (result?.state === 'forgotten') { forgetLegacy(key); return null; }
+      if (result?.state !== 'missing') throw Error('Native auth storage read failed');
+      const old = readLegacy(key);
+      if (old !== null) {
+        await bridge.storeSession({ key, value: old });
+        forgetLegacy(key);
+        return old;
+      }
+      // Only an explicit removal marks a session as forgotten.
+      return null;
+    }
+    async function forget(key) {
+      forgetLegacy(key);
+      await bridge.forgetSession({ key });
+    }
     const storage = {
-      getItem(key) { return run(key, async () => {
-        const result = await bridge.readSession({ key });
-        if (result?.state === 'value' && typeof result.value === 'string') {
-          forgetLegacy(key);
-          return result.value;
-        }
-        if (result?.state === 'forgotten') { forgetLegacy(key); return null; }
-        if (result?.state !== 'missing') throw Error('Native auth storage read failed');
-        const old = readLegacy(key);
-        if (old !== null) {
-          await bridge.storeSession({ key, value: old });
-          forgetLegacy(key);
-          return old;
-        }
-        // Only an explicit removal marks a session as forgotten.
-        return null;
-      }); },
+      getItem(key) { return run(key, () => read(key)); },
       setItem(key, value) { return run(key, async () => {
         if (typeof value !== 'string') throw Error('Invalid auth storage value');
         await bridge.storeSession({ key, value });
         forgetLegacy(key);
       }); },
-      removeItem(key) { return run(key, async () => {
-        forgetLegacy(key);
-        await bridge.forgetSession({ key });
-      }); },
-      async clear() {
-        // Clear the credential first; then clear any SDK-managed PKCE flow
-        // verifiers so an account deletion cannot leave usable auth material.
-        await storage.removeItem(KEY);
-        let ids = [];
-        const encoded = await storage.getItem(FLOW_INDEX);
-        try { const parsed = JSON.parse(encoded ?? 'null'); if (Array.isArray(parsed)) ids = parsed.filter(flowIdAllowed); } catch {}
-        for (const id of new Set(ids)) await storage.removeItem(flowKey(id));
-        for (const key of keys.slice(1)) await storage.removeItem(key);
+      removeItem(key) { return run(key, () => forget(key)); },
+      clear(expectedUserId) {
+        // A clear is one serialized operation, never a series of separately
+        // queued removals. An old deletion callback must not erase a new owner.
+        return run(KEY, async () => {
+          if(expectedUserId!==undefined) {
+            const current=await read(KEY);
+            if(current!==null) {
+              let uid=null;
+              try { uid=JSON.parse(current)?.user?.id??null; } catch {}
+              if(!uid||uid!==expectedUserId)throw Error('Authentication storage owner changed');
+            }
+          }
+          await forget(KEY);
+          let ids = [];
+          const encoded = await read(FLOW_INDEX);
+          try { const parsed = JSON.parse(encoded ?? 'null'); if (Array.isArray(parsed)) ids = parsed.filter(flowIdAllowed); } catch {}
+          for (const id of new Set(ids)) await forget(flowKey(id));
+          for (const key of keys.slice(1)) await forget(key);
+        });
       }
     };
     return storage;

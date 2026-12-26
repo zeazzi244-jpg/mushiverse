@@ -100,3 +100,31 @@ test('native storage supports strictly bounded current SDK PKCE flow keys and in
   }
   await assert.rejects(s.getItem('another-project-flow-'+id+'-code-verifier'));
 });
+
+test('clear is one serialized operation; a queued new login is never erased by an old clear', async()=>{
+  const f=fixture(),s=f.reopen();
+  const a=JSON.stringify({user:{id:'owner-A'}}),b=JSON.stringify({user:{id:'owner-B'}});
+  await s.setItem(KEY,a);
+  await s.setItem(KEY+'-flows-code-verifier','["testflow_A"]');
+  await s.setItem(KEY+'-flow-testflow_A-code-verifier','"old-verifier"');
+  let release,started;
+  const entered=new Promise(resolve=>{started=resolve});
+  const original=f.bridge.forgetSession;
+  f.bridge.forgetSession=async request=>{
+    if(request.key===KEY){started();await new Promise(resolve=>{release=resolve})}
+    await original(request);
+  };
+  const clearing=s.clear('owner-A');
+  await entered;
+  const signingIn=Promise.all([s.setItem(KEY,b),s.setItem(KEY+'-user','"new-owner"'),
+    s.setItem(KEY+'-flows-code-verifier','["testflow_B"]'),s.setItem(KEY+'-flow-testflow_B-code-verifier','"new-verifier"')]);
+  release();
+  await Promise.all([clearing,signingIn]);
+  assert.equal(await s.getItem(KEY),b);
+  assert.equal(await s.getItem(KEY+'-user'),'"new-owner"');
+  assert.equal(await s.getItem(KEY+'-flows-code-verifier'),'["testflow_B"]');
+  assert.equal(await s.getItem(KEY+'-flow-testflow_B-code-verifier'),'"new-verifier"');
+  await assert.rejects(s.clear('owner-A'),/owner changed/);
+  await assert.rejects(s.clear(null),/owner changed/);
+  assert.equal(await s.getItem(KEY),b);
+});

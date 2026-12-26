@@ -1,9 +1,18 @@
 (() => {
   'use strict';
   const receiptKey = 'mushiverse-account-deletion-receipt-v21';
+  const receiptOwnerKey = receiptKey+'-owner-digest';
+  async function ownerDigest(uid) {
+    if(!uid)return null;
+    try {
+      const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(uid)));
+      return Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
+    }catch{return null}
+  }
   const authKey = 'sb-jhowxtdemlsmetcwhekr-auth-token';
   const errors = {
     unauthorized: 'ログインが必要です。再度ログインしてください。',
+    account_changed: '別のアカウントのログインが確認されたため、端末データの消去を停止しました。',
     reauthentication_required: '本人確認の有効期限が切れました。パスワードを入力し直してください。',
     billing_retention_review: '取引記録の確認が必要なため削除を開始できません。サポートへお問い合わせください。',
     busy: '削除処理が進行中です。少し待ってから完了状況を確認してください。',
@@ -39,14 +48,18 @@
           const reauth = await client.auth.signInWithPassword({ email: user.email, password });
           if (reauth.error || reauth.data?.user?.id !== user.id) throw new Error('reauthentication_required');
           let receipt = store.getItem(receiptKey);
+          const digest=await ownerDigest(user.id);
+          if(receipt && store.getItem(receiptOwnerKey) && store.getItem(receiptOwnerKey)!==digest)throw new Error('account_changed');
           if (!receipt) {
             receipt = randomUUID();
-            // Persist before sending so a lost response can be checked after restart.
+            // Persist only an opaque digest of the verified owner, not credentials.
+            // A status callback recovered after restart must not clear a new account.
+            if(digest)store.setItem(receiptOwnerKey,digest);
             store.setItem(receiptKey, receipt);
           }
           const response = await callServer(client, store, { action: 'delete', request_id: receipt, confirmation: 'DELETE_MY_ACCOUNT' });
           if (response?.deleted !== true) throw new Error('deletion_incomplete');
-          await onDeleted();
+          await onDeleted(user.id);
         } finally { busy = false; }
       },
       async check() {
@@ -56,14 +69,24 @@
         busy = true;
         try {
           const result = await callServer(client, store, { action: 'status', request_id: receipt });
-          if (result?.deleted === true) { await onDeleted(); return true; }
+          if (result?.deleted === true) {
+            const state=await client.auth.getSession();
+            if(state.error&&state.error.name!=='AuthSessionMissingError')throw new Error('deletion_incomplete');
+            const uid=state.data?.session?.user?.id??null;
+            const digest=store.getItem(receiptOwnerKey);
+            // Legacy receipts are unbound; only an already-signed-out device
+            // can recover them. Never interpret a B login as the A receipt owner.
+            if(uid&&(!digest||digest!==await ownerDigest(uid)))throw new Error('account_changed');
+            await onDeleted(uid);
+            return true;
+          }
           return false;
         } finally { busy = false; }
       },
     };
   }
 
-  async function clearLocalData({ local, session, cacheStorage, databaseFactory }) {
+  async function clearLocalData({ local, session, cacheStorage, databaseFactory, verifyOwner }) {
     const clearStore = store => {
       const keys = [];
       for (let i = 0; i < store.length; i++) keys.push(store.key(i));
@@ -71,11 +94,13 @@
         if (key?.startsWith('mushiverse') || key === authKey || key?.startsWith(authKey + '-')) store.removeItem(key);
       }
     };
+    await verifyOwner?.();
     if (cacheStorage) {
       for (const name of await cacheStorage.keys()) {
         if (!(await cacheStorage.delete(name))) throw new Error('cache_cleanup_failed');
       }
     }
+    await verifyOwner?.();
     if (databaseFactory?.databases) {
       for (const database of await databaseFactory.databases()) {
         if (!database.name?.startsWith('mushiverse')) continue;
@@ -86,13 +111,14 @@
         });
       }
     }
+    await verifyOwner?.();
     clearStore(session);
     clearStore(local);
   }
 
-  let flow, dialog, status, deleteButton, completedOnServer = false;
+  let flow, dialog, status, deleteButton, completedOnServer = false, cleanupOwner = null;
   const showError = error => {
-    status.textContent = completedOnServer
+    status.textContent = error.message==='account_changed' ? errors.account_changed : completedOnServer
       ? 'アカウントはサーバーから削除済みです。端末データの消去が完了していません。「端末データ消去を再試行」を押してください。'
       : errors[error.message] || '削除が完了していません。通信状態と入力内容を確認し、再試行してください。';
     if (completedOnServer) {
@@ -100,16 +126,36 @@
       deleteButton.formNoValidate = true;
     }
   };
-  async function finish() {
+  async function finish(expectedUserId=cleanupOwner) {
     completedOnServer = true;
-    // Auth removal already invalidated refresh sessions. Clear the SDK's local
-    // state even when the now-deleted user cannot call the remote logout API.
-    try { await window.db.auth.signOut({ scope: 'local' }); } catch { /* Explicit storage cleanup follows. */ }
-    // After server deletion, remove the native Keychain session even if SDK signOut failed.
-    await window.mushiverseClearNativeAuth?.();
-    await clearLocalData({ local: localStorage, session: sessionStorage, cacheStorage: window.caches, databaseFactory: window.indexedDB });
-    sessionStorage.setItem('mushiverse-account-deletion-notice', '1');
-    window.location.replace(window.location.pathname);
+    cleanupOwner=expectedUserId;
+    const visibleOwner=()=>{if(window.user?.id&&window.user.id!==expectedUserId)throw new Error('account_changed')};
+    const verifyOwner=async(requireSignedOut=false)=>{
+      visibleOwner();
+      const result=await window.db.auth.getSession();
+      if(result.error&&result.error.name!=='AuthSessionMissingError')throw new Error('deletion_incomplete');
+      const actual=result.data?.session?.user?.id??null;
+      if(actual&&(requireSignedOut||actual!==expectedUserId))throw new Error('account_changed');
+      visibleOwner();
+    };
+    window.mushiverseAuthCleanupBusy=true;
+    try {
+      await verifyOwner();
+      // The server already revoked/deleted the account. On native, the
+      // owner-guarded atomic storage clear avoids an asynchronous SDK logout
+      // of a different account that signed in while deletion was in flight.
+      if(window.mushiverseClearNativeAuth){
+        try { await window.mushiverseClearNativeAuth(expectedUserId); }
+        catch(error){if(/owner changed/i.test(error?.message??''))throw new Error('account_changed');throw error}
+      }else{
+        try { await window.db.auth.signOut({ scope: 'local' }); } catch {}
+      }
+      await verifyOwner(true);
+      await clearLocalData({ local: localStorage, session: sessionStorage, cacheStorage: window.caches,
+        databaseFactory: window.indexedDB, verifyOwner:()=>verifyOwner(true) });
+      sessionStorage.setItem('mushiverse-account-deletion-notice', '1');
+      window.location.replace(window.location.pathname);
+    }finally{window.mushiverseAuthCleanupBusy=false}
   }
   function open() {
     if (!dialog) return;

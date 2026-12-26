@@ -182,7 +182,7 @@ test('real bundled SDK: stale refresh cannot overwrite a newer signed-in account
   const f=fixture();
   try{
     f.keychain.set(KEY,JSON.stringify(sess(A,Math.floor(f.now()/1000)+3600,'original')));
-    const {auth}=await f.reopen();
+    const {auth,opts}=await f.reopen();
     let enter, finish;
     const entered=new Promise(resolve=>{enter=resolve});
     f.flags.refreshGate=()=>{enter();return new Promise(resolve=>{finish=resolve})};
@@ -194,6 +194,8 @@ test('real bundled SDK: stale refresh cannot overwrite a newer signed-in account
     await oldRefresh;
     assert.equal((await auth.getSession()).data.session.user.id,B);
     assert.equal(JSON.parse(f.keychain.get(KEY)).user.id,B);
+    await assert.rejects(opts.storage.clear(A),/owner changed/);
+    assert.equal((await auth.getSession()).data.session.user.id,B);
   }finally{await f.dispose()}
 });
 test('iOS binary update keeps prior storage origin, bundle, keychain service and permanent website store',()=>{
