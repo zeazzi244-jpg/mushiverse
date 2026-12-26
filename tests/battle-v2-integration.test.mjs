@@ -5,15 +5,16 @@ const app=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const battle=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
 // Legacy two-slot prototype assertions test only that isolated fixture.
 // The shipped navigation must route to the single-card official implementation.
-test('official battle launches the single-only entry; legacy frame is training only',()=>{
+test('official battle launches the single-only entry; legacy frame is isolated',()=>{
+ const cardBattle=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
  assert.match(app,/mushiverseBattle\?\.mount\([^\n]+\{singleOnly:true\}\)/);
+ assert.match(app,/<button type="button" id="mvBattleNav">/);
  assert.match(app,/const entry=document\.getElementById\('mvDuelOpen'\);if\(entry\)entry\.click\(\)/);
- assert.match(app,/id="mvTrainingOnlyEntry"/);
- assert.doesNotMatch(app,/frame\.src='battle-v2\.html';/);
- assert.match(app,/frame\.src='battle-v2\.html\?mode=training'/);
+ assert.match(cardBattle,/if\(singleOnly\)\{openSolo\(\);return;\}/);
+ assert.doesNotMatch(app,/id="mvTrainingOnlyEntry"/);
+ assert.doesNotMatch(app,/frame\.src\s*=\s*['"]battle-v2\.html/);
  assert.match(battle,/if\(trainingOnly\)view='training'/);
  assert.match(battle,/if\(trainingOnly\|\|state\.ended/);
- assert.match(app,/close\.onclick=closeOverlay/);
 });
 test('battle v2 has 10 second decision timer and safe restart',()=>{
  assert.match(battle,/seconds:10/);
