@@ -1,4 +1,4 @@
-/* Offline original music: shared synth ambience plus the bundled gacha-only IRON VAULT track. No remote media or game-state access. */
+/* Offline original music: shared synth ambience plus the bundled gacha-only IRON VAULT and card-only SHADOW ARCHIVE tracks. No remote media or game-state access. */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -12,6 +12,8 @@
   let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock, retryUnlock;
   const gachaTrack = 'assets/audio/mushiverse-iron-vault.mp3';
   let gachaBuffer, gachaLoading, gachaFailure = 0;
+  const cardTrack = 'assets/audio/mushiverse-shadow-archive.mp3';
+  let cardBuffer, cardLoading, cardFailure = 0;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -33,7 +35,7 @@
   }
 
   // Gacha volume/mute controls apply only to the new gacha soundtrack.
-  // The shared home/post/map/collection soundtrack is untouched.
+  // Home and the dedicated card soundtrack share the master toggle, not these controls.
   function gachaLevel() {
     try {
       if (localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
@@ -135,23 +137,51 @@
     gachaLoading = loading;
   }
 
+  // The approved card collection loop has its own verified local asset/cache.
+  // Late loads may cache the bytes, but sync only starts the currently visible route.
+  function loadCardTrack() {
+    if (cardBuffer || cardLoading || cardFailure || draw || battle ||
+        typeof window.fetch !== 'function' || typeof context?.decodeAudioData !== 'function') return;
+    const owner = context;
+    let request;
+    try { request = window.fetch(cardTrack, {cache:'force-cache'}); }
+    catch { cardFailure = Date.now(); return; }
+    const loading = Promise.resolve(request)
+      .then(response => { if (!response.ok) throw new Error('Card soundtrack unavailable'); return response.arrayBuffer(); })
+      .then(bytes => { if(bytes.byteLength!==1383746)throw new Error('Card soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
+      .then(decoded => {
+        if (owner !== context) return;
+        if (!(decoded?.duration>=57.5 && decoded.duration<=57.75)) throw new Error('Invalid card audio');
+        cardBuffer = decoded;
+        cardFailure = 0;
+        sync();
+      }).catch(() => { if (owner === context) cardFailure = Date.now(); })
+      .finally(() => { if (cardLoading === loading) cardLoading = undefined; });
+    cardLoading = loading;
+  }
+
   function sync() {
     if (!wanted()) { silence(); return; }
-    if (context?.state !== 'running' || ((draw || battle) && !current)) return;
-    const inGacha = document.body.dataset.screen === 'gacha';
-    if (inGacha) {
-      if(current?.trackName!=='iron-vault')silence();
+    if (context?.state !== 'running') { silence(); return; }
+    const screen = document.body.dataset.screen;
+    const useGacha = screen === 'gacha', useCard = screen === 'collection';
+    const trackName = useGacha ? 'iron-vault' : useCard ? 'shadow-archive' : 'shared';
+    if (current && current.trackName !== trackName) silence();
+    // Card BGM is exclusive to the card screen, never a silent competing
+    // loop beneath native or WebAudio battle playback. Resume on close.
+    if (battle && (useCard || useGacha)) { silence(); return; }
+    if ((draw || battle) && !current) return;
+    if (useGacha) {
       loadGachaTrack();
       if(!gachaBuffer)return;
+    } else if (useCard) {
+      loadCardTrack();
+      if(!cardBuffer)return;
     }
-    const useGacha = inGacha;
-    const trackName = useGacha ? 'iron-vault' : 'shared';
-    if (current && current.trackName !== trackName) silence();
-    if ((draw || battle) && !current) return;
     const time = context.currentTime;
-    // IRON VAULT is the exact approved original (-0.8 dB true peak in the approved MP3). Scale it
-    // once by the existing gacha volume; the draw and battle still duck it.
-    const level = draw || battle ? 0 : useGacha ? .92*gachaLevel() : inGacha ? Math.min(.28,.8*gachaLevel()) : .28;
+    // Each original gets its own existing screen mix. The gacha control
+    // and reveal duck only affect IRON VAULT, not the card collection.
+    const level = draw || battle ? 0 : useGacha ? .92*gachaLevel() : .28;
     try {
       if (current) {
         if (current.level !== level) {
@@ -166,7 +196,7 @@
       const gain = context.createGain();
       const channel = current = {source, gain, level, trackName};
       source.onended = () => release(channel);
-      source.buffer = useGacha ? gachaBuffer : soundtrack();
+      source.buffer = useGacha ? gachaBuffer : useCard ? cardBuffer : soundtrack();
       source.loop = true;
       gain.gain.setValueAtTime(0,time);
       gain.gain.linearRampToValueAtTime(level,time + .26);
@@ -177,7 +207,7 @@
   }
 
   function prepareContext() {
-    if (context?.state === 'closed') { context = undefined; buffer = undefined; gachaBuffer = undefined; gachaLoading = undefined; gachaFailure = 0; unlock=undefined;retryUnlock=undefined; }
+    if (context?.state === 'closed') { context = undefined; buffer = undefined; gachaBuffer = undefined; gachaLoading = undefined; gachaFailure = 0; cardBuffer = undefined; cardLoading = undefined; cardFailure = 0; unlock=undefined;retryUnlock=undefined; }
     if (!context) {
       try{if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';}catch{}
       context = new Context();
@@ -207,6 +237,7 @@
     try {
       prepareContext();
       if(gachaFailure&&Date.now()-gachaFailure>=1000)gachaFailure=0;
+      if(cardFailure&&Date.now()-cardFailure>=1000)cardFailure=0;
       if (context.state === 'running') { sync(); return; }
       // iOS may leave one resume pending; permit one retry on a later trusted
       // gesture. Only sync creates a source, and it checks route/visibility.
@@ -260,6 +291,7 @@
     paint();
     new MutationObserver(() => {
       if (document.body.dataset.screen !== 'gacha') {draw = false;gachaFailure=0;}
+      if (document.body.dataset.screen !== 'collection') cardFailure=0;
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
     document.addEventListener('click',startFromGesture,{capture:true});

@@ -10,6 +10,7 @@ const key='mushiverse-screen-ambience';
 function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false,screen='profile'}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[], requests=[];
   const decoded={duration:53.333333,kind:"iron-vault"};
+  const cardDecoded={duration:57.6,kind:"shadow-archive"};
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
   const levels=[];
@@ -26,22 +27,22 @@ function harness({on,defer=false,native=false,autoplay,media=false,mediaError=fa
   }]));
   class Context {
     constructor(){created++;this.state=defer?'suspended':'running';this.currentTime=4;}
-    decodeAudioData(){return Promise.resolve(decoded);}
+    decodeAudioData(bytes){return Promise.resolve(bytes.byteLength===1383746?cardDecoded:decoded);}
     resume(){resumed++;return new Promise(r=>{resolve=()=>{this.state='running';r()}});}
     createBuffer(channels,length,rate){const uncompressed=Array.from({length:channels},()=>new Float32Array(length));const buffer={channels,length,rate,samples:uncompressed[0],getChannelData:index=>uncompressed[index]};buffers.push(buffer);return buffer;}
     createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(v){levels.push(v)},cancelScheduledValues(){},setTargetAtTime(v){levels.push(v)}}};}
   }
-  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(1281546))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
+  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(url.includes('shadow-archive')?1383746:1281546))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
     document,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){watchers.push(fn)} observe(){}}});
-  return {document,buffers,sources,store,sections,lifecycle,levels,requests,decoded,
+  return {document,buffers,sources,store,sections,lifecycle,levels,requests,decoded,cardDecoded,
     kids(value){kids=value;watchers.forEach(fn=>fn());},
     created:()=>created,resumed:()=>resumed,unlock:()=>resolve(),
     send:(event,attrs)=>(listeners.get(event)||[]).forEach(fn=>fn(attrs)),go(screen){document.body.dataset.screen=screen;watchers.forEach(fn=>fn());}};
 }
 
-test('app uses one existing shared soundtrack across non-gacha screens without restarting it',()=>{
+test('app uses one existing shared soundtrack across home and non-dedicated screens without restarting it',()=>{
   assert.equal(html.split('<script src="js/screen-ambience.js"></script>').length,2);
   const app=harness({on:false});
   app.send('click',{isTrusted:true});
@@ -50,7 +51,7 @@ test('app uses one existing shared soundtrack across non-gacha screens without r
   app.sections.gacha.button.tap({isTrusted:true});
   assert.equal(app.store.get(key),'true');
   assert.ok(Object.values(app.sections).every(s=>s.button['aria-pressed']==='true'));
-  for(const screen of ['post','map','collection','shop','profile','home']) app.go(screen);
+  for(const screen of ['post','map','shop','profile','home']) app.go(screen);
   assert.equal(app.created(),1);
   assert.equal(app.buffers.length,1);
   assert.equal(app.sources.length,1);
@@ -76,7 +77,7 @@ test('gacha effects mute the music without restarting it; backgrounding and mute
   app.document.hidden=false; app.send('visibilitychange');
   assert.equal(app.sources.length,2);
   app.lifecycle.get('pagehide')(); assert.ok(app.sources[1].stops.length);
-  app.go('collection'); assert.equal(app.sources.length,2);
+  app.go('profile'); assert.equal(app.sources.length,2);
   app.lifecycle.get('pageshow')(); assert.equal(app.sources.length,3);
   app.sections.map.button.tap({isTrusted:true});
   assert.ok(app.sources[2].stops.length);
@@ -84,13 +85,14 @@ test('gacha effects mute the music without restarting it; backgrounding and mute
   assert.equal(app.buffers.length,1);
 });
 
-test('kids display keeps home/card music but suppresses disabled map/post routes',()=>{
-  const app=harness({on:true});
+test('kids display keeps separate home/card music but suppresses disabled map/post routes',async()=>{
+  const app=harness({on:true,media:true});
   app.go('map');app.kids(true);app.send('click',{isTrusted:true});assert.equal(app.created(),0);
   app.go('profile');app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
-  app.go('collection');assert.equal(app.sources.length,1);
-  app.go('post');assert.equal(app.sources[0].stops.length,1);
-  app.kids(false);assert.equal(app.sources.length,2);
+  app.go('collection');await new Promise(setImmediate);
+  assert.equal(app.sources.length,2);assert.equal(app.sources[0].stops.length,1);assert.equal(app.sources[1].buffer,app.cardDecoded);
+  app.go('post');assert.equal(app.sources[1].stops.length,1);
+  app.kids(false);assert.equal(app.sources.length,3);
 });
 
 test('untrusted or delayed gesture resumes never play while hidden or duplicate a loop',async()=>{
@@ -161,7 +163,7 @@ test('approved bundled IRON VAULT is gacha-only, replaces shared music without o
  assert.equal(asset.length,1281546);
  assert.equal(createHash('sha256').update(asset).digest('hex'),'4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9');
  const app=harness({on:true,media:true});
- app.go('collection');app.send('click',{isTrusted:true});
+ app.go('profile');app.send('click',{isTrusted:true});
  assert.equal(app.requests.length,0);
  assert.equal(app.sources.length,1);
  app.go('gacha');
@@ -218,7 +220,7 @@ test('there is exactly one IRON VAULT playback owner; the old approved file stay
 test('battle overlay ducks the app-wide soundtrack without restarting it and restores on close',()=>{
  const app=harness({on:true});app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
  app.send('mushiverse:battle-audio-open');assert.equal(app.levels.at(-1),0);
- app.go('collection');assert.equal(app.levels.at(-1),0);assert.deepEqual(app.sources[0].stops,[]);
+ app.go('map');assert.equal(app.levels.at(-1),0);assert.deepEqual(app.sources[0].stops,[]);
  app.send('mushiverse:battle-audio-close');assert.ok(app.levels.at(-1)>0);assert.equal(app.sources.length,1);
  const battle=readFileSync('www/js/battle-v1-preview.mjs','utf8');assert.match(battle,/mushiverse:battle-audio-open/);assert.match(battle,/mushiverse:battle-audio-close/);
 });
@@ -239,4 +241,43 @@ test('gacha mute and volume update IRON VAULT only, ordinary screens retain thei
  app.store.set('mushiverse-gacha-mute','false');
  app.send('click',{isTrusted:true,target:{closest:selector=>selector==='#mv100AudioToggle'}});
  assert.equal(app.sources.at(-1).buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.6);
+});
+
+test('approved SHADOW ARCHIVE is byte-identical and collection-only, with separate cached loops',async()=>{
+ const path='assets/audio/mushiverse-shadow-archive.mp3';
+ const raw=readFileSync(path),bundled=readFileSync('www/'+path);
+ assert.equal(raw.length,1383746);assert.deepEqual(raw,bundled);
+ assert.equal(createHash('sha256').update(raw).digest('hex'),'d13fd068167d881c25d8c6a0b7be6ef2c269f8bf90fc6736e000662f39a468bd');
+ const app=harness({on:true,media:true,screen:'collection'});
+ app.send('click',{isTrusted:false});assert.equal(app.created(),0);
+ app.send('click',{isTrusted:true});await new Promise(setImmediate);
+ assert.equal(app.requests.length,1);assert.equal(app.requests[0].url,path);assert.equal(app.sources.length,1);
+ const initial=app.sources[0];assert.equal(initial.buffer,app.cardDecoded);assert.equal(initial.loop,true);assert.equal(app.levels.at(-1),.28);
+ app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
+ app.store.set('mushiverse-gacha-mute','true');app.send('input',{isTrusted:true,target:{matches:()=>true}});assert.equal(initial.stops.length,0);
+ app.go('profile');assert.equal(initial.stops.length,1);const home=app.sources.at(-1);assert.equal(home.buffer,app.buffers[0]);
+ app.go('collection');assert.equal(home.stops.length,1);assert.equal(app.sources.at(-1).buffer,app.cardDecoded);assert.equal(app.requests.length,1);
+ const beforeBattle=app.sources.at(-1);app.send('mushiverse:battle-audio-open');assert.equal(beforeBattle.stops.length,1);
+ const count=app.sources.length;
+ app.send('click',{isTrusted:true});assert.equal(app.sources.length,count);
+ app.send('mushiverse:battle-audio-close');assert.equal(app.sources.length,count+1);assert.equal(app.sources.at(-1).buffer,app.cardDecoded);
+ app.document.hidden=true;app.send('visibilitychange');assert.equal(app.sources.at(-1).stops.length,1);
+ app.document.hidden=false;app.send('visibilitychange');assert.equal(app.sources.at(-1).buffer,app.cardDecoded);
+ app.sections.gacha.button.tap({isTrusted:true});assert.equal(app.sources.at(-1).stops.length,1);
+ app.go('profile');assert.equal(app.sources.at(-1).buffer,app.cardDecoded,'master mute stops all');
+ app.sections.gacha.button.tap({isTrusted:true});assert.equal(app.sources.at(-1).buffer,home.buffer);
+ app.store.set('mushiverse-gacha-mute','false');app.go('gacha');await new Promise(setImmediate);
+ assert.equal(app.requests.at(-1).url,'assets/audio/mushiverse-iron-vault.mp3');assert.equal(app.sources.at(-1).buffer,app.decoded);
+ assert.equal(app.requests.filter(x=>x.url===path).length,1);
+});
+
+test('late or unavailable card decode never substitutes home/gacha music or replays after leaving',async()=>{
+ const failed=harness({on:true,media:true,mediaError:true,screen:'collection'});
+ failed.send('click',{isTrusted:true});await new Promise(setImmediate);assert.equal(failed.requests.length,1);assert.equal(failed.sources.length,0);
+ failed.go('profile');assert.equal(failed.sources.length,1);
+ failed.go('collection');await new Promise(setImmediate);assert.equal(failed.requests.length,2);assert.equal(failed.sources[0].stops.length,1);assert.equal(failed.sources.length,1);
+ const app=harness({on:true,media:true,screen:'collection'});
+ app.send('click',{isTrusted:true});app.go('profile');await new Promise(setImmediate);
+ assert.equal(app.sources.length,1);assert.equal(app.sources[0].buffer,app.buffers[0],'late successful card decode must not change the home route');
+ app.go('collection');assert.equal(app.sources.at(-1).buffer,app.cardDecoded);
 });

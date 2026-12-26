@@ -147,6 +147,14 @@ for(const [relative,size,digest] of [
  const content=readFileSync(file);
  if(content.length!==size||createHash('sha256').update(content).digest('hex')!==digest)throw new Error('Release bundle gacha audio does not match approved original: '+relative);
 }
+// Approved original card-collection soundtrack must ship byte-identical.
+{
+ const relative='assets/audio/mushiverse-shadow-archive.mp3';
+ const file=join(staging,relative);
+ if(!existsSync(file)||!lstatSync(file).isFile())throw new Error('Release bundle is missing approved card audio: '+relative);
+ const content=readFileSync(file);
+ if(content.length!==1383746||createHash('sha256').update(content).digest('hex')!=='d13fd068167d881c25d8c6a0b7be6ef2c269f8bf90fc6736e000662f39a468bd')throw new Error('Release bundle card audio does not match approved original: '+relative);
+}
 // Every tier and the cabinet must be available offline in Capacitor.
 const gachaImages = [
   'assets/gacha/forest-machine.webp',

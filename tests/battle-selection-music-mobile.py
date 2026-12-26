@@ -75,9 +75,14 @@ def test_selection(page,url):
         expect(d).to_be_visible()
         expect(d.locator('.soloRosterRow')).to_have_count(1)
         state(1)
-    def close():
+    def card_on():
+        page.wait_for_function("document.body.dataset.screen==='collection'&&qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='shadow'&&Math.abs(qaApprovedAudio.level('shadow')-.28)<.03")
+        page.wait_for_function("qaApprovedAudio.verified('shadow')")
+    def close(card_music=False):
         d.locator('.mvBattleV1Top button').last.tap()
-        expect(d).not_to_be_visible();state(0)
+        expect(d).not_to_be_visible()
+        if card_music:card_on()
+        else:state(0)
     def start_ready(boss=False):
         if boss:d.get_by_role('button',name='ボス戦',exact=True).tap()
         d.locator('.soloRosterRow').first.tap()
@@ -119,14 +124,15 @@ def test_selection(page,url):
     page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
     page.wait_for_function("qaApprovedAudio.verified('iron')")
     open_prep()
-    # The existing Battle nav first navigates to collection, so Golden Moment
-    # must stop rather than resume on the card screen after closing the modal.
+    # Battle nav routes through collection; IRON VAULT must stop and SHADOW
+    # ARCHIVE must start only after the battle overlay closes.
     page.wait_for_function("!qaApprovedAudio.names().includes('iron')&&document.body.dataset.screen==='collection'")
-    close()
+    close(card_music=True)
     assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('iron')")
     page.locator('nav [data-tab=gacha]').tap()
     page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
-    # Existing Lucky Turn must play in the actual Kids-mode home/card tabs.
+    # The actual Kids-mode routes keep Lucky Turn at home and the approved
+    # SHADOW ARCHIVE source exclusively on the card collection tab.
     page.locator('nav [data-tab=profile]').tap()
     page.locator('#mv86AdvancedToggle').tap()
     page.locator('#mv128Settings select[aria-label="表示モード"]').select_option('kids')
@@ -135,14 +141,23 @@ def test_selection(page,url):
         page.wait_for_function("qaApprovedAudio.lucky.size===1&&qaApprovedAudio.luckyVerified()&&Math.abs(qaApprovedAudio.luckyLevel()-.28)<.03&&qaApprovedAudio.names().length===0")
     lucky_on()
     initial_lucky=page.evaluate('qaApprovedAudio.luckyStarts.length')
-    page.locator('nav [data-tab=collection]').tap();lucky_on()
+    initial_shadow=page.evaluate("qaApprovedAudio.count('shadow')")
+    page.locator('nav [data-tab=collection]').tap();card_on()
+    assert page.evaluate("qaApprovedAudio.count('shadow')")==initial_shadow+1
+    page.locator('nav [data-tab=collection]').tap();card_on()
+    assert page.evaluate("qaApprovedAudio.count('shadow')")==initial_shadow+1,'same card tab must not start a duplicate loop'
+    page.evaluate('qaApprovedAudio.setHidden(true)')
+    page.wait_for_function("qaApprovedAudio.names().length===0")
+    page.evaluate('qaApprovedAudio.setHidden(false)');card_on()
+    assert page.evaluate("qaApprovedAudio.count('shadow')")==initial_shadow+2
+    assert page.evaluate("qaApprovedAudio.loads.filter(x=>x.name==='shadow').length===1")
     page.locator('nav [data-tab=profile]').tap();lucky_on()
-    assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky,'home/card must reuse the same loop'
+    assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky+1,'home must resume original Lucky Turn'
     page.evaluate('qaApprovedAudio.setHidden(true)')
     page.wait_for_function('qaApprovedAudio.lucky.size===0')
     page.evaluate('qaApprovedAudio.setHidden(false)');lucky_on()
-    assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky+1
-    assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1,'resume reuses original shared buffer'
+    assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky+2
+    assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1,'resume reuses original home buffer'
     page.locator('nav [data-tab=gacha]').tap()
     page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
     # The real master toggle is in the cabinet audio controls.
@@ -157,6 +172,8 @@ def test_selection(page,url):
     page.wait_for_function("qaApprovedAudio.names().length===0&&qaApprovedAudio.lucky.size===0")
     page.locator('nav [data-tab=profile]').tap()
     assert page.evaluate("qaApprovedAudio.lucky.size===0&&localStorage.getItem('mushiverse-screen-ambience')==='false'")
+    page.locator('nav [data-tab=collection]').tap()
+    assert page.evaluate("qaApprovedAudio.names().length===0"),'master mute must suppress card music'
     page.locator('nav [data-tab=gacha]').tap()
     if not master.is_visible():
         if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
@@ -167,16 +184,35 @@ def test_selection(page,url):
     page.locator('nav [data-tab=profile]').tap();lucky_on()
     open_prep()
     page.wait_for_function("qaApprovedAudio.luckyLevel()<.005&&qaApprovedAudio.names().join(',')==='selection'")
-    close();lucky_on()
+    close(card_music=True)
+    page.locator('nav [data-tab=profile]').tap();lucky_on()
     assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1
     assert page.evaluate("qaApprovedAudio.luckyStarts.length-qaApprovedAudio.luckyStops===1")
-    print("Kids home/cards: original non-silent stereo Lucky Turn 17.777s, same loop across tabs, master mute/resume, background and exclusive audible gacha/battle routes passed.")
+    print("Kids home/cards: original Lucky Turn 17.777s home, approved SHADOW ARCHIVE 57.6s card-only, separate cached loops, master mute/resume, background and exclusive gacha/battle routes passed.")
     assert page.evaluate("qaApprovedAudio.count('selection')===qaApprovedAudio.count('selection',qaApprovedAudio.stops)")
     assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
     assert page.evaluate("qaApprovedAudio.clean()"),page.evaluate("({overlaps:qaApprovedAudio.overlaps,hashes:qaApprovedAudio.hashes,decodes:qaApprovedAudio.decodes,unknown:qaApprovedAudio.unknownLoops})")
-    assert page.evaluate("['selection','normal','boss','iron'].every(n=>qaApprovedAudio.verified(n))")
+    assert page.evaluate("['selection','normal','boss','iron','shadow'].every(n=>qaApprovedAudio.verified(n))")
     assert not errors,errors
     print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; IRON VAULT isolated.')
+
+def test_card_first_tap(page,url):
+    """First real card-tab gesture, without previously visiting gacha/battle."""
+    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
+    page.route('**/assets/vendor/supabase/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=SDK))
+    page.add_init_script(INIT.replace("localStorage.setItem('mushiverse-screen-ambience','false')","localStorage.setItem('mushiverse-screen-ambience','true')"))
+    page.add_init_script(path='tests/fixtures/approved-battle-audio-spy.js')
+    page.goto(url,wait_until='domcontentloaded')
+    page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function'")
+    assert page.evaluate("qaApprovedAudio.loads.filter(x=>x.name==='shadow').length===0"),'card source loaded before its route'
+    page.locator('nav [data-tab=collection]').tap()
+    page.wait_for_function("document.body.dataset.screen==='collection'&&qaApprovedAudio.names().join(',')==='shadow'&&qaApprovedAudio.verified('shadow')&&Math.abs(qaApprovedAudio.level('shadow')-.28)<.03")
+    assert page.evaluate("qaApprovedAudio.count('shadow')===1&&qaApprovedAudio.lucky.size===0")
+    page.locator('nav [data-tab=profile]').tap()
+    page.wait_for_function("qaApprovedAudio.names().length===0&&qaApprovedAudio.lucky.size===1&&qaApprovedAudio.luckyVerified()")
+    assert page.evaluate("qaApprovedAudio.clean()")
+    assert page.evaluate("qaBattle.writes.length===0")
+    print('Actual first trusted card-tab tap fetches, verifies, decodes and starts SHADOW ARCHIVE; home restores Lucky Turn and no account writes.')
 
 # A strict iOS-like harness: WebAudio is unavailable, but the Capacitor
 # bridge records native player calls. The normal browser fixture above
@@ -278,6 +314,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             page=browser.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='no-preference')
             page.set_default_timeout(10000)
             test_selection(page,url)
+            page.close()
+            page=browser.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='no-preference')
+            page.set_default_timeout(10000)
+            test_card_first_tap(page,url)
             page.close()
             page=browser.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='no-preference')
             page.set_default_timeout(10000)
