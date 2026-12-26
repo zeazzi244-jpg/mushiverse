@@ -21,10 +21,13 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   const window={mushiverseCardArt:()=>create('div')};
   const state={coins:500,tickets:0,cards:[],history:[]};
   let i=0;
-  const ctx={window,document,state,working:false,render(){},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},clearTimeout,clearInterval};
+  const timers=[];
+  const ctx={window,document,state,working:false,render(){},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},setTimeout(fn,ms){timers.push({fn,ms});return timers.length},clearTimeout,clearInterval};
   runInNewContext(readFileSync('www/js/battle-card-strength.js','utf8')+code+'\ndraw(1);draw(1);',ctx);
   assert.equal(state.coins,450);
   assert.equal(state.cards.length,1);
+  assert.equal(timers[0].ms,1200,'reduced-motion retains a static capsule before results');
+  timers.shift().fn();
   function badges(){
    const inner=elements.get('mv88Reveal').children[0];
    return inner.children.find(n=>n.className==='mv88Results').children.map(c=>c.children.some(n=>n.className==='mv88New'));
@@ -39,6 +42,7 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   window.mvCloseGachaReveal();
   motionMode='mvGachaEco';
   runInNewContext('draw(10);draw(10);',ctx);
+  assert.equal(timers[0].ms,1200);timers.shift().fn();
   assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);
   assert.equal(state.coins,0);
   assert.equal(state.cards.length,11);
