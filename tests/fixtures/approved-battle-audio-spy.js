@@ -1,6 +1,6 @@
 // Fixture-only Web Audio observations. Real local assets are fetched/decoded/played unchanged.
 (()=>{
- const specs={"selection":["assets/audio/mushiverse_dark_metal_edm_preview.wav",27.428571,1,1209644,"856e96dd4e1b029e0df1515c868bcf3e6fc5e5d97838722095bdc0d2034971fd"],"normal":["assets/audio/mushiverse_battle_dark_metal_edm_v1.wav",30,1,1323044,"e7bda7ee6a869740b0bf2ad5edc1e9bc160972dd86812fb6b6e5b70c7d02379c"],"crisis":["assets/audio/mushiverse_last_stand_metal_edm_preview.wav",22.588209,1,996184,"a3b281dcaa52606991b841a2be5900a7a30a22b3742315fb5e9e6340c885d882"],"boss":["assets/audio/mushiverse-dread-arena.mp3",35.343673,2,848918,"1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de"],"golden":["assets/audio/mushiverse-golden-moment.mp3",48.039,2,1153610,"3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7"]},qa={specs,loads:[],hashes:[],decodes:[],starts:[],stops:[],active:new Map(),overlaps:[],unknownLoops:[],lucky:new Set(),luckyStarts:[],luckyStops:0,luckyBuffers:new Set(),hidden:false};
+ const specs={"selection":["assets/audio/mushiverse_dark_metal_edm_preview.wav",27.428571,1,1209644,"856e96dd4e1b029e0df1515c868bcf3e6fc5e5d97838722095bdc0d2034971fd"],"normal":["assets/audio/mushiverse_battle_dark_metal_edm_v1.wav",30,1,1323044,"e7bda7ee6a869740b0bf2ad5edc1e9bc160972dd86812fb6b6e5b70c7d02379c"],"crisis":["assets/audio/mushiverse_last_stand_metal_edm_preview.wav",22.588209,1,996184,"a3b281dcaa52606991b841a2be5900a7a30a22b3742315fb5e9e6340c885d882"],"boss":["assets/audio/mushiverse-dread-arena.mp3",35.343673,2,848918,"1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de"],"iron":["assets/audio/mushiverse-iron-vault.mp3",53.333333,2,1281546,"4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9"]},qa={specs,loads:[],hashes:[],decodes:[],starts:[],stops:[],active:new Map(),overlaps:[],unknownLoops:[],lucky:new Set(),luckyStarts:[],luckyStops:0,luckyBuffers:new Set(),hidden:false};
  window.qaApprovedAudio=qa;
  const named=url=>{try{const u=new URL(String(url),location.href);if(u.origin!==location.origin)return null;return Object.keys(specs).find(name=>u.pathname.endsWith('/'+specs[name][0]))||null;}catch{return null}};
  const byBuffer=new WeakMap(),byBytes=new WeakMap(),byResponse=new WeakMap(),outputs=new WeakMap(),createdLucky=new WeakSet();
@@ -31,7 +31,20 @@
   result?.then?.(buffer=>{
    const inferred=Object.keys(specs).find(name=>Math.abs(buffer.duration-specs[name][1])<.08&&buffer.numberOfChannels===specs[name][2]);
    const name=fetched||inferred;
-   if(name){byBuffer.set(buffer,name);qa.decodes.push({name,fetched:fetched||null,duration:buffer.duration,channels:buffer.numberOfChannels,expected:Math.abs(buffer.duration-specs[name][1])<.08&&buffer.numberOfChannels===specs[name][2]});}
+   if(name){
+    byBuffer.set(buffer,name);
+    const observed={name,fetched:fetched||null,duration:buffer.duration,channels:buffer.numberOfChannels,expected:Math.abs(buffer.duration-specs[name][1])<.08&&buffer.numberOfChannels===specs[name][2]};
+    if(name==='iron'){
+      let seam=0,sum=0,count=0,peak=0;
+      for(let c=0;c<buffer.numberOfChannels;c++){
+        const samples=buffer.getChannelData(c);seam=Math.max(seam,Math.abs(samples[0]-samples.at(-1)));
+        for(let i=0;i<samples.length;i+=31){const v=samples[i];sum+=v*v;count++;peak=Math.max(peak,Math.abs(v));}
+      }
+      observed.seam=seam;observed.rms=Math.sqrt(sum/count);observed.peak=peak;
+      observed.expected=observed.expected&&seam<.05&&observed.rms>.05&&peak<1;
+    }
+    qa.decodes.push(observed);
+   }
   }).catch(()=>{});
   return result;
  };

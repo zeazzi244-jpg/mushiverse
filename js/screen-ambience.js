@@ -1,4 +1,4 @@
-/* Offline original music: shared synth ambience plus the bundled gacha-only GOLDEN MOMENT track. No remote media or game-state access. */
+/* Offline original music: shared synth ambience plus the bundled gacha-only IRON VAULT track. No remote media or game-state access. */
 (() => {
   'use strict';
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -10,7 +10,7 @@
   };
   const buttons = [];
   let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock, retryUnlock;
-  const gachaTrack = 'assets/audio/mushiverse-golden-moment.mp3';
+  const gachaTrack = 'assets/audio/mushiverse-iron-vault.mp3';
   let gachaBuffer, gachaLoading, gachaFailure = 0;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
@@ -123,10 +123,10 @@
     catch { gachaFailure = Date.now(); return; }
     const loading = Promise.resolve(request)
       .then(response => { if (!response.ok) throw new Error('Gacha soundtrack unavailable'); return response.arrayBuffer(); })
-      .then(bytes => { if(bytes.byteLength!==1153610)throw new Error('Gacha soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
+      .then(bytes => { if(bytes.byteLength!==1281546)throw new Error('Gacha soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
       .then(decoded => {
         if (owner !== context) return;
-        if (!(decoded?.duration>=47.5 && decoded.duration<=49)) throw new Error('Invalid gacha audio');
+        if (!(decoded?.duration>=53.25 && decoded.duration<=53.45)) throw new Error('Invalid gacha audio');
         gachaBuffer = decoded;
         gachaFailure = 0;
         sync();
@@ -140,16 +140,16 @@
     if (context?.state !== 'running' || ((draw || battle) && !current)) return;
     const inGacha = document.body.dataset.screen === 'gacha';
     if (inGacha) {
-      if(current?.trackName!=='golden-moment')silence();
+      if(current?.trackName!=='iron-vault')silence();
       loadGachaTrack();
       if(!gachaBuffer)return;
     }
     const useGacha = inGacha;
-    const trackName = useGacha ? 'golden-moment' : 'shared';
+    const trackName = useGacha ? 'iron-vault' : 'shared';
     if (current && current.trackName !== trackName) silence();
     if ((draw || battle) && !current) return;
     const time = context.currentTime;
-    // GOLDEN MOMENT is the exact approved original (-1.5 dB peak). Scale it
+    // IRON VAULT is the exact approved original (-0.8 dB true peak in the approved MP3). Scale it
     // once by the existing gacha volume; the draw and battle still duck it.
     const level = draw || battle ? 0 : useGacha ? .92*gachaLevel() : inGacha ? Math.min(.28,.8*gachaLevel()) : .28;
     try {
