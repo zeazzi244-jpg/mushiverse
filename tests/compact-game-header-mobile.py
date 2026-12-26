@@ -70,6 +70,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             assert page.locator('#profileGlobalLanguage option').count()>=8
             page.locator('#profileGlobalLanguage').select_option('en')
             expect(head.locator('[data-mv-header-action=profile]')).to_have_attribute('aria-label','Profile')
+            page.locator('#profileGlobalLanguage').select_option('zh-Hans')
+            expect(head.locator('[data-mv-header-action=profile]')).to_have_attribute('aria-label','个人资料')
+            page.locator('#profileGlobalLanguage').select_option('zh-Hant')
+            expect(head.locator('[data-mv-header-action=profile]')).to_have_attribute('aria-label','個人資料')
             page.locator('#profileGlobalLanguage').select_option('ja')
             expect(head.locator('[data-mv-header-action=profile]')).to_have_attribute('aria-label','プロフィール')
             head.locator('[data-mv-header-action=profile]').tap();expect(page.locator('#mv86ProfileCard')).to_be_visible()
