@@ -29,7 +29,7 @@ SDK = """
  const client={
   auth:{
    onAuthStateChange(cb){s.listeners.push(cb);return {data:{subscription:{unsubscribe(){}}}};},
-   async getSession(){return {data:{session:sessionFor(s.owner)},error:null}},
+   async getSession(){if(!s.initialReleased)await new Promise(resolve=>s.releaseInitial=()=>{s.initialReleased=true;resolve()});return {data:{session:sessionFor(s.owner)},error:null}},
    async getUser(){return {data:{user:users[s.owner]||null},error:null}},
   },
   functions:{async invoke(service,{body}={}){
@@ -74,6 +74,7 @@ def run(page,url):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url+"/") else r.abort())
     page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body=SDK))
     page.add_init_script(FIXTURE+"""
+    localStorage.setItem('mushiverse-v77-game:guest',JSON.stringify({coins:0,cards:[{name:'QA_GUEST_SENTINEL',rarity:'N'}]}));
     const owned={
       'qa-wallet-a':[{name:'神威クワガタ',rarity:'SSR'},{name:'嵐峰角ヴォルネ',rarity:'SSR'},{name:'神威クワガタ',rarity:'SSR'}],
       'qa-wallet-b':[{name:'葉刻カディル',rarity:'SSR'}]
@@ -84,11 +85,14 @@ def run(page,url):
     }
     """)
     page.goto(url,wait_until='domcontentloaded')
-    page.wait_for_function("window.qaWallet?.listeners.length>=2 && window.user===null")
+    page.wait_for_function("window.qaWallet?.listeners.length>=2 && typeof qaWallet.releaseInitial==='function'")
     page.locator('nav [data-tab="profile"]').tap()
     panel=page.locator('#mvHomeRecentCards')
     expect(panel).to_be_visible()
     expect(panel).not_to_contain_text('神威クワガタ')
+    expect(panel).not_to_contain_text('QA_GUEST_SENTINEL')
+    page.evaluate('qaWallet.releaseInitial()')
+    page.wait_for_function('window.user===null')
     before=page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     page.evaluate("qaWallet.switchOwner('qa-wallet-a')")
     page.wait_for_function("window.user?.id==='qa-wallet-a'")

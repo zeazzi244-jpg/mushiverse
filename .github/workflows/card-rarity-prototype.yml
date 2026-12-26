@@ -47,6 +47,8 @@ jobs:
           if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
           echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
           echo "Screenshot language: $locale"
+      - name: Home recent acquisitions and account isolation
+        run: python3 tests/home-recent-cards-mobile.py
       - name: Rarity art in real battle screen and LR assist
         run: python3 tests/battle-card-rarity-mobile.py
       - name: Actual owner-safe card battle and contact integrity
@@ -62,9 +64,6 @@ jobs:
       - name: Existing battle mobile smoke (320,390,428)
         if: always()
         run: python3 tests/battle-first-mobile.py
-      - name: Home recent acquisitions and account isolation
-        if: always()
-        run: python3 tests/home-recent-cards-mobile.py
       - name: Existing wallet isolation and balances
         if: always()
         run: |

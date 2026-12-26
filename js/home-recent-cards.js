@@ -13,7 +13,7 @@ function init(){
   panel.setAttribute('aria-label',text('recentCards'));panel.querySelector('h2').textContent='🎴 '+text('recentCards');panel.querySelector('button').textContent=text('viewAll');
   const mount=panel.querySelector('.mvHomeRecentItems');mount.replaceChildren();
   // Never fall back to guest ownership before the startup session is resolved.
-  if(typeof authRestorePending!=='undefined'&&authRestorePending)return;
+  if((typeof authRestorePending!=='undefined'&&authRestorePending)||(window.db&&typeof window.user==='undefined'))return;
   let cards=[];
   try{const id=window.user?.id;const data=JSON.parse(localStorage.getItem('mushiverse-v77-game:'+(id?'user:'+id:'guest'))||'{}');const local=Array.isArray(data.cards)?data.cards:[];cards=window.mushiverseDisplayGachaCards?.(local)??local;}catch{}
   const unique=new Set();const recent=[];
