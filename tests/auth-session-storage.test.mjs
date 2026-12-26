@@ -128,3 +128,17 @@ test('clear is one serialized operation; a queued new login is never erased by a
   await assert.rejects(s.clear(null),/owner changed/);
   assert.equal(await s.getItem(KEY),b);
 });
+
+test('failed native removal preserves the legacy session until logout can retry', async () => {
+  const f = fixture();
+  f.old.set(KEY, 'synthetic-legacy');
+  const storage = f.reopen();
+  const forget = f.bridge.forgetSession;
+  f.bridge.forgetSession = async () => { throw Error('temporarily unavailable'); };
+  await assert.rejects(storage.removeItem(KEY), /temporarily unavailable/);
+  assert.equal(f.old.get(KEY), 'synthetic-legacy');
+  f.bridge.forgetSession = forget;
+  await storage.removeItem(KEY);
+  assert.equal(f.old.has(KEY), false);
+  assert.equal(await f.reopen().getItem(KEY), null);
+});
