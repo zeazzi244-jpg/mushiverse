@@ -178,6 +178,97 @@ def test_selection(page,url):
     assert not errors,errors
     print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; GOLDEN MOMENT isolated.')
 
+# A strict iOS-like harness: WebAudio is unavailable, but the Capacitor
+# bridge records native player calls. The normal browser fixture above
+# still verifies exact decoded PCM, playback and effects; this is not proof
+# of native speaker output.
+NATIVE_INIT = """
+(()=>{
+ const native={active:null,commands:[],starts:[],last:0,hidden:false,attempts:0};
+ window.qaNativeMusic=native;
+ Object.defineProperty(window,'AudioContext',{configurable:true,get(){native.attempts++;throw Error('WKWebView AudioContext unavailable');}});
+ Object.defineProperty(window,'webkitAudioContext',{configurable:true,get(){throw Error('WKWebView AudioContext unavailable');}});
+ Object.defineProperty(document,'hidden',{configurable:true,get:()=>native.hidden});
+ native.setHidden=value=>{native.hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
+ window.Capacitor.isPluginAvailable=name=>name==='MushiverseBattleMusic'||name in window.Capacitor.Plugins;
+ window.Capacitor.Plugins.MushiverseBattleMusic={
+  async play(request){
+   native.commands.push(['play',request]);
+   if(request.command<=native.last)return {playing:false};
+   native.last=request.command;
+   if(native.active!==request.mode)native.starts.push(request.mode);
+   native.active=request.mode;
+   return {playing:true,mode:request.mode};
+  },
+  async stop(request){
+   native.commands.push(['stop',request]);
+   if(request.command>native.last){native.last=request.command;native.active=null;}
+  },
+  async duck(request){native.commands.push(['duck',request]);},
+  async restore(request){native.commands.push(['restore',request]);}
+ };
+})();
+"""
+
+def test_native_route(page,url):
+    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
+    page.route('**/assets/vendor/supabase/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=SDK))
+    page.add_init_script(INIT+NATIVE_INIT)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(url,wait_until='domcontentloaded')
+    page.wait_for_function("window.qaBattle?.listeners.length>=2&&typeof window.mushiverseOpenBattlePreview==='function'&&window.mushiverseGachaCatalogue?.length>100")
+    page.evaluate("""()=>{const [a,r]=window.mushiverseGachaCatalogue.find(c=>c[1]==='SSR');
+      for(const id of ['qa-arcade-a','qa-arcade-b']){
+       localStorage.setItem('mushiverse-v77-game:user:'+id,JSON.stringify({coins:70,cards:[{name:a,rarity:r}]}));
+       localStorage.setItem('mushiverse-solo-tutorial-v1:user:'+id,'done');
+      }qaBattle.switchOwner('qa-arcade-a');
+    }""")
+    page.wait_for_function("window.user?.id==='qa-arcade-a'")
+    d=page.locator('.mvBattleV1Dialog')
+    def state(mode):
+        page.wait_for_function("mode=>qaNativeMusic.active===mode",arg=mode)
+    def prep():
+        page.locator('#mvBattleNav').tap()
+        expect(d).to_be_visible()
+        expect(d.locator('.soloRosterRow')).to_have_count(1)
+        state('selection')
+    def close():
+        d.locator('.mvBattleV1Top button').last.tap()
+        expect(d).not_to_be_visible()
+        state(None)
+    prep()
+    assert page.evaluate("qaNativeMusic.starts.join(',')")== 'selection'
+    d.locator('.soloRosterRow').first.tap();state('selection')
+    d.locator('.soloBack').tap();state('selection')
+    assert page.evaluate("qaNativeMusic.starts.join(',')")== 'selection'
+    d.locator('.rpsAudioToggle').tap();state(None)
+    d.locator('.rpsAudioToggle').tap();state('selection')
+    page.evaluate('qaNativeMusic.setHidden(true)');state(None)
+    page.evaluate('qaNativeMusic.setHidden(false)');state('selection')
+    d.locator('.soloRosterRow').first.tap();d.locator('.rpsPrimary').tap()
+    expect(d.locator('.soloIntro')).to_have_text('READY');state('selection')
+    state('normal');close()
+    prep()
+    d.get_by_role('button',name='ボス戦',exact=True).tap()
+    d.locator('.soloRosterRow').first.tap();d.locator('.rpsPrimary').tap()
+    expect(d.locator('.soloIntro')).to_have_text('BOSS READY');state('selection')
+    state('boss')
+    d.locator('.rpsAudioToggle').tap();state(None)
+    d.locator('.rpsAudioToggle').tap();state('boss')
+    close()
+    prep();page.locator('nav [data-tab=profile]').evaluate('e=>e.click()')
+    expect(d).not_to_be_visible();state(None)
+    prep();page.evaluate("qaBattle.switchOwner('qa-arcade-b')")
+    expect(d).not_to_be_visible();state(None)
+    page.wait_for_function("window.user?.id==='qa-arcade-b'")
+    prep();page.locator('nav [data-tab=gacha]').evaluate('e=>e.click()')
+    expect(d).not_to_be_visible();state(None)
+    assert page.evaluate("qaNativeMusic.commands.filter(([name])=>name==='play').every(([,p])=>p.volume===.75&&['selection','normal','boss','crisis'].includes(p.mode))")
+    assert page.evaluate("qaBattle.writes.length===0")
+    assert not errors,errors
+    print('iOS bridge route: actual Battle tab invokes native preparation, normal and boss even when WebAudio is unavailable; mute, close, background, owner switch and gacha exclusive.')
+
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}'
@@ -187,4 +278,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             page=browser.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='no-preference')
             page.set_default_timeout(10000)
             test_selection(page,url)
+            page.close()
+            page=browser.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='no-preference')
+            page.set_default_timeout(10000)
+            test_native_route(page,url)
         finally:browser.close()

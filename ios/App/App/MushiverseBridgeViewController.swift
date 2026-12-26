@@ -2,11 +2,13 @@ import Capacitor
 import SwiftUI
 import UIKit
 import Security
+import AVFAudio
 
 final class MushiverseBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MushiverseCoinPlugin())
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
+        bridge?.registerPluginInstance(MushiverseBattleMusicPlugin())
         bridge?.registerPluginInstance(MushiverseAuthStoragePlugin())
     }
 }
@@ -120,6 +122,196 @@ final class MushiverseHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+
+
+
+// Only the four owner-approved bundled battle tracks are allowed. AVAudioPlayer
+// avoids WKWebView local-scheme fetch/decode and autoplay restrictions, and
+// uses the same exact bytes as the browser path. No changes to user data.
+@objc(MushiverseBattleMusicPlugin)
+final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "MushiverseBattleMusicPlugin"
+    let jsName = "MushiverseBattleMusic"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "duck", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise)
+    ]
+    private struct Track {
+        let file: String
+        let bytes: Int
+        let duration: TimeInterval
+        let level: Float
+    }
+    private let tracks: [String: Track] = [
+        "selection": Track(file: "mushiverse_dark_metal_edm_preview.wav", bytes: 1209644, duration: 27.428571, level: 0.46),
+        "normal": Track(file: "mushiverse_battle_dark_metal_edm_v1.wav", bytes: 1323044, duration: 30, level: 0.46),
+        "crisis": Track(file: "mushiverse_last_stand_metal_edm_preview.wav", bytes: 996184, duration: 22.588209, level: 0.46),
+        "boss": Track(file: "mushiverse-dread-arena.mp3", bytes: 848918, duration: 35.343673, level: 0.32)
+    ]
+    // These fields are confined to the main queue. A superseded command can
+    // never start again after a later mute, route close or mode transition.
+    private var lastCommand: Double = 0
+    private var player: AVAudioPlayer?
+    private var playingMode: String?
+    private var baseVolume: Float = 0
+    private var duckDepth: Float = 1
+    private var restoreTask: DispatchWorkItem?
+    private var observers: [NSObjectProtocol] = []
+
+    override func load() {
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
+            object: nil, queue: .main) { [weak self] event in
+            guard let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  raw == AVAudioSession.InterruptionType.began.rawValue else { return }
+            self?.stopPlayer()
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+    }
+
+    deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        restoreTask?.cancel()
+        player?.stop()
+    }
+
+    private func stopPlayer() {
+        restoreTask?.cancel()
+        restoreTask = nil
+        player?.stop()
+        player = nil
+        playingMode = nil
+        baseVolume = 0
+        duckDepth = 1
+        // Do not deactivate the shared AVAudioSession. Home, gacha, other
+        // battle effects and KO narration may still be using it.
+    }
+
+    @objc func play(_ call: CAPPluginCall) {
+        guard let mode = call.getString("mode"), let track = tracks[mode],
+              let volume = call.getDouble("volume"), volume.isFinite, volume > 0, volume <= 1,
+              let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid battle music request")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { call.reject("Battle music unavailable"); return }
+            guard command > self.lastCommand else {
+                call.resolve(["playing": false])
+                return
+            }
+            self.lastCommand = command
+            guard UIApplication.shared.applicationState == .active else {
+                self.stopPlayer()
+                call.resolve(["playing": false])
+                return
+            }
+            let targetVolume = Float(volume) * track.level
+            if let current = self.player, self.playingMode == mode, current.isPlaying {
+                if abs(targetVolume - self.baseVolume) > 0.001 {
+                    self.baseVolume = targetVolume
+                    current.volume = targetVolume * self.duckDepth
+                }
+                call.resolve(["playing": true, "mode": mode, "duration": current.duration])
+                return
+            }
+            self.stopPlayer()
+            do {
+                guard let url = Bundle.main.url(forResource: track.file, withExtension: nil,
+                    subdirectory: "public/assets/audio"),
+                      let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size == track.bytes else {
+                    call.reject("Approved bundled battle music unavailable")
+                    return
+                }
+                let session = AVAudioSession.sharedInstance()
+                if session.category != .playback || session.mode != .default || !session.categoryOptions.contains(.mixWithOthers) {
+                    try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                }
+                try session.setActive(true)
+                let next = try AVAudioPlayer(contentsOf: url)
+                guard abs(next.duration - track.duration) < 0.15 else {
+                    call.reject("Approved battle music duration mismatch")
+                    return
+                }
+                next.numberOfLoops = -1
+                next.volume = targetVolume
+                guard next.prepareToPlay(), next.play(), next.isPlaying else {
+                    next.stop()
+                    call.reject("Battle music could not start")
+                    return
+                }
+                self.player = next
+                self.playingMode = mode
+                self.baseVolume = targetVolume
+                call.resolve(["playing": true, "mode": mode, "duration": next.duration])
+            } catch {
+                self.stopPlayer()
+                call.reject("Battle music playback unavailable")
+            }
+        }
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid battle music stop")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, command > self.lastCommand {
+                self.lastCommand = command
+                self.stopPlayer()
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func duck(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command"), let seconds = call.getDouble("seconds"),
+              let depth = call.getDouble("depth"), seconds.isFinite, seconds > 0, seconds <= 2,
+              depth.isFinite, depth >= 0, depth <= 1 else {
+            call.reject("Invalid battle music mix")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, self.lastCommand == command, let current = self.player, current.isPlaying {
+                self.restoreTask?.cancel()
+                self.duckDepth = Float(depth)
+                current.setVolume(self.baseVolume * self.duckDepth, fadeDuration: 0.018)
+                let task = DispatchWorkItem { [weak self, weak current] in
+                    guard let self, let current, self.player === current else { return }
+                    self.duckDepth = 1
+                    current.setVolume(self.baseVolume, fadeDuration: 0.065)
+                    self.restoreTask = nil
+                }
+                self.restoreTask = task
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: task)
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func restore(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command") else {
+            call.reject("Invalid battle music mix")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, self.lastCommand == command {
+                self.restoreTask?.cancel()
+                self.restoreTask = nil
+                self.duckDepth = 1
+                self.player?.setVolume(self.baseVolume, fadeDuration: 0.025)
+            }
+            call.resolve()
+        }
+    }
+}
 
 // Dedicated app-local Keychain service. Never saves passwords or logs auth payloads.
 @objc(MushiverseAuthStoragePlugin)

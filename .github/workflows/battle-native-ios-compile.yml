@@ -1,0 +1,39 @@
+name: Battle native iOS unsigned compilation
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226']
+    paths:
+      - 'ios/**'
+      - 'js/battle-sfx.mjs'
+      - '.github/workflows/battle-native-ios-compile.yml'
+permissions:
+  contents: read
+jobs:
+  unsigned-ios:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate the existing native project
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:web
+          npx cap sync ios
+          npm run ios:check
+      - name: Compile native app without signing or Apple credentials
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/mushiverse-native-audio" \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Verify approved bundled native music byte-for-byte
+        run: |
+          APP="$RUNNER_TEMP/mushiverse-native-audio/Build/Products/Debug-iphonesimulator/App.app"
+          for file in mushiverse_dark_metal_edm_preview.wav mushiverse_battle_dark_metal_edm_v1.wav mushiverse_last_stand_metal_edm_preview.wav mushiverse-dread-arena.mp3; do
+            cmp "assets/audio/$file" "$APP/public/assets/audio/$file"
+          done
+          echo "Unsigned iOS compilation and four approved native bundle assets verified. No signing, upload, or publication."

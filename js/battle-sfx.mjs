@@ -7,6 +7,7 @@ let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
 let musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
 let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPending=false,lastFailure=0;
+let nativeMusic=null,nativeCommand=0;
 // Every mode points to the exact approved asset, not a procedural substitute.
 const TRACKS=Object.freeze({
  selection:{url:new URL('../assets/audio/mushiverse_dark_metal_edm_preview.wav',import.meta.url),bytes:1209644,duration:27.428571,level:.46},
@@ -16,6 +17,43 @@ const TRACKS=Object.freeze({
 });
 function mediaSession(){
  try{if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';}catch{}
+}
+// The iOS app can play its bundled music independently of WKWebView's
+// autoplay, local-scheme fetch and WebAudio decode restrictions. The exact
+// same assets are used by the web path; sound effects still use WebAudio.
+function nativeMusicPlugin(){
+ try{
+  const cap=window.Capacitor;
+  if(!cap?.isNativePlatform?.()||cap.getPlatform?.()!=='ios')return null;
+  if(typeof cap.isPluginAvailable==='function'&&!cap.isPluginAvailable('MushiverseBattleMusic'))return null;
+  const plugin=cap.Plugins?.MushiverseBattleMusic;
+  return typeof plugin?.play==='function'&&typeof plugin?.stop==='function'?plugin:null;
+ }catch{return null;}
+}
+function nextNativeCommand(){nativeCommand=Math.max(nativeCommand+1,Date.now()*1000);return nativeCommand;}
+function optionalNativeCall(plugin,method,payload){
+ try{const action=plugin?.[method];if(typeof action==='function')void Promise.resolve(action.call(plugin,payload)).catch(()=>{});}catch{}
+}
+function startNativeMusic(plugin,mode,amplitude,options){
+ if(nativeMusic?.mode===mode&&nativeMusic.pending)return;
+ // Don't repeatedly displace a functioning web fallback after a native
+ // error unless the player explicitly retries from a new gesture.
+ if(!nativeMusic&&musicMode===mode&&(musicSource||musicPending)&&!options.retryPending)return;
+ if(musicMode!==null&&(!nativeMusic||nativeMusic.mode!==mode))stopBattleMusic();
+ const record={plugin,mode,command:nextNativeCommand(),pending:true};
+ nativeMusic=record;musicMode=mode;musicOwnerContext=null;
+ const failed=()=>{
+  if(nativeMusic!==record)return; // A newer route, mute or close wins.
+  stopBattleMusic();
+  if(!document.hidden&&volume()>0)startWebBattleMusic(amplitude,options);
+ };
+ try{
+  void Promise.resolve(plugin.play({mode,volume:amplitude,command:record.command})).then(result=>{
+   if(nativeMusic!==record)return;
+   if(result?.playing!==true){failed();return;}
+   record.pending=false;
+  },failed);
+ }catch{failed();}
 }
 function volume(){
  try{
@@ -63,6 +101,7 @@ function musicOutput(ctx){
  }catch{return ctx.destination;}
 }
 function duckMusicFor(seconds,depth=.4){
+ if(nativeMusic&&!nativeMusic.pending){optionalNativeCall(nativeMusic.plugin,'duck',{command:nativeMusic.command,seconds,depth});return;}
  if(!musicBus||!musicBusContext||musicBusContext.state!=='running')return;
  try{
   const t=musicBusContext.currentTime,g=musicBus.gain;
@@ -72,6 +111,7 @@ function duckMusicFor(seconds,depth=.4){
  }catch{}
 }
 function restoreMusicMix(){
+ if(nativeMusic){optionalNativeCall(nativeMusic.plugin,'restore',{command:nativeMusic.command});}
  if(!musicBus||!musicBusContext)return;
  try{
   const t=musicBusContext.currentTime,g=musicBus.gain;
@@ -282,6 +322,16 @@ async function startApprovedLoop(ctx,mode,amplitude,token){
  }
 }
 export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false,crisis=false,retryPending=false}={}){
+ if(!(requestedVolume>0)||document.hidden||!volume())return;
+ const options={boss,selection,crisis,retryPending};
+ const plugin=nativeMusicPlugin();
+ const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
+ const amplitude=Math.min(1,Math.max(0,requestedVolume));
+ if(plugin){startNativeMusic(plugin,mode,amplitude,options);return;}
+ if(nativeMusic)stopBattleMusic();
+ startWebBattleMusic(amplitude,options);
+}
+function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=false,retryPending=false}={}){
  if(!(requestedVolume>0)||document.hidden)return;
  const ctx=getContext();if(!ctx)return;
  // Boss's dedicated theme wins over the ordinary crisis theme.
@@ -316,7 +366,10 @@ export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=
  }catch{if(token===musicGeneration){musicPending=false;resumePending=false;}}
 }
 export function stopBattleMusic(){
- restoreMusicMix();musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;
+ restoreMusicMix();
+ const native=nativeMusic;nativeMusic=null;
+ if(native)optionalNativeCall(native.plugin,'stop',{command:nextNativeCommand()});
+ musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;
  resumePending=false;loadPending=false;lastFailure=0;
  const abort=musicAbort,source=musicSource,gain=musicGain;
  musicAbort=null;musicSource=null;musicGain=null;
