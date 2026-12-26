@@ -113,6 +113,17 @@ const bossTrack=readFileSync(bossTrackPath);
 if(bossTrack.length!==848918||createHash('sha256').update(bossTrack).digest('hex')!=='1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de'){
   throw new Error('Release bundle boss soundtrack does not match the approved original');
 }
+// Pin exact original approved WAVs (no fallback or re-encoding).
+for(const [relative,size,digest] of [
+ ['assets/audio/mushiverse_dark_metal_edm_preview.wav',1209644,'856e96dd4e1b029e0df1515c868bcf3e6fc5e5d97838722095bdc0d2034971fd'],
+ ['assets/audio/mushiverse_battle_dark_metal_edm_v1.wav',1323044,'e7bda7ee6a869740b0bf2ad5edc1e9bc160972dd86812fb6b6e5b70c7d02379c'],
+ ['assets/audio/mushiverse_last_stand_metal_edm_preview.wav',996184,'a3b281dcaa52606991b841a2be5900a7a30a22b3742315fb5e9e6340c885d882']
+]){
+ const file=join(staging,relative);
+ if(!existsSync(file)||!lstatSync(file).isFile())throw new Error('Release bundle missing approved battle music: '+relative);
+ const content=readFileSync(file);
+ if(content.length!==size||createHash('sha256').update(content).digest('hex')!==digest)throw new Error('Release bundle battle music does not match approved original: '+relative);
+}
 // Exact original KO voices explicitly approved by the owner; no re-encode,
 // alternate narrator or network TTS may replace either shipped WAV.
 for(const [relative,size,digest] of [

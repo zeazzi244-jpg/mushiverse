@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import AVFAudio
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,8 +8,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Music is a game feature with its own in-app mute and volume controls.
+        // Configure but do not activate the session before actual playback.
+        Self.configureGameAudioSession()
         return true
+    }
+
+    static func configureGameAudioSession() {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        } catch {
+            // An audio-route failure must never prevent app startup or login.
+            NSLog("MUSHIVERSE audio session configuration deferred: %@", error.localizedDescription)
+        }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

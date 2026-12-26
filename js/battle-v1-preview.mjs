@@ -77,7 +77,15 @@ export function mountBattleV1Preview(){
  function startCurrentMusic(retryPending=false){
   if(!audio||!valid()||document.hidden||phase==='result')return;
   if(!game||phase==='ready')startBattleMusic(undefined,{selection:true,retryPending});
-  else startBattleMusic(undefined,{boss:game.boss===true});
+  else {
+    // A round settles before the reveal animation. Use HP actually visible
+    // on screen until contact, so crisis music never reveals a hidden result.
+    const before=phase==='impact'&&impactStep!=='contact'?impactBefore:null;
+    const fighters=before?[before.player,before.cpu]:[game.player[0],game.cpu[0]];
+    if(!before&&game.winner){stopBattleMusic();return;}
+    const crisis=fighters.some(card=>card.hp>0&&card.hp/card.maxHp<=.30);
+    startBattleMusic(undefined,{boss:game.boss===true,crisis,retryPending});
+  }
  }
  function cleanup(suspendAudio=true,keepSelection=false){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;koAnnounced=false;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();originScreen=null;duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
@@ -149,6 +157,9 @@ export function mountBattleV1Preview(){
   impactStep=step;
   if(step==='lunge'&&audio){try{battleWindupSfx(impact.skillUsed);}catch{}}
   if(step==='contact'&&impact.outcome!==0){
+   // Align the approved track switch/stop with the visible damage and KO.
+   if(impact.knockout&&game.winner)stopBattleMusic();
+   else startCurrentMusic();
    const attacker=impact.outcome===1?game.player[0]:game.cpu[0];
    try{battleHaptic(impact.skillUsed||impact.knockout?'heavy':'medium');}catch{}
    if(audio)try{
@@ -544,7 +555,7 @@ export function mountBattleV1Preview(){
    const key=button(w[value],()=>{
     if(!valid()||document.hidden||phase!=='play'||hand||!deadline||now()>=deadline)return;
     hand=lockSoloHand(hand,value);
-    try{if(audio){startBattleMusic(undefined,{boss:game.boss===true});battleSfx('rps-'+value);}}catch{}
+    try{if(audio){startCurrentMusic(true);battleSfx('rps-'+value);}}catch{}
     // Both choices are now committed; reveal together without waiting for zero.
     if(cpuHand){advance();return;}
     render();

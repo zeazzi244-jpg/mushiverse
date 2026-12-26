@@ -30,6 +30,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        AppDelegate.configureGameAudioSession()
         guard let overlay = launchOverlay, launchOverlayDismissal == nil else { return }
         let fadeDuration = UIAccessibility.isReduceMotionEnabled ? 0 : Self.launchFadeDuration
         let dismissal = DispatchWorkItem { [weak self, weak overlay, weak scene] in

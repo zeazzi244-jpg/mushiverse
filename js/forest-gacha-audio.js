@@ -221,6 +221,7 @@
     turn++;
     drawOpen = true;
     confirmRequest=false;cancelConfirmation();
+    if(!confirmBuffer&&!confirmLoading)confirmUnavailable=false;
     stop();
     if (!volume() || document.hidden) return;
     try {
@@ -232,6 +233,7 @@
         confirmBuffer=undefined;confirmLoading=undefined;confirmUnavailable=false;
       }
       if (!audio) {
+        try{if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';}catch{}
         audio = new Context();
         output = audio.createGain();
         output.connect(audio.destination);

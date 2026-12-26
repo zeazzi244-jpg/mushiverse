@@ -1,17 +1,22 @@
-// Original, synthesized battle sound effects. No external audio files or network use.
-// Sound is opt-in and only starts after the player interacts with the battle UI.
+// Original synthesized effects and exact locally bundled owner-approved battle tracks.
+// Sound starts after a player gesture; no remote music requests.
 let context=null;
 let generation=0;
 const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set();
 let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
-let musicTimer=null,musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
-let bossSource=null,bossGain=null,bossFetchAbort=null,bossFailed=false;
-let selectionSource=null,selectionGain=null,selectionFailed=false,selectionRetryPending=false;
-const SELECTION_TRACK_LEVEL=.52;
-// User-approved original boss theme; packaged locally, never streamed.
-const bossTrackUrl=new URL('../assets/audio/mushiverse-dread-arena.mp3',import.meta.url);
-const BOSS_TRACK_BYTES=848918,BOSS_TRACK_LEVEL=.32;
+let musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
+let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPending=false,lastFailure=0;
+// Every mode points to the exact approved asset, not a procedural substitute.
+const TRACKS=Object.freeze({
+ selection:{url:new URL('../assets/audio/mushiverse_dark_metal_edm_preview.wav',import.meta.url),bytes:1209644,duration:27.428571,level:.46},
+ normal:{url:new URL('../assets/audio/mushiverse_battle_dark_metal_edm_v1.wav',import.meta.url),bytes:1323044,duration:30,level:.46},
+ crisis:{url:new URL('../assets/audio/mushiverse_last_stand_metal_edm_preview.wav',import.meta.url),bytes:996184,duration:22.588209,level:.46},
+ boss:{url:new URL('../assets/audio/mushiverse-dread-arena.mp3',import.meta.url),bytes:848918,duration:35.343673,level:.32}
+});
+function mediaSession(){
+ try{if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';}catch{}
+}
 function volume(){
  try{
   const storage=window.localStorage;
@@ -25,7 +30,7 @@ function volume(){
 // The battle switch is independent of the gacha/ambient sound settings.
 export function battleAudioEnabled(){return volume()>0;}
 export function setBattleAudioEnabled(enabled){
- if(!enabled&&(musicMode==='boss'||musicMode==='selection'))stopBattleMusic();
+ if(!enabled)stopBattleMusic();
  try{
   const storage=window.localStorage;
   if(!storage)return;
@@ -39,6 +44,7 @@ function getContext(){
   try{
     const Constructor=window.AudioContext||window.webkitAudioContext;
     if(!Constructor)return null;
+    mediaSession();
     if(!context||context.state==='closed')context=new Constructor();
     return context;
   }catch{return null;}
@@ -96,7 +102,7 @@ export function battleSfx(kind,offset=0,level=1,rarity=null){
       if(!stale()&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
-      if(stale()&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!bossSource&&!selectionSource&&!voices.size)ctx.suspend().catch(()=>{});
+      if(stale()&&ctx.state==='running'&&!musicPending&&!musicSource&&!voices.size)ctx.suspend().catch(()=>{});
     }).catch(()=>{});}catch{/* iOS may throw synchronously. Audio stays optional. */}
     return;
   }
@@ -238,209 +244,86 @@ function playSound(ctx,kind,offset=0,level=1,rarity=null){
     rarityAccent(ctx,kind,rarity,offset,gain);
   }catch{/* Audio is optional: never interrupt a battle. */}
 }
-// Original instrumental loop: short forest-like arpeggio with a soft bass pulse, separate from effects.
-const battleMelody=[330,392,440,494,440,392,330,294,330,392,523,494,440,392,349,294,
-  262,330,392,440,392,330,294,262,294,349,440,494,440,349,330,294];
-const battleBass=[82.41,98,110,73.42,82.41,65.41,73.42,82.41];
-// Existing original DARK METAL × EDM loop from c12c87b791d57bf5d9bdf851979efc971a28dbc3.
-// Preserve the original eight-bar score, oscillator partials and PCM calculation.
-let selectionBuffer=null,selectionBufferContext=null;
-  const beat = 60 / 140, bars = 8, sampleRate = 12000;
-  const tau = 2 * Math.PI;
-  const hz = note => 440 * 2 ** ((note - 69) / 12);
-  // Dark Metal x EDM: original eight-bar minor-key home/launch loop.
-  // Heavy palm-muted guitar-like harmonics, sub bass and four-on-floor kick.
-  // The gacha-only bundled track is deliberately unchanged.
-  const score = [
-    [40,[52,55,59],[[0,64,.26],[.75,67,.16],[1.5,64,.22],[2.5,62,.24],[3.25,59,.20]]],
-    [40,[52,55,59],[[0,64,.22],[1,67,.18],[1.75,69,.28],[2.75,67,.23],[3.5,64,.17]]],
-    [43,[55,59,62],[[0,67,.26],[.75,69,.18],[1.5,71,.26],[2.5,69,.22],[3.25,67,.20]]],
-    [38,[50,53,57],[[0,62,.28],[1,65,.17],[1.75,69,.26],[2.75,65,.22],[3.5,62,.19]]],
-    [36,[48,52,55],[[0,60,.25],[.75,64,.17],[1.5,67,.23],[2.5,72,.25],[3.25,67,.19]]],
-    [38,[50,53,57],[[0,62,.25],[1,65,.18],[1.75,69,.25],[2.75,74,.20],[3.5,69,.16]]],
-    [43,[55,59,62],[[0,67,.25],[.75,71,.18],[1.5,74,.27],[2.5,71,.21],[3.25,67,.19]]],
-    [40,[52,55,59],[[0,76,.29],[1,74,.18],[1.75,71,.23],[2.75,67,.24],[3.5,64,.19]]]
-  ];
-
-  function selectionSoundtrack(context) {
-    if(selectionBuffer&&selectionBufferContext===context)return selectionBuffer;
-    // Mix pitched voices only. No wind, rustle, noise generator, or external audio.
-    const track = context.createBuffer(2, Math.round(bars * 4 * beat * sampleRate), sampleRate);
-    const left = track.getChannelData(0), right = track.getChannelData(1);
-    const frames = left.length;
-    const lead = [[1,1],[2,.72],[3,.43],[4,.23],[5,.12]], bass = [[1,1],[2,.42],[3,.14]];
-    const keys = [[1,1],[2,.62],[3,.30],[4,.14]], rim = [[1,1],[1.61,.24]];
-    const taps = [[1,1],[1.5,.28],[2.2,.12]], drum = [[1,1],[2,.28],[3,.09]];
-    const fadeIn = Math.round(.015 * sampleRate);
-    const fadeOut = Math.round(.032 * sampleRate);
-    function mix(at, freq, length, volume, pan, partials, decay, pitchDrop = 0) {
-      const start = Math.round(at * beat * sampleRate);
-      const count = Math.round(length * sampleRate);
-      const angle = tau * freq / sampleRate;
-      const l = Math.sqrt((1-pan)/2), r = Math.sqrt((1+pan)/2);
-      const falloff = Math.exp(-decay / sampleRate);
-      for (let i = 0, amp = volume; i < count; i++, amp *= falloff) {
-        const edge = Math.min(1, i / fadeIn, (count - 1 - i) / fadeOut);
-        const phase = angle * i + (pitchDrop ? pitchDrop * (1 - Math.exp(-i / 175)) : 0);
-        let voice = 0;
-        for (const [multiple, gain] of partials) voice += gain * Math.sin(phase * multiple);
-        const value = voice * amp * edge;
-        const frame = (start + i) % frames;
-        left[frame] += value * l;
-        right[frame] += value * r;
-      }
-    }
-    for (const [bar, [root, chord, melody]] of score.entries()) {
-      const start = bar * 4;
-      for (const [offset, note, hold] of melody) {
-        mix(start + offset, hz(note), hold, .145, -.28, lead, 11);
-        mix(start + offset, hz(note) * 1.008, hold * .84, .072, .34, lead, 12);
-      }
-      for (const [offset, note, hold, level] of [[0,root,.32,.29],[.5,root,.15,.20],[1,root,.26,.26],[1.5,root+7,.16,.19],[2,root,.32,.29],[2.5,root,.14,.20],[3,root+7,.27,.24],[3.5,root,.16,.21]]) {
-        mix(start + offset, hz(note), hold, level, 0, bass, 6.7);
-      }
-      for (const [offset, length] of [[0,.15],[.5,.12],[1,.13],[1.5,.12],[2,.16],[2.5,.12],[3,.14],[3.5,.12]]) {
-        for (const [index, note] of chord.entries()) {
-          mix(start + offset + index / 110, hz(note), length, .065, index % 2 ? -.48 : .48, keys, 15);
-        }
-      }
-      for (const offset of [0,1,2,3]) mix(start + offset, 52, .19, .22, 0, drum, 18, 4.2);
-      for (const offset of [1,3]) mix(start + offset, 208, .105, .089, -.14, rim, 25, 3.3);
-      for (const offset of [.5,1.5,2.5,3.5]) mix(start + offset, 1400, .045, .041, .32, taps, 43);
-    }
-    selectionBuffer=track;selectionBufferContext=context;
-    return selectionBuffer;
+// A single locally decoded track per duel. No fallback music, no repeated
+// retries during rendering, and no stale fetch, decode or resume can replay.
+async function startApprovedLoop(ctx,mode,amplitude,token){
+ const track=TRACKS[mode];
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ musicAbort=controller;loadPending=true;
+ let source=null,gain=null;
+ const current=()=>token===musicGeneration&&musicMode===mode&&musicOwnerContext===ctx;
+ const canPlay=()=>current()&&!document.hidden&&volume()>0&&ctx.state==='running';
+ try{
+  if(typeof ctx.decodeAudioData!=='function'||typeof ctx.createBufferSource!=='function'||typeof fetch!=='function')throw Error('Local audio unsupported');
+  const response=await fetch(track.url,controller?{signal:controller.signal,cache:'force-cache'}:{cache:'force-cache'});
+  if(!canPlay())return;
+  if(!response.ok)throw Error('Approved local track missing');
+  const bytes=await response.arrayBuffer();
+  if(!canPlay())return;
+  if(bytes.byteLength!==track.bytes)throw Error('Approved track size mismatch');
+  const decoded=await ctx.decodeAudioData(bytes);
+  if(!canPlay())return;
+  if(!decoded||Math.abs(decoded.duration-track.duration)>.15)throw Error('Approved track duration mismatch');
+  source=ctx.createBufferSource();gain=ctx.createGain();
+  source.buffer=decoded;source.loop=true;source.loopStart=0;source.loopEnd=decoded.duration;
+  gain.gain.setValueAtTime(track.level*amplitude,ctx.currentTime);
+  source.connect(gain);gain.connect(musicOutput(ctx));musicSource=source;musicGain=gain;
+  source.onended=()=>{if(musicSource===source){musicSource=null;musicGain=null;}try{source.disconnect();gain.disconnect();}catch{}};
+  source.start();lastFailure=0;
+ }catch{
+  if(current()){
+   lastFailure=Date.now();
+   if(musicSource===source){musicSource=null;musicGain=null;}
+   try{source?.stop();}catch{}
+   try{source?.disconnect();gain?.disconnect();}catch{}
   }
-
-
-function startSelectionLoop(ctx,amplitude){
-  let source=null,gain=null;
-  try{
-    if(typeof ctx.createBuffer!=='function'||typeof ctx.createBufferSource!=='function')throw Error('Selection music unavailable');
-    const decoded=selectionSoundtrack(ctx);
-    source=ctx.createBufferSource();gain=ctx.createGain();
-    source.buffer=decoded;source.loop=true;
-    gain.gain.setValueAtTime(SELECTION_TRACK_LEVEL*amplitude,ctx.currentTime);
-    source.connect(gain);gain.connect(musicOutput(ctx));
-    selectionSource=source;selectionGain=gain;
-    source.onended=()=>{if(selectionSource===source){selectionSource=null;selectionGain=null;selectionFailed=true;}try{source.disconnect();gain.disconnect();}catch{}};
-    source.start();
-  }catch{
-    selectionFailed=true;
-    if(selectionSource===source){selectionSource=null;selectionGain=null;}
-    try{source?.stop();}catch{}
-    try{source?.disconnect();gain?.disconnect();}catch{}
-  }
+ }finally{
+  if(current()){musicAbort=null;musicPending=false;loadPending=false;}
+ }
 }
-// Decode the same local, approved MP3 into one Web Audio loop. Starting the
-// context in the original Start gesture keeps the iOS autoplay path intact.
-async function startBossLoop(ctx,amplitude,token){
-  const controller=typeof AbortController==='function'?new AbortController():null;
-  bossFetchAbort=controller;
-  let source=null,gain=null;
-  const current=()=>token===musicGeneration&&musicMode==='boss'&&musicOwnerContext===ctx;
-  const canPlay=()=>current()&&!document.hidden&&volume()>0&&ctx.state==='running';
-  try{
-    if(typeof ctx.decodeAudioData!=='function'||typeof ctx.createBufferSource!=='function'||typeof fetch!=='function')throw Error('Local boss audio unavailable');
-    const output=musicOutput(ctx); // the same dynamic ducking bus as ordinary battles
-    const response=await fetch(bossTrackUrl,controller?{signal:controller.signal}:{});
-    if(!canPlay())return;
-    if(!response.ok)throw Error('Local boss asset missing');
-    const bytes=await response.arrayBuffer();
-    if(!canPlay())return;
-    if(bytes.byteLength!==BOSS_TRACK_BYTES)throw Error('Local boss asset size mismatch');
-    const decoded=await ctx.decodeAudioData(bytes);
-    if(!canPlay())return;
-    if(!decoded||decoded.duration<35||decoded.duration>36)throw Error('Local boss asset decode mismatch');
-    source=ctx.createBufferSource();gain=ctx.createGain();
-    source.buffer=decoded;source.loop=true;
-    source.loopStart=0;source.loopEnd=decoded.duration;
-    gain.gain.setValueAtTime(BOSS_TRACK_LEVEL*amplitude,ctx.currentTime);
-    source.connect(gain);gain.connect(output);
-    bossSource=source;bossGain=gain;
-    source.onended=()=>{if(bossSource===source){bossSource=null;bossGain=null;bossFailed=true;}try{source.disconnect();gain.disconnect();}catch{}};
-    source.start();
-  }catch{
-    if(current()){
-      // On a failed local decode, keep effects playable and silence this
-      // soundtrack. Never substitute a different song or repeatedly fetch on
-      // each hand press. A fresh battle / explicit unmute can try again.
-      bossFailed=true;
-      if(bossSource===source){bossSource=null;bossGain=null;}
-      try{source?.stop();}catch{}
-      try{source?.disconnect();gain?.disconnect();}catch{}
-    }
-  }finally{if(current()){bossFetchAbort=null;musicPending=false;}}
-}
-export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false,retryPending=false}={}){
-  if(!(requestedVolume>0)||document.hidden)return;
-  const ctx=getContext();if(!ctx)return;
-  const mode=selection===true?'selection':boss===true?'boss':'normal';
-  if(musicMode!==null&&(musicMode!==mode||musicOwnerContext!==ctx))stopBattleMusic();
-  const amplitude=Math.min(1,Math.max(0,requestedVolume));
-  if(musicPending){
-    // A WebView can leave the first resume pending. A subsequent trusted
-    // preparation gesture may issue one additional resume, but both callbacks
-    // share the same generation and can create only one selection source.
-    if(mode==='selection'&&retryPending&&!selectionSource&&!selectionFailed){
-      if(ctx.state==='running'){musicPending=false;startSelectionLoop(ctx,amplitude);return;}
-      if(!selectionRetryPending){
-        const token=musicGeneration;selectionRetryPending=true;
-        try{void Promise.resolve(ctx.resume()).then(()=>{
-          if(token!==musicGeneration){if(!musicPending&&musicTimer===null&&!bossSource&&!selectionSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return;}
-          if(musicMode!=='selection'||musicOwnerContext!==ctx||document.hidden||!volume()||ctx.state!=='running'||selectionSource||selectionFailed)return;
-          musicPending=false;startSelectionLoop(ctx,amplitude);
-        }).catch(()=>{}).finally(()=>{if(token===musicGeneration)selectionRetryPending=false;});}
-        catch{selectionRetryPending=false;}
-      }
-    }
-    return;
+export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false,crisis=false,retryPending=false}={}){
+ if(!(requestedVolume>0)||document.hidden)return;
+ const ctx=getContext();if(!ctx)return;
+ // Boss's dedicated theme wins over the ordinary crisis theme.
+ const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
+ if(musicMode!==null&&(musicMode!==mode||musicOwnerContext!==ctx))stopBattleMusic();
+ const amplitude=Math.min(1,Math.max(0,requestedVolume));
+ if(musicSource){
+  if(ctx.state==='running')return;
+  stopBattleMusic(); // WebKit may interrupt without a visibility event.
+ }
+ if(loadPending)return;
+ if(lastFailure&&(!retryPending||Date.now()-lastFailure<1000))return;
+ musicMode=mode;musicOwnerContext=ctx;
+ const token=musicGeneration;
+ const start=()=>{
+  if(token!==musicGeneration){
+   if(!musicPending&&!musicSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});
+   return;
   }
-  if(musicTimer!==null||bossSource||bossFailed||selectionSource||selectionFailed){
-    if(ctx.state==='running')return;
-    stopBattleMusic(); // iOS can interrupt a context without suspending the page.
-  }
-  musicMode=mode;musicOwnerContext=ctx;
-  const generation=musicGeneration;
-  const start=()=>{
-    if(generation!==musicGeneration){if(!musicPending&&musicTimer===null&&!bossSource&&!selectionSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return}
-    musicPending=false;if(document.hidden||ctx.state!=='running'||musicTimer!==null||bossSource||selectionSource)return;
-    if(mode==='boss'){musicPending=true;void startBossLoop(ctx,amplitude,generation);return;}
-    if(mode==='selection'){startSelectionLoop(ctx,amplitude);return;}
-    let step=0;
-    const beat=()=>{
-      if(document.hidden||ctx.state!=='running'){stopBattleMusic();return}
-      try{
-        const hz=battleMelody[step%battleMelody.length];
-        // Plucked-guitar-like lead: quick attack, falling pitch and a short tail.
-        tone(ctx,{frequency:hz,end:hz*.992,duration:.205,type:'sawtooth',volume:.026*amplitude,music:true,pluck:true});
-        tone(ctx,{frequency:hz*2,end:hz*1.98,duration:.095,type:'triangle',volume:.009*amplitude,music:true});
-        if(step%4===0)tone(ctx,{frequency:battleBass[Math.floor(step/4)%battleBass.length],duration:.52,type:'sine',volume:.05*amplitude,music:true});
-        if(step%2===0)tone(ctx,{frequency:step%4===0?118:190,end:54,duration:.07,type:'triangle',volume:.022*amplitude,music:true});
-        step++;
-      }catch{stopBattleMusic()}
-    };
-    beat();musicTimer=setInterval(beat,270);
-  };
-  if(ctx.state!=='running'){
-    musicPending=true;
-    try{void Promise.resolve(ctx.resume()).then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}
-    catch{if(generation===musicGeneration)musicPending=false;}
-  }else start();
+  if(document.hidden||!volume()||ctx.state!=='running'||musicSource||loadPending){if(!loadPending)musicPending=false;return;}
+  musicPending=true;void startApprovedLoop(ctx,mode,amplitude,token);
+ };
+ if(ctx.state==='running'){start();return;}
+ // At most one additional resume from a later genuine input if WebKit
+ // leaves the first promise pending. Both compete through the same token.
+ if(musicPending&&(!retryPending||resumePending))return;
+ if(musicPending)resumePending=true;
+ musicPending=true;
+ try{
+  void Promise.resolve(ctx.resume()).then(start).catch(()=>{if(token===musicGeneration&&!loadPending)musicPending=false;})
+   .finally(()=>{if(token===musicGeneration)resumePending=false;});
+ }catch{if(token===musicGeneration){musicPending=false;resumePending=false;}}
 }
 export function stopBattleMusic(){
-  restoreMusicMix();musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;bossFailed=false;selectionFailed=false;selectionRetryPending=false;
-  if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
-  const prepSource=selectionSource,prepGain=selectionGain;
-  selectionSource=null;selectionGain=null;
-  try{prepSource?.stop();}catch{}
-  try{prepSource?.disconnect();prepGain?.disconnect();}catch{}
-  const abort=bossFetchAbort,source=bossSource,gain=bossGain;
-  bossFetchAbort=null;bossSource=null;bossGain=null;
-  try{abort?.abort();}catch{}
-  try{source?.stop();}catch{}
-  try{source?.disconnect();gain?.disconnect();}catch{}
-  for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
+ restoreMusicMix();musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;
+ resumePending=false;loadPending=false;lastFailure=0;
+ const abort=musicAbort,source=musicSource,gain=musicGain;
+ musicAbort=null;musicSource=null;musicGain=null;
+ try{abort?.abort();}catch{}
+ try{source?.stop();}catch{}
+ try{source?.disconnect();gain?.disconnect();}catch{}
+ for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
 }
 export function stopBattleSfx({suspend=true,keepSelection=false}={}){
   generation++;cancelBattleTension();

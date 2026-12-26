@@ -9,9 +9,9 @@
     es:'Sonido ambiental', fr:'Ambiance sonore', de:'Hintergrundklang'
   };
   const buttons = [];
-  let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock;
+  let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock, retryUnlock;
   const gachaTrack = 'assets/audio/mushiverse-golden-moment.mp3';
-  let gachaBuffer, gachaLoading, gachaUnavailable = false;
+  let gachaBuffer, gachaLoading, gachaFailure = 0;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -109,18 +109,18 @@
   function wanted() {
     return enabled && !pageHidden && !document.hidden &&
       (document.body.dataset.screen !== 'gacha' || gachaLevel() > 0) &&
-      (!document.body.classList.contains('mv128Kids') || document.body.dataset.screen === 'gacha');
+      (!document.body.classList.contains('mv128Kids') || ['gacha','profile','collection','home'].includes(document.body.dataset.screen));
   }
 
   // Fetch only this bundled media when the gacha is opened. Reuse the same
-  // AudioContext and output graph, with the synth as a failure-safe fallback.
+  // AudioContext and output graph. Never substitute a different soundtrack.
   function loadGachaTrack() {
-    if (gachaBuffer || gachaLoading || gachaUnavailable || draw ||
+    if (gachaBuffer || gachaLoading || gachaFailure || draw ||
         typeof window.fetch !== 'function' || typeof context?.decodeAudioData !== 'function') return;
     const owner = context;
     let request;
     try { request = window.fetch(gachaTrack, {cache:'force-cache'}); }
-    catch { gachaUnavailable = true; return; }
+    catch { gachaFailure = Date.now(); return; }
     const loading = Promise.resolve(request)
       .then(response => { if (!response.ok) throw new Error('Gacha soundtrack unavailable'); return response.arrayBuffer(); })
       .then(bytes => { if(bytes.byteLength!==1153610)throw new Error('Gacha soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
@@ -128,8 +128,9 @@
         if (owner !== context) return;
         if (!(decoded?.duration>=47.5 && decoded.duration<=49)) throw new Error('Invalid gacha audio');
         gachaBuffer = decoded;
+        gachaFailure = 0;
         sync();
-      }).catch(() => { if (owner === context) gachaUnavailable = true; })
+      }).catch(() => { if (owner === context) gachaFailure = Date.now(); })
       .finally(() => { if (gachaLoading === loading) gachaLoading = undefined; });
     gachaLoading = loading;
   }
@@ -138,8 +139,12 @@
     if (!wanted()) { silence(); return; }
     if (context?.state !== 'running' || ((draw || battle) && !current)) return;
     const inGacha = document.body.dataset.screen === 'gacha';
-    if (inGacha) loadGachaTrack();
-    const useGacha = inGacha && !!gachaBuffer;
+    if (inGacha) {
+      if(current?.trackName!=='golden-moment')silence();
+      loadGachaTrack();
+      if(!gachaBuffer)return;
+    }
+    const useGacha = inGacha;
     const trackName = useGacha ? 'golden-moment' : 'shared';
     if (current && current.trackName !== trackName) silence();
     if ((draw || battle) && !current) return;
@@ -172,8 +177,9 @@
   }
 
   function prepareContext() {
-    if (context?.state === 'closed') { context = undefined; buffer = undefined; gachaBuffer = undefined; gachaLoading = undefined; gachaUnavailable = false; }
+    if (context?.state === 'closed') { context = undefined; buffer = undefined; gachaBuffer = undefined; gachaLoading = undefined; gachaFailure = 0; unlock=undefined;retryUnlock=undefined; }
     if (!context) {
+      try{if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';}catch{}
       context = new Context();
       context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
     }
@@ -200,8 +206,17 @@
   function unlockFromGesture() {
     try {
       prepareContext();
+      if(gachaFailure&&Date.now()-gachaFailure>=1000)gachaFailure=0;
       if (context.state === 'running') { sync(); return; }
-      if (!unlock) unlock = Promise.resolve(context.resume()).then(sync).catch(() => {}).finally(() => { unlock = undefined; });
+      // iOS may leave one resume pending; permit one retry on a later trusted
+      // gesture. Only sync creates a source, and it checks route/visibility.
+      if(!unlock){
+        const owner=context;
+        unlock=Promise.resolve(owner.resume()).then(()=>{if(owner===context)sync();}).catch(()=>{}).finally(()=>{if(owner===context)unlock=undefined;});
+      }else if(!retryUnlock){
+        const owner=context;
+        retryUnlock=Promise.resolve(owner.resume()).then(()=>{if(owner===context)sync();}).catch(()=>{}).finally(()=>{if(owner===context)retryUnlock=undefined;});
+      }
     } catch { /* Some iOS gestures cannot unlock audio. The next tap can retry. */ }
   }
 
@@ -244,7 +259,7 @@
     }
     paint();
     new MutationObserver(() => {
-      if (document.body.dataset.screen !== 'gacha') draw = false;
+      if (document.body.dataset.screen !== 'gacha') {draw = false;gachaFailure=0;}
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
     document.addEventListener('click',startFromGesture,{capture:true});
