@@ -9,7 +9,7 @@ const psql=async sql=>(await run('psql',['-v','ON_ERROR_STOP=1','-q','-A','-t','
 const q=x=>x==null?'null':typeof x==='number'||typeof x==='boolean'?String(x):"'"+String(typeof x==='object'?JSON.stringify(x):x).replaceAll("'","''")+"'";
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const [a,b,c]=[uid(5),uid(6),uid(3)];
-const as=async(u,query)=>JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT '+query+';'));
+const as=async(u,query)=>JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u??'')+'; SELECT '+query+';'));
 const lobby=(u,act,card=null)=>as(u,'public.ranked_lobby_v2('+[act,card].map(q).join(',')+')');
 const rematch=(u,mid)=>as(u,'public.ranked_rematch_v2('+q(mid)+')');
 const read=(u,scope)=>as(u,'public.ranked_read_v2('+[scope,30].map(q).join(',')+')');
