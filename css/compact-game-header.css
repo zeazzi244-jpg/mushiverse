@@ -56,4 +56,10 @@ body.mv128Kids #mv116Hud .mvCompactActions{display:none!important}
 
 /* Once the new shell is actually mounted, the old global title/language
    band is redundant. Language is still editable via the real settings panel. */
-html body.mvCompactHeaderReady[data-game-mode="gacha-battle"] .wrap>header{display:none!important}
+
+/* Keep the previous header available if moving its only language control failed. */
+html body.mvCompactHeaderReady:not(.mvCompactHeaderLanguageReady)[data-game-mode="gacha-battle"]:not([data-screen="profile"]) .wrap>header{display:block!important}
+html body.mvCompactHeaderLanguageReady[data-game-mode="gacha-battle"] .wrap>header{display:none!important}
+#mvHeaderLanguage select{width:100%;min-height:44px;box-sizing:border-box}
+#mvHeaderLanguage span{display:block;margin-bottom:4px}
+#profile #globalSettings .intlSelectRow>label:has(#profileGlobalLanguage){display:none!important}
