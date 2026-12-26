@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MUSHIVERSE ガチャ画面案</title>
+<style>
+:root{color-scheme:dark;--gold:#e5c785;--paper:#f4eece;--muted:#9faea1}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:#07110e;color:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"Noto Sans CJK JP",sans-serif;font-variant-numeric:tabular-nums}
+body{background:radial-gradient(ellipse 95% 67% at 50% 36%,#173227 0%,#0a1713 52%,#07110e 91%)}
+button{font:inherit;border:0;color:inherit;border-radius:12px}
+.screen{height:100dvh;min-height:640px;width:min(100%,480px);margin:auto;display:flex;flex-direction:column;position:relative;isolation:isolate;padding:12px 17px 16px;overflow:hidden}
+header{z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;height:43px;flex:none}
+.icon{width:43px;height:43px;display:grid;place-items:center;border:1px solid #40574b;background:#111d18;font-size:20px}
+.brand{min-width:0;text-align:center;line-height:1.1}
+.brand span{display:block;font-size:10px;font-weight:700;letter-spacing:.17em;color:#c0aa7a}
+.brand b{font-size:18px;font-weight:800;color:#fff8dc}
+.preview{z-index:3;text-align:center;margin:6px 0 0;font-size:11px;letter-spacing:.04em;color:#bdc8b8}
+.wallet{z-index:3;align-self:center;margin-top:9px;display:flex;align-items:center;gap:6px;padding:5px 14px;border-radius:999px;border:1px solid #685f3c;background:#17251b;font-size:12px;color:#dce4c9}
+.wallet strong{font-size:17px;color:#f3d58e}
+.hero{flex:1;min-height:270px;width:calc(100% + 34px);margin:0 -17px;position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center}
+.hero:before{content:"";position:absolute;inset:3% 2%;background:radial-gradient(ellipse at center,#44683c51,transparent 64%);filter:blur(20px)}
+.machine{position:absolute;left:50%;top:49%;width:118%;max-width:510px;aspect-ratio:1;transform:translate(-50%,-50%);object-fit:cover;mask-image:radial-gradient(ellipse 59% 58% at 50% 47%,#000 54%,rgba(0,0,0,.9) 66%,transparent 94%);filter:brightness(1.06)}
+.hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0b171400 0%,#0b171400 73%,#0b1714 100%);z-index:1}
+.hero-title{z-index:2;position:absolute;bottom:5px;left:0;right:0;text-align:center;font-weight:850;font-size:21px;color:#fff0bd;letter-spacing:.09em;text-shadow:0 2px 9px #000}
+.hero-title small{display:block;margin-top:6px;color:#b8c6b6;font-size:12px;font-weight:500;letter-spacing:.04em}
+.controls{z-index:3;display:flex;flex-direction:column;gap:9px;flex:none}
+.odds{border:1px solid #43584d;background:#102119;border-radius:12px;padding:9px 10px;text-align:left}
+.odds-head{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:12px;color:#e1eacb;font-weight:700}
+.odds-head span{color:#d6bd82;font-size:11px;font-weight:600;white-space:nowrap}
+.rate-row{display:grid;grid-template-columns:1.26fr 1fr 1fr 1fr 1.03fr;gap:4px;margin-top:6px}
+.rate{min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.rate b{font-size:12px}
+.rate small{font-size:11px;color:#f6ecd0;white-space:nowrap}
+.rate.n b{color:#a8e0ad}.rate.r b{color:#8fc6ed}.rate.sr b{color:#d1a5ec}.rate.ssr b{color:#f1d58f}.rate.lr b{color:#f4f3ff}
+.odds-note{margin:6px 0 0;font-size:10px;line-height:1.4;color:#b8c6b6;letter-spacing:-.02em}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.option{height:58px;background:#17271e;border:1px solid #536658;display:flex;align-items:center;justify-content:center;gap:12px;position:relative}
+.option strong{font-size:24px;font-weight:850}
+.option span{font-size:16px;font-weight:750;color:#e2d6b3}
+.option[aria-pressed=true]{background:linear-gradient(180deg,#544a29,#2d2c1b);border-color:#e0be74;box-shadow:inset 0 0 0 1px #c7a35a80}
+.option[aria-pressed=true] strong,.option[aria-pressed=true] span{color:#ffefba}
+.action{height:55px;background:linear-gradient(180deg,#f0d88f,#c39a4d);border:1px solid #f6dca5;font-size:20px;font-weight:850;color:#1b271d;letter-spacing:.045em;box-shadow:0 6px 15px #0005;display:flex;align-items:center;justify-content:center;gap:10px}
+.action small{font-size:14px;font-weight:700}
+.footer{font-size:10px;color:#aab7a7;text-align:center;line-height:1.44}
+.reveal .wallet,.reveal .odds,.reveal .options,.reveal .action{display:none}
+.reveal .hero{min-height:300px}
+.reveal .machine{opacity:.74}
+.capsule-layer{display:none;position:absolute;z-index:3;left:50%;top:65%;transform:translate(-50%,-50%);width:100%;justify-content:center;gap:8px}
+.reveal .capsule-layer{display:flex}
+.ball{width:clamp(90px,34vw,162px);aspect-ratio:1;border:1px solid #d8e7e0;border-radius:50%;background:radial-gradient(ellipse 22% 7% at 30% 18%,white 5%,transparent 98%),radial-gradient(circle at 35% 24%,#d7e1df,#7f9296 54%,#26363d 95%);box-shadow:0 9px 24px #040907a0,inset -5px -6px 16px #081318ae,0 0 14px #dbf8e060;position:relative}
+.ball:after{content:"";position:absolute;inset:0;border-radius:50%;border-bottom:5px solid #13292f99;clip-path:inset(0 0 46% 0);background:linear-gradient(20deg,#ffffff12,transparent)}
+.reveal-title{display:none;font-size:17px;font-weight:800;text-align:center;color:#f8ebc9;margin:8px 0 2px}
+.reveal .reveal-title{display:block}
+.reveal .controls{padding-bottom:8px}
+.skip{display:none;height:54px;background:#1e3426;border:1px solid #b49a5f;font-weight:750;font-size:16px;color:#fff0bf}
+.reveal .skip{display:block}
+@media(max-height:750px){.screen{min-height:560px;padding:7px 11px 8px}.hero{min-height:180px;width:calc(100% + 22px);margin:0 -11px}.machine{width:min(98%,400px);top:48%}.hero-title{font-size:16px;bottom:1px}.hero-title small{font-size:10px;margin-top:2px}.odds{padding:6px 7px}.odds-note{font-size:9px}.controls{gap:6px}.option{height:48px}.option strong{font-size:20px}.option span{font-size:13px}.action{height:47px;font-size:17px}.action small{font-size:12px}.wallet{margin-top:5px}.preview{margin-top:2px}}
+</style>
+<main class="screen">
+<header>
+<button class="icon" aria-label="閉じる">‹</button>
+<div class="brand"><span>MUSHIVERSE</span><b data-ja="ガチャ" data-en="GACHA">ガチャ</b></div>
+<button class="icon" aria-label="音量">♪</button>
+</header>
+<div class="preview" data-ja="画面デザイン案・未実装" data-en="DESIGN PREVIEW · NOT IMPLEMENTED">画面デザイン案・未実装</div>
+<div class="wallet"><span data-ja="ムシコイン（表示例）" data-en="MUSHI COIN (sample)">ムシコイン（表示例）</span><strong>1,000</strong></div>
+<div class="reveal-title" data-ja="カプセルが出てきた！" data-en="A capsule has appeared!">カプセルが出てきた！</div>
+<section class="hero">
+<img class="machine" src="../../assets/gacha/forest-machine.webp" alt="" />
+<div class="capsule-layer"><div class="ball"></div></div>
+<div class="hero-title"><span data-ja="森のガチャ" data-en="FOREST GACHA">森のガチャ</span><small data-ja="回数を選んで、ハンドルをまわす" data-en="Choose a count and turn the handle">回数を選んで、ハンドルをまわす</small></div>
+</section>
+<section class="controls">
+<div class="odds">
+<div class="odds-head"><strong data-ja="基本排出率（1枚）" data-en="Base odds per card">基本排出率（1枚）</strong><span data-ja="アカウントコイン" data-en="Account coins">アカウントコイン</span></div>
+<div class="rate-row">
+<div class="rate n"><b>N</b><small>79.99–80%</small></div>
+<div class="rate r"><b>R</b><small>18%</small></div>
+<div class="rate sr"><b>SR</b><small>1.9%</small></div>
+<div class="rate ssr"><b>SSR</b><small>0.1%</small></div>
+<div class="rate lr"><b>LR</b><small>0–0.01%</small></div>
+</div>
+<p class="odds-note" data-ja="LRは排出ON・在庫ありの場合のみ0.01%。旧端末はN80%・LR0%。特定カードは保証されません。" data-en="LR is 0.01% only while enabled and in stock; legacy N80% and LR0%. No particular card guaranteed.">LRは排出ON・在庫ありの場合のみ0.01%。旧端末はN80%・LR0%。特定カードは保証されません。</p>
+</div>
+<div class="options">
+<button class="option" aria-pressed="true"><strong data-ja="1回" data-en="1 draw">1回</strong><span data-ja="50コイン" data-en="50 coins">50コイン</span></button>
+<button class="option" aria-pressed="false"><strong data-ja="10連" data-en="10 draws">10連</strong><span data-ja="450コイン" data-en="450 coins">450コイン</span></button>
+</div>
+<button class="action" aria-disabled="true"><span data-ja="ガチャをまわす" data-en="Turn the handle">ガチャをまわす</span><small data-ja="50コイン" data-en="50 coins">50コイン</small></button>
+<button class="skip" aria-disabled="true" data-ja="演出をスキップして結果を見る" data-en="Skip animation and view results">演出をスキップして結果を見る</button>
+<div class="footer" data-ja="デザイン見本です。抽選・購入は行われません。" data-en="Design only. No draw or purchase takes place.">デザイン見本です。抽選・購入は行われません。</div>
+</section>
+</main>
+<script>
+const params=new URLSearchParams(location.search),en=params.get("lang")==="en",mode=params.get("mode")||"single";
+if(en){document.documentElement.lang="en";for(const node of document.querySelectorAll("[data-en]"))node.textContent=node.dataset.en;}
+if(mode==="ten"){
+ const opts=document.querySelectorAll(".option");opts[0].setAttribute("aria-pressed","false");opts[1].setAttribute("aria-pressed","true");document.querySelector(".action small").textContent=en?"450 coins":"450コイン";
+}
+if(mode==="reveal"){
+ document.querySelector("main").classList.add("reveal");document.querySelector(".hero-title").style.display="none";document.querySelector(".footer").textContent=en?"Result is already determined. Skipping changes no odds.":"結果は抽選時に確定済み。スキップで変化しません。";
+}
+</script>
+</html>
