@@ -147,6 +147,8 @@ const CSS=`
 @keyframes mvIndividualCard{from{transform:scale(.82);opacity:.3}to{transform:scale(1);opacity:1}}
 @keyframes mvIndividualShell{from{clip-path:none;transform:translateY(0) scale(1)}to{clip-path:polygon(0 48%,100% 48%,100% 100%,0 100%);transform:translateY(-5px) scale(.94)}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mv88IndividualArt,#mv88Reveal .mv88CapsuleCell[data-open-state="current"] .mv88CapsuleOrb{animation:none!important}}
+#mv88Reveal[data-motion="still"] *,#mv88Reveal[data-motion="still"] *::before,#mv88Reveal[data-motion="still"] *::after{animation:none!important;transition:none!important}
+#mv88Reveal[data-motion="still"][data-individual="true"] .mv88CapsuleCell[data-open-state="current"] .mv88CapsuleOrb{animation:none!important}
 @keyframes mvWoodAxleSpin {
  0%{transform:translate(-50%,-50%) rotate(0deg)}
  66%{transform:translate(-50%,-50%) rotate(338deg)}
@@ -349,7 +351,7 @@ function build(overlay){
  const label=document.createElement('div');label.className='mvDeluxeSceneLabel';label.setAttribute('aria-live','off');chapter.after(label);
  const portal=document.createElement('div');portal.className='mvDeluxePortal';portal.setAttribute('aria-hidden','true');stage.prepend(portal);
  const glow=document.createElement('div');glow.className='mvDeluxeCapsuleGlow';glow.setAttribute('aria-hidden','true');stage.prepend(glow);
- if(!reduceMotion()){
+ if(!reduceMotion()&&overlay.dataset.motion!=='still'){
   const glyphs=document.createElement('div');glyphs.className='mvDeluxeGlyphs';glyphs.setAttribute('aria-hidden','true');
   for(let i=0;i<12;i++){
    const p=document.createElement('span');p.className='mvDeluxeGlyph';p.textContent=i%3===0?'✧':i%3===1?'✦':'✳';
@@ -376,7 +378,7 @@ function build(overlay){
    final.textContent=rarity==='SSR'?caption('legend'):rarity==='SR'?caption('rare'):cards.length===10?caption('ten'):caption('companion');
    count.textContent=caption(cards.length===1?'one':'many',cards.length);
    final.hidden=false;count.hidden=false;chapter.hidden=true;label.hidden=true;
-   if(!reduceMotion()&&!document.hidden){
+   if(!reduceMotion()&&overlay.dataset.motion!=='still'&&!document.hidden){
     const flash=document.createElement('div');flash.className='mvDeluxeSpotlight';flash.setAttribute('aria-hidden','true');overlay.append(flash);
     const removeFlash=()=>{clearTimeout(flashTimer);flash.remove()};
     flash.addEventListener('animationend',removeFlash,{once:true});

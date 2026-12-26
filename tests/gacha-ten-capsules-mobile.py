@@ -150,18 +150,27 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             # Accessible reduced-motion setting: all awarded capsules stay static.
             page.emulate_media(reduced_motion="reduce")
             page.evaluate("qaGacha.setFunds(0,0)")
-            show(10,"legacy");expect(overlay).to_have_attribute("data-phase","3")
-            assert tones()==["N"]*10 and orb.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
-            page.clock.run_for(1200);results(10);close()
+            show(10,"legacy");expect(overlay).to_have_attribute("data-phase","1")
+            assert tones()==["neutral"]*10 and orb.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
+            page.clock.run_for(1200)
+            card=overlay.locator(".mv88IndividualCard")
+            for index in range(1,11):
+                expect(card).to_have_attribute("data-card-index",str(index))
+                expect(card).to_have_attribute("data-new","false")
+                assert tones()==["N"]*index+["neutral"]*(10-index)
+                assert card.locator(".mv88IndividualArt").evaluate("e=>getComputedStyle(e).animationName==='none'")
+                page.clock.run_for(550)
+            results(10);close()
             reduced=local()
             assert after["coins"]-reduced["coins"]==450 and len(reduced["cards"])-len(after["cards"])==10
             assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==500
             if width==428:
                 page.emulate_media(reduced_motion="no-preference")
-                page.evaluate("qaGacha.sequence=['N','R','R','N','SR','SR','N','SSR','N','R'];qaGacha.setFunds(1000,0)")
+                page.evaluate("document.body.classList.add('mvGachaEco');qaGacha.sequence=['N','R','R','N','SR','SR','N','SSR','N','R'];qaGacha.setFunds(1000,0)")
                 b_before=page.evaluate("qaGacha.wallets['gacha-role-b']")
                 show(10,"shared")
-                page.clock.run_for(12255)
+                expect(overlay).to_have_attribute("data-motion","still")
+                page.clock.run_for(1200)
                 card=overlay.locator(".mv88IndividualCard")
                 expect(card).to_have_attribute("data-card-index","1")
                 expect(card).to_have_attribute("data-new","false")
@@ -195,6 +204,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert page.evaluate("qaGacha.events.filter(e=>e.type==='mushiverse:gacha-new-card').map(e=>e.detail.index)")==[2,5]
                 close()
                 assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==950
+                page.evaluate("document.body.classList.remove('mvGachaEco')")
                 # A separate settled draw can be skipped mid-opening, without
                 # repeating NEW or committing any additional award.
                 show(10,"shared");page.clock.run_for(12255)

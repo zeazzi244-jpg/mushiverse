@@ -47,6 +47,12 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   runInNewContext('draw(10);draw(10);',ctx);
   assert.equal(timers.length,1);
   assert.equal(timers[0].ms,1200);
+  timers.shift().fn();
+  assert.equal(elements.get('mv88Reveal').dataset.openedCount,'1');
+  assert.equal(timers[0].ms,1800);
+  timers.shift().fn();
+  assert.equal(elements.get('mv88Reveal').dataset.openedCount,'2');
+  assert.equal(timers[0].ms,550);
   // Escape skips the already-awarded capsule, never charging again.
   events.get('keydown')({key:'Escape',preventDefault(){}});
   assert.deepEqual(Array.from(badges()),[true,false,false,false,false,false,false,false,false,false]);

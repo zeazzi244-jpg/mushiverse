@@ -4218,7 +4218,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  if(got.length===10){
   const grid=document.createElement('div');grid.className='mv88CapsuleGrid';
   for(let i=0;i<got.length;i++){
-   const cell=document.createElement('div');cell.className='mv88CapsuleCell';
+   const cell=document.createElement('div');cell.className='mv88CapsuleCell';cell.dataset.openState='closed';
    const orb=document.createElement('span');orb.className='mv88CapsuleOrb';orb.style.setProperty('--capsule-delay',(i*14)+'ms');
    const label=document.createElement('span');label.className='mv88CapsuleLabel';label.textContent=String(i+1);
    cell.append(orb,label);grid.append(cell);tenCapsules.push({cell,orb,label});
@@ -4275,30 +4275,33 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  action(gachaResultText('owned','所持カードを見る'),()=>{close(false);document.querySelector('.mvWoodCollection')?.click()});
  inner.append(title,phase,stage,summary,result,note,next,btn);overlay.append(inner);document.body.append(overlay);
  let revealed=false,closed=false;let opened=0,individualActive=false;let timer;let phaseTimer;let preludeTimer;const previous=document.activeElement;
- const reveal=(skipped=false)=>{if(closed||revealed||document.getElementById('mv88Reveal')!==overlay)return;revealed=true;overlay.classList.add('mv88-'+top);individualActive=false;individual.hidden=true;clearTimeout(preludeTimer);prelude.hidden=true;if(confirmationMechanism)confirmationMechanism.hidden=true;if(confirmEffects)document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length,confirmedEffect,skipped:skipped===true}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;name.className='mv90CardName soloCollectionTitle';card.append(tier,name,emblem);const soloPanel=window.mushiverseSoloCardPanel?.({...c,copies:1,stats:window.mushiverseBattle?.ratings(c.name)},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja');if(soloPanel)card.append(soloPanel);else if(window.mushiversePowerPanel)card.append(window.mushiversePowerPanel({...c,copies:1},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja',true));if(c.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.hidden=ten.hidden=!allowLegacyRepeat;again.disabled=!allowLegacyRepeat||(state.coins<COST&&state.tickets<1);ten.disabled=!allowLegacyRepeat||state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
+ const reveal=(skipped=false)=>{if(closed||revealed||document.getElementById('mv88Reveal')!==overlay)return;revealed=true;overlay.classList.add('mv88-'+top);individualActive=false;individual.hidden=true;clearTimeout(preludeTimer);prelude.hidden=true;if(confirmationMechanism)confirmationMechanism.hidden=true;if(confirmEffects)document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length,confirmedEffect,skipped:skipped===true}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearInterval(phaseTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;name.className='mv90CardName soloCollectionTitle';card.append(tier,name,emblem);const soloPanel=window.mushiverseSoloCardPanel?.({...c,copies:1,stats:window.mushiverseBattle?.ratings(c.name)},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja');if(soloPanel)card.append(soloPanel);else if(window.mushiversePowerPanel)card.append(window.mushiversePowerPanel({...c,copies:1},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja',true));if(c.isNew&&confirmEffects){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.hidden=ten.hidden=!allowLegacyRepeat;again.disabled=!allowLegacyRepeat||(state.coins<COST&&state.tickets<1);ten.disabled=!allowLegacyRepeat||state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
  function openIndividual(){
   if(closed||revealed||!individualActive||document.getElementById('mv88Reveal')!==overlay)return;
   clearTimeout(timer);
   if(opened>=got.length){reveal(false);btn.focus({preventScroll:true});return;}
   const index=opened++, card=got[index];
+   const isNew=confirmEffects===true&&card.isNew===true;
   overlay.dataset.openedCount=String(opened);
   for(let i=0;i<tenCapsules.length;i++){
    tenCapsules[i].cell.dataset.openState=i===index?'current':i<index?'opened':'closed';
    tenCapsules[i].label.textContent=i<=index?got[i].rarity:String(i+1);
+    if(reduced){tenCapsules[i].orb.dataset.capsuleTone=i<=index?got[i].rarity:'neutral';tenCapsules[i].label.dataset.tier=i<=index?got[i].rarity:'';}
   }
   individualCard.dataset.cardIndex=String(opened);
-  individualCard.dataset.tier=card.rarity;individualCard.dataset.new=String(card.isNew===true);
+  individualCard.dataset.tier=card.rarity;individualCard.dataset.new=String(isNew);
   const name=document.createElement('h3');name.className='mv88IndividualName';name.textContent=card.name;
   const rarity=document.createElement('b');rarity.className='mv88IndividualTier';rarity.textContent=card.rarity;
   const art=window.mushiverseCardArt(card.name,card.rarity,true);
   art.classList.add('mv88IndividualArt');
   individualCard.replaceChildren(rarity,name,art);
-  if(card.isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';individualCard.append(badge)}
+  if(isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';individualCard.append(badge)}
   phase.textContent=gachaResultText('individualProgress',opened+' / '+got.length+' 枚目',opened);
   individualNext.textContent=opened===got.length?gachaResultText('individualDone','すべての結果を見る'):gachaResultText('individualNext','次のカプセルを開ける');
   // Only the actual card receives its own rarity cue; no added suspense/charges.
-  if(!reduced){window.mushiverseGachaHaptic?.(card.rarity==='SSR'?'heavy':'light');if(card.isNew===true)document.dispatchEvent(new CustomEvent('mushiverse:gacha-new-card',{detail:{index:opened,count:got.length}}));}
-  timer=setTimeout(openIndividual,card.isNew===true?1800:550);
+  if(!reduced)window.mushiverseGachaHaptic?.(card.rarity==='SSR'?'heavy':'light');
+   if(isNew)document.dispatchEvent(new CustomEvent('mushiverse:gacha-new-card',{detail:{index:opened,count:got.length}}));
+  timer=setTimeout(openIndividual,isNew?1800:550);
  }
  function beginIndividual(){
   if(closed||revealed||document.getElementById('mv88Reveal')!==overlay)return;
@@ -4316,6 +4319,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  window.mvCloseGachaReveal=close;document.addEventListener('keydown',keyHandler);btn.addEventListener('click',()=>revealed?close():reveal(true));
  // Taps outside the button never dismiss the result by accident.
  const reduced=!confirmEffects||document.body.classList.contains('mvGachaEco')||document.body.classList.contains('forceReduce')||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ overlay.dataset.motion=reduced?'still':'full';
  const prelude=document.createElement('div');prelude.className='mvWoodPrelude';prelude.hidden=true;
  prelude.setAttribute('aria-hidden','true');
  // After award settlement, roll precisely one visual capsule per returned
@@ -4340,7 +4344,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   ['capsuleColor','カプセルがレア度の色に変わる'],
  ];
  const duration=reduced?0:top==='SSR'?10500:top==='SR'?8500:got.length===10?3200:2400;
- let phaseIndex=reduced?2:0;
+ let phaseIndex=reduced&&got.length!==10?2:0;
  const updatePhase=()=>{
  if(closed||revealed||document.getElementById('mv88Reveal')!==overlay)return;
  const p=phases[phaseIndex], final=phaseIndex===2;
@@ -4391,7 +4395,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   // Reduced motion must still show the awarded capsule, not jump to a bare card.
   // Keep it static and brief; no animation or additional draw is performed.
   phase.textContent=gachaResultText('capsule','丸いカプセルが出てきた');
-  timer=setTimeout(reveal,1200);
+  timer=setTimeout(got.length===10?beginIndividual:reveal,1200);
  }else timer=setTimeout(got.length===10?beginIndividual:reveal,duration);
  };
  if(reduced)startPhases();
