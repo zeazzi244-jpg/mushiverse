@@ -9,9 +9,18 @@ const owner=()=>authReady()&&UUID.test(window.user?.id??'')&&!kids()?window.user
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
 const el=(tag,txt,id)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=String(txt);if(id)n.id=id;return n};
 let dialog,body,notice,tabbar,profile=null,view='friends',activeOwner=null,loaded=null,inflight=null,version=0,requestEpoch=0,busy=false,poll=null,clock=null,searchResult=null,searchText='',firstSeen=new Set(),activeSession=false;
-let battleAvailable=false,selectedInvite=null,operation=0,serverClock=NaN,syncedAt=0,legacyAllowed=false;
+let battleAvailable=false,selectedInvite=null,operation=0,serverClock=NaN,syncedAt=0,legacyAllowed=false,renderedFingerprint='',referralDraft='',visibilityDraft=null;
 const now=()=>Number.isFinite(serverClock)?serverClock+performance.now()-syncedAt:Date.now();
 function applyOverview(r){loaded=r;profile=r.profile;serverClock=Date.parse(r.serverNow??r.server_now??'');syncedAt=performance.now()}
+// Compare only visible fields, never server timestamps or hidden state.
+function fingerprint(v,r){
+ if(!valid(r))return '';
+ const person=x=>[x?.user_id,x?.friend_code,x?.display_name,x?.presence];
+ if(v==='friends')return JSON.stringify([r.profile.friend_code,r.profile.presence_visibility,r.friends.map(person),r.blocked.map(x=>[x?.user_id,x?.friend_code]),battleAvailable]);
+ if(v==='requests')return JSON.stringify([r.incoming.map(x=>[x?.id,...person(x)]),r.outgoing.map(x=>[x?.id,...person(x)]),r.battle_invites.map(x=>[x?.id,x?.sender_id,x?.receiver_id,x?.status,x?.expires_at,x?.room_id??x?.roomId]),battleAvailable]);
+ if(v==='referral')return JSON.stringify([r.profile.invite_code,r.referral.applied,r.referral.monthly_count,r.referral.monthly_limit,r.referral.reward_status]);
+ return '';
+}
 const validOwner=id=>id!==null&&id===owner();
 const current=(id,epoch)=>validOwner(id)&&activeOwner===id&&epoch===requestEpoch&&dialog?.open;
 const arrays=r=>['friends','incoming','outgoing','blocked','battle_invites'].every(k=>Array.isArray(r?.[k]));
@@ -47,7 +56,7 @@ async function rpc(name,args,id){
 function signal(available){
  document.dispatchEvent(new CustomEvent('mushiverse:social-v2-availability',{detail:{available,count:available?loaded.friends.length:0,pendingCount:available?loaded.incoming.length+loaded.battle_invites.filter(x=>x?.status==='pending'&&x.receiver_id===owner()&&Date.parse(x.expires_at)>now()).length:0}}));
 }
-function reset(){version++;requestEpoch++;clearTimeout(poll);clearInterval(clock);poll=clock=null;profile=null;loaded=null;inflight=null;activeOwner=null;searchResult=null;searchText='';selectedInvite=null;busy=false;activeSession=false;battleAvailable=false;serverClock=NaN;legacyAllowed=false;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();signal(false)}
+function reset(){version++;requestEpoch++;clearTimeout(poll);clearInterval(clock);poll=clock=null;profile=null;loaded=null;inflight=null;activeOwner=null;searchResult=null;searchText='';referralDraft='';visibilityDraft=null;renderedFingerprint='';selectedInvite=null;busy=false;activeSession=false;battleAvailable=false;serverClock=NaN;legacyAllowed=false;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();signal(false)}
 async function probe(id=owner(),force=false){
  if(!validOwner(id))return false;
  if(activeOwner!==id){reset();activeOwner=id}
@@ -74,7 +83,7 @@ async function quietRefresh(){
  if(!current(id,e)||busy)return;
  const r=await rpc('get_social_overview',{},id);
  if(!current(id,e)||op!==operation)return;
- if(valid(r)){const old=JSON.stringify(loaded);applyOverview(r);signal(true);if(view==='requests'&&!body.querySelector('input:focus')&&old!==JSON.stringify(r))render();msg('')}
+ if(valid(r)){applyOverview(r);signal(true);if(!body.querySelector('input:focus,select:focus')&&renderedFingerprint!==fingerprint(view,r))render();msg('')}
  else msg(errorText(r));
  schedule()
 }
@@ -88,7 +97,7 @@ async function run(name,args,after){
  if(after){try{await after(r)}catch{if(current(id,e))msg(errorText(null))}finally{if(current(id,e))setBusy(false)}return}
  const snapshot=await rpc('get_social_overview',{},id);
  if(!current(id,e))return;
- if(valid(snapshot)){applyOverview(snapshot);signal(true);searchResult=null;render();msg(t('更新しました。','Updated.'))}
+ if(valid(snapshot)){applyOverview(snapshot);signal(true);searchResult=null;if(name==='submit_invite_code')referralDraft='';if(name==='update_presence_visibility')visibilityDraft=null;render();msg(t('更新しました。','Updated.'))}
  else {loaded=null;render();msg(errorText(snapshot))}
  setBusy(false)
 }
@@ -127,7 +136,8 @@ function friends(){
  body.append(search);
  const visibility=panel(t('オンライン状態の公開範囲','Online visibility'));
  const select=el('select',null,'mvSocialV2Visibility');select.setAttribute('aria-label',t('オンライン状態の公開範囲','Online visibility'));
- for(const [v,label] of [['friends',t('フレンドのみ','Friends only')],['hidden',t('非公開（常にオフライン）','Hidden (always offline)')]]){const o=el('option',label);o.value=v;o.selected=profile.presence_visibility===v;select.append(o)}
+ for(const [v,label] of [['friends',t('フレンドのみ','Friends only')],['hidden',t('非公開（常にオフライン）','Hidden (always offline)')]]){const o=el('option',label);o.value=v;o.selected=(visibilityDraft??profile.presence_visibility)===v;select.append(o)}
+ select.addEventListener('change',()=>{visibilityDraft=select.value});
  visibility.append(select,makeButton(t('保存する','Save'),()=>void run('update_presence_visibility',{p_visibility:select.value})));body.append(visibility);
  const list=panel(t('フレンド一覧','Friends')+' '+loaded.friends.length);
  for(const r of loaded.friends.filter(rowValid)){
@@ -212,16 +222,17 @@ function referral(){
  const entry=panel(t('招待コードを登録','Apply invitation code'));
  if(r.applied){entry.append(el('p',r.reward_status==='capped'?t('月間上限に達したため付与対象外です。','Monthly cap reached; not eligible for payout.'):t('登録済みです。追加のコイン付与は行っていません。','Already registered. No extra coins granted.')))}
  else{
-  const {wrap,input}=codeInput('mvSocialV2ReferralInput',t('8文字の招待コード','Eight-character invitation code'));
+  const {wrap,input}=codeInput('mvSocialV2ReferralInput',t('8文字の招待コード','Eight-character invitation code'),referralDraft);
   const form=el('form');const b=el('button',t('登録する','Register'),'mvSocialV2Register');b.type='submit';b.dataset.disabled='true';b.disabled=true;
-  input.addEventListener('input',()=>{b.dataset.disabled=String(!CODE.test(normalize(input.value))||normalize(input.value)===profile.invite_code);b.disabled=b.dataset.disabled==='true'});
+  const syncDraft=()=>{referralDraft=input.value;b.dataset.disabled=String(!CODE.test(normalize(input.value))||normalize(input.value)===profile.invite_code);b.disabled=b.dataset.disabled==='true'};
+  input.addEventListener('input',syncDraft);syncDraft();
   form.addEventListener('submit',event=>{event.preventDefault();const code=normalize(input.value);if(!busy&&CODE.test(code)&&code!==profile.invite_code)void run('submit_invite_code',{p_invite_code:code})});
   form.append(wrap,b);entry.append(form)
  }
  body.append(entry,makeButton(t('あとで入力する','Enter later'),close,'mvSocialV2Skip'))
 }
 function render(){
- clearInterval(clock);body.replaceChildren();
+ clearInterval(clock);body.replaceChildren();renderedFingerprint=fingerprint(view,loaded);
  for(const b of tabbar.children){b.setAttribute('aria-pressed',String(b.dataset.view===view));b.classList.toggle('selected',b.dataset.view===view)}
  if(!valid(loaded)){body.append(el('p',t('現在確認できません。','Currently unavailable.')),makeButton(t('再確認','Retry'),()=>void open(view)));return}
  if(view==='friends')friends();else if(view==='requests')requests();else if(view==='referral')referral();else if(view==='cards')body.append(el('h3',t('戦うカードを1枚選ぶ','Choose one card')),el('div',null,'mvSocialV2Cards'),makeButton(t('戻る','Back'),()=>{view='requests';selectedInvite=null;render()}));
@@ -230,12 +241,12 @@ function render(){
 async function refreshOpen(){const id=activeOwner,e=requestEpoch;if(!current(id,e)||busy)return;
  ++operation;setBusy(true);const r=await rpc('get_social_overview',{},id);if(!current(id,e))return;
  if(valid(r)){applyOverview(r);signal(true);render();msg('')}else{loaded=null;signal(false);render();msg(errorText(r))}setBusy(false)}
-function close(){requestEpoch++;clearTimeout(poll);clearInterval(clock);busy=false;searchResult=null;searchText='';selectedInvite=null;body?.replaceChildren();msg('');if(dialog?.open)dialog.close()}
+function close(){requestEpoch++;clearTimeout(poll);clearInterval(clock);busy=false;searchResult=null;searchText='';referralDraft='';visibilityDraft=null;renderedFingerprint='';selectedInvite=null;body?.replaceChildren();msg('');if(dialog?.open)dialog.close()}
 async function open(next='friends'){
  const id=owner();if(!id)return;
  if(!(await probe(id,true))||!validOwner(id)||activeOwner!==id||!loaded)return;
  if(!dialog.open){requestEpoch++;dialog.showModal()}
- view=next==='incoming'?'requests':next==='invite'?'referral':['friends','requests','referral'].includes(next)?next:'friends';render();void refreshOpen()
+ view=next==='incoming'?'requests':next==='invite'?'referral':['friends','requests','referral'].includes(next)?next:'friends';render()
 }
 function mount(){
  if(dialog||!document.body)return;
@@ -251,7 +262,7 @@ function mount(){
  dialog.append(header,tabbar,notice,body);document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
  document.addEventListener('mushiverse:friends-open',e=>{if(activeSession)void open(e.detail?.view)});
  document.addEventListener('mushiverse:social-v2-open',e=>void open(e.detail?.view));
- document.addEventListener('mushiverse:online-room-availability',e=>{battleAvailable=e.detail?.privateAvailable===true;if(dialog.open&&!busy&&view==='friends')render()});
+ document.addEventListener('mushiverse:online-room-availability',e=>{battleAvailable=e.detail?.privateAvailable===true;if(dialog.open&&!busy&&['friends','requests'].includes(view)&&!body.querySelector('input:focus,select:focus'))render()});
  document.addEventListener('mushiverse:first-tutorial-complete',async e=>{
   const id=e.detail?.owner;if(id!==owner()||firstSeen.has(id))return;
   if(await probe(id)&&validOwner(id)&&loaded&&!loaded.referral.applied){firstSeen.add(id);void open('referral')}
