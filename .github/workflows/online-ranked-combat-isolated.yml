@@ -2,6 +2,9 @@ name: Online ranked trusted combat isolated
 on:
   push:
     branches: ['dev/rikuto2-card-rarity-ranked-combat-v2-20261226']
+  pull_request:
+    branches: ['dev/rikuto2-card-rarity-ranked-combat-v2-20261226']
+    paths: ['tests/online-ranked*', 'supabase/candidates/online_ranked*', 'supabase/functions/online-ranked-duel/**', '.github/workflows/online-ranked-combat-isolated.yml']
   workflow_dispatch:
 permissions:
   contents: read
