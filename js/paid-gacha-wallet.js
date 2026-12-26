@@ -11,6 +11,31 @@
   let busy = false, account = '', balance = 0, page = 0, hasMore = false, draws = [], drawsEnabled = false, refundHeld = false;
 
   let freeBalance=0, paidBalance=0, paidAvailable=false, statusKnown=false, bonusClaimed=false, bonusDay=0;
+  let accountPity=null;
+  function readAccountPity(summary){
+    const v=summary?.pity;
+    if(summary?.status!=='verified'||!v||!Number.isInteger(v.sr_remaining)||v.sr_remaining<1||v.sr_remaining>30||
+      !Number.isInteger(v.ssr_remaining)||v.ssr_remaining<1||v.ssr_remaining>100||
+      !['proven_history_lower_bound','committed_counter'].includes(v.basis))return null;
+    return {sr:v.sr_remaining,ssr:v.ssr_remaining,basis:v.basis};
+  }
+  const pityCopy={
+    ja:['アカウントガチャ（無料・購入共通）','SR以上まで最大','SSR以上まで最大','回','確認済み履歴から計算','天井情報は未確認','通常時の基本排出率：SSR 0.1%、SR 1.9%、R 18%、N枠80%。天井時は保証が優先。LR条件は別。'],
+    en:['Account gacha (earned + purchased)','SR or better within','SSR or better within','draws','Based on verified history','Pity status unavailable','Base rates: SSR 0.1%, SR 1.9%, R 18%, N pool 80%. Guarantees take priority; LR rules are separate.'],
+    ko:['계정 뽑기 (무료·구매 공통)','SR 이상 최대','SSR 이상 최대','회','확인된 기록 기준','천장 정보 미확인','기본 확률: SSR 0.1%, SR 1.9%, R 18%, N 80%. 천장 우선, LR은 별도.'],
+    'zh-Hans':['账号抽卡（免费、购买共用）','SR及以上最多','SSR及以上最多','次','根据已验证记录','保底信息尚未确认','基础概率：SSR 0.1%、SR 1.9%、R 18%、N池80%。保底优先，LR另有规则。'],
+    'zh-Hant':['帳號抽卡（免費、購買共用）','SR以上最多','SSR以上最多','次','根據已驗證紀錄','保底資訊尚未確認','基礎機率：SSR 0.1%、SR 1.9%、R 18%、N池80%。保底優先，LR另有規則。'],
+    es:['Sorteo de cuenta (gratis y comprado)','SR o superior en hasta','SSR o superior en hasta','tiradas','Según historial verificado','Garantía sin confirmar','Tasas base: SSR 0,1%, SR 1,9%, R 18%, grupo N 80%. La garantía tiene prioridad; LR tiene reglas propias.'],
+    fr:['Tirage de compte (gratuit et acheté)','SR ou mieux sous','SSR ou mieux sous','tirages','Historique vérifié','Garantie non confirmée','Taux de base : SSR 0,1 %, SR 1,9 %, R 18 %, groupe N 80 %. Garantie prioritaire, LR à part.'],
+    de:['Kontoziehung (gratis und gekauft)','SR oder besser in höchstens','SSR oder besser in höchstens','Ziehungen','Aus geprüftem Verlauf','Garantie nicht bestätigt','Basisraten: SSR 0,1 %, SR 1,9 %, R 18 %, N-Pool 80 %. Garantie hat Vorrang; LR separat.']
+  };
+  function renderAccountPity(lang){
+    const target=byID('mvAccountPity'),odds=byID('mvAccountBaseOdds'),c=pityCopy[lang]||pityCopy.en;
+    if(odds)odds.textContent=accountPity?c[6]:c[0]+' · SSR 0.1% / SR 1.9% / R 18% / N 80% · '+c[5];
+    if(!target)return;
+    target.textContent=c[0]+' · '+(accountPity?
+      c[1]+' '+accountPity.sr+' '+c[3]+' / '+c[2]+' '+accountPity.ssr+' '+c[3]+(accountPity.basis==='proven_history_lower_bound'?' · '+c[4]:''):c[5]);
+  }
   const usableBalance=()=>Math.max(freeBalance,paidAvailable?paidBalance:0);
   let accountEpoch = 0;
   let legendaryDialog;
@@ -24,6 +49,7 @@
     pending?.id===missingReceipt.id && pending.count===count && count===missingReceipt.count;
   function resetAccountView() {
     stockRequest=null;
+    accountPity=null;
     starterOffer=null;
     missingReceipt=null;
     try { window.mushiverseAlbaStock?.clear(); } catch { /* Optional view. */ }
@@ -590,6 +616,7 @@
     const lang = Object.hasOwn(walletCopy, preferred) ? preferred : 'en';
     renderGachaPanel(panel,eligible,lang);
     if(!eligible) return;
+    renderAccountPity(lang);
     const starterButton=byID('mvStarterGacha');
     const starterInfo=byID('mvStarterGachaInfo');
     if(starterButton){const c=copyStarter();starterButton.textContent=c[0];starterButton.hidden=starterOffer?.eligible!==true;starterButton.disabled=busy;starterInfo.textContent=c[1];starterInfo.hidden=starterButton.hidden;}
@@ -651,7 +678,7 @@
       return;
     }
     if(!isCurrent(user.id,epoch)) return;
-    if(account !== user.id) { starterOffer=null; missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
+    if(account !== user.id) { accountPity=null; starterOffer=null; missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
       const requestPage=reset?0:page+1;
@@ -666,6 +693,7 @@
       if(!isCurrent(user.id,epoch)) return;
       balance=result.balance;freeBalance=result.free_balance;paidBalance=result.paid_balance;
       paidAvailable=result.paid_draws_enabled===true;statusKnown=true;bonusClaimed=result.claimed===true;bonusDay=result.bonus_day;
+      accountPity=readAccountPity(result.account_summary);
       drawsEnabled=result.draws_enabled===true;
       refundHeld=result.refund_reconciliation_required===true;
       draws=reset?result.draws:[...draws,...result.draws];
@@ -674,7 +702,7 @@
       const pending=pendingRead();
       if(pending && draws.some(row=>row.draw_id===pending.id)) pendingSave(null);
       message('');
-    } catch(error) { if(isCurrent(user.id,epoch)){statusKnown=false;drawsEnabled=false;paidAvailable=false;message(error?.message || '残高情報を取得できませんでした。');} }
+    } catch(error) { if(isCurrent(user.id,epoch)){accountPity=null;statusKnown=false;drawsEnabled=false;paidAvailable=false;message(error?.message || '残高情報を取得できませんでした。');} }
     finally { finishRequest(); }
     if(isCurrent(user.id,epoch))window.dispatchEvent?.(new Event('mushiverse:duel-inventory'));
   }
@@ -733,6 +761,7 @@
     }
     if(![1,10].includes(pending.count) || typeof pending.id!=='string') { pendingSave(null);return; }
     missingReceipt=null;
+    accountPity=null; // Until authenticated status is refreshed after settlement.
     busy=true;render();
     try {
       const receipt=await invoke(retry
@@ -785,8 +814,9 @@
     const heading=document.createElement('h2');heading.id='mvPaidTitle';heading.textContent='ムシコインガチャ';
     const intro=document.createElement('p');intro.id='mvPaidIntro';intro.textContent='新しく獲得する無料コインと購入コインは同じLR排出条件です。';
     const odds=document.createElement('p');
-    odds.className='mvAlbaPaidOdds';
-    odds.textContent='1枚ごとの排出率：SSR 0.1%、SR 1.9%、R 18%。残り80%はN枠です。10回とも同じ条件です。';
+    odds.className='mvAlbaPaidOdds';odds.id='mvAccountBaseOdds';
+    odds.textContent='SSR 0.1% / SR 1.9% / R 18% / N 80%';
+    const pity=document.createElement('p');pity.id='mvAccountPity';pity.setAttribute('role','status');pity.setAttribute('aria-live','polite');
     const amount=document.createElement('strong');amount.id='mvPaidCoinBalance';
     const actions=document.createElement('div');actions.className='mvPaidCoinActions';
     const make=(id,label,handler)=>{
@@ -809,7 +839,7 @@
     const oddsLabel=document.createElement('summary');oddsLabel.id='mvOneOddsSummary';oddsLabel.textContent='排出率を見る';
     // Keep the account-only amount in optional details, not a second main balance.
     oddsMore.append(oddsLabel,amount,intro,odds,legacy,refreshButton,moreButton);
-    panel.append(heading,actions,starterInfo,status,oddsMore,history);
+    panel.append(heading,actions,pity,starterInfo,status,oddsMore,history);
     mountGachaPanel(gacha,panel);
     window.mushiverseCoinLinks?.install();
     const style=document.createElement('style');

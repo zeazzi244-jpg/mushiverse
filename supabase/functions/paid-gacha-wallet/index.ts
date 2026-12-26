@@ -120,17 +120,24 @@ Deno.serve(async(request: Request)=>{
       if(typeof body.draw_id!=="string"||!uuid.test(body.draw_id)||
          Object.keys(body).some(key=>!["action","draw_id"].includes(key)))
         return respond({error:"invalid_draw"},400);
-      const {data:receipt,error}=await admin.from("gacha_paid_draws")
+      let {data:receipt,error}=await admin.from("gacha_paid_draws")
         .select("draw_id,draw_count,results").eq("user_id",user.id)
         .eq("draw_id",body.draw_id).maybeSingle();
       if(error)return respond({error:"draw_receipt_unavailable"},503);
+      // New writes canonicalize UUIDs; retain exact legacy IDs and retry lower-case only when necessary.
+      if(!receipt&&body.draw_id!==body.draw_id.toLowerCase()){
+        const fallback=await admin.from("gacha_paid_draws").select("draw_id,draw_count,results")
+          .eq("user_id",user.id).eq("draw_id",body.draw_id.toLowerCase()).maybeSingle();
+        if(fallback.error)return respond({error:"draw_receipt_unavailable"},503);
+        receipt=fallback.data;
+      }
       if(!receipt)return respond({ok:false,error:"draw_receipt_not_found"});
       const {data:wallet,error:walletError}=await admin.from("gacha_coin_wallets")
         .select("balance").eq("user_id",user.id).maybeSingle();
       const balance=Number(wallet?.balance);
       if(walletError||!Number.isSafeInteger(balance)||balance<0)
         return respond({error:"wallet_unavailable"},503);
-      return respond({ok:true,draw_id:receipt.draw_id,results:receipt.results,balance});
+      return respond({ok:true,draw_id:body.draw_id,results:receipt.results,balance});
     }
     const [{data:billing,error:billingError},{data:proof,error:proofError},
            {data:pack,error:packError}] = await Promise.all([
@@ -168,7 +175,9 @@ Deno.serve(async(request: Request)=>{
       const {data,error}=await admin.rpc("read_unified_gacha_v1",{p_user_id:user.id,p_page:page});
       if(error||data?.ok!==true||!Array.isArray(data.draws))return respond({error:"unavailable"},503);
       const welcome=page===0&&user.is_anonymous!==true?await starter(false):null;
-      return unifiedReply({...data,starter:welcome,draws_enabled:true,paid_draws_enabled:paidAllowed,
+      // Optional additive status field: old SQL remains readable. A known corrupt history cannot start an account draw.
+      const historySafe=data.account_summary?.status!=="unverified";
+      return unifiedReply({...data,starter:welcome,draws_enabled:historySafe,paid_draws_enabled:paidAllowed&&historySafe,
         refund_reconciliation_required:refundHeld});
     }
     if(body.action==="unified_draw"){

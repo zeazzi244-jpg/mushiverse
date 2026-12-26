@@ -1,0 +1,75 @@
+name: Account pity migration candidate (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-account-pity-release-candidate-20261226]
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+      - name: Preflight, refusal for corrupt data and rollback before first draw
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/unified-earned-gacha-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215223200_unified_gacha_earned_v1.sql
+          psql -v ON_ERROR_STOP=1 -f release-candidates/account-pity/preflight-readonly.sql
+          psql -v ON_ERROR_STOP=1 -c "UPDATE public.albaseraph_inventory SET issued=1 WHERE singleton"
+          if psql -v ON_ERROR_STOP=1 -c "SET mushiverse.account_pity_apply='approved'" -f release-candidates/account-pity/migration.sql > /tmp/pity-preflight-error 2>&1; then exit 1; fi
+          grep 'account_pity_preflight_failed' /tmp/pity-preflight-error
+          psql -v ON_ERROR_STOP=1 -c "UPDATE public.albaseraph_inventory SET issued=0 WHERE singleton"
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.account_pity_apply='approved'" -f release-candidates/account-pity/migration.sql
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.account_pity_apply='approved'" -f release-candidates/account-pity/rollback-before-first-draw.sql
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/unified-earned-gacha-fixture.sql
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.account_pity_apply='approved'" -f release-candidates/account-pity/migration.sql
+      - name: Verify 30/100, mixed wallets, recovery and account status
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-status-fixture.sql
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/account-gacha-pity-fixture.sql
+      - name: Concurrent final slot and duplicate mixed-wallet ID
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "SET mushiverse.fixture='on'" -f tests/sql/unified-earned-gacha-race-setup.sql
+          psql -v ON_ERROR_STOP=1 -c "SELECT public.draw_unified_gacha_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111',1,false,false)" & p1=$!
+          psql -v ON_ERROR_STOP=1 -c "SELECT public.draw_with_purchased_gacha_coins_and_lr('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222',1)" & p2=$!
+          wait "$p1"; wait "$p2"
+          psql -v ON_ERROR_STOP=1 -f tests/sql/unified-earned-gacha-race-assert.sql
+          psql -v ON_ERROR_STOP=1 -c "INSERT INTO auth.users(id) VALUES('33333333-3333-4333-8333-333333333333'); INSERT INTO public.gacha_earned_wallets(user_id,balance) VALUES('33333333-3333-4333-8333-333333333333',50); INSERT INTO public.gacha_coin_wallets(user_id,balance) VALUES('33333333-3333-4333-8333-333333333333',50)"
+          psql -v ON_ERROR_STOP=1 -c "SELECT public.draw_unified_gacha_v1('cccccccc-cccc-4ccc-8ccc-cccccccccccc','33333333-3333-4333-8333-333333333333',1,true,false)" & p1=$!
+          psql -v ON_ERROR_STOP=1 -c "SELECT public.draw_with_purchased_gacha_coins_and_lr('CCCCCCCC-CCCC-4CCC-8CCC-CCCCCCCCCCCC','33333333-3333-4333-8333-333333333333',1)" & p2=$!
+          wait "$p1"; wait "$p2"
+          psql -v ON_ERROR_STOP=1 -f tests/sql/account-gacha-pity-race-assert.sql
+      - name: Refuse destructive rollback after real fixture settlement
+        run: |
+          if psql -v ON_ERROR_STOP=1 -c "SET mushiverse.account_pity_apply='approved'" -f release-candidates/account-pity/rollback-before-first-draw.sql > /tmp/pity-rollback-error 2>&1; then exit 1; fi
+          grep 'forward_repair_required_preserve_counters' /tmp/pity-rollback-error
+          psql -v ON_ERROR_STOP=1 -f tests/sql/account-gacha-pity-race-assert.sql
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - run: node --test tests/paid-gacha-wallet-integration.test.mjs tests/unified-earned-gacha.test.mjs tests/gacha-result-integration.test.mjs tests/wallet-auth-inflight-isolation.test.mjs tests/gacha-confirm-mechanism.test.mjs tests/gacha-approved-audio.test.mjs
+      - run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/account-pity-mobile.py
+      - run: python3 tests/gacha-confirm-role-mobile.py
