@@ -1005,10 +1005,12 @@
       }
     }
     let soloOpening=false;
-    async function openSolo(storyStageId=null){
+    async function openSolo(storyStageId=null,firstPartnerOwner=null){
       if(soloOpening)return;
       soloOpening=true;
       const account=window.user?.id??null;
+      const firstRecord=firstPartnerOwner&&firstPartnerOwner===account&&!storyStageId?window.mushiverseFirstPartnerState?.(account):null;
+      if(firstPartnerOwner&&firstRecord?.status!=='pending'){soloOpening=false;return false;}
       entry.disabled=true;
       try{
         if(typeof window.mushiverseOpenBattlePreview!=='function'){
@@ -1031,14 +1033,15 @@
           if((window.user?.id??null)!==account)return false;
           return readCards().some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true);
         };
-        window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,
+        const firstPartner=firstRecord?{owner:account,name:firstRecord.card.name,finish:status=>window.mushiverseFirstPartnerBattleFinish?.(account,status)===true}:null;
+        return window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,firstPartner,
           storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,locale,music,difficulty,
           returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});
       }catch{
         entry.textContent=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';
       }finally{entry.disabled=false;soloOpening=false;}
     }
-    if(singleOnly)window.mushiverseOpenStoryBattle=stageId=>openSolo(stageId);
+    if(singleOnly){window.mushiverseOpenStoryBattle=stageId=>openSolo(stageId);window.mushiverseStartFirstPartnerBattle=owner=>openSolo(null,owner);}
     entry.onclick=()=>{
       if(singleOnly){openSolo();return;}
       if (dialog.open) return;

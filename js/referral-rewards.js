@@ -1,0 +1,191 @@
+// MUSHIVERSE referral UI. No client-side reward credit, no user-ID/amount
+// sent to the reward API. Local storage holds invitation UI *seen* only.
+(()=>{
+'use strict';
+const KEY='mushiverse-referral-offer-v1:user:';
+const CODE=/^MV-[0-9A-F]{20}$/;
+const owner=()=>window.user?.id??null;
+const kids=()=>{try{return document.body.classList.contains('mv128Kids')||localStorage.getItem('mushiverse-display-mode-v1')==='kids'}catch{return true}};
+const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja';
+const t=(a,b)=>ja()?a:b;
+const by=id=>document.getElementById(id);
+const make=(tag,id,label)=>{const e=document.createElement(tag);if(id)e.id=id;if(label)e.textContent=label;return e};
+const button=(id,label,fn)=>{const e=make('button',id,label);e.type='button';e.addEventListener('click',fn);return e};
+const normal=raw=>{let value=String(raw??'').trim().toUpperCase();if(/^[0-9A-F]{20}$/.test(value))value='MV-'+value;return CODE.test(value)?value:null};
+const reasonText=reason=>({
+ unavailable:t('招待機能は現在利用できません。あとで再確認できます。','Referrals are not available currently. Try again later.'),
+ verification_required:t('ログインとメール確認が必要です。','Sign in and verify your email first.'),
+ verification_changed:t('メールが変更されたため招待機能を確認できません。','Referral identity needs review after an email change.'),
+ already_used_identity:t('この確認済みメールではすでに登録されています。','This verified email is already registered.'),
+ new_account_only:t('招待コードの利用は新規アカウントが対象です。','Only newly eligible accounts can redeem a referral.'),
+ invalid_request:t('招待コードの形式を確認してください。','Check the referral code format.'),
+ invalid_code:t('招待コードが見つかりません。','Referral code not found.'),
+ self_referral:t('自分の招待コードは使えません。','You cannot use your own code.'),
+ rate_limited:t('確認回数の上限です。時間をおいて再確認してください。','Too many attempts. Try again later.'),
+ inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.')
+}[reason]??t('通信できません。あとで再確認してください。','Unable to connect. Try again later.'));
+let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false;
+const offeredInSession=new Set();
+function unavailable(reason='unavailable'){return {ok:false,reason}}
+function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
+async function request(action,code,id){
+ if(!id||owner()!==id||kids())return unavailable('verification_required');
+ const client=window.db;
+ if(!client?.auth?.getSession||!client?.functions?.invoke)return unavailable();
+ let timer;
+ try{
+  const work=(async()=>{
+   const {data,error}=await client.auth.getSession(),session=data?.session;
+   if(error||!session?.access_token||session.user?.id!==id||owner()!==id)return unavailable('verification_required');
+   const body=action==='claim'?{action,code}:{action};
+   const {data:result,error:failure}=await client.functions.invoke('referral-rewards',{body,headers:{Authorization:'Bearer '+session.access_token}});
+   if(owner()!==id)return unavailable();
+   if(failure||!result||typeof result.ok!=='boolean')return unavailable();
+   return result;
+  })();
+  return await Promise.race([work,new Promise(resolve=>{timer=setTimeout(()=>resolve(unavailable()),6000)})]);
+ }catch{return unavailable()}finally{clearTimeout(timer)}
+}
+function paintControls(){
+ const canClaim=active&&eligible&&!busy;
+ entry.disabled=!canClaim;claim.disabled=!canClaim||!normal(entry.value);
+ retry.disabled=busy;makeCode.disabled=!active||busy;copy.disabled=busy||!CODE.test(ownCode.textContent);
+ skip.disabled=false; // Can always leave, including on slow network.
+}
+function setBusy(value){busy=value;paintControls()}
+function setStatus(value){msg.textContent=value}
+function resetState(){
+ active=false;eligible=false;busy=false;entry.value='';ownCode.textContent='';setStatus('');paintControls()
+}
+function usable(result){return result.ok===true&&typeof result.eligible==='boolean'&&typeof result.claimed==='boolean'}
+function applyStatus(result){
+ active=usable(result);
+ eligible=active&&result.eligible&&!result.claimed;
+ if(active){
+  ownCode.textContent=typeof result.code==='string'&&CODE.test(result.code)?result.code:'';
+  if(result.claimed)setStatus(t('招待報酬は受け取り済みです。','Referral reward already received.'));
+  else if(eligible)setStatus(t('招待コードを入力できます。','Enter your invitation code.'));
+  else setStatus(reasonText('new_account_only'));
+ }else setStatus(reasonText(result.reason));
+ paintControls()
+}
+async function reload(){
+ const id=openOwner,version=epoch;if(!valid(id,version))return;
+ setBusy(true);setStatus(t('招待機能を確認しています…','Checking referral availability…'));
+ const result=await request('status',null,id);
+ if(!valid(id,version))return;
+ setBusy(false);applyStatus(result)
+}
+function show(id,from,result){
+ if(!dialog||owner()!==id||kids()||dialog.open)return;
+ openOwner=id;origin=from;epoch++;resetState();
+ heading.textContent=t('友達招待ボーナス！','Friend referral bonus!');
+ description.textContent=t('招待コードを入力すると、条件を満たした場合に双方へ50無料ムシコインを付与します。今はスキップして、あとでホームから入力できます。','Eligible referrals grant 50 free Mushi Coins to each person. You can skip and enter a code later from Home.');
+ skip.textContent=from==='first'?t('あとで入力する','Enter later'):t('閉じる','Close');
+ makeCode.hidden=copy.hidden=ownCode.hidden=from==='first';
+ if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+ if(result)applyStatus(result);else void reload();
+ // Do not pop the iPhone keyboard until the user taps the code field.
+ heading.focus({preventScroll:true})
+}
+function close(goHome=false){
+ if(!dialog?.open)return;
+ const first=origin==='first';epoch++;openOwner=null;resetState();
+ if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');
+ if(goHome||first){document.querySelector('nav [data-tab="profile"]')?.click();panel?.focus({preventScroll:true});}
+ else panel?.focus({preventScroll:true})
+}
+async function checkHome(){
+ const id=owner(),version=++homeEpoch;
+ if(!homeCard)return null;
+ homeCard.hidden=true;
+ if(!id||kids())return null;
+ const result=await request('status',null,id);
+ if(version!==homeEpoch||owner()!==id||kids())return null;
+ homeCard.hidden=!usable(result);
+ return usable(result)?result:null
+}
+async function openHome(){
+ if(kids()||homeCard.hidden)return;
+ const id=owner(),result=await checkHome();
+ if(id&&owner()===id&&result)show(id,'home',result)
+}
+async function openFirst(event){
+ const id=event.detail?.owner;
+ if(typeof id!=='string'||owner()!==id||kids()||dialog?.open||offeredInSession.has(id))return;
+ try{if(localStorage.getItem(KEY+id)==='seen')return}catch{}
+ offeredInSession.add(id);
+ const version=epoch,result=await request('status',null,id);
+ if(owner()!==id||kids()||epoch!==version||dialog?.open)return;
+ // Do not advertise an unshipped or failed API. Tutorial already advanced
+ // to Home; later status recovery can reveal the normal Home entry.
+ if(!usable(result)){offeredInSession.delete(id);return}
+ // Presentation flag only. Server receipt independently decides redemption.
+ try{localStorage.setItem(KEY+id,'seen')}catch{}
+ if(result.claimed||!result.eligible)return;
+ show(id,'first',result)
+}
+async function submit(event){
+ event.preventDefault();const id=openOwner,version=epoch,value=normal(entry.value);
+ if(!valid(id,version)||busy||!eligible||!value)return;
+ setBusy(true);setStatus(t('確認しています…','Checking…'));
+ const result=await request('claim',value,id);
+ if(!valid(id,version))return;
+ setBusy(false);
+ if(result.ok===true&&result.claimed===true&&result.reward===50&&typeof result.replayed==='boolean'){
+  eligible=false;entry.value='';
+  setStatus(result.replayed?t('すでに受け取り済みです。追加付与はありません。','Already received. No extra credit.'):t('50無料ムシコインを受け取りました！招待者にも50付与されました。','50 free Mushi Coins received! Your inviter received 50 too.'));
+  skip.textContent=t('ホームへ','Go to Home');paintControls();
+  // Read the authoritative earned/paid wallet anew. Never alter it locally.
+  document.dispatchEvent(new Event('mushiverse:shop-closed'));
+ }else{setStatus(reasonText(result.reason));paintControls()}
+}
+async function own(){
+ const id=openOwner,version=epoch;if(!valid(id,version)||busy||!active)return;
+ setBusy(true);setStatus(t('自分のコードを確認しています…','Checking your code…'));
+ const data=await request('get_code',null,id);
+ if(!valid(id,version))return;
+ setBusy(false);
+ if(data.ok===true&&typeof data.code==='string'&&CODE.test(data.code)){ownCode.textContent=data.code;setStatus(t('自分の招待コードです。','Your referral code.'));}else setStatus(reasonText(data.reason));
+ paintControls()
+}
+async function copyCode(){
+ const id=openOwner,version=epoch,value=ownCode.textContent;if(!valid(id,version)||busy||!CODE.test(value))return;
+ try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(value);if(valid(id,version))setStatus(t('コピーしました。','Copied.'))}
+ catch{if(valid(id,version))setStatus(t('表示されたコードを長押ししてコピーしてください。','Press and hold the displayed code to copy it.'))}
+}
+function mount(){
+ if(by('mvReferralHome'))return;
+ const home=by('mv86ProfileBody');if(!home)return;
+ const card=homeCard=make('section','mvReferralHome'),homeStatus=make('p','mvReferralHomeStatus');card.hidden=true;
+ panel=button('mvReferralHomeOpen',t('友達招待・無料報酬','Friend referral & free rewards'),openHome);
+ homeStatus.setAttribute('role','status');card.append(panel,homeStatus);
+ const stats=by('mv86Stats');if(stats?.parentElement===home)stats.after(card);else home.append(card);
+ dialog=make('dialog','mvReferralDialog');dialog.setAttribute('aria-labelledby','mvReferralTitle');dialog.setAttribute('aria-describedby','mvReferralDescription');
+ heading=make('h2','mvReferralTitle');heading.tabIndex=-1;
+ description=make('p','mvReferralDescription');form=make('form','mvReferralForm');
+ const label=make('label',null,t('招待コード','Referral code'));label.htmlFor='mvReferralCode';
+ entry=make('input','mvReferralCode');entry.type='text';entry.autocomplete='off';entry.autocapitalize='characters';entry.spellcheck=false;entry.maxLength=24;entry.placeholder='MV-…';entry.setAttribute('aria-describedby','mvReferralStatus');
+ claim=make('button','mvReferralClaim',t('確認する','Confirm'));claim.type='submit';claim.disabled=true;
+ retry=button('mvReferralRetry',t('もう一度確認','Check again'),reload);skip=button('mvReferralSkip',t('あとで入力する','Enter later'),()=>close(true));
+ msg=make('p','mvReferralStatus');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');
+ ownCode=make('output','mvReferralOwn');ownCode.setAttribute('aria-label',t('自分の招待コード','Your referral code'));
+ makeCode=button('mvReferralMake',t('自分の招待コードを表示','Show my code'),own);copy=button('mvReferralCopy',t('コピーする','Copy'),copyCode);
+ form.append(label,entry,claim,msg);dialog.append(heading,description,form,makeCode,ownCode,copy,retry,skip);document.body.append(dialog);
+ entry.addEventListener('input',paintControls);form.addEventListener('submit',submit);
+ dialog.addEventListener('cancel',event=>{event.preventDefault();close(true)});
+ document.addEventListener('mushiverse:first-tutorial-complete',openFirst);
+ document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&owner()!==openOwner)close(false);homeStatus.textContent='';void checkHome()});
+ window.addEventListener('online',()=>void checkHome());
+ document.addEventListener('mushiverse:home-opened',()=>{if(card.hidden&&!dialog.open)void checkHome()});
+ let lastKids;
+ const mode=()=>{const next=kids();if(lastKids===next)return;lastKids=next;if(next&&dialog.open)close(false);void checkHome()};
+ mode();if(typeof MutationObserver==='function')new MutationObserver(mode).observe(document.body,{attributes:true,attributeFilter:['class']});
+ if(typeof localStorage==='undefined')return;
+ resetState()
+}
+// A deferred script runs at readyState=interactive before older DOMContentLoaded
+// listeners construct the profile card. Register the listener even then.
+document.addEventListener('DOMContentLoaded',mount,{once:true});
+if(document.readyState!=='loading')mount();
+})();

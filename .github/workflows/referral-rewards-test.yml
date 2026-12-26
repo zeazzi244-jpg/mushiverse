@@ -1,0 +1,50 @@
+name: Referral reward isolated database
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-referral-tutorial-20261226']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Apply only to disposable PostgreSQL
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/unified-earned-gacha-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215223200_unified_gacha_earned_v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/referral_rewards_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/referral-rewards-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/referral-rewards-fixture.sql
+      - name: Race duplicate authenticated referral claim
+        shell: bash
+        run: |
+          set -euo pipefail
+          code=$(psql -At -c "select code from mushiverse_referral.codes where user_id='10100000-0000-4000-8000-000000000009'")
+          for i in 1 2; do
+            psql -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SELECT public.referral_rewards_v1('10100000-0000-4000-8000-000000000010','claim','$code',now()-interval '1 day',repeat('a',64));" &
+            if [[ $i == 1 ]]; then p1=$!; else p2=$!; fi
+          done
+          wait "$p1"
+          wait "$p2"
+          psql -v ON_ERROR_STOP=1 -f tests/sql/referral-rewards-race.sql

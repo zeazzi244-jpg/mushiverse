@@ -197,7 +197,7 @@ export function mountBattleV1Preview(){
  function start(){
   if(!valid()||!selected||!opponent||game&&phase!=='result')return;
   if(storyStage&&!storyAvailable()){notice=tr('この階層はまだ挑戦できません。','This stage is still locked.');cleanup(false,true);startCurrentMusic();render();return;}
-  if(!demo&&config.stillOwned&&!config.stillOwned(selected.name)){
+  if((!demo||config.firstPartner)&&config.stillOwned&&!config.stillOwned(selected.name)){
    const removed=selected.name;cleanup(false,true);startCurrentMusic();roster=roster.filter(c=>c.name!==removed);selected=null;opponent=null;
    notice=tr('所持情報が変わりました。別のカードを選んでね。','Ownership changed. Choose another card.');render();return;
   }
@@ -428,6 +428,26 @@ export function mountBattleV1Preview(){
   const verdict=make('strong',impact.outcome===0?w.tie:impact.outcome===1?tr('あなたの勝ち','YOU WIN'):tr('あいての勝ち','CPU WINS'),'soloRevealVerdict');
   pair.append(verdict);return pair;
  }
+ function finishFirstPartner(status){
+  if(!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
+     (status==='completed'&&(phase!=='result'||!game?.winner||!played)))return;
+  if(config.firstPartner.finish?.(status)===true){
+   markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
+  }else{
+   const error=body.querySelector('.soloFirstPartnerError');
+   if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
+  }
+ }
+ function firstPartnerTip(){
+  const tip=make('section',undefined,'soloFirstPartnerTip');tip.setAttribute('aria-label',tr('バトルの説明','Battle instructions'));
+  let message;
+  if(phase==='ready'||phase==='battle'||game.turn===0)message=tr('グーはチョキ、チョキはパー、パーはグーに勝つよ！10秒で手をえらぼう。','Rock beats scissors, scissors beats paper, paper beats rock. Choose in 10 seconds.');
+  else if(phase==='impact'&&impact)message=impact.outcome===0?tr('あいこ！ダメージは0。必殺技ゲージがたまるよ。','Tie! No damage. Special gauge increases.'):tr('ダメージ '+impact.damage+'！ HPが減るよ。HPが0になるとKO。','Damage '+impact.damage+'! HP goes down. HP 0 means KO.');
+  else if(game.player[0].gauge>=100)message=tr('必殺技OK！先に必殺技を押して、じゃんけんに勝とう。','Special ready! Arm it first, then win rock-paper-scissors.');
+  else message=tr('HPは体力。じゃんけんで勝つとダメージ。必殺技ゲージ100%でわざが使えるよ。','HP is health. Win a hand to deal damage. At 100% gauge you can use your special.');
+  tip.append(make('p',message),button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')));
+  const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');tip.append(error);return tip;
+ }
  function render(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;body.dataset.clockPressure='idle';body.dataset.stakes='normal';
@@ -445,6 +465,7 @@ export function mountBattleV1Preview(){
   if(body.dataset.stakes==='clash')status.append(make('strong',tr('大接戦！','CLOSE DUEL!'),'soloClashBadge'));
   if(openingMatchup){const badge=make('span',tr('相性：','Matchup: ')+matchupLabel(openingMatchup),'soloOpeningMatchup');badge.dataset.advantage=openingMatchup.advantage;badge.setAttribute('aria-label',tr('開始時の通常攻撃の相性：','Initial normal-attack matchup: ')+matchupLabel(openingMatchup));status.append(badge);}
   body.append(status);
+  if(config.firstPartner&&phase!=='result')body.append(firstPartnerTip());
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(displayPlayer,'player',w),hud(displayCpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
@@ -522,7 +543,14 @@ export function mountBattleV1Preview(){
    }else if(progressFailed)box.append(make('p',tr('経験値を保存できませんでした。','Could not save practice XP.')));
    else if(!demo&&played&&manualTurns<Math.ceil(game.turn/2))box.append(make('small',tr('手動選択が半分以上で経験値がもらえるよ。','Choose at least half the turns manually to earn XP.')));
 
-   box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));
+   if(config.firstPartner){
+    box.append(make('p',won?tr('相手のHPを0にして勝利！','You won by reducing the opponent to HP 0!'):tr('自分のHPが0になったら負け。次のバトルでまた挑戦できるよ。','HP 0 means defeat. You can try again.')));
+    box.append(make('p',tr('必殺技はゲージ100%でセットし、勝った手で発動するよ。','At 100% gauge, arm your special and win the hand to use it.')));
+    if(played){const done=button(tr('チュートリアル完了・次へ','Finish tutorial and continue'),()=>finishFirstPartner('completed'),'rpsPrimary');done.dataset.firstPartnerDone='true';box.append(done);}
+    else box.append(button(tr('もう一度れんしゅうする','Practice again'),start,'rpsPrimary'));
+    box.append(button(tr('チュートリアルをスキップ','Skip tutorial'),()=>finishFirstPartner('skipped')));
+    const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');box.append(error);
+   }else box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));
    if(storyStage){
     const next=STORY_STAGES[storyStage.number];
     if(storyAward&&next&&storyStageStatus(next,readStoryProgress(localStorage,accountKey),progress?.xp??0)==='available'){
@@ -625,7 +653,19 @@ export function mountBattleV1Preview(){
   if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;return;}
   boss=storyStage?.boss===true;
   difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
-  audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic(true);render();dialog.scrollTop=0;
+  audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();
+  if(options.firstPartner){
+   const record=window.mushiverseFirstPartnerState?.(tutorialOwner);
+   if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||record.card.name!==options.firstPartner.name)return false;
+   selected=roster.find(card=>card.name===record.card.name);
+   if(!selected||!config.stillOwned?.(selected.name))return false;
+   // Real one-insect battle, real timer and damage rules. This guided match
+   // does not award repeatable coins/XP or affect normal battles.
+   difficulty=0;boss=false;assist=false;demo=true;storyStage=null;opponent=chooseOpponent(selected);
+   if(!opponent)return false;
+   originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));start();return true;
+  }
+  if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic(true);render();dialog.scrollTop=0;return true;
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }
