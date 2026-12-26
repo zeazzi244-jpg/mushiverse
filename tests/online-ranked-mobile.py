@@ -11,12 +11,13 @@ A='gacha-role-a';B='gacha-role-b'
 SETUP="""(uid)=>{
  qaGacha.setup();if(uid!=='gacha-role-a')qaGacha.switchOwner(uid);
  const raw=window.db.functions.invoke;
- window.db.rpc=async(name,payload)=>{
+ window.db.rpc=(name,payload)=>({setHeader:async(key,value)=>{
+   if(key!=='Authorization'||value!=='Bearer fixture-only')throw Error('missing bound fixture auth');
    const kinds={battle_private_lobby_v2:'lobby',ranked_lobby_v2:'rankLobby',ranked_read_v2:'rankRead',ranked_visibility_v2:'rankVisibility',ranked_rematch_v2:'rankRematch'};
    if(!kinds[name])return {error:'fixture offline'};
    const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:kinds[name],payload})});
    return await r.json();
- };
+ }});
  window.db.functions.invoke=async(service,request)=>{
    if(service==='online-private-duel'||service==='online-ranked-duel'){
      if(request.headers?.Authorization!=='Bearer fixture-only')throw Error('missing fixture auth');

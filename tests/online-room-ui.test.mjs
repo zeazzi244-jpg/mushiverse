@@ -24,3 +24,10 @@ test('ranked choices independently gated with explicit opt-in and read-only rewa
  assert.match(ui,/verifiedCountryAvailable!==true/);assert.match(ui,/公開設定を保存/);
  assert.match(ui,/season_rewards/);assert.doesNotMatch(ui,/reward_claim|ranked_reward_grant/);
 });
+
+test('friend handoff verifies exact active private server room and captured authorization',()=>{
+ assert.match(ui,/mushiverse:online-room-open-private/);
+ assert.match(ui,/r\.room\?\.id!==id/);
+ assert.match(ui,/\['ready','playing'\]\.includes\(r\.room\.status\)/);
+ assert.match(ui,/request\.setHeader\('Authorization','Bearer '\+s\.access_token\)/);
+});

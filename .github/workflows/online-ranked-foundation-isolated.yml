@@ -1,7 +1,7 @@
 name: Online ranked foundation isolated
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-ranked-foundation-v2-20261226']
+    branches: ['dev/rikuto2-card-rarity-ranked-foundation-v2-20261226', 'dev/rikuto2-card-rarity-social-integration-20261227']
   workflow_dispatch:
 permissions:
   contents: read

@@ -19,7 +19,12 @@ async function transport(kind,input,u){
   const work=(async()=>{const db=window.db,{data,error}=await db.auth.getSession(),s=data?.session;
    if(error||s?.user?.id!==u||!s.access_token||owner()!==u||kids())return null;
    const names={lobby:'battle_private_lobby_v2',rankLobby:'ranked_lobby_v2',rankRead:'ranked_read_v2',rankVisibility:'ranked_visibility_v2',rankRematch:'ranked_rematch_v2'};
-   const r=names[kind]?await db.rpc(names[kind],input):await db.functions.invoke(kind==='rankCombat'?'online-ranked-duel':'online-private-duel',{body:input,headers:{Authorization:'Bearer '+s.access_token}});
+   let r;
+   if(names[kind]){
+    const request=db.rpc(names[kind],input);
+    if(typeof request?.setHeader!=='function'||owner()!==u)return null;
+    r=await request.setHeader('Authorization','Bearer '+s.access_token);
+   }else r=await db.functions.invoke(kind==='rankCombat'?'online-ranked-duel':'online-private-duel',{body:input,headers:{Authorization:'Bearer '+s.access_token}});
    return owner()===u&&!kids()&&!r?.error?r?.data:null;
   })();
   return await Promise.race([work,new Promise(resolve=>timer=setTimeout(()=>resolve(null),6000))]);
@@ -312,6 +317,18 @@ function renderVisibility(r){
  }),'mvOnlineRankSaveVisibility'),button(t('もどる','Back'),renderRankEntry))
 }
 
+// Friend invites use the same server-authoritative private room path. An event is
+// only a navigation request, never proof of membership or permission.
+async function openAcceptedFriendRoom(event){
+ const id=event?.detail?.roomId,u=owner(),request=++checkEpoch;
+ if(!uuid.test(id??'')||!u||kids()||dialog?.open)return;
+ const cap=await lobby('capabilities',null,null,u);
+ if(request!==checkEpoch||owner()!==u||kids()||dialog?.open||cap?.ok!==true||cap.available!==true)return;
+ const r=await lobby('state',null,null,u);
+ if(request!==checkEpoch||owner()!==u||kids()||dialog?.open||r?.ok!==true||r.room?.id!==id||r.room?.mode!=='private'||!['ready','playing'].includes(r.room.status))return;
+ gate(true,rankAvailable&&availableOwner===u,u);
+ epoch++;actor=u;battleMode='private';dialog.showModal();await run(f=>consumeRoom(r,f));
+}
 function mount(){
  if(dialog)return;nav=document.getElementById('mvBattleNav');if(!nav)return;
  dialog=node('dialog',null,'mvOnlineRoomDialog');dialog.setAttribute('aria-labelledby','mvOnlineRoomTitle');
@@ -323,6 +340,7 @@ function mount(){
   e.preventDefault();e.stopImmediatePropagation();if(dialog.open)return;
   epoch++;actor=owner();dialog.showModal();renderMenu()
  },true);
+ document.addEventListener('mushiverse:online-room-open-private',e=>void openAcceptedFriendRoom(e));
  document.addEventListener('mushiverse:profile-account',()=>{close();void check()});
  document.addEventListener('mushiverse:home-opened',()=>void check());
  window.addEventListener('online',()=>{if(dialog.open&&match)void run(f=>loadMatch('status',f));else if(dialog.open&&rankState)void run(loadRankState);else if(dialog.open&&room)void run(loadState);else void check()});

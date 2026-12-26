@@ -11,11 +11,12 @@ A='gacha-role-a';B='gacha-role-b'
 SETUP="""(uid)=>{
  qaGacha.setup();if(uid!=='gacha-role-a')qaGacha.switchOwner(uid);
  const raw=window.db.functions.invoke;
- window.db.rpc=async(name,payload)=>{
+ window.db.rpc=(name,payload)=>({setHeader:async(key,value)=>{
+   if(key!=='Authorization'||value!=='Bearer fixture-only')throw Error('missing bound fixture auth');
    if(name!=='battle_private_lobby_v2')return {error:'fixture offline'};
    const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:'lobby',payload})});
    return await r.json();
- };
+ }});
  window.db.functions.invoke=async(service,request)=>{
    if(service==='online-private-duel'){
      if(request.headers?.Authorization!=='Bearer fixture-only')throw Error('missing fixture auth');
@@ -108,6 +109,17 @@ try:
                 assert d.locator('#mvOnlineRoomStage img').count()>=2
             pa.wait_for_function("Array.from(document.querySelectorAll('#mvOnlineRoomStage img')).every(i=>i.complete&&i.naturalWidth>0)")
             expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
+            # The friend handoff is only a navigation request; verify server membership and exact room.
+            active=post('/api',{'owner':B,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
+            assert active['data']['room']['id']
+            room_id=active['data']['room']['id']
+            db.locator('#mvOnlineRoomClose').tap()
+            pb.wait_for_function("window.onlineRoomAvailable===true")
+            pb.evaluate("id=>document.dispatchEvent(new CustomEvent('mushiverse:online-room-open-private',{detail:{roomId:id}}))",'00000000-0000-4000-8000-000000000999')
+            pb.wait_for_timeout(500);expect(db).not_to_be_visible()
+            pb.evaluate("id=>document.dispatchEvent(new CustomEvent('mushiverse:online-room-open-private',{detail:{roomId:id}}))",room_id)
+            expect(db.locator('#mvOnlineRoomStage')).to_be_visible()
+            assert db.locator('#mvOnlineRoomStage progress').count()==2
             da.locator('[data-online-hand="rock"]').tap()
             expect(da.locator('#mvOnlineRoomLock')).to_contain_text('確定済み')
             expect(db.locator('#mvOnlineRoomOpponent')).to_contain_text('非公開')
