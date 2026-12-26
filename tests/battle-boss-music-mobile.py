@@ -86,7 +86,7 @@ def test_boss(page,url):
     open_match(True);audio_state(1,0,1)
     page.wait_for_function("Math.abs(qaApprovedAudio.level('boss')-.24)<.03")
     assert page.evaluate("qaApprovedAudio.decodes.some(b=>b.name==='boss'&&b.expected&&b.channels===2)")
-    assert page.evaluate('qaBossAudio.loads.length')==1
+    assert page.evaluate("qaApprovedAudio.count('boss',qaApprovedAudio.loads)")==1
     d.locator('.rpsAudioToggle').tap();audio_state(0,0,1)
     d.locator('.rpsAudioToggle').tap();audio_state(1,0,2)
     page.evaluate('qaApprovedAudio.setHidden(true)');audio_state(0,0,2)
@@ -116,7 +116,7 @@ def test_boss(page,url):
     expect(d).not_to_be_visible();audio_state(0,0,3)
     page.wait_for_function("window.user?.id==='qa-arcade-b'")
     open_match();audio_state(0,1,3)
-    assert page.evaluate('qaBossAudio.loads.length')==3
+    assert page.evaluate("qaApprovedAudio.count('boss',qaApprovedAudio.loads)")==3
     close_dialog();audio_state(0,0,3)
     # Seed an already-unlocked story boss in the local test fixture only.
     page.evaluate("""()=>{const id='qa-arcade-b',key='mushiverse-v77-game:user:'+id;
