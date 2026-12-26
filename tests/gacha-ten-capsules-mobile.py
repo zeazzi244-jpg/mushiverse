@@ -122,7 +122,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 neutral_from(0,count)
                 expect(cells.first).to_be_enabled()
                 assert all(c.is_disabled() for c in cells.all()[1:])
-                page.clock.run_for(18000)
+                page.clock.fast_forward(18000)
                 expect(overlay).to_have_attribute("data-opened-count","0")
                 expect(card.locator(".mv88IndividualArt")).to_have_count(0)
                 neutral_from(0,count)
@@ -157,7 +157,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(card).to_have_attribute("data-tier",tier)
                 expect(card.locator(".mv88IndividualArt")).to_be_visible()
                 # Old automatic advancing timers must no longer exist.
-                page.clock.run_for(12000)
+                page.clock.fast_forward(12000)
                 expect(card).to_have_attribute("data-card-index",str(index))
                 assert not overlay.locator(".mv88Results").is_visible()
                 if index<count:expect(cells.nth(index)).to_be_enabled()
