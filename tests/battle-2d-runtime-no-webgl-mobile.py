@@ -65,6 +65,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         expect(frame.locator('#trainingSelect option')).to_have_count(2)
         expect(frame.locator('#trainingDetails')).to_be_visible()
         expect(frame.locator('#trainingArt img')).to_have_count(1)
+        # Exactly one visible return route: the fixed parent overlay button.
+        expect(page.locator('#mvBattleV2Overlay > button')).to_have_count(1)
+        expect(page.locator('#mvBattleV2Overlay > button')).to_be_visible()
+        expect(frame.locator('#closeTraining')).not_to_be_visible()
+        expect(frame.locator('#returnCards')).not_to_be_visible()
         assert frame.locator('#trainingLevel').inner_text().startswith('Lv.'),frame.locator('#trainingLevel').inner_text()
         page.screenshot(path=str(out/'2d-no-webgl-actual-training.png'))
         assert frame.locator('canvas.rpsInsectModel').count()==0

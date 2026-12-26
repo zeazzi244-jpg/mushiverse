@@ -19,3 +19,11 @@ test('visibility handling preserves sound cleanup but never resumes removed 3D r
  assert.match(html,/if\(document\.hidden\)\{stopSound\(\);return;\}/);
  assert.doesNotMatch(html,/activeBattleModels|mushiverseCreateBattleModel|battle-webgl-ready/);
 });
+
+test('embedded training exposes only the parent return control while standalone source remains navigable',()=>{
+ assert.match(app,/close\.textContent='← カードへ戻る'/);
+ assert.match(app,/close\.onclick=closeOverlay/);
+ assert.match(html,/if\(trainingOnly\)\{[\s\S]*?if\(window\.parent!==window\)\{el\('closeTraining'\)\.hidden=true;el\('returnCards'\)\.hidden=true;\}/);
+ assert.match(html,/else el\('closeTraining'\)\.textContent='カードへ戻る'/);
+ assert.match(html,/el\('returnCards'\)\.onclick=/);
+});
