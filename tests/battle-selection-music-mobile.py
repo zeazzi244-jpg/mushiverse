@@ -1,0 +1,161 @@
+"""Real built app selection audio and exclusive transitions, local authenticated fixture.
+No production services or assets are accessed. Emulates touch browser, not iOS.
+"""
+from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from os import environ
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+
+A='qa-arcade-a'
+B='qa-arcade-b'
+SDK = """
+(() => {
+ const ids=['qa-arcade-a','qa-arcade-b'];
+ const users=Object.fromEntries(ids.map(id=>[id,{id,email:id+'@example.invalid',user_metadata:{display_name:id}}]));
+ const qa={owner:null,listeners:[],writes:[]};
+ const session=()=>qa.owner?{user:users[qa.owner],access_token:'fixture-only-'+qa.owner}:null;
+ qa.switchOwner=id=>{qa.owner=id;for(const cb of [...qa.listeners])cb(id?'SIGNED_IN':'SIGNED_OUT',session());};
+ window.qaBattle=qa;
+ const client={
+  auth:{onAuthStateChange(cb){qa.listeners.push(cb);return {data:{subscription:{unsubscribe(){}}}};},
+   async getSession(){return {data:{session:session()},error:null};},
+   async getUser(){return {data:{user:users[qa.owner]??null},error:null};}},
+  functions:{async invoke(service,{body}={}){
+   if(service!=='paid-gacha-wallet')return {error:'fixture offline'};
+   if(body?.action==='unified_status')return {data:{ok:true,balance:0,paid_balance:0,free_balance:0,draws:[],draws_enabled:true,paid_draws_enabled:false}};
+   if(body?.action==='legendary_status')return {data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:true}}};
+   qa.writes.push({owner:qa.owner,action:body?.action});throw Error('wallet mutation forbidden in battle QA');
+  }},
+  async rpc(){return {data:[],error:null}}
+ };
+ window.supabase={createClient(){return client;}};
+})();
+"""
+INIT = """
+localStorage.setItem('mushiverse-language-v1','ja');
+localStorage.setItem('mushiverse-screen-ambience','false');
+localStorage.setItem('mushiverse-battle-mute','false');
+window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
+ MushiverseCoins:{async openShop(){throw Error('Shop must not open in battle QA')},async closeShop(){},async addListener(){return {remove(){}}}},
+ MushiverseHaptics:{async impact(){}},
+ MushiverseAuthStorage:{async readSession(){return {state:'missing'}},async storeSession(){},async forgetSession(){}}
+}};
+"""
+
+AUDIO_SPY = """
+(() => {
+ const qa={selection:new Set(),boss:new Set(),golden:new Set(),normal:new Set(),starts:0,stops:0,hidden:false};
+ const outputs=new WeakMap();
+ window.qaSelectionAudio=qa;
+ const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop,connect=AudioBufferSourceNode.prototype.connect;
+ AudioBufferSourceNode.prototype.connect=function(output,...args){outputs.set(this,output);return connect.call(this,output,...args);};
+ AudioBufferSourceNode.prototype.start=function(...args){
+  const result=start.apply(this,args),d=this.buffer?.duration||0;
+  if(this.loop&&d>13.7&&d<13.8&&this.buffer.sampleRate===12000){qa.selection.add(this);qa.starts++;}
+  if(this.loop&&d>35&&d<36)qa.boss.add(this);
+  if(this.loop&&d>47.5&&d<49)qa.golden.add(this);
+  return result;
+ };
+ AudioBufferSourceNode.prototype.stop=function(...args){
+  const result=stop.apply(this,args);
+  if(qa.selection.delete(this))qa.stops++;
+  qa.boss.delete(this);qa.golden.delete(this);return result;
+ };
+ qa.goldenLevel=()=>Math.max(0,...Array.from(qa.golden,s=>outputs.get(s)?.gain?.value||0));
+ const timer=window.setInterval.bind(window),clear=window.clearInterval.bind(window);
+ window.setInterval=(fn,ms,...args)=>{const id=timer(fn,ms,...args);if(ms===270)qa.normal.add(id);return id;};
+ window.clearInterval=id=>{qa.normal.delete(id);return clear(id);};
+ Object.defineProperty(document,'hidden',{configurable:true,get:()=>qa.hidden});
+ qa.setHidden=value=>{qa.hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
+})();
+"""
+
+def test_selection(page,url):
+    page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
+    page.route('**/assets/vendor/supabase/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=SDK))
+    page.add_init_script(INIT+AUDIO_SPY)
+    errors=[]
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    page.goto(url,wait_until='domcontentloaded')
+    page.wait_for_function("window.qaBattle?.listeners.length>=2&&typeof window.mushiverseOpenBattlePreview==='function'&&window.mushiverseGachaCatalogue?.length>100")
+    page.evaluate("""()=>{const [a,r]=window.mushiverseGachaCatalogue.find(c=>c[1]==='SSR');
+      for(const id of ['qa-arcade-a','qa-arcade-b']){
+       localStorage.setItem('mushiverse-v77-game:user:'+id,JSON.stringify({coins:70,cards:[{name:a,rarity:r}]}));
+       localStorage.setItem('mushiverse-solo-tutorial-v1:user:'+id,'done');
+      }qaBattle.switchOwner('qa-arcade-a');
+    }""")
+    page.wait_for_function("window.user?.id==='qa-arcade-a'")
+    d=page.locator('.mvBattleV1Dialog')
+    def state(selection,normal=0,boss=0):
+        page.wait_for_function("([s,n,b])=>qaSelectionAudio.selection.size===s&&qaSelectionAudio.normal.size===n&&qaSelectionAudio.boss.size===b",arg=[selection,normal,boss])
+    def open_prep():
+        page.locator('#mvBattleNav').tap()
+        expect(d).to_be_visible()
+        expect(d.locator('.soloRosterRow')).to_have_count(1)
+        state(1)
+    def close():
+        d.locator('.mvBattleV1Top button').last.tap()
+        expect(d).not_to_be_visible();state(0)
+    def start_ready(boss=False):
+        if boss:d.get_by_role('button',name='ボス戦',exact=True).tap()
+        d.locator('.soloRosterRow').first.tap()
+        d.locator('.rpsPrimary').tap()
+        expect(d.locator('.soloIntro')).to_have_text('BOSS READY' if boss else 'READY')
+        state(1)
+    open_prep()
+    assert page.evaluate('qaSelectionAudio.starts')==1
+    d.locator('.soloRosterRow').first.tap()
+    state(1);d.locator('.soloBack').tap();state(1)
+    assert page.evaluate('qaSelectionAudio.starts')==1,'selection and comparison must not duplicate audio'
+    d.locator('.rpsAudioToggle').tap();state(0)
+    d.locator('.rpsAudioToggle').tap();state(1)
+    page.evaluate('qaSelectionAudio.setHidden(true)');state(0)
+    page.evaluate('qaSelectionAudio.setHidden(false)');state(1)
+    start_ready();state(0,1,0)
+    close()
+    open_prep();start_ready(True);state(0,0,1)
+    close()
+    # Real route transitions stop preparation before other screens' audio.
+    open_prep()
+    page.locator('nav [data-tab=profile]').evaluate('e=>e.click()')
+    expect(d).not_to_be_visible();state(0)
+    open_prep()
+    page.evaluate("qaBattle.switchOwner('qa-arcade-b')")
+    expect(d).not_to_be_visible();state(0)
+    page.wait_for_function("window.user?.id==='qa-arcade-b'")
+    open_prep()
+    page.locator('nav [data-tab=gacha]').evaluate('e=>e.click()')
+    expect(d).not_to_be_visible();state(0)
+    # Existing gacha-only approved GOLDEN MOMENT must remain isolated.
+    page.evaluate("""()=>{localStorage.setItem('mushiverse-screen-ambience','true');
+      localStorage.setItem('mushiverse-gacha-mute','false');
+      localStorage.setItem('mushiverse-gacha-volume','0.35');
+      window.dispatchEvent(new StorageEvent('storage',{key:'mushiverse-screen-ambience'}));
+    }""")
+    page.locator('nav [data-tab=gacha]').tap()
+    page.wait_for_function('qaSelectionAudio.golden.size===1&&qaSelectionAudio.goldenLevel()>.1')
+    state(0)
+    open_prep()
+    page.wait_for_function('qaSelectionAudio.goldenLevel()<.01')
+    close()
+    page.wait_for_function('qaSelectionAudio.goldenLevel()>.1')
+    assert page.evaluate('qaSelectionAudio.starts===qaSelectionAudio.stops')
+    assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
+    assert not errors,errors
+    print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; GOLDEN MOMENT isolated.')
+
+with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=f'http://127.0.0.1:{server.server_port}'
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+        try:
+            page=browser.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='no-preference')
+            page.set_default_timeout(10000)
+            test_selection(page,url)
+        finally:browser.close()

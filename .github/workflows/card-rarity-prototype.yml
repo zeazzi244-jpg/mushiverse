@@ -51,6 +51,8 @@ jobs:
         run: python3 tests/battle-card-rarity-mobile.py
       - name: Actual owner-safe card battle and contact integrity
         run: python3 tests/battle-arcade-integrity-mobile.py
+      - name: Real preparation soundtrack and exclusive audio transitions
+        run: python3 tests/battle-selection-music-mobile.py
       - name: Approved boss soundtrack decode and lifecycle
         run: python3 tests/battle-boss-music-mobile.py
       - name: Actual close duel recording with real 3-second pressure
