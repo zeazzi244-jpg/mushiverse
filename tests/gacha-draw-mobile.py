@@ -60,7 +60,11 @@ with sync_playwright() as pw:
  assert single.is_enabled(), "signed-in legacy button stayed disabled after closing the result"
  assert ten.is_enabled(), "10-draw stayed disabled after closing the result"
  ten.tap()
- page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
+ page.wait_for_selector('#mv88Reveal .mv88IndividualCard[data-card-index="1"]')
+ # Ten draws remain sequential with reduced motion. Allow ten verified NEW
+ # discoveries to hold for 1.8s each before the same settled result appears.
+ page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])',timeout=23000)
+ assert page.locator('#mv88Reveal .mv88Card').count()==10
  assert local()['coins']==before['coins']-500 and len(local()['cards'])==len(before['cards'])+11
  page.locator('#mv88Reveal .mv88Close').tap()
  page.wait_for_selector('#mv88Reveal',state='detached')
