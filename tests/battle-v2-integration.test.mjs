@@ -83,8 +83,12 @@ test('render uses offline approved artwork and original reduced-motion card effe
  assert.match(battle,/parentDoc\.addEventListener\('mushiverse:profile-account',dismissOnAccountChange\)/);
 });
 
-test('collection has direct read-only strengthening route and passes owned cards with copy counts',()=>{
- assert.match(app,/id="mvTrainingOpen"/);
+test('owned card details retain a read-only strengthening route while duplicate collection launchers are hidden',()=>{
+ assert.match(app,/id="mvTrainingOpen" hidden/);
+ assert.match(app,/\#collection :is\(\#mvDuelOpen,\#mvTrainingOpen\)\{display:none!important\}/);
+ assert.match(app,/if\(count>0&&!window\.mushiverseCardStrength\.assist\(\{name,rarity\}\)\)/);
+ assert.match(app,/if\(key!==favoritesKey\(\)\|\|!readCards\(\)\.some\(card=>card\?\.name===name\)\)/);
+ assert.match(app,/d\.close\(\);launcher\.click\(\)/);
  assert.match(app,/frame.src='battle-v2.html\?mode=training'/);
  assert.match(battle,/id="trainingScreen"/);
  const cardBattle=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
