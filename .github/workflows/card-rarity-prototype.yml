@@ -62,6 +62,9 @@ jobs:
       - name: Existing battle mobile smoke (320,390,428)
         if: always()
         run: python3 tests/battle-first-mobile.py
+      - name: Home recent acquisitions and account isolation
+        if: always()
+        run: python3 tests/home-recent-cards-mobile.py
       - name: Existing wallet isolation and balances
         if: always()
         run: |

@@ -694,7 +694,7 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="newest">最近取得した順</option><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
   <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
@@ -4802,7 +4802,7 @@ function render(){
  const numberCard=([name,rarity],i)=>({name,rarity,number:i+1,count:counts.get(name)?.count||0,favorite:favorites.has(name)});
  const additional=[...counts].filter(([name])=>!speciesNumbers.has(name)).map(([name,data])=>[name,data.rarity]);
  const catalogue=[...species,...additional].map(numberCard);
- const items=tools.select(catalogue,{query:$('mv90Search').value,filter:$('mv90Filter').value,sort});
+ const items=tools.select(catalogue,{query:$('mv90Search').value,filter:$('mv90Filter').value,sort,recent:cards});
  const page=window.mushiverseCataloguePage($('mv90Page'),items.length,message);
  mount.replaceChildren();
  if(!items.length){
@@ -5620,9 +5620,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 html body[data-game-mode="gacha-battle"] main > :is(#home,#post,#map),
 html body[data-game-mode="gacha-battle"] #collection > :is(.mv90Tabs,#mv90Wild),
 html body[data-game-mode="gacha-battle"] #mv90CardNotice,
-html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvStoryHome,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
+html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvHomeRecentCards,#mvStoryHome,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
 html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><link rel="stylesheet" href="css/home-legibility-hotfix.css"></body></html>
+</style><link rel="stylesheet" href="css/home-legibility-hotfix.css"><script src="js/home-recent-cards.js" defer></script></body></html>

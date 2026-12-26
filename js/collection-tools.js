@@ -4,7 +4,7 @@
     .replace(/[ァ-ヶ]/gu, kana => String.fromCodePoint(kana.codePointAt(0)-0x60)).replace(/[\p{P}\s]+/gu, '');
   const rarityOrder = new Map(['LR', 'SSR', 'SR', 'R', 'N'].map((rarity, index) => [rarity, index]));
 
-  function select(cards, {query, filter, sort}) {
+  function select(cards, {query, filter, sort, recent=[]}) {
     const input = String(query ?? '').normalize('NFKC').trim();
     const term = normalize(input);
     // Ignore separators in names, but do not join separate digits into a different card number.
@@ -18,6 +18,10 @@
       if (rarityOrder.has(rarity)) return card.rarity === rarity;
       return !term || term === 'no' || normalize(card.name).includes(term);
     });
+    if(sort==='newest'){
+      const lastIndex=new Map();recent.forEach((card,i)=>{if(typeof card?.name==='string')lastIndex.set(card.name,i)});
+      result.sort((a,b)=>(lastIndex.get(b.name)??-1)-(lastIndex.get(a.name)??-1)||a.number-b.number);
+    }
     if (sort === 'rarity') result.sort((a, b) => (rarityOrder.get(a.rarity) ?? 9) - (rarityOrder.get(b.rarity) ?? 9) || a.number - b.number);
     if (sort === 'copies') result.sort((a, b) => b.count - a.count || a.number - b.number);
     if (sort === 'copiesAsc') result.sort((a, b) => a.count - b.count || a.number - b.number);
