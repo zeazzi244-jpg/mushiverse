@@ -1,0 +1,43 @@
+// Test-only loopback bridge: actual isolated PostgreSQL and production-candidate controller.
+// Never starts against a non-fixture database, and never enters the web bundle.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {privateDuel} from '../supabase/functions/online-private-duel/controller.mjs';
+assert.equal(process.env.PGDATABASE,'fixture');assert.equal(process.env.PGHOST,'127.0.0.1');
+const run=promisify(execFile);
+const psql=async sql=>(await run('psql',['-v','ON_ERROR_STOP=1','-q','-A','-t','-c',sql])).stdout.trim();
+const q=x=>x==null?'null':typeof x==='number'||typeof x==='boolean'?String(x):"'"+String(typeof x==='object'?JSON.stringify(x):x).replaceAll("'","''")+"'";
+const actors={'gacha-role-a':'00000000-0000-4000-8000-000000000005','gacha-role-b':'00000000-0000-4000-8000-000000000006'};
+const offline=new Set();
+const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_private_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
+const lobby=async (u,p)=>JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.battle_private_lobby_v2('+[p.p_action,p.p_card,p.p_code].map(q).join(',')+');'));
+async function control(r){
+ if(r.action==='enable'||r.action==='disable'){
+  const v=r.action==='enable'?'true':'false';
+  await psql('update mushiverse_online_v2.battle_system_config set private_enabled='+v+',combat_enabled='+v);return {ok:true}
+ }
+ if(r.action==='offline'||r.action==='online'){assert.ok(actors[r.owner]);if(r.action==='offline')offline.add(r.owner);else offline.delete(r.owner);return {ok:true}}
+ if(r.action==='force-reconnect'){
+  await psql("update mushiverse_online_v2.battle_rooms set b_last_seen=clock_timestamp()-interval '6 seconds',round_deadline=clock_timestamp()-interval '1 second' where status='playing'");
+  return {ok:true}
+ }
+ if(r.action==='summary')return {ok:true,earned:Number(await psql('select count(*) from public.gacha_earned_draws')),paid:Number(await psql('select count(*) from public.gacha_paid_draws')),follows:Number(await psql('select count(*) from public.user_follows')),active:Number(await psql('select count(*) from mushiverse_online_v2.battle_active_players')),results:Number(await psql('select count(*) from mushiverse_online_v2.battle_round_results'))};
+ throw Error('invalid control')
+}
+const server=http.createServer(async(req,res)=>{
+ const finish=(r)=>{res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(r))};
+ try{
+  if(req.method!=='POST')throw Error('invalid method');
+  let text='';for await(const c of req){text+=c;if(text.length>4096)throw Error('body too large')}
+  const r=JSON.parse(text);
+  if(req.url==='/control')return finish(await control(r));
+  if(req.url!=='/api'||!actors[r.owner]||offline.has(r.owner))return finish({error:'fixture offline'});
+  const u=actors[r.owner];
+  if(r.kind==='lobby')return finish({data:await lobby(u,r.payload)});
+  if(r.kind==='combat')return finish({data:await privateDuel(rpc,u,r.payload)});
+  throw Error('invalid request')
+ }catch(e){console.error('fixture request failure',String(e));finish({error:'fixture error'})}
+});
+server.listen(0,'127.0.0.1',()=>console.log('READY '+server.address().port));

@@ -119,11 +119,23 @@ declare u uuid:=auth.uid(); t timestamptz; r mushiverse_online_v2.battle_rooms%r
  fails int; until_time timestamptz; unavailable constant jsonb:='{"ok":false,"reason":"ROOM_UNAVAILABLE"}';
 begin
  if u is null or not mushiverse_friends.eligible(u) then return '{"ok":false,"reason":"AUTH_REQUIRED"}'; end if;
- if p_action is null or p_action not in('create','join','state','cancel') then return '{"ok":false,"reason":"INVALID"}';end if;
+ if p_action is null or p_action not in('create','join','state','cancel','capabilities','cards') then return '{"ok":false,"reason":"INVALID"}';end if;
  perform pg_catalog.pg_advisory_xact_lock(726061,1);
  t:=pg_catalog.clock_timestamp();
  select * into config from mushiverse_online_v2.battle_system_config where id=1;
  if not found or not config.private_enabled then return '{"ok":false,"reason":"UNAVAILABLE"}';end if;
+ if p_action in('capabilities','cards') then
+  if p_card is not null or p_code is not null then return '{"ok":false,"reason":"INVALID"}';end if;
+  if p_action='capabilities' then return jsonb_build_object('ok',true,'available',config.combat_enabled,'serverNow',t);end if;
+  if not config.combat_enabled then return '{"ok":false,"reason":"UNAVAILABLE"}';end if;
+  return jsonb_build_object('ok',true,'serverNow',t,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
+   (select jsonb_build_object('card_id',(item->>'card_id')::integer,'copies',least(count(*),100),
+      'rarity',(array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]) s
+    from (select results from public.gacha_earned_draws where user_id=u union all select results from public.gacha_paid_draws where user_id=u) receipts
+    cross join lateral jsonb_array_elements(receipts.results) item
+    where item->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(item->'card_id')='number' and item->>'rarity' in ('N','R','SR','SSR')
+    group by item->>'card_id') cards),'[]'::jsonb));
+ end if;
  perform mushiverse_online_v2.sweep(t);
  if p_action in('state','cancel') then
   if p_card is not null or p_code is not null then return '{"ok":false,"reason":"INVALID"}';end if;

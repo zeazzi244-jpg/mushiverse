@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const ui=readFileSync(new URL('../js/online-room-ui.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const sql=readFileSync(new URL('../supabase/candidates/online_private_phase1_v2.sql',import.meta.url),'utf8');
+test('online room candidate is bundled through actual entry and default closed',()=>{
+ assert.match(html,/js\/online-room-ui\.js/);assert.match(html,/css\/online-room-ui\.css/);
+ assert.match(sql,/private_enabled boolean not null default false/);assert.match(sql,/combat_enabled boolean not null default false/);
+ assert.match(ui,/r\.available===true/);assert.match(ui,/availableOwner!==owner\(\)/);
+});
+test('online room uses only verified server state and explicit original CPU route',()=>{
+ assert.match(ui,/db\.rpc\('battle_private_lobby_v2'/);assert.match(ui,/db\.functions\.invoke\('online-private-duel'/);
+ assert.match(ui,/s\?\.user\?\.id!==u/);assert.match(ui,/nav\.click\(\)/);
+ assert.doesNotMatch(ui,/localStorage\.setItem|gacha.*draw|wallet.*credit|resolveSoloRound/);
+});
+test('online room hides opponent hand and guards owner/reconnect lifecycle',()=>{
+ assert.match(ui,/あいて：選択済み（非公開）/);
+ assert.match(ui,/mushiverse:profile-account/);assert.match(ui,/visibilitychange/);
+ assert.match(ui,/if\(!fresh\(\)\)return/);assert.match(ui,/match\.awaitingReconnect/);
+});

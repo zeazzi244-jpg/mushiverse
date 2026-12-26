@@ -73,3 +73,41 @@ jobs:
           npm exec --yes --package=deno@2.9.6 -- deno bundle --node-modules-dir=manual --no-lock --platform=deno -o bundles/online-private-duel.mjs supabase/functions/online-private-duel/index.ts
           test -s bundles/online-private-duel.mjs
           npm exec --yes --package=deno@2.9.6 -- deno run --no-lock --allow-env --allow-read=bundles online-private-edge-bundled-fixture.mjs
+  two-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build real offline mobile web app
+        run: npm run build:web
+      - name: Isolated two-owner PostgreSQL bootstrap (no production keys)
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-phase1-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Two independent actual mobile browsers through real local database and trusted controller
+        run: python3 tests/online-room-mobile.py

@@ -11,7 +11,7 @@ function card(s){
 function view(m,uid,serverNow){
  const a=m.a===uid;if(!a&&m.b!==uid)return reason();
  const g=m.game;
- return {ok:true,serverNow,match:{id:m.id,mode:'private',phase:m.status,turn:m.attempt_no-1,resolvedTurns:m.turn,revision:m.revision,
+ return {ok:true,serverNow,match:{id:m.id,mode:'private',seat:a?'a':'b',phase:m.status,turn:m.attempt_no-1,resolvedTurns:m.turn,revision:m.revision,
   deadline:m.status==='playing'?m.round_deadline:null,
   reconnectDeadline:m.status==='playing'?m.reconnect_deadline:null,awaitingReconnect:m.status==='playing'&&m.paused_for!==null?(m.paused_for===uid?'you':'opponent'):null,
   selected:!!(a?m.a_hand:m.b_hand),opponentSelected:!!(a?m.b_hand:m.a_hand),
