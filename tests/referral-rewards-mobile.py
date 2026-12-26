@@ -26,6 +26,7 @@ FIXTURE="""()=>{
    }
    throw Error('unknown action');
  };
+ document.dispatchEvent(new Event('mushiverse:profile-account'));
 }"""
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
@@ -65,8 +66,14 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         expect(confirm).to_be_disabled()
         dialog.locator('#mvReferralMake').tap();expect(dialog.locator('#mvReferralOwn')).to_have_text('MV-FFFFFFFFFFFFFFFFFFFF')
         dialog.locator('#mvReferralSkip').tap()
-        page.evaluate("qaGacha.switchOwner('gacha-role-b');qaReferral.claimed=false;qaReferral.fail=true")
-        expect(dialog).to_be_hidden();home.tap();expect(status).to_contain_text('利用できません')
+        page.evaluate("qaReferral.claimed=false;qaReferral.fail=true;qaGacha.switchOwner('gacha-role-b')")
+        expect(dialog).to_be_hidden();expect(home).to_be_hidden()
+        page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:first-tutorial-complete',{detail:{owner:'gacha-role-b'}}))")
+        expect(dialog).to_be_hidden()
+        page.evaluate("qaReferral.fail=false;window.dispatchEvent(new Event('online'))")
+        expect(home).to_be_visible();home.tap();expect(entry).to_be_enabled()
+        page.evaluate("qaReferral.fail=true")
+        dialog.locator('#mvReferralRetry').tap();expect(status).to_contain_text('利用できません')
         expect(confirm).to_be_disabled()
         page.evaluate("qaReferral.fail=false")
         dialog.locator('#mvReferralRetry').tap();expect(entry).to_be_enabled()

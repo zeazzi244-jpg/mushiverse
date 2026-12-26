@@ -24,7 +24,7 @@ const reasonText=reason=>({
  rate_limited:t('確認回数の上限です。時間をおいて再確認してください。','Too many attempts. Try again later.'),
  inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.')
 }[reason]??t('通信できません。あとで再確認してください。','Unable to connect. Try again later.'));
-let panel,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,busy=false,eligible=false,active=false;
+let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false;
 const offeredInSession=new Set();
 function unavailable(reason='unavailable'){return {ok:false,reason}}
 function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
@@ -57,8 +57,9 @@ function setStatus(value){msg.textContent=value}
 function resetState(){
  active=false;eligible=false;busy=false;entry.value='';ownCode.textContent='';setStatus('');paintControls()
 }
+function usable(result){return result.ok===true&&typeof result.eligible==='boolean'&&typeof result.claimed==='boolean'}
 function applyStatus(result){
- active=result.ok===true&&typeof result.eligible==='boolean'&&typeof result.claimed==='boolean';
+ active=usable(result);
  eligible=active&&result.eligible&&!result.claimed;
  if(active){
   ownCode.textContent=typeof result.code==='string'&&CODE.test(result.code)?result.code:'';
@@ -94,11 +95,20 @@ function close(goHome=false){
  if(goHome||first){document.querySelector('nav [data-tab="profile"]')?.click();panel?.focus({preventScroll:true});}
  else panel?.focus({preventScroll:true})
 }
+async function checkHome(){
+ const id=owner(),version=++homeEpoch;
+ if(!homeCard)return null;
+ homeCard.hidden=true;
+ if(!id||kids())return null;
+ const result=await request('status',null,id);
+ if(version!==homeEpoch||owner()!==id||kids())return null;
+ homeCard.hidden=!usable(result);
+ return usable(result)?result:null
+}
 async function openHome(){
- if(kids())return;
- const id=owner();
- if(!id){const notice=by('mvReferralHomeStatus');if(notice)notice.textContent=t('ログインしてから利用してください。','Sign in first.');return;}
- show(id,'home')
+ if(kids()||homeCard.hidden)return;
+ const id=owner(),result=await checkHome();
+ if(id&&owner()===id&&result)show(id,'home',result)
 }
 async function openFirst(event){
  const id=event.detail?.owner;
@@ -107,9 +117,12 @@ async function openFirst(event){
  offeredInSession.add(id);
  const version=epoch,result=await request('status',null,id);
  if(owner()!==id||kids()||epoch!==version||dialog?.open)return;
- // Presentation flag only. The server receipt independently decides redemption.
+ // Do not advertise an unshipped or failed API. Tutorial already advanced
+ // to Home; later status recovery can reveal the normal Home entry.
+ if(!usable(result)){offeredInSession.delete(id);return}
+ // Presentation flag only. Server receipt independently decides redemption.
  try{localStorage.setItem(KEY+id,'seen')}catch{}
- if(result.ok===true&&result.claimed===true)return;
+ if(result.claimed||!result.eligible)return;
  show(id,'first',result)
 }
 async function submit(event){
@@ -144,7 +157,7 @@ async function copyCode(){
 function mount(){
  if(by('mvReferralHome'))return;
  const home=by('mv86ProfileBody');if(!home)return;
- const card=make('section','mvReferralHome'),homeStatus=make('p','mvReferralHomeStatus');
+ const card=homeCard=make('section','mvReferralHome'),homeStatus=make('p','mvReferralHomeStatus');card.hidden=true;
  panel=button('mvReferralHomeOpen',t('友達招待・無料報酬','Friend referral & free rewards'),openHome);
  homeStatus.setAttribute('role','status');card.append(panel,homeStatus);
  const stats=by('mv86Stats');if(stats?.parentElement===home)stats.after(card);else home.append(card);
@@ -162,8 +175,11 @@ function mount(){
  entry.addEventListener('input',paintControls);form.addEventListener('submit',submit);
  dialog.addEventListener('cancel',event=>{event.preventDefault();close(true)});
  document.addEventListener('mushiverse:first-tutorial-complete',openFirst);
- document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&owner()!==openOwner)close(false);homeStatus.textContent=''});
- const mode=()=>{card.hidden=kids();if(kids()&&dialog.open)close(false)};
+ document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&owner()!==openOwner)close(false);homeStatus.textContent='';void checkHome()});
+ window.addEventListener('online',()=>void checkHome());
+ document.addEventListener('mushiverse:home-opened',()=>{if(card.hidden&&!dialog.open)void checkHome()});
+ let lastKids;
+ const mode=()=>{const next=kids();if(lastKids===next)return;lastKids=next;if(next&&dialog.open)close(false);void checkHome()};
  mode();if(typeof MutationObserver==='function')new MutationObserver(mode).observe(document.body,{attributes:true,attributeFilter:['class']});
  if(typeof localStorage==='undefined')return;
  resetState()
