@@ -6,16 +6,9 @@ lock table public.gacha_earned_draws,public.gacha_paid_draws,public.albaseraph_i
 do $$declare f record;begin
  if exists(select 1 from mv_pity_candidate.deployment_state where first_draw_committed) or exists(select 1 from mv_pity_candidate.counters where new_draws>0) then raise exception 'forward_repair_required_preserve_counters';end if;
  for f in select definition from mv_pity_candidate.prior_definitions order by signature loop execute f.definition;end loop;
+ if exists(select 1 from mv_pity_candidate.prior_definitions snap join pg_proc p on p.oid=snap.signature::regprocedure where p.proacl is distinct from snap.original_acl or p.proowner<>snap.original_owner) then raise exception 'account_pity_acl_drift';end if;
 end$$;
 drop index public.mv_earned_draw_receipt_key_idx;
 drop index public.mv_paid_draw_receipt_key_idx;
 drop schema mv_pity_candidate cascade;
--- Existing client-denied/Edge-only ACL contract, not a grant to public clients.
-revoke all on function public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean) from public,anon,authenticated,service_role;
-grant execute on function public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean) to service_role;
-revoke all on function public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer) from public,anon,authenticated,service_role;
-grant execute on function public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer) to service_role;
-revoke all on function public.draw_with_purchased_gacha_coins(text,uuid,integer) from public,anon,authenticated,service_role;
-revoke all on function public.read_unified_gacha_v1(uuid,integer) from public,anon,authenticated,service_role;
-grant execute on function public.read_unified_gacha_v1(uuid,integer) to service_role;
 commit;

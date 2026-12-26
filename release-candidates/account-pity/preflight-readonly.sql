@@ -32,4 +32,14 @@ select
  to_regprocedure('public.draw_with_purchased_gacha_coins(text,uuid,integer)') is not null as underlying_rpc,
  to_regprocedure('public.read_unified_gacha_v1(uuid,integer)') is not null as status_rpc,
  to_regclass('public.apple_coin_refund_holds') is not null as refund_hold_table;
+select p.proname,
+ count(*) filter(where a.grantee=0) as public_grants,
+ count(*) filter(where a.grantee='service_role'::regrole) as service_grants,
+ count(*) filter(where a.grantee in('anon'::regrole,'authenticated'::regrole)) as client_grants,
+ count(*) filter(where a.grantee<>0 and a.grantee<>p.proowner and a.grantee not in('anon'::regrole,'authenticated'::regrole,'service_role'::regrole)) as other_grants,
+ bool_or(a.is_grantable and a.grantee='service_role'::regrole) as service_grant_option
+ from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+ cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+ where n.nspname='public' and p.proname in('draw_unified_gacha_v1','draw_with_purchased_gacha_coins','draw_with_purchased_gacha_coins_and_lr','read_unified_gacha_v1')
+ group by p.proname order by p.proname;
 rollback;

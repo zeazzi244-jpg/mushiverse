@@ -36,14 +36,27 @@ select jsonb_build_object(
 end$$;
 create schema mv_pity_candidate;
 -- Retain exact pre-migration definitions for a no-new-draw rollback only.
-create table mv_pity_candidate.prior_definitions(signature text primary key, definition text not null);
+create table mv_pity_candidate.prior_definitions(signature text primary key, definition text not null, original_acl aclitem[],original_owner oid not null);
+alter table mv_pity_candidate.prior_definitions enable row level security;
 revoke all on mv_pity_candidate.prior_definitions from public,anon,authenticated,service_role;
 insert into mv_pity_candidate.prior_definitions
-select signature,pg_catalog.pg_get_functiondef(signature::regprocedure)
-from unnest(array['public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean)','public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer)','public.draw_with_purchased_gacha_coins(text,uuid,integer)','public.read_unified_gacha_v1(uuid,integer)']) signature;
+select signature,pg_catalog.pg_get_functiondef(p.oid),p.proacl,p.proowner
+from unnest(array['public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean)','public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer)','public.draw_with_purchased_gacha_coins(text,uuid,integer)','public.read_unified_gacha_v1(uuid,integer)']) signature
+join pg_catalog.pg_proc p on p.oid=signature::regprocedure;
 
 
 revoke all on schema mv_pity_candidate from public,anon,authenticated,service_role;
+-- Production observed service-only RPCs. Keep their exact ACLs and owners.
+do $$begin
+ if (select count(*) from mv_pity_candidate.prior_definitions)<>4 or exists(
+   select 1 from mv_pity_candidate.prior_definitions f where
+    has_function_privilege('anon',f.signature,'EXECUTE') or has_function_privilege('authenticated',f.signature,'EXECUTE')
+    or not has_function_privilege('service_role',f.signature,'EXECUTE')
+    or exists(select 1 from aclexplode(coalesce(f.original_acl,acldefault('f',f.original_owner))) a
+      where a.grantee<>f.original_owner and (a.grantee<>'service_role'::regrole or a.is_grantable))
+ ) then raise exception 'account_pity_acl_review_required';end if;
+end$$;
+
 
 create table mv_pity_candidate.counters(
  user_id uuid primary key references auth.users(id) on delete cascade,
@@ -55,6 +68,7 @@ create table mv_pity_candidate.counters(
 alter table mv_pity_candidate.counters enable row level security;
 revoke all on mv_pity_candidate.counters from public,anon,authenticated,service_role;
 create table mv_pity_candidate.deployment_state(singleton boolean primary key check(singleton),first_draw_committed boolean not null default false);
+alter table mv_pity_candidate.deployment_state enable row level security;
 insert into mv_pity_candidate.deployment_state(singleton) values(true);
 revoke all on mv_pity_candidate.deployment_state from public,anon,authenticated,service_role;
 
@@ -135,7 +149,7 @@ declare key text; cost integer; matches integer; old record; free_coins bigint; 
  card jsonb; roll double precision; rarity text; card_id integer; serial smallint; lr_enabled boolean; i integer;
 begin
  if p_draw_id is null or p_user_id is null or p_count is null or p_count not in(1,10)
-  or p_paid_allowed is null or p_receipt_only is null or p_route not in('unified','paid') or p_route is null
+  or p_paid_allowed is null or p_receipt_only is null or p_route not in('unified','paid','paid_base') or p_route is null
   or length(p_draw_id) not between 8 and 120 then raise exception 'invalid_draw';end if;
  if p_route='unified' and p_draw_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then raise exception 'invalid_draw';end if;
@@ -184,7 +198,7 @@ begin
    card:=null;
    -- Keep the existing N-conditioned LR lottery before enforcing pity:
    -- unconditional maximum 80% * 0.000125 = 0.01%, same global stock lock.
-   if lr_enabled is true and rarity='N' and public.secure_gacha_uniform()<0.000125 then
+   if p_route<>'paid_base' and lr_enabled is true and rarity='N' and public.secure_gacha_uniform()<0.000125 then
     update public.albaseraph_inventory set issued=issued+1
       where singleton and distribution_enabled and issued<3 returning issued into serial;
     if found then rarity:='LR';card:=pg_catalog.jsonb_build_object('card_id',101,'rarity','LR','edition',serial);end if;
@@ -227,14 +241,9 @@ returns jsonb language sql security definer set search_path='' as $$
 $$;
 create or replace function public.draw_with_purchased_gacha_coins(p_draw_id text,p_user_id uuid,p_count integer)
 returns jsonb language sql security definer set search_path='' as $$
- select mv_pity_candidate.draw(p_draw_id,p_user_id,p_count,true,false,'paid')
+ select mv_pity_candidate.draw(p_draw_id,p_user_id,p_count,true,false,'paid_base')
 $$;
 revoke all on all functions in schema mv_pity_candidate from public,anon,authenticated,service_role;
-revoke all on function public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean) from public,anon,authenticated,service_role;
-grant execute on function public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean) to service_role;
-revoke all on function public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer) from public,anon,authenticated,service_role;
-grant execute on function public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer) to service_role;
-revoke all on function public.draw_with_purchased_gacha_coins(text,uuid,integer) from public,anon,authenticated,service_role;
 
 create function mv_pity_candidate.legacy_status_page(p_user_id uuid,p_page integer)
 returns jsonb language plpgsql stable set search_path = '' as $$
@@ -331,7 +340,10 @@ begin
  return page_payload||pg_catalog.jsonb_build_object('account_summary',summary);
 end$$;
 revoke all on function mv_pity_candidate.account_summary(uuid) from public,anon,authenticated,service_role;
-revoke all on function public.read_unified_gacha_v1(uuid,integer) from public,anon,authenticated,service_role;
-grant execute on function public.read_unified_gacha_v1(uuid,integer) to service_role;
 
+-- CREATE OR REPLACE preserves the observed production permission contract.
+do $$begin
+ if exists(select 1 from mv_pity_candidate.prior_definitions f join pg_proc p on p.oid=f.signature::regprocedure
+  where p.proacl is distinct from f.original_acl or p.proowner<>f.original_owner) then raise exception 'account_pity_acl_drift';end if;
+end$$;
 commit;

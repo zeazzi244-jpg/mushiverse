@@ -62,7 +62,8 @@ begin
  if (select balance from public.gacha_earned_wallets where user_id=e)<>50 or exists(select 1 from mv_pity_candidate.counters where user_id=e) then raise exception 'invalid history mutation';end if;
  if has_schema_privilege('authenticated','mv_pity_candidate','USAGE')
  or has_function_privilege('authenticated','public.draw_unified_gacha_v1(text,uuid,integer,boolean,boolean)','EXECUTE')
- or has_function_privilege('service_role','public.draw_with_purchased_gacha_coins(text,uuid,integer)','EXECUTE')
+ or not has_function_privilege('service_role','public.draw_with_purchased_gacha_coins(text,uuid,integer)','EXECUTE')
+ or has_function_privilege('authenticated','public.draw_with_purchased_gacha_coins(text,uuid,integer)','EXECUTE')
  then raise exception 'privilege leak';end if;
  raise notice 'Account pity: history lower bound, mixed source, boundaries, replay, mismatch, refund and fail closed passed';
 end$$;

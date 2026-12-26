@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15
+        image: postgres:17
         env:
           POSTGRES_USER: fixture
           POSTGRES_PASSWORD: testonly
@@ -29,6 +29,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/sql/unified-earned-gacha-bootstrap.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215223200_unified_gacha_earned_v1.sql
+          # Disposable bootstrap ACL aligned to actual production service-only permissions.
+          psql -v ON_ERROR_STOP=1 -c 'REVOKE ALL ON FUNCTION public.draw_with_purchased_gacha_coins(text,uuid,integer),public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer) FROM public,anon,authenticated,service_role; GRANT EXECUTE ON FUNCTION public.draw_with_purchased_gacha_coins(text,uuid,integer),public.draw_with_purchased_gacha_coins_and_lr(text,uuid,integer) TO service_role'
           psql -v ON_ERROR_STOP=1 -f release-candidates/account-pity/preflight-readonly.sql
           psql -v ON_ERROR_STOP=1 -c "UPDATE public.albaseraph_inventory SET issued=1 WHERE singleton"
           if psql -v ON_ERROR_STOP=1 -c "SET mushiverse.account_pity_apply='approved'" -f release-candidates/account-pity/migration.sql > /tmp/pity-preflight-error 2>&1; then exit 1; fi
