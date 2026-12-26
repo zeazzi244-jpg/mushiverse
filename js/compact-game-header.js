@@ -7,8 +7,8 @@ const copy={
  ja:['プロフィール','設定','フレンド','招待','収集ランキング','フレンド申請通知'],
  en:['Profile','Settings','Friends','Invite','Collection ranking','Friend requests'],
  ko:['프로필','설정','친구','초대','수집 순위','친구 요청'],
- 'zh-CN':['个人资料','设置','好友','邀请','收集排行','好友申请'],
- 'zh-TW':['個人資料','設定','好友','邀請','收藏排行','好友申請'],
+ 'zh-Hans':['个人资料','设置','好友','邀请','收集排行','好友申请'],
+ 'zh-Hant':['個人資料','設定','好友','邀請','收藏排行','好友申請'],
  es:['Perfil','Ajustes','Amigos','Invitar','Clasificación','Solicitudes'],
  fr:['Profil','Réglages','Amis','Inviter','Classement','Demandes d’amis'],
  de:['Profil','Einstellungen','Freunde','Einladen','Sammlungsrang','Anfragen']
