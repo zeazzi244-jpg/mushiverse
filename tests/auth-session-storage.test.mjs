@@ -79,3 +79,24 @@ test('concurrent reads wait for a pending token refresh', async () => {
   await pending;
   assert.equal(await read,'refreshed');
 });
+
+test('native storage supports strictly bounded current SDK PKCE flow keys and index', async () => {
+  const f=fixture(), s=f.reopen();
+  const index=KEY+'-flows-code-verifier';
+  const id='fixture_0123456789';
+  const flow=KEY+'-flow-'+id+'-code-verifier';
+  f.old.set(flow,'"legacy-verifier"');
+  assert.equal(await s.getItem(flow),'"legacy-verifier"');
+  assert.equal(f.old.has(flow),false);
+  await s.setItem(index,JSON.stringify([id]));
+  await s.setItem(KEY,'synthetic-session');
+  await s.clear();
+  f.old.set(flow,'"old-stale-verifier"');
+  assert.equal(await f.reopen().getItem(flow),null);
+  assert.equal(await f.reopen().getItem(index),null);
+  assert.equal(await f.reopen().getItem(KEY),null);
+  for(const invalid of ['short','x'.repeat(65),'bad/path12','longline\n','日本語12345678']){
+    await assert.rejects(s.setItem(KEY+'-flow-'+invalid+'-code-verifier','never'));
+  }
+  await assert.rejects(s.getItem('another-project-flow-'+id+'-code-verifier'));
+});

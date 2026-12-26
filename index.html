@@ -732,26 +732,50 @@ async function backendFetch(input,options={}){
   const url=typeof input==='string'?input:String(input?.url||input);
   const passwordSignIn=url.split('?')[0]===SUPABASE_URL+'/auth/v1/token' &&
     /[?&]grant_type=password(?:&|$)/.test(url);
+  const refreshRequest=url.split('?')[0]===SUPABASE_URL+'/auth/v1/token' &&
+    /[?&]grant_type=refresh_token(?:&|$)/.test(url);
+  // The vendored SDK classifies network throws as retryable, but HTTP 429
+  // (and 408/425) as terminal. Once an access token expires, that would
+  // tombstone a valid refresh token. Honor a bounded cooldown, without
+  // transforming 400/401/403 (including revoked tokens or invalid_grant).
+  if(refreshRequest&&Date.now()<(backendFetch.refreshRetryAt||0))
+    throw new Error('Authentication refresh temporarily throttled');
   const controller=new AbortController();
   const parentSignal=options.signal||input?.signal;
   const abort=()=>controller.abort();
   if(parentSignal?.aborted)abort();
   else parentSignal?.addEventListener('abort',abort,{once:true});
   const timeout=setTimeout(abort,passwordSignIn?45000:12000);
-  try{return await fetch(input,{...options,signal:controller.signal})}
+  try{
+    const response=await fetch(input,{...options,signal:controller.signal});
+    if(refreshRequest&&[408,425,429].includes(response.status)){
+      const raw=response.headers.get('Retry-After')||'';
+      const now=Date.now();
+      const delay=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-now;
+      backendFetch.refreshRetryAt=now+Math.min(300000,Math.max(30000,Number.isFinite(delay)?delay:30000));
+      throw new Error('Authentication refresh temporarily throttled');
+    }
+    if(refreshRequest)backendFetch.refreshRetryAt=0;
+    return response;
+  }
   finally{
     clearTimeout(timeout);
     parentSignal?.removeEventListener('abort',abort);
   }
 }
 let db;
-try{
-  const auth=window.mushiverseAuthSession.authOptions(window);
-  db=window.supabase?.createClient(SUPABASE_URL,KEY,{global:{fetch:backendFetch},auth});
-  if(auth.storage)window.mushiverseClearNativeAuth=()=>auth.storage.clear();
+function initializeBackendClient(){
+  if(db)return true;
+  try{
+    const auth=window.mushiverseAuthSession.authOptions(window);
+    db=window.supabase?.createClient(SUPABASE_URL,KEY,{global:{fetch:backendFetch},auth});
+    if(auth.storage&&db)window.mushiverseClearNativeAuth=()=>auth.storage.clear();
+  }
+  catch(e){console.warn('MUSHIVERSE startup: client initialization',e?.name||'Error')}
+  window.db=db;
+  return Boolean(db);
 }
-catch(e){console.warn('MUSHIVERSE startup: client initialization',e?.name||'Error')}
-window.db=db;
+initializeBackendClient();
 const $=id=>document.getElementById(id);
 const APP_VERSION='133.0.0';
 // v66: expose version to legacy release scripts outside the core closure.
@@ -772,7 +796,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // v70: make HTML escaping available to later script blocks.
 window.esc=esc;
 let user=null,records=[],likes=[],selectedPhoto=null,currentAiName=null,currentAiConfidence=null;
-let authRestorePending=Boolean(db),authRestoreError=false;
+let authRestorePending=true,authRestoreError=!db;
 // v68: expose the live record array to legacy scripts outside the core IIFE.
 // Getter follows reassignment after each Supabase refresh; no data is copied or reset.
 Object.defineProperty(window,'records',{configurable:true,enumerable:false,get:()=>records});
@@ -2173,7 +2197,8 @@ function applyStartupUser(next){
   if(changed||wasPending){syncedBillingPlan=null;authUI();if(changed)document.dispatchEvent(new Event('mushiverse:profile-account'))}
 }
 function syncStartupBackend(){
-  if(!db||backendSync)return backendSync;
+  if(backendSync)return backendSync;
+  if(!db&&!initializeBackendClient()){authRestoreError=true;authUI();return null}
   backendSync=(async()=>{
     // Capture before registering: an SDK callback can run synchronously and
     // establish a newer identity than the initial restore request.
@@ -2229,7 +2254,7 @@ function init(){
   try{render()}catch(e){
     console.error('MUSHIVERSE startup: optional render failed',e?.name||'Error',e instanceof ReferenceError ? e.message : '');
   }
-  if(!db){toast('通信機能を読み込めませんでした。再読み込みすると再試行できます。');return}
+  if(!db)toast('通信機能を読み込めませんでした。再試行できます。');
   window.addEventListener('online',syncStartupBackend);
   window.addEventListener('pageshow',event=>{if(event.persisted)void syncStartupBackend()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncStartupBackend()});

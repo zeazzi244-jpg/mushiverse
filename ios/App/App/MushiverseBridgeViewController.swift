@@ -10,6 +10,16 @@ final class MushiverseBridgeViewController: CAPBridgeViewController {
     private var viewportResetButton: UIButton?
     private var viewportZoomObservation: NSKeyValueObservation?
 
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let configuration = super.webViewConfiguration(for: instanceConfiguration)
+        // Keep Capacitor's existing permanent WebKit data store across binary updates.
+        // Do not clear website data or switch to a non-persistent store.
+        if !configuration.websiteDataStore.isPersistent {
+            configuration.websiteDataStore = WKWebsiteDataStore.default()
+        }
+        return configuration
+    }
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MushiverseCoinPlugin())
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
@@ -395,9 +405,21 @@ final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private let queue = DispatchQueue(label: "com.rikuto.mushiverse.auth-storage")
     private let service = "com.rikuto.mushiverse.supabase-session-v1"
-    private let allowed = Set(["sb-jhowxtdemlsmetcwhekr-auth-token",
-                               "sb-jhowxtdemlsmetcwhekr-auth-token-code-verifier",
-                               "sb-jhowxtdemlsmetcwhekr-auth-token-user"])
+    private let storageKey = "sb-jhowxtdemlsmetcwhekr-auth-token"
+    private func isAllowed(_ key: String) -> Bool {
+        if [storageKey, storageKey + "-code-verifier", storageKey + "-user",
+            storageKey + "-flows-code-verifier"].contains(key) { return true }
+        let prefix = storageKey + "-flow-"
+        let suffix = "-code-verifier"
+        guard key.hasPrefix(prefix), key.hasSuffix(suffix),
+              key.count > prefix.count + suffix.count else { return false }
+        let flowID = key.dropFirst(prefix.count).dropLast(suffix.count)
+        let bytes = flowID.utf8
+        return (8...64).contains(bytes.count) && bytes.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) ||
+            (48...57).contains($0) || $0 == 45 || $0 == 95
+        }
+    }
     private enum StorageError: Error { case keychain, invalid }
     private var prepared = false
 
@@ -413,11 +435,17 @@ final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
         let directory = try FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
         let marker = directory.appendingPathComponent("mushiverse-auth-install-v1")
-        if !FileManager.default.fileExists(atPath: marker.path) {
+        do {
+            let existing = try Data(contentsOf: marker)
+            guard existing == Data([1]) else { throw StorageError.invalid }
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+            error.code == NSFileReadNoSuchFileError {
+            // Missing is not the same as inaccessible on a locked device.
+            // Only a genuine absent marker (fresh installation) clears remnants.
             let status = SecItemDelete([kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: service, kSecAttrSynchronizable as String: false] as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else { throw StorageError.keychain }
-            try Data([1]).write(to: marker, options: .atomic)
+            try Data([1]).write(to: marker, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
         prepared = true
     }
@@ -433,16 +461,23 @@ final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw StorageError.keychain }
     }
     private func perform(_ call: CAPPluginCall, operation: @escaping (String) throws -> [String: Any]) {
-        guard let key = call.getString("key"), allowed.contains(key) else {
+        guard let key = call.getString("key"), isAllowed(key) else {
             call.reject("Invalid auth storage key"); return
         }
-        queue.async { [weak self] in
-            guard let self else { call.reject("Auth storage unavailable"); return }
-            do {
-                try self.prepareInstall()
-                call.resolve(try operation(key))
-            } catch {
-                call.reject("Auth storage unavailable")
+        // A reboot/locked device can temporarily hide protected files. Do not
+        // decide that this is a fresh install, or wipe an existing Keychain.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, UIApplication.shared.isProtectedDataAvailable else {
+                call.reject("Auth storage temporarily unavailable"); return
+            }
+            self.queue.async { [weak self] in
+                guard let self else { call.reject("Auth storage unavailable"); return }
+                do {
+                    try self.prepareInstall()
+                    call.resolve(try operation(key))
+                } catch {
+                    call.reject("Auth storage unavailable")
+                }
             }
         }
     }

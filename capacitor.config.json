@@ -6,5 +6,9 @@
   "ios": {
     "contentInset": "automatic",
     "zoomEnabled": true
+  },
+  "server": {
+    "hostname": "localhost",
+    "iosScheme": "capacitor"
   }
 }

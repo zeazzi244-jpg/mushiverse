@@ -2,12 +2,21 @@
 (function (root) {
   'use strict';
   const KEY = 'sb-jhowxtdemlsmetcwhekr-auth-token';
-  const keys = [KEY, KEY + '-code-verifier', KEY + '-user'];
+  const FLOW_INDEX = KEY + '-flows-code-verifier';
+  const FLOW_PREFIX = KEY + '-flow-';
+  const FLOW_SUFFIX = '-code-verifier';
+  const keys = [KEY, KEY + '-code-verifier', KEY + '-user', FLOW_INDEX];
+  // @supabase/auth-js also persists per-PKCE-flow verifiers and their index.
+  // Restrict to the bundled SDK's 8–64 ASCII URL-safe flow identifier format.
+  const flowIdAllowed = id => typeof id === 'string' && id.length >= 8 && id.length <= 64 && !/[^a-zA-Z0-9_-]/.test(id);
+  const flowKey = id => FLOW_PREFIX + id + FLOW_SUFFIX;
+  const allowed = key => typeof key === 'string' && (keys.includes(key) ||
+    (key.startsWith(FLOW_PREFIX) && key.endsWith(FLOW_SUFFIX) && flowIdAllowed(key.slice(FLOW_PREFIX.length, -FLOW_SUFFIX.length))));
   function create(bridge, legacy) {
     if (!bridge?.readSession || !bridge?.storeSession || !bridge?.forgetSession) throw Error('Native auth storage unavailable');
     let pending = Promise.resolve();
     function run(key, operation) {
-      if (!keys.includes(key)) return Promise.reject(Error('Unsupported auth storage key'));
+      if (!allowed(key)) return Promise.reject(Error('Unsupported auth storage key'));
       const task = pending.then(operation);
       pending = task.catch(() => {});
       return task;
@@ -41,7 +50,16 @@
         forgetLegacy(key);
         await bridge.forgetSession({ key });
       }); },
-      async clear() { for (const key of keys) await storage.removeItem(key); }
+      async clear() {
+        // Clear the credential first; then clear any SDK-managed PKCE flow
+        // verifiers so an account deletion cannot leave usable auth material.
+        await storage.removeItem(KEY);
+        let ids = [];
+        const encoded = await storage.getItem(FLOW_INDEX);
+        try { const parsed = JSON.parse(encoded ?? 'null'); if (Array.isArray(parsed)) ids = parsed.filter(flowIdAllowed); } catch {}
+        for (const id of new Set(ids)) await storage.removeItem(flowKey(id));
+        for (const key of keys.slice(1)) await storage.removeItem(key);
+      }
     };
     return storage;
   }

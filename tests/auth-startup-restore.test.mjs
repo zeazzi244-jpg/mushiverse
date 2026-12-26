@@ -113,3 +113,18 @@ test('definitive missing session or explicit sign-out still resolves the guest/l
   assert.equal(h2.c.authRestorePending,false);
   assert.equal(h2.c.authRestoreError,false);
 });
+
+test('native bridge temporarily unavailable: retry initializes client without revealing login form or guest state', async()=>{
+  const h=harness(async()=>signedIn);
+  const eventual=h.c.db;
+  h.c.db=null;
+  h.c.initializeBackendClient=()=>false;
+  await h.run();
+  assert.equal(h.c.authRestorePending,true);
+  assert.equal(h.c.authRestoreError,true);
+  assert.equal(h.c.window.user,undefined);
+  h.c.initializeBackendClient=()=>{h.c.db=eventual;return true};
+  await h.run();
+  assert.equal(h.c.window.user.id,'synthetic-user');
+  assert.equal(h.c.authRestorePending,false);
+});

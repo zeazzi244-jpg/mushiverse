@@ -1,7 +1,7 @@
 name: Battle native iOS unsigned compilation
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226', 'dev/rikuto2-card-rarity-zoom-recovery-next-20261226']
+    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226', 'dev/rikuto2-card-rarity-zoom-recovery-next-20261226', 'dev/rikuto2-card-rarity-auth-persistence-next-20261226']
     paths:
       - 'ios/**'
       - 'js/battle-sfx.mjs'

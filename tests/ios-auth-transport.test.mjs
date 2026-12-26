@@ -69,3 +69,20 @@ test('caller cancellation never launches a new authentication request',async()=>
   await assert.rejects(h.fn(loginUrl,{method:'POST',body:'{}',signal:controller.signal}),/Aborted/);
   assert.equal(h.nativeCalls.length,0);
 });
+
+test('429 refresh response is retryable with bounded cooldown and does not replay network requests',async()=>{
+  const h=harness({web:()=>new Response('{"code":"over_request_rate_limit"}',{status:429,headers:{'Retry-After':'600'}}),native:()=>{throw Error('must not use native')}});
+  const url=endpoint+'/auth/v1/token?grant_type=refresh_token';
+  await assert.rejects(h.fn(url,{method:'POST',body:'{}'}),/temporarily throttled/);
+  await assert.rejects(h.fn(url,{method:'POST',body:'{}'}),/temporarily throttled/);
+  assert.equal(h.webCalls.length,1);
+  assert.equal(h.nativeCalls.length,0);
+});
+test('explicit auth invalidation from 400 401 403 remains authoritative',async()=>{
+  for(const status of [400,401,403]){
+    const h=harness({web:()=>new Response('{"code":"refresh_token_not_found"}',{status}),native:()=>{throw Error('must not use native')}});
+    const r=await h.fn(endpoint+'/auth/v1/token?grant_type=refresh_token',{method:'POST',body:'{}'});
+    assert.equal(r.status,status);
+    assert.equal(h.webCalls.length,1);
+  }
+});
