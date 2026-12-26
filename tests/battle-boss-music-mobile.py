@@ -40,6 +40,7 @@ INIT = """
 localStorage.setItem('mushiverse-language-v1','ja');
 localStorage.setItem('mushiverse-screen-ambience','false');
 localStorage.setItem('mushiverse-battle-mute','false');
+localStorage.setItem('mushiverse-battle-volume','0.75');
 window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
  MushiverseCoins:{async openShop(){throw Error('Shop must not open in battle QA')},async closeShop(){},async addListener(){return {remove(){}}}},
  MushiverseHaptics:{async impact(){}},
@@ -47,29 +48,11 @@ window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
 }};
 """
 
-AUDIO_SPY = """
-(() => {
- const qa={loads:[],decodes:[],started:0,stopped:0,active:new Set(),normal:new Set(),hidden:false};
- window.qaBossAudio=qa;
- const originalFetch=window.fetch.bind(window);
- window.fetch=(url,...args)=>{if(String(url).endsWith('/assets/audio/mushiverse-dread-arena.mp3'))qa.loads.push(String(url));return originalFetch(url,...args);};
- const decode=AudioContext.prototype.decodeAudioData;
- AudioContext.prototype.decodeAudioData=function(...args){const result=decode.apply(this,args);result?.then?.(b=>qa.decodes.push({duration:b.duration,channels:b.numberOfChannels})).catch(()=>{});return result;};
- const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop;
- AudioBufferSourceNode.prototype.start=function(...args){const result=start.apply(this,args);if(this.loop&&this.buffer?.duration>35&&this.buffer.duration<36){qa.started++;qa.active.add(this);}return result;};
- AudioBufferSourceNode.prototype.stop=function(...args){const result=stop.apply(this,args);if(qa.active.delete(this))qa.stopped++;return result;};
- const timer=window.setInterval.bind(window),clear=window.clearInterval.bind(window);
- window.setInterval=(fn,ms,...args)=>{const id=timer(fn,ms,...args);if(ms===270)qa.normal.add(id);return id;};
- window.clearInterval=id=>{qa.normal.delete(id);return clear(id);};
- Object.defineProperty(document,'hidden',{configurable:true,get:()=>qa.hidden});
- qa.setHidden=value=>{qa.hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
-})();
-"""
-
 def test_boss(page,url):
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
     page.route('**/assets/vendor/supabase/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=SDK))
-    page.add_init_script(INIT+AUDIO_SPY)
+    page.add_init_script(INIT)
+    page.add_init_script(path='tests/fixtures/approved-battle-audio-spy.js')
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.goto(url,wait_until='domcontentloaded')
@@ -83,7 +66,9 @@ def test_boss(page,url):
     page.wait_for_function("window.user?.id==='qa-arcade-a'")
     d=page.locator('.mvBattleV1Dialog')
     def audio_state(active,normal,started=None):
-        page.wait_for_function("([a,n,s])=>qaBossAudio.active.size===a&&qaBossAudio.normal.size===n&&(s===null||qaBossAudio.started===s)",arg=[active,normal,started])
+        names=['boss'] if active else ['normal'] if normal else []
+        page.wait_for_function("([names,s])=>JSON.stringify(qaApprovedAudio.names())===JSON.stringify(names)&&(s===null||qaApprovedAudio.count('boss')===s)",arg=[names,started])
+        if names:page.wait_for_function('name=>qaApprovedAudio.verified(name)&&qaApprovedAudio.level(name)>0',arg=names[0])
     def open_match(boss=False):
         page.locator('#mvBattleNav').tap()
         expect(d).to_be_visible()
@@ -95,15 +80,38 @@ def test_boss(page,url):
         d.locator('.mvBattleV1Top button').last.tap()
         expect(d).not_to_be_visible()
     open_match();audio_state(0,1,0)
-    assert page.evaluate('qaBossAudio.loads.length')==0
+    assert page.evaluate("qaApprovedAudio.count('boss',qaApprovedAudio.loads)")==0
     close_dialog();audio_state(0,0,0)
+    page.evaluate('Math.random=()=>.99')
     open_match(True);audio_state(1,0,1)
-    assert page.evaluate('qaBossAudio.decodes.some(b=>b.duration>35&&b.duration<36&&b.channels===2)')
+    page.wait_for_function("Math.abs(qaApprovedAudio.level('boss')-.24)<.03")
+    assert page.evaluate("qaApprovedAudio.decodes.some(b=>b.name==='boss'&&b.expected&&b.channels===2)")
     assert page.evaluate('qaBossAudio.loads.length')==1
     d.locator('.rpsAudioToggle').tap();audio_state(0,0,1)
     d.locator('.rpsAudioToggle').tap();audio_state(1,0,2)
-    page.evaluate('qaBossAudio.setHidden(true)');audio_state(0,0,2)
-    page.evaluate('qaBossAudio.setHidden(false)');audio_state(1,0,3)
+    page.evaluate('qaApprovedAudio.setHidden(true)');audio_state(0,0,2)
+    page.evaluate('qaApprovedAudio.setHidden(false)');audio_state(1,0,3)
+    # Drive the real boss to a critical HP state without editing game HP.
+    arena=d.locator('.rpsArena')
+    clock=d.locator('#mvBattleV1ChoiceTimer')
+    hp=d.locator('.mvBattleV1Panel .rpsHp')
+    critical=False
+    for _ in range(6):
+        expect(clock).to_be_visible(timeout=5000)
+        before=hp.evaluate_all("els=>els.map(e=>[Number(e.getAttribute('aria-valuenow')),Number(e.getAttribute('aria-valuemax'))])")
+        d.locator('[data-hand="rock"]').evaluate("e=>e.click()")
+        expect(arena).to_have_attribute('data-impact-stage','contact',timeout=2000)
+        after=hp.evaluate_all("els=>els.map(e=>[Number(e.getAttribute('aria-valuenow')),Number(e.getAttribute('aria-valuemax'))])")
+        assert after[0][0]<before[0][0],(before,after)
+        if any(v<=0 for v,m in after):
+            audio_state(0,0,3)
+            break
+        audio_state(1,0,3)
+        if any(0<v/m<=.30 for v,m in after):
+            critical=True
+            break
+    assert critical,'boss fixture did not reach a living critical state'
+    assert page.evaluate("qaApprovedAudio.count('crisis',qaApprovedAudio.loads)===0"),'boss must not load ordinary crisis track'
     page.evaluate("qaBattle.switchOwner('qa-arcade-b')")
     expect(d).not_to_be_visible();audio_state(0,0,3)
     page.wait_for_function("window.user?.id==='qa-arcade-b'")
@@ -122,10 +130,11 @@ def test_boss(page,url):
     d.locator('.soloRosterRow').first.tap();d.locator('.rpsPrimary').tap()
     expect(d.locator('.soloIntro')).to_have_text('BOSS READY');audio_state(1,0,4)
     close_dialog();audio_state(0,0,4)
-    assert page.evaluate('qaBossAudio.stopped')==4
-    assert page.evaluate('qaBossAudio.loads.every(url=>url.startsWith(location.origin+"/"))')
+    assert page.evaluate("qaApprovedAudio.count('boss',qaApprovedAudio.stops)")==4
+    assert page.evaluate('qaApprovedAudio.loads.every(e=>e.url.startsWith(location.origin+"/"))')
     assert page.evaluate('qaBattle.writes.length')==0
     assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
+    assert page.evaluate('qaApprovedAudio.clean()')
     assert not errors,errors
     print('Real Web Audio decoded approved stereo boss MP3; normal→boss→mute→background→owner switch→normal→story boss all pass without music overlap or asset writes.')
 

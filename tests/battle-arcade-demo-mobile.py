@@ -68,6 +68,7 @@ async def capture(url,scratch):
         locale="ja" if environ.get("RARITY_CAPTURE_LOCALE","ja")=="ja" else "en"
         await page.add_init_script(f"localStorage.setItem('mushiverse-language-v1','{locale}');localStorage.setItem('mushiverse-solo-tutorial-v1:user:arcade-demo','done');localStorage.setItem('mushiverse-battle-mute','false');localStorage.setItem('mushiverse-battle-volume','0.75');localStorage.setItem('mushiverse-screen-ambience','false');")
         await page.add_init_script(AUDIO_TAP)
+        await page.add_init_script(path="tests/fixtures/approved-battle-audio-spy.js")
         await page.goto(url,wait_until="domcontentloaded")
         await page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function' && window.mushiverseGachaCatalogue?.length>100")
         await page.evaluate("""()=>{
@@ -85,6 +86,7 @@ async def capture(url,scratch):
         arena=d.locator(".rpsArena")
         body=d.locator(".mvBattleV1Body")
         await expect(clock).to_be_visible(timeout=7000)
+        await page.wait_for_function("qaApprovedAudio.names().join(',')==='normal'&&qaApprovedAudio.verified('normal')&&Math.abs(qaApprovedAudio.level('normal')-.345)<.03")
         await page.wait_for_function("""()=>Array.from(document.querySelectorAll('.rpsArena .rpsCard img')).length===2 &&
           Array.from(document.querySelectorAll('.rpsArena .rpsCard img')).every(i=>i.complete&&i.naturalWidth>0)""")
         async def hp():
@@ -98,9 +100,14 @@ async def capture(url,scratch):
             await expect(clock).to_have_count(0)
             await expect(d.locator('.soloCpuHand[data-cpu-option=paper][data-revealed=true]')).to_have_count(1)
             assert await hp()==before,'visible HP must wait for contact'
+            expected_before='crisis' if any(0<v/m<=.30 for v,m in before) else 'normal'
+            assert await page.evaluate("name=>qaApprovedAudio.names().join(',')===name",expected_before),'music switched before contact'
             await expect(arena).to_have_attribute('data-impact-stage','lunge',timeout=1500)
             await expect(arena).to_have_attribute('data-impact-stage','contact',timeout=2000)
             after=await hp()
+            expected_after='' if any(v<=0 for v,m in after) else 'crisis' if any(0<v/m<=.30 for v,m in after) else 'normal'
+            await page.wait_for_function("name=>qaApprovedAudio.names().join(',')===name",arg=expected_after,timeout=1800)
+            if expected_after:await page.wait_for_function('name=>qaApprovedAudio.verified(name)',arg=expected_after)
             loser=0 if hand=='rock' else 1
             special=await arena.get_attribute('data-special')=='true'
             assert after[loser][0]<before[loser][0],(before,after)
@@ -116,6 +123,7 @@ async def capture(url,scratch):
         for hand in ['rock','scissors','rock','scissors']:await choose(hand)
         before=await hp()
         assert all(0<v<maximum for v,maximum in before),before
+        assert await page.evaluate("qaApprovedAudio.names().join(',')==='normal'")
         cdp=await page.context.new_cdp_session(page)
         frames=[];recording=True;start=monotonic()
         async def frame_event(event):
@@ -132,6 +140,8 @@ async def capture(url,scratch):
         await asyncio.sleep(.08)
         close_hp=await choose('scissors',shot='player-win-contact.png')
         assert all(0<v/maximum<=.35 for v,maximum in close_hp),close_hp
+        assert any(0<v/maximum<=.30 for v,maximum in close_hp),close_hp
+        await page.wait_for_function("qaApprovedAudio.names().join(',')==='crisis'&&qaApprovedAudio.verified('crisis')&&Math.abs(qaApprovedAudio.level('crisis')-.345)<.03")
         await expect(body).to_have_attribute("data-stakes","clash")
         await expect(d.locator(".mvBattleV1Panel[data-health=critical]")).to_have_count(2)
         # Keep the actual ten-second round open until the 3s warning.
@@ -146,6 +156,7 @@ async def capture(url,scratch):
         end_hp=await choose('scissors',shot='decisive-special-contact.png')
         assert end_hp[1][0]<close_hp[1][0],(close_hp,end_hp)
         await asyncio.sleep(.42)
+        assert await page.evaluate("qaApprovedAudio.clean()&&qaApprovedAudio.verified('normal')&&qaApprovedAudio.verified('crisis')"), 'approved exact audio graph or exclusive routing failed'
         duration=monotonic()-start
         recording=False;await cdp.send("Page.stopScreencast")
         audio=await page.evaluate("async()=>await window.qaArcadeAudio.stop()") if audio_started else None
@@ -170,6 +181,7 @@ async def capture(url,scratch):
             probe=run(["ffmpeg","-hide_banner","-i",str(audio_path),"-af","volumedetect","-f","null","-"],capture_output=True,text=True)
             match=re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?) dB",probe.stderr)
             audio_ok=bool(match and float(match[1])>-65)
+    assert audio_ok,'Actual approved audio recording must be non-silent'
     output=OUT/"MUSHIVERSE_actual_close_duel.mp4"
     command=["ffmpeg","-loglevel","error","-y","-f","concat","-safe","0","-i",str(timeline)]
     if audio_ok:command+=["-i",str(audio_path),"-af","apad","-c:a","aac","-b:a","128k"]

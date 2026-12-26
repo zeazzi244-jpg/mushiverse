@@ -1,0 +1,39 @@
+name: Exact approved battle audio browser QA
+on:
+  push:
+    branches: [dev/rikuto2-qa-approved-audio-20261226]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build actual offline app
+        run: npm run build:web
+      - name: Browser dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          if [[ -n "$(fc-list :lang=ja family)" ]]; then echo RARITY_CAPTURE_LOCALE=ja >> "$GITHUB_ENV"; else echo RARITY_CAPTURE_LOCALE=en >> "$GITHUB_ENV"; fi
+      - name: Real selection and route exclusivity
+        run: python3 tests/battle-selection-music-mobile.py
+      - name: Real boss and critical priority
+        if: always()
+        run: python3 tests/battle-boss-music-mobile.py
+      - name: Real normal to crisis contact and close duel recording
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/battle-arcade-demo-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: approved-audio-qa-preview
+          path: rarity-artifacts/
+          if-no-files-found: warn
+          retention-days: 3

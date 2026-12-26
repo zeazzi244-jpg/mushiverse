@@ -40,6 +40,7 @@ INIT = """
 localStorage.setItem('mushiverse-language-v1','ja');
 localStorage.setItem('mushiverse-screen-ambience','false');
 localStorage.setItem('mushiverse-battle-mute','false');
+localStorage.setItem('mushiverse-battle-volume','0.75');
 window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
  MushiverseCoins:{async openShop(){throw Error('Shop must not open in battle QA')},async closeShop(){},async addListener(){return {remove(){}}}},
  MushiverseHaptics:{async impact(){}},
@@ -47,38 +48,11 @@ window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{
 }};
 """
 
-AUDIO_SPY = """
-(() => {
- const qa={selection:new Set(),boss:new Set(),golden:new Set(),normal:new Set(),starts:0,stops:0,hidden:false};
- const outputs=new WeakMap();
- window.qaSelectionAudio=qa;
- const start=AudioBufferSourceNode.prototype.start,stop=AudioBufferSourceNode.prototype.stop,connect=AudioBufferSourceNode.prototype.connect;
- AudioBufferSourceNode.prototype.connect=function(output,...args){outputs.set(this,output);return connect.call(this,output,...args);};
- AudioBufferSourceNode.prototype.start=function(...args){
-  const result=start.apply(this,args),d=this.buffer?.duration||0;
-  if(this.loop&&d>13.7&&d<13.8&&this.buffer.sampleRate===12000){qa.selection.add(this);qa.starts++;}
-  if(this.loop&&d>35&&d<36)qa.boss.add(this);
-  if(this.loop&&d>47.5&&d<49)qa.golden.add(this);
-  return result;
- };
- AudioBufferSourceNode.prototype.stop=function(...args){
-  const result=stop.apply(this,args);
-  if(qa.selection.delete(this))qa.stops++;
-  qa.boss.delete(this);qa.golden.delete(this);return result;
- };
- qa.goldenLevel=()=>Math.max(0,...Array.from(qa.golden,s=>outputs.get(s)?.gain?.value||0));
- const timer=window.setInterval.bind(window),clear=window.clearInterval.bind(window);
- window.setInterval=(fn,ms,...args)=>{const id=timer(fn,ms,...args);if(ms===270)qa.normal.add(id);return id;};
- window.clearInterval=id=>{qa.normal.delete(id);return clear(id);};
- Object.defineProperty(document,'hidden',{configurable:true,get:()=>qa.hidden});
- qa.setHidden=value=>{qa.hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
-})();
-"""
-
 def test_selection(page,url):
     page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
     page.route('**/assets/vendor/supabase/supabase.js',lambda r:r.fulfill(content_type='application/javascript',body=SDK))
-    page.add_init_script(INIT+AUDIO_SPY)
+    page.add_init_script(INIT)
+    page.add_init_script(path='tests/fixtures/approved-battle-audio-spy.js')
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.goto(url,wait_until='domcontentloaded')
@@ -92,7 +66,10 @@ def test_selection(page,url):
     page.wait_for_function("window.user?.id==='qa-arcade-a'")
     d=page.locator('.mvBattleV1Dialog')
     def state(selection,normal=0,boss=0):
-        page.wait_for_function("([s,n,b])=>qaSelectionAudio.selection.size===s&&qaSelectionAudio.normal.size===n&&qaSelectionAudio.boss.size===b",arg=[selection,normal,boss])
+        names=(['selection'] if selection else [])+(['normal'] if normal else [])+(['boss'] if boss else [])
+        page.wait_for_function('names=>JSON.stringify(qaApprovedAudio.names())===JSON.stringify(names)',arg=sorted(names))
+        if names:
+            page.wait_for_function('name=>qaApprovedAudio.verified(name)&&qaApprovedAudio.level(name)>0',arg=names[0])
     def open_prep():
         page.locator('#mvBattleNav').tap()
         expect(d).to_be_visible()
@@ -108,14 +85,15 @@ def test_selection(page,url):
         expect(d.locator('.soloIntro')).to_have_text('BOSS READY' if boss else 'READY')
         state(1)
     open_prep()
-    assert page.evaluate('qaSelectionAudio.starts')==1
+    page.wait_for_function("Math.abs(qaApprovedAudio.level('selection')-.345)<.03")
+    assert page.evaluate("qaApprovedAudio.count('selection')")==1
     d.locator('.soloRosterRow').first.tap()
     state(1);d.locator('.soloBack').tap();state(1)
-    assert page.evaluate('qaSelectionAudio.starts')==1,'selection and comparison must not duplicate audio'
+    assert page.evaluate("qaApprovedAudio.count('selection')")==1,'selection and comparison must not duplicate audio'
     d.locator('.rpsAudioToggle').tap();state(0)
     d.locator('.rpsAudioToggle').tap();state(1)
-    page.evaluate('qaSelectionAudio.setHidden(true)');state(0)
-    page.evaluate('qaSelectionAudio.setHidden(false)');state(1)
+    page.evaluate('qaApprovedAudio.setHidden(true)');state(0)
+    page.evaluate('qaApprovedAudio.setHidden(false)');state(1)
     start_ready();state(0,1,0)
     close()
     open_prep();start_ready(True);state(0,0,1)
@@ -138,18 +116,20 @@ def test_selection(page,url):
       window.dispatchEvent(new StorageEvent('storage',{key:'mushiverse-screen-ambience'}));
     }""")
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function('qaSelectionAudio.golden.size===1&&qaSelectionAudio.goldenLevel()>.1')
-    state(0)
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    page.wait_for_function("qaApprovedAudio.verified('golden')")
     open_prep()
     # The existing Battle nav first navigates to collection, so Golden Moment
     # must stop rather than resume on the card screen after closing the modal.
-    page.wait_for_function("qaSelectionAudio.golden.size===0&&document.body.dataset.screen==='collection'")
+    page.wait_for_function("!qaApprovedAudio.names().includes('golden')&&document.body.dataset.screen==='collection'")
     close()
-    assert page.evaluate("document.body.dataset.screen==='collection'&&qaSelectionAudio.golden.size===0")
+    assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('golden')")
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function('qaSelectionAudio.golden.size===1&&qaSelectionAudio.goldenLevel()>.1')
-    assert page.evaluate('qaSelectionAudio.starts===qaSelectionAudio.stops')
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    assert page.evaluate("qaApprovedAudio.count('selection')===qaApprovedAudio.count('selection',qaApprovedAudio.stops)")
     assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
+    assert page.evaluate("qaApprovedAudio.clean()"),page.evaluate("({overlaps:qaApprovedAudio.overlaps,hashes:qaApprovedAudio.hashes,decodes:qaApprovedAudio.decodes,unknown:qaApprovedAudio.unknownLoops})")
+    assert page.evaluate("['selection','normal','boss','golden'].every(n=>qaApprovedAudio.verified(n))")
     assert not errors,errors
     print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; GOLDEN MOMENT isolated.')
 
