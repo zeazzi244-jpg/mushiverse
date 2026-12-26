@@ -81,6 +81,9 @@ jobs:
         run: |
           python3 tests/coin-wallet-display-mobile.py
           python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Actual distinct single and ten capsule presentation
+        if: always()
+        run: python3 tests/gacha-ten-capsules-mobile.py
       - name: Actual gacha role on local and server confirmed results
         if: always()
         run: python3 tests/gacha-confirm-role-mobile.py

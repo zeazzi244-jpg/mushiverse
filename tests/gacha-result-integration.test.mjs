@@ -129,27 +129,34 @@ test('the capsule is neutral before showing a genuinely awarded tier; the cabine
   assert.equal(overlay.classList.gold,undefined,'the intro must not disclose the rarity');
   const stage=overlay.children[0].children.find(x=>x.className==='mv88Stage');
   const cabinet=stage.children.find(x=>x.className==='mv88CapsuleScene');
-  const capsule=cabinet.children.find(x=>x.className==='mv88CapsuleOrb');
+  const grid=cabinet.children.find(x=>x.className==='mv88CapsuleGrid');
+  const capsules=grid?grid.children.map(cell=>cell.children[0]):cabinet.children.filter(x=>x.className==='mv88CapsuleOrb');
+  assert.equal(capsules.length,draw.length);assert.equal(Boolean(grid),draw.length===10);
   assert.equal(stage.hidden,true);
   assert.equal(cabinet.children.filter(x=>x.className==='mvGachaConfirmMechanism').length,0);
   assert.equal(events.filter(e=>e.type==='mushiverse:gacha-confirmed-high-rarity').length,0);
-  assert.equal(capsule.dataset.capsuleTone,undefined);
+  for(const capsule of capsules)assert.equal(capsule.dataset.capsuleTone,undefined);
   timeouts.shift()();
-  assert.equal(capsule.dataset.capsuleTone,'neutral');
+  for(const capsule of capsules){assert.equal(capsule.dataset.capsuleTone,'neutral');assert.equal(capsule.dataset.capsuleSignal,'normal');}
   assert.equal(overlay.classList.gold,false);
-  assert.equal(capsule.dataset.capsuleSignal,'normal');
   assert.equal(visualChoices,1);
   const label=overlay.children[0].children.find(x=>x.className==='mv88Phase');
   assert.doesNotMatch(label.textContent,/SSR確定/);
-  intervals[0]();assert.equal(capsule.dataset.capsuleTone,shouldConfirm?'SSR':'charge');
+  intervals[0]();
+  for(let i=0;i<capsules.length;i++){
+   const confirmed=shouldConfirm&&draw[i].rarity==='SSR';
+   assert.equal(capsules[i].dataset.capsuleTone,confirmed?'SSR':'charge');
+   assert.equal(capsules[i].dataset.capsuleSignal,confirmed?'confirmed':'normal');
+  }
   assert.equal(overlay.classList.gold,shouldConfirm);
-  assert.equal(capsule.dataset.capsuleSignal,shouldConfirm?'confirmed':'normal');
   assert.equal(label.textContent.includes('SSR確定！'),shouldConfirm);
   assert.equal(cabinet.children.filter(x=>x.className==='mvGachaConfirmMechanism').length,shouldConfirm?1:0);
   const signals=()=>events.filter(e=>e.type==='mushiverse:gacha-confirmed-high-rarity');
   assert.equal(signals().length,shouldConfirm?1:0);
   if(shouldConfirm){assert.equal(signals()[0].detail.rarity,'SSR');assert.equal(signals()[0].detail.count,draw.length);}
-  intervals[0]();assert.equal(capsule.dataset.capsuleTone,top);
+  intervals[0]();
+  assert.deepEqual(Array.from(capsules,c=>c.dataset.capsuleTone),draw.map(c=>c.rarity));
+  if(grid)assert.deepEqual(Array.from(grid.children,cell=>cell.children[1].textContent),draw.map(c=>c.rarity));
   assert.equal(overlay.classList.gold,top==='SSR');
   assert.equal(cabinet.dataset.capsuleTone,undefined);
   assert.equal(stage.dataset.capsuleTone,undefined);
