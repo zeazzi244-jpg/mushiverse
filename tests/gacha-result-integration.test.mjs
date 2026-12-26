@@ -22,7 +22,7 @@ test('a single draw and a ten-draw keep their first-discovery badges and ignore 
   const state={coins:500,tickets:0,cards:[],history:[]};
   let i=0;
   const timers=[];
-  const ctx={window,document,state,working:false,render(){},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout,clearInterval};
+  const ctx={window,document,state,working:false,render(){return true;},save:()=>true,COST:50,el:()=>null,pick:()=>({name:i++%2?'B':'A',rarity:'N'}),displayCards:cards=>cards,Event,CustomEvent,message(){},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout,clearInterval};
   runInNewContext(readFileSync('www/js/battle-card-strength.js','utf8')+code+'\ndraw(1);draw(1);',ctx);
   assert.equal(state.coins,450);
   assert.equal(state.cards.length,1);

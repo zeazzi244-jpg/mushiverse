@@ -75,6 +75,25 @@ with sync_playwright() as pw:
  page.wait_for_selector('#mv88Reveal',state='detached')
  assert single.is_enabled() and ten.is_enabled()
  assert page.evaluate("fixture.calls.filter(([,action])=>action==='unified_draw').length===1")
+ # A corrupted on-device ledger may still have valuable unreadable records.
+ # Reopening must not grant or overwrite it, and restoration must work on the same login.
+ valid=local();valid['freeCoinGrantV2']=True
+ raw='{"coins":921,"cards":[{"name":"owned"}],'
+ page.evaluate("""raw=>{window.user.app_metadata={mushiverse_free_coin_grant_v2:1000};fixture.amount=24;localStorage.setItem('mushiverse-v77-game:user:fixture',raw);window.dispatchEvent(new Event('pageshow'));document.dispatchEvent(new Event('mushiverse:shop-closed'));}""",raw)
+ page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource===''")
+ assert single.is_disabled() and ten.is_disabled()
+ assert page.evaluate("localStorage.getItem('mushiverse-v77-game:user:fixture')")==raw
+ assert page.evaluate("window.user.id==='fixture'&&fixture.spent===50")
+ page.evaluate("""value=>{localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify(value));window.dispatchEvent(new Event('pageshow'));document.dispatchEvent(new Event('mushiverse:shop-closed'));}""",valid)
+ page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='legacy'")
+ single.tap()
+ page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
+ assert local()['coins']==valid['coins']-50 and local()['cards'][:len(valid['cards'])]==valid['cards'] and len(local()['cards'])==len(valid['cards'])+1
+ assert page.evaluate("window.user.id==='fixture'&&fixture.spent===50")
+ page.locator('#mv88Reveal .mv88Close').tap()
+ page.wait_for_selector('#mv88Reveal',state='detached')
+ assert single.is_enabled()
+ print('Recovered protected legacy ledger with same login, no duplicate grant and exactly one explicit debit.')
  assert not failures,failures
  b.close()
 server.shutdown()

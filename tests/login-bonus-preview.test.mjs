@@ -109,12 +109,13 @@ test('the real saved claim completes 365 reward days, survives reload, and start
   }
   const environment={
     window:{user:{id:'annual-test'}}, Date:Clock, Event,
-    localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},
+    localStorage:{getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)},
     document:{dispatchEvent:event=>events.push(event.type)}, el:()=>null
   };
   const open=()=>runInNewContext(logic+`
-    let working=false,state=read();
-    function render(){}
+    let working=false,state=null,lastUserKey='',walletReadable=false,walletSnapshot=null;
+    syncWallet();
+    function render(){return syncWallet();}
     ({claim, status:()=>state})
   `,{...environment});
   let page=open();

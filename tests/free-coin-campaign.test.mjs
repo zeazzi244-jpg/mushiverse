@@ -4,11 +4,13 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const html=readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('function empty(){return {coins:0'),html.indexOf('function save(){try{localStorage.setItem(storageKey(),JSON.stringify(state))'));
+const start=html.indexOf("let lastUserKey='',state=null,working=false");
+const source=html.slice(start,html.indexOf('function message(t)',start));
 function fixture(metadata,initial,fail=false){
-  const context={window:{user:metadata===null?null:{id:'account',app_metadata:metadata}},BONUS_DAYS:365,storageKey:()=> 'user:account',localStorage:{getItem:()=>JSON.stringify(initial)},save:()=>!fail};
+  let raw=JSON.stringify(initial);
+  const context={window:{user:metadata===null?null:{id:'account',app_metadata:metadata}},BONUS_DAYS:365,PREFIX:'test:',localStorage:{getItem:()=>raw,setItem:(_key,value)=>{if(fail)throw Error('storage unavailable');raw=value;}},drawStatus(){},gachaResultText:(_key,value)=>value};
   const run=code=>runInNewContext(code,context);
-  run('let state;'+source+'\nstate=read()');
+  run(source+'\nsyncWallet()');
   return {run};
 }
 test('campaign credits the existing free wallet once without altering cards or earlier grant',()=>{
