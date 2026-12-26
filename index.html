@@ -5860,6 +5860,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     Object.assign(frame.style,{flex:'1',width:'100%',minHeight:'0',border:'0'});
     const closeOverlay=()=>{window.removeEventListener('message',handleFrameMessage);document.removeEventListener('mushiverse:profile-account',closeOverlay);overlay.remove();document.dispatchEvent(new Event('mushiverse:battle-audio-close'))};
     const handleFrameMessage=message=>{
+      if(!message.source||!frame.contentWindow)return;
       if(message.source!==frame.contentWindow||message.origin!==location.origin)return;
       if(message.data?.type==='mv-battle-return-cards'){closeOverlay();document.querySelector('nav [data-tab="collection"]')?.click();}
     };

@@ -150,6 +150,40 @@ def run(page,url,width):
     frame.locator('#trainingSelect').select_option(index=index)
     expect(frame.locator('#trainingLevel')).to_contain_text('2枚')
     if width==428:page.screenshot(path=str(OUT/'dedup-training-428.png'),animations='disabled')
+    # The actual training entry must reject missing/null source, wrong origin,
+    # same-origin other windows, and null contentWindow during frame removal.
+    page.evaluate("""()=>{
+      const fr=document.querySelector('#mvBattleV2Overlay iframe');
+      const data={type:'mv-battle-return-cards'};
+      const missing=new Event('message');
+      Object.defineProperties(missing,{origin:{value:location.origin},data:{value:data}});
+      if(missing.source!==undefined)throw Error('missing source fixture failed');
+      window.dispatchEvent(missing);
+      if(!fr.isConnected)throw Error('missing source closed training');
+      window.dispatchEvent(new MessageEvent('message',{source:null,origin:location.origin,data}));
+      if(!fr.isConnected)throw Error('null source closed training');
+      window.dispatchEvent(new MessageEvent('message',{source:fr.contentWindow,origin:'https://wrong.example.invalid',data}));
+      if(!fr.isConnected)throw Error('wrong origin closed training');
+      window.dispatchEvent(new MessageEvent('message',{source:window,origin:location.origin,data}));
+      if(!fr.isConnected)throw Error('wrong window closed training');
+    }""")
+    expect(overlay).to_be_visible()
+    # Legitimate return uses the actual iframe's existing postMessage handler.
+    assert frame.locator('#returnCards').is_hidden()
+    frame.locator('#returnCards').evaluate('e=>e.click()')
+    expect(overlay).to_have_count(0)
+    expect(page.locator('#collection')).to_be_visible()
+    open_detail('神威クワガタ');train.tap();expect(overlay).to_be_visible()
+    expect(frame.locator('#trainingScreen')).to_be_visible()
+    page.evaluate("""()=>{
+      const fr=document.querySelector('#mvBattleV2Overlay iframe');
+      fr.remove();
+      if(fr.contentWindow!==null)throw Error('detached frame fixture failed');
+      const evt=new MessageEvent('message',{origin:location.origin,data:{type:'mv-battle-return-cards'}});
+      if(evt.source!==null)throw Error('detached null-source fixture failed');
+      window.dispatchEvent(evt);
+      if(!document.getElementById('mvBattleV2Overlay'))throw Error('detached null window accepted null source');
+    }""")
     # Existing close and account-change protection work from the new entry.
     overlay.locator('button').tap();expect(overlay).to_have_count(0)
     open_detail('神威クワガタ');train.tap();expect(overlay).to_be_visible()
@@ -185,7 +219,7 @@ def run(page,url,width):
     assert before==page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     assert page.evaluate('qaWallet.writes.length')==0
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-    print(f'{width}px: home hero and both duplicate catalogue CTAs not visible; four tabs/filter values intact; owned detail training actual isolated frame A/B, stale click denied, unowned no CTA, battle/gacha functional.')
+    print(f'{width}px: home hero and both duplicate catalogue CTAs not visible; four tabs/filter values intact; owned detail training actual isolated frame A/B, stale click denied, unowned no CTA, missing/null/foreign/detached messages rejected and actual iframe return accepted, battle/gacha functional.')
 
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'

@@ -102,6 +102,7 @@ test('battle is one play board, prep collapsed, training return is below battle 
  assert.match(battle,/<details class="battle-prep" id="battlePrep">/);
  assert.ok(battle.indexOf('id="closeTraining"')<battle.indexOf('id="returnCards"'));
  assert.match(app,/message.source!==frame.contentWindow\|\|message.origin!==location.origin/);
+ assert.match(app,/if\(!message\.source\|\|!frame\.contentWindow\)return;\s*if\(message\.source!==frame\.contentWindow\|\|message\.origin!==location\.origin\)return;/);
  assert.match(app,/mv-battle-return-cards'\)\{closeOverlay\(\);document.querySelector/);
  assert.match(app,/close\.onclick=closeOverlay/);
  assert.match(battle,/mushiverseBattleV2Sfx/);
