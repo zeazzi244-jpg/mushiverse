@@ -100,7 +100,17 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                 assert float(ring.evaluate("e=>getComputedStyle(e).opacity"))>.5
                 if width==428 and turn==0:page.screenshot(path=str(OUT/'2D-contact.png'),animations='disabled')
                 page.emulate_media(reduced_motion='no-preference')
-                for _ in range(50):
+                # Damage stays static outside the moving card even after hit motion finishes.
+                value=damage.inner_text()
+                assert damage.evaluate("e=>e.parentElement.classList.contains('rpsArena')")
+                page.clock.run_for(1500)
+                expect(arena).to_have_attribute('data-impact-stage','contact')
+                expect(damage).to_have_text(value)
+                expect(damage).to_be_visible()
+                assert float(damage.evaluate("e=>getComputedStyle(e).opacity"))==1
+                assert damage.evaluate("e=>getComputedStyle(e).animationName")=='none'
+                expect(d.locator('#mvBattleV1ChoiceTimer')).to_have_count(0)
+                for _ in range(65):
                     if body.get_attribute('data-phase')!='impact':break
                     page.clock.run_for(40)
                 if body.get_attribute('data-phase')=='result':

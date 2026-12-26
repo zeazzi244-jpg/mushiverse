@@ -72,7 +72,14 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                 d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
                 expect(d.locator('#mvBattleV1ChoiceTimer')).to_have_count(0)
                 assert len(page.evaluate('__koState()'))==prev,'narration started before contact'
-                page.clock.run_for(550)
+                page.clock.run_for(280)
+                if d.locator('.rpsDamage').count():
+                    expect(d.locator('.rpsDamage')).to_be_visible()
+                    page.clock.run_for(1500)
+                    expect(d.locator('.rpsDamage')).to_be_visible()
+                    assert not d.locator('.rpsResult').count(), 'KO damage was skipped'
+                    page.clock.run_for(500)
+                else:page.clock.run_for(270)
                 if not d.locator('.rpsResult').count():assert len(page.evaluate('__koState()'))==prev,'ordinary hit narrated'
             expect(d.locator('.rpsResult')).to_be_visible()
             if muted:

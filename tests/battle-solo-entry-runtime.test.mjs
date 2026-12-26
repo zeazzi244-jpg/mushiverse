@@ -135,6 +135,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   for(const hand of ['rock','scissors','paper'])assert.ok(all(dialog,n=>n.dataset.hand===hand)[0].children.some(c=>c.getAttribute('data-hand-art')===hand));
   const currentHand=()=>all(dialog,n=>n.dataset.hand==='scissors')[0];
   const selected=()=>currentHand().click();
+  const finishRound=()=>{advance(280);advance(root.querySelector('.rpsDamage')?2000:270);};
   // The deadline measures elapsed foreground time; wall-clock changes cannot end the round.
   wallOffset=60*60*1000;advance(3000);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/7/);
   document.hidden=true;for(const cb of events.get('visibilitychange')||[])cb();
@@ -172,7 +173,10 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(noteStarts-beforeCues,3,'nothing fires ahead of contact');
   advance(1);assert.equal(noteStarts-beforeCues,6,'contact plays the actual hit and one added impact transient once');
   assert.ok(Number(shownHp()[1])<Number(beforeHp[1]));assert.ok(root.querySelector('.rpsDamage'));assert.equal(koVoices.length,0,'ordinary contact does not announce KO');
-  advance(270);
+  const damageText=root.querySelector('.rpsDamage').textContent;
+  advance(1999);assert.equal(root.querySelector('.rpsDamage').textContent,damageText);assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null);
+  assert.equal(noteStarts-beforeCues,6,'contact is not replayed while damage is held');
+  advance(1);
   assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);
   assert.equal(root.querySelectorAll('.rpsCard')[0].querySelector('img'),preloadedArt,'art survives each turn');
   // Simulate a queued timer delayed until the exact 10-second limit.
@@ -180,8 +184,8 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   advance(0);assert.equal(root.querySelector('#mvBattleV1ChoiceTimer'),null);assert.ok(root.querySelector('.rpsRoundReadout'));
   const autoReadout=root.querySelector('.rpsRoundReadout').textContent;
   selected();assert.equal(root.querySelector('.rpsRoundReadout').textContent,autoReadout);
-  advance(550);assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);wallOffset=0;
-  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
+  finishRound();assert.match(root.querySelector('#mvBattleV1ChoiceTimer').textContent,/10/);wallOffset=0;
+  for(let i=0;i<20&&!root.querySelector('.rpsResult');i++){selected();finishRound();}
   assert.match(root.querySelector('.rpsResult').textContent,/VICTORY/);
   assert.equal(koVoices.length,1);assert.match(koVoices[0].url,/mushiverse_ko_narrator_high_rise_v2\.wav$/);assert.equal(koVoices[0].playCount,1);
   root.querySelector('.rpsAudioToggle').click();assert.equal(koVoices[0].paused,true,'mute cancels narration');
@@ -205,7 +209,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelector('.rpsAudioToggle').click();assert.equal(bossStops,2);
   root.querySelector('.rpsAudioToggle').click();await flushAudio();assert.equal(bossStarts,3);assert.equal(bossFetches,3);assert.equal(combatSources.size,0);
   advance(1000);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();finishRound();}
   assert.match(root.querySelector('.rpsResult').textContent,/BOSS CLEAR/);
   assert.equal(koVoices.length,2);assert.match(koVoices[1].url,/mushiverse_boss_ko_narrator_high_rise_v2\.wav$/);assert.equal(koVoices[1].playCount,1);
   document.hidden=true;for(const cb of events.get('visibilitychange')||[])cb();assert.equal(koVoices[1].paused,true,'background cancels boss narration');
@@ -230,7 +234,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelector('.rpsPrimary').click();await flushAudio();advance(3000);await flushAudio();
   assert.equal(selectionStops,5,'story selection loop stops at BATTLE');
   assert.equal(combatSources.size,1,'normal story encounter restores normal music');assert.equal(bossStarts,3);
-  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(550);}
+  for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();finishRound();}
   assert.match(root.querySelector('.rpsResult').textContent,/1階クリア/);assert.equal(koVoices.length,3);assert.match(koVoices[2].url,/mushiverse_ko_narrator_high_rise_v2\.wav$/);
   const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,81);assert.deepEqual(afterStory.cards,cards);
   assert.deepEqual(afterStory.storyProgress.cleared,['forest-01']);
@@ -314,7 +318,7 @@ test('both hands and charged specials are visible on their own side without reve
   }
   assert.equal(playerSkill().dataset.ready,'true');assert.equal(playerSkill().disabled,false);assert.equal(cpuSkill().dataset.ready,'true');assert.equal(pickedCPU().length,0);
   hand('rock').click();
-  assert.equal(cpuSkill().dataset.fired,'true');assert.equal(pickedCPU()[0].dataset.special,'true');assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(550);
+  assert.equal(cpuSkill().dataset.fired,'true');assert.equal(pickedCPU()[0].dataset.special,'true');assert.equal(pickedCPU()[0].dataset.cpuOption,'paper');advance(2280);
   assert.equal(cpuSkill().dataset.ready,'false');assert.equal(pickedCPU().length,0);
   playerSkill().click();assert.equal(playerSkill().getAttribute('aria-pressed'),'true');hand('scissors').click();
   assert.equal(pickedCPU().length,1);

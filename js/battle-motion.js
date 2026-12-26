@@ -4,6 +4,7 @@ export const quietMotion=()=>document.hidden || document.body.classList.contains
 
 export const IMPACT_MS=480;
 export const SPECIAL_IMPACT_MS=720;
+export const DAMAGE_READOUT_MS=2000;
 export function battleCueTiming(event){
   const duration=(event?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS)/1000;
   return Object.freeze({
@@ -54,9 +55,9 @@ export function animateStrike(attacker,defender,direction,special,species='charg
 /* Presentation timing is independent of the already-settled game result. The
    reduced-motion path preserves a short, readable reveal and static contact. */
 export function arcadeBeatTiming(event,quiet=false){
- if(quiet)return Object.freeze({reveal:280,lunge:0,contact:270});
+ if(quiet)return Object.freeze({reveal:280,lunge:0,contact:event?.outcome?DAMAGE_READOUT_MS:270});
  if(!event?.outcome)return Object.freeze({reveal:380,lunge:0,contact:300});
- return Object.freeze({reveal:420,lunge:event.skillUsed?480:240,contact:event.skillUsed?720:480});
+ return Object.freeze({reveal:420,lunge:event.skillUsed?480:240,contact:DAMAGE_READOUT_MS});
 }
 export function arcadeBeatFrames(direction=1,event={},species='charge',step='lunge'){
  const sign=direction<0?-1:1,special=event.skillUsed===true;
@@ -78,11 +79,12 @@ export function animateArcadeBeat(attacker,defender,direction,event,species,step
  if(quietMotion()||!attacker?.animate||!defender?.animate)return;
  const frames=arcadeBeatFrames(direction,event,species,step);
  try{
-  const options={duration,easing:step==='lunge'?'cubic-bezier(.44,.02,.38,1)':'ease-out',fill:'both'};
+  const motionDuration=step==='contact'?Math.min(duration,event?.skillUsed?SPECIAL_IMPACT_MS:IMPACT_MS):duration;
+  const options={duration:motionDuration,easing:step==='lunge'?'cubic-bezier(.44,.02,.38,1)':'ease-out',fill:'both'};
   const a=attacker.animate(frames.attacker,options);
-  if(a)a.currentTime=Math.max(0,Math.min(duration,elapsed));
+  if(a)a.currentTime=Math.max(0,Math.min(motionDuration,elapsed));
   if(frames.defender){
-   const d=defender.animate(frames.defender,options);if(d)d.currentTime=Math.max(0,Math.min(duration,elapsed));
+   const d=defender.animate(frames.defender,options);if(d)d.currentTime=Math.max(0,Math.min(motionDuration,elapsed));
   }
  }catch{/* Paint/static presentation must never prevent a round. */}
 }

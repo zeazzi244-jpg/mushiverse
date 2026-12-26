@@ -115,8 +115,8 @@ async def capture(url,scratch):
             else:assert after[1-loser][0]==before[1-loser][0],(before,after)
             if shot=='decisive-special-contact.png':assert special,'the final special must really fire'
             if shot:await page.screenshot(path=str(OUT/shot),animations="allow",scale="css")
-            if after[loser][0]>0:await expect(clock).to_be_visible(timeout=2500)
-            else:await expect(d.locator('.rpsResult')).to_be_visible(timeout=2500)
+            if after[loser][0]>0:await expect(clock).to_be_visible(timeout=3500)
+            else:await expect(d.locator('.rpsResult')).to_be_visible(timeout=3500)
             return after
         # Four real manual turns establish an even contest. Never write HP/gauge
         # or bypass the production engine.
@@ -162,7 +162,7 @@ async def capture(url,scratch):
         audio=await page.evaluate("async()=>await window.qaArcadeAudio.stop()") if audio_started else None
         pairs=sorted(frames,key=lambda item:item[0])
         assert len(pairs)>50,len(pairs)
-        assert 8<duration<14,duration
+        assert 12<duration<23,duration
         print(f"Close duel fixture: before={before}, both low={close_hp}, final={end_hp}; real elapsed {duration:.2f}s, {len(pairs)} compositor frames")
         await browser.close()
     timeline=scratch/"frames.txt";paths=[]
@@ -188,7 +188,7 @@ async def capture(url,scratch):
     command+=["-vf","fps=25","-c:v","libx264","-preset","fast","-crf","22","-pix_fmt","yuv420p","-movflags","+faststart","-t",f"{duration:.3f}",str(output)]
     run(command,check=True)
     actual=float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(output)],capture_output=True,text=True,check=True).stdout.strip())
-    assert 8<actual<14,(actual,duration)
+    assert 12<actual<23,(actual,duration)
     (OUT/"turn-demo-audio.txt").write_text(f"Actual close duel, {actual:.2f}s, {len(pairs)} compositor frames. WebAudio: "+("verified non-silent" if audio_ok else "unavailable (silent video)")+"\n",encoding="utf-8")
     print(f"Actual browser close duel demo: {actual:.2f}s, {len(pairs)} compositor frames, close HP/3-second pressure+special, audio={'original engine verified non-silent' if audio_ok else 'unavailable'}")
 

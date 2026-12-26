@@ -142,7 +142,7 @@ def test(page,url):
     def advance_impact():
         # Allow the actual normal/special animation to finish, but not another
         # ten-second round. Stop on the very first stable result/play phase.
-        for _ in range(50):
+        for _ in range(65):
             if body.get_attribute('data-phase')!='impact':break
             page.clock.run_for(40)
         assert body.get_attribute('data-phase') in ('play','result'),body.get_attribute('data-phase')

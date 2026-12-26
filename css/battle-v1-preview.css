@@ -844,7 +844,7 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .rpsRoundReadout[data-outcome="-1"] .soloRoundVerdict{color:#ffb9a9}
 .rpsRoundReadout[data-outcome="0"] .soloRoundVerdict{color:#f4dfab}
 .rpsRoundReadout .soloRoundReason{font-size:.78rem;color:#f6eddd;font-weight:750}
-.rpsRoundReadout .soloRoundDamage{flex-basis:auto;color:#ffe09b;font-size:1.12rem;font-weight:900;white-space:nowrap}
+.rpsRoundReadout .soloRoundDamage{flex-basis:auto;color:#ffe09b;font-size:clamp(1.16rem,5vw,1.5rem);font-weight:900;white-space:nowrap}
 .mvBattleV1Playing .rpsArena[data-impact-stage] .rpsCard .rpsRevealedHand{display:none}
 .mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-attacker=player] .rpsCard[data-side=player],
 .mvBattleV1Playing .rpsArena[data-impact-stage=lunge][data-attacker=cpu] .rpsCard[data-side=cpu],
@@ -953,11 +953,14 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  color:#fff2d7;box-shadow:0 3px 10px #0008;
 }
 .mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsDamage{
- inset:auto auto 10% 50%;transform:translateX(-50%);width:max-content;max-width:92%;
- padding:3px 6px;border-radius:7px;border:1px solid #eea57e;background:#241014e8;
- font-size:clamp(1.35rem,10vw,2.75rem);line-height:1.05;color:#fff0b5;
- text-shadow:0 2px #2c110c;filter:none;
+ inset:48% auto auto 50%;transform:translate(-50%,-50%);width:max-content;max-width:44%;
+ z-index:7;pointer-events:none;opacity:1;animation:none;
+ padding:4px 9px;border-radius:8px;border:2px solid #ffd493;background:#190d13f5;
+ font-size:clamp(1.8rem,10vw,3rem);line-height:1.05;color:#fff4c7;
+ text-shadow:0 2px #2c110c;-webkit-text-stroke:0;filter:none;box-shadow:0 3px 10px #0009;
 }
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact] > .rpsDamage[data-side=player]{left:25%}
+.mvBattleV1Playing .rpsArena[data-impact-stage=contact] > .rpsDamage[data-side=cpu]{left:75%}
 .mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsImpact{
  background:radial-gradient(circle,transparent 10%,var(--flash,#ffd18e) 12%,transparent 29%,transparent 44%,var(--flash,#ffd18e) 46%,transparent 53%);
  width:34%;border-width:3px;

@@ -406,7 +406,7 @@ export function mountBattleV1Preview(){
   const art=duelArt(card,side);
   if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
   decorateRarity(node,card.rarity);
-  if(hit){node.append(make('strong','−'+hit.damage,'rpsDamage'));if(hit.knockout)node.classList.add('rpsKnockout');}
+  if(hit?.knockout)node.classList.add('rpsKnockout');
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
   if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
   return node;
@@ -484,6 +484,8 @@ export function mountBattleV1Preview(){
     arena.dataset.target=target;arena.dataset.kind=impact.kind;
     if(impact.knockout)arena.dataset.knockout='true';
     const burst=make('i',undefined,'rpsImpact');burst.setAttribute('aria-hidden','true');arena.append(burst);
+    // Keep damage separate from the animated/recoiling/KO card so it stays readable.
+    const damage=make('strong','−'+impact.damage,'rpsDamage');damage.dataset.side=target;damage.setAttribute('aria-hidden','true');arena.append(damage);
    }
    if(impact.skillUsed&&impactStep!=='reveal'){const banner=make('strong',lang()==='ja'?move.name:move.en,'rpsSpecialBanner');arena.append(banner);}
    if(impactStep!=='reveal'){

@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {arcadeBeatTiming,arcadeBeatFrames} from '../js/battle-motion.js';
 
-test('round presentation preserves brief reveal and unique contact, reduced-motion total stays 550ms',()=>{
- assert.deepEqual(arcadeBeatTiming({outcome:1}),{reveal:420,lunge:240,contact:480});
- assert.deepEqual(arcadeBeatTiming({outcome:-1,skillUsed:true}),{reveal:420,lunge:480,contact:720});
+test('round presentation holds damage for 2 seconds in every visual mode and keeps ties brief',()=>{
+ assert.deepEqual(arcadeBeatTiming({outcome:1}),{reveal:420,lunge:240,contact:2000});
+ assert.deepEqual(arcadeBeatTiming({outcome:-1,skillUsed:true}),{reveal:420,lunge:480,contact:2000});
  assert.deepEqual(arcadeBeatTiming({outcome:0}),{reveal:380,lunge:0,contact:300});
  for(const event of [{outcome:1},{outcome:-1,skillUsed:true},{outcome:0}]){
-  const q=arcadeBeatTiming(event,true);assert.equal(q.lunge,0);assert.equal(q.reveal+q.contact,550);
+  const q=arcadeBeatTiming(event,true);assert.equal(q.lunge,0);assert.equal(q.contact,event.outcome?2000:270);assert.equal(q.reveal,280);
  }
 });
 test('card choreography joins lunge peak to contact start, then recoils only after contact',()=>{

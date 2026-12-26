@@ -51,7 +51,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         page.screenshot(path=str(out/'2d-no-webgl-actual-battle.png'))
         d.locator('[data-hand="scissors"]').evaluate('e=>e.click()')
         expect(d.locator('#mvBattleV1ChoiceTimer')).to_have_count(0)
-        page.clock.run_for(550)
+        page.clock.run_for(2280)
         # Preserve the battle result/coin path and return through actual collection entry.
         d.locator('.mvBattleV1Top button').last.evaluate('e=>e.click()');expect(d).not_to_be_visible()
         page.locator('nav [data-tab="collection"]').evaluate('e=>e.click()')
