@@ -155,7 +155,7 @@ begin
  where i.status='pending' and ((i.sender_id=a and i.receiver_id=b) or(i.sender_id=b and i.receiver_id=a));
 end$$;
 create function mushiverse_social_v2.overview(u uuid,t timestamptz) returns jsonb language sql stable security invoker set search_path='' as $$
- select jsonb_build_object('ok',true,'available',true,
+ select jsonb_build_object('ok',true,'available',true,'serverNow',t,
  'profile',jsonb_build_object('friend_code',s.friend_code,'invite_code',s.invite_code,'presence_visibility',s.presence_visibility),
  'friends',coalesce((select jsonb_agg(mushiverse_social_v2.peer_view(u,p.peer,t)||jsonb_build_object('id',f.id) order by f.updated_at desc)
   from mushiverse_social_v2.friendships f cross join lateral (select case when f.requester_id=u then f.addressee_id else f.requester_id end peer) p
@@ -331,7 +331,8 @@ begin
    delete from mushiverse_online_v2.battle_active_players where room_id=r.id;
    return jsonb_build_object('ok',true,'roomId',r.id,'inviteId',rid,'status','declined');
   end if;
-  if choice is distinct from 'accept' or u<>i.receiver_id or not mushiverse_social_v2.is_friend(i.sender_id,i.receiver_id) then return blocked_error;end if;
+  if choice is distinct from 'accept' or u<>i.receiver_id or r.a<>i.sender_id or r.b is distinct from i.receiver_id or r.b_card is not null or not mushiverse_social_v2.is_friend(i.sender_id,i.receiver_id) then return blocked_error;end if;
+  if not exists(select 1 from mushiverse_online_v2.battle_system_config where id=1 and private_enabled and combat_enabled) then return blocked_error;end if;
   if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
   if not exists(select 1 from mushiverse_online_v2.battle_active_players where user_id=i.sender_id and room_id=r.id) then return blocked_error;end if;
   c:=mushiverse_friend_duel.owned(u,card_id);
