@@ -9,7 +9,7 @@ import json
 A='gacha-role-a';B='gacha-role-b';REL='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 MID='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 names={A:'紅玻璃ルーメル',B:'白透紋ヴェーラ'}
-guard=Lock();shared={'phase':None,'turn':0,'hands':{},'hp':{A:100,B:100},'round':None,'blocked':False,'enabled':False,'deadline':None}
+guard=Lock();shared={'phase':None,'turn':0,'hands':{},'hp':{A:100,B:100},'round':None,'blocked':False,'enabled':False,'offline':False,'deadline':None}
 def now():return datetime.now(timezone.utc)
 def stamp():return now().isoformat()
 def fighter(uid):
@@ -23,7 +23,8 @@ class Quiet(SimpleHTTPRequestHandler):
         if self.path!='/duel-fixture':self.send_error(404);return
         req=json.loads(self.rfile.read(int(self.headers['Content-Length'])));uid=req['owner'];body=req['body'];action=body['action']
         with guard:
-            if not shared['enabled'] or shared['blocked']:r={'ok':False,'reason':'unavailable'}
+            if shared['blocked'] and body.get('match')==MID:r={'ok':False,'reason':'ended'}
+            elif not shared['enabled'] or shared['blocked'] or shared['offline']:r={'ok':False,'reason':'unavailable'}
             elif action=='list':
                 r={'ok':True,'serverNow':stamp(),'items':[{'id':MID,'relationship':REL,'phase':shared['phase'],'direction':'outgoing' if uid==A else 'incoming'}] if shared['phase'] in ('invited','playing') else []}
             elif action=='cards':
@@ -108,8 +109,12 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         pa.wait_for_function("window.duelAvailability===true")
         pa.locator('#mvFriendsDialog').get_by_role('button',name='対戦を申し込む').tap();da.locator('[data-card-id="1"]').tap()
         expect(da.get_by_text('相手の承認を待っています。')).to_be_visible()
+        with guard:shared['offline']=True
+        expect(da.locator('#mvFriendDuelRetry')).to_be_visible()
+        with guard:shared['offline']=False
+        da.locator('#mvFriendDuelRetry').tap();expect(da.get_by_text('相手の承認を待っています。')).to_be_visible()
         with guard:shared['blocked']=True
-        expect(da.locator('#mvFriendDuelRetry')).to_be_visible();expect(da.locator('#mvFriendDuelStatus')).to_contain_text('ブロック')
+        expect(da.locator('#mvFriendDuelEnded')).to_contain_text('無効試合')
         da.locator('#mvFriendDuelClose').tap()
         expect(pa.locator('#mvFriendsDuelList')).to_have_count(0)
         browser.close()

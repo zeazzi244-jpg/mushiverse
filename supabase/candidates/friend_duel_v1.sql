@@ -89,7 +89,7 @@ begin
     update mushiverse_friend_duel.matches set phase='cancelled',a_hand=null,b_hand=null,a_special=null,b_special=null,revision=revision+1 where id=m.id;
    end if;
    -- do not return any data after block/remove/eligibility loss.
-   return bad;
+   return '{"ok":false,"reason":"ended"}';
   end if;
   if m.phase in('invited','playing') and m.deadline<=ts and (m.phase='invited' or m.a_hand is null or m.b_hand is null) then
    update mushiverse_friend_duel.matches set phase='expired',a_hand=null,b_hand=null,a_special=null,b_special=null,revision=revision+1 where id=m.id returning * into m;

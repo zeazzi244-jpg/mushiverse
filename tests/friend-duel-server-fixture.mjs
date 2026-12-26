@@ -49,7 +49,7 @@ await psql("update mushiverse_friend_duel.matches set deadline=clock_timestamp()
 assert.equal(take(await call(a,{action:'hand',match:state.id,turn:0,hand:'rock',special:false})).phase,'expired');
 invite=take(await call(a,{action:'invite',relationship:rel,card:1}));state=take(await call(b,{action:'accept',match:invite.id,card:2}));
 await psql("select public.mutual_friends_v1("+q(b)+",'block',null,"+q(rel)+")");
-assert.equal((await call(a,{action:'status',match:state.id})).ok,false);
+assert.equal((await call(a,{action:'status',match:state.id})).reason,'ended');
 assert.equal(await psql("select phase from mushiverse_friend_duel.matches where id="+q(state.id)),'cancelled');
 assert.equal((await call(b,{action:'list'})).items.length,0);
 assert.equal(await psql("select count(*) from public.gacha_earned_draws"),'2');

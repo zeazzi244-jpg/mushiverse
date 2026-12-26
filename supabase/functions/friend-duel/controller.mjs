@@ -31,7 +31,7 @@ export async function friendDuel(rpc,uid,input){
  try{
   const call=(act,m=null,extra={})=>rpc({p_uid:uid,p_action:act,p_match:m,p_rel:null,p_card:null,p_turn:null,p_hand:null,p_special:null,p_revision:null,p_game:null,...extra});
   let r=await call(action,input.match??null,{p_rel:input.relationship??null,p_card:input.card??null,p_turn:input.turn??null,p_hand:input.hand??null,p_special:input.special??null});
-  if(!r?.ok)return reason(['invalid','not_owned','busy','rate_limited'].includes(r?.reason)?r.reason:'unavailable');
+  if(!r?.ok)return reason(['invalid','not_owned','busy','rate_limited','ended'].includes(r?.reason)?r.reason:'unavailable');
   if(action==='cards')return {ok:true,serverNow:r.server_now,cards:Array.isArray(r.cards)?r.cards.map(x=>({card_id:x.card_id,...renderCard(x)})):[]};
   if(action==='list')return {ok:true,serverNow:r.server_now,items:Array.isArray(r.items)?r.items.map(x=>({id:x.id,relationship:x.relationship,direction:x.direction,phase:x.phase,deadline:x.deadline})):[]};
   // CAS prevents simultaneous service instances settling the same turn twice.

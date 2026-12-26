@@ -50,7 +50,10 @@ async function action(payload,quiet=false){
   else{message.textContent=error(r);enable()}
  }else{
   // Never advance or infer results locally after disconnect. Leave a recovery or close button.
-  stop();message.textContent=error(r);if(payload.match||match){body.replaceChildren(button(t('再接続','Reconnect'),()=>action({action:'status',match:payload.match??match.id}),'mvFriendDuelRetry'),button(t('対戦を取り消す','Cancel duel'),()=>action({action:'cancel',match:payload.match??match.id})))}
+  stop();if(r?.reason==='ended'){
+   message.textContent='';body.replaceChildren(create('h2',t('対戦終了・無効試合','Duel ended · no contest'),'mvFriendDuelEnded'));match=null;return;
+  }
+  message.textContent=error(r);if(payload.match||match){body.replaceChildren(button(t('再接続','Reconnect'),()=>action({action:'status',match:payload.match??match.id}),'mvFriendDuelRetry'),button(t('対戦を取り消す','Cancel duel'),()=>action({action:'cancel',match:payload.match??match.id})))}
   else body.replaceChildren(button(t('もう一度確認','Check again'),()=>action({action:'list'})));
  }
  if(r?.ok===true)schedule()
