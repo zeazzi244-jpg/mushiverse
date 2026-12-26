@@ -128,7 +128,7 @@ test('bad local asset never substitutes a high confirmation sound; existing ordi
  assert.equal(a.oscillators.length,0,'no invented replacement high fanfare when confirmed effect was requested');
  a.start();a.reveal('SR',false,false);
  assert.ok(a.oscillators.length>0,'ordinary reveal remains audible');
- assert.equal(a.confirmations().length,0);assert.equal(a.requests.length,1);
+ assert.equal(a.confirmations().length,0);assert.equal(a.requests.length,2,'only the next actual draw retries a failed local confirmation load');
 });
 
 test('a battle overlay cancels an active gacha confirmation before route attributes change',async()=>{
