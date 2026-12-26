@@ -10,7 +10,7 @@ function node(tag,text,id){const n=document.createElement(tag);if(text)n.textCon
 function button(text,fn,id){const b=node('button',text,id);b.type='button';b.addEventListener('click',fn);return b}
 function signal(result=null){
  available=valid(result);
- document.dispatchEvent(new CustomEvent('mushiverse:friends-availability',{detail:{available,count:available?result.count:0}}));
+ document.dispatchEvent(new CustomEvent('mushiverse:friends-availability',{detail:{available,count:available?result.count:0,pendingCount:available?result.pending:0}}));
 }
 function valid(r){return r?.ok===true&&typeof r.joined==='boolean'&&(r.code===null||code.test(r.code))&&Number.isSafeInteger(r.count)&&r.count>=0&&Number.isSafeInteger(r.pending)&&r.pending>=0&&Array.isArray(r.rows)}
 async function api(action,value,id){
