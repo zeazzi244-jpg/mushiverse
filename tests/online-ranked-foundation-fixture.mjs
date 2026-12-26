@@ -85,6 +85,7 @@ for(let i=0;i<4;i++){
  why(await lobby(a,'cancel'),'MATCH_ALREADY_STARTED');
  why(await finish(mid,c,'ko',0,10),'INVALID_TERMINAL');
  why(await finish(mid,a,'ko',10,10),'INVALID_TERMINAL');
+ why(await finish(mid,a,'disconnect',10,0),'INVALID_TERMINAL');
  const aIsA=await scalar('a='+q(a)+'::uuid FROM mushiverse_ranked_v2.matches WHERE id='+q(mid))==='t';
  const hp=[aIsA?23:0,aIsA?0:23];
  const results=await Promise.all([finish(mid,a,'ko',...hp),finish(mid,a,'ko',...hp)]);

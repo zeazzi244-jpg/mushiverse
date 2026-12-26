@@ -227,10 +227,11 @@ create function mushiverse_ranked_v2.accept_terminal(p_match uuid,p_winner uuid,
  select * into m from mushiverse_ranked_v2.matches where id=p_match for update;
  if not found then return '{"ok":false,"reason":"MATCH_UNAVAILABLE"}';end if;
  if m.status='finished' and m.rating_applied then
- return jsonb_build_object('ok',true,'replayed',true,'rated',(select rated from mushiverse_ranked_v2.ranked_results where match_id=p_match));end if;
+ return jsonb_build_object('ok',true,'replayed',true,'rated',(select rr.rated from mushiverse_ranked_v2.ranked_results rr where rr.match_id=p_match));end if;
  if m.status<>'playing' or m.rating_applied or m.started_at is null or m.started_at>t or
  p_winner is null or p_winner not in(m.a,m.b) or p_reason is null or p_reason not in('ko','disconnect') or
  p_hp_a is null or p_hp_b is null or least(p_hp_a,p_hp_b)<0 or
+ (p_reason='disconnect' and least(p_hp_a,p_hp_b)=0) or
  (p_reason='ko' and not((p_winner=m.a and p_hp_a>0 and p_hp_b=0)or(p_winner=m.b and p_hp_b>0 and p_hp_a=0)))
  then return '{"ok":false,"reason":"INVALID_TERMINAL"}';end if;
  if (select count(*) from mushiverse_ranked_v2.reservations where match_id=m.id and state='playing' and user_id in(m.a,m.b))<>2
