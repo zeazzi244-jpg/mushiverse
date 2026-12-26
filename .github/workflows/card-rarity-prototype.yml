@@ -49,12 +49,16 @@ jobs:
           echo "Screenshot language: $locale"
       - name: Home recent acquisitions and account isolation
         run: python3 tests/home-recent-cards-mobile.py
+      - name: Pre-draw odds disclosure in actual cabinet
+        run: python3 tests/pre-draw-odds-mobile.py
       - name: Rarity art in real battle screen and LR assist
         run: python3 tests/battle-card-rarity-mobile.py
       - name: Actual 2D battle art motion and cut-in at three resolutions
         run: python3 tests/battle-2d-effects-mobile.py
       - name: Actual owner-safe card battle and contact integrity
         run: python3 tests/battle-arcade-integrity-mobile.py
+      - name: Actual 2D battle and read-only training request no WebGL
+        run: python3 tests/battle-2d-runtime-no-webgl-mobile.py
       - name: Real preparation soundtrack and exclusive audio transitions
         run: python3 tests/battle-selection-music-mobile.py
       - name: Approved boss soundtrack decode and lifecycle

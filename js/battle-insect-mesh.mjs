@@ -8,21 +8,9 @@ export function insectVisualTier(card) {
   const legendary=card?.rarity==='LR' && /アルバセラフ|ALBA\s*SERAPH/i.test(id);
   return legendary?'mythic-cinematic':'semi-real-3d';
 }
-// Resolve the established catalogue identity without changing saved card data.
-export function insectSpecies(card, catalogue=globalThis.window) {
-  if(typeof card?.species==='string'&&card.species)return card.species;
-  const identity=card?.id??card?.name;
-  for(const [get,field] of [
-    ['mushiverseOriginalCard','slug'],['mushiverseOriginalCardById','slug'],
-    ['mushiverseClassicCard','legacyName'],['mushiverseArchivedCard','name']
-  ]) {
-    try{
-      const value=catalogue?.[get]?.(identity)?.[field];
-      if(typeof value==='string'&&value)return value;
-    }catch{/* A missing catalogue entry is allowed. */}
-  }
-  return '';
-}
+// Preserve this export for archived geometry tools and tests.
+import {insectSpecies} from './battle-insect-species.mjs';
+export {insectSpecies};
 export const INSECT_POSES=Object.freeze(['idle','strike','special','recoil','victory','knockout']);
 export function insectMesh(card, species='', pose='idle') {
   if(!INSECT_POSES.includes(pose))pose='idle';

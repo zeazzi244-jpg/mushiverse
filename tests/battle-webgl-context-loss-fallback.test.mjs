@@ -1,21 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 const battle=readFileSync(new URL('../battle-v2.html',import.meta.url),'utf8');
-test('WebGL context loss replaces the invisible 3D model with a card image or label',()=>{
- assert.ok(battle.includes("model.canvas.addEventListener('webglcontextlost'"));
- assert.ok(battle.includes("if(activeBattleModels.get(id)!==model)return"));
- assert.ok(battle.includes('try{model.dispose()}catch{}finally{activeBattleModels.delete(id)}'));
- assert.ok(battle.includes('const imgSrc=cardImage(card)'));
- const lossHandler=battle.split("model.canvas.addEventListener('webglcontextlost',()=>{")[1]?.split('},{once:true})')[0];
- assert.ok(lossHandler,'context-loss handler exists');
- assert.ok(!lossHandler.includes('delete node.dataset.card'),'do not trigger endless WebGL recreation');
- assert.ok(lossHandler.includes("img.addEventListener('error'"),'broken fallback images must show text');
- assert.ok(battle.includes("label.className='art-fallback'"));
+const art=battle.slice(battle.indexOf('function renderArt(id,card){'),battle.indexOf('function clearEffects()'));
+function fixture(){
+ const node={dataset:{},children:[],replaceChildren(...children){this.children=children}};
+ const document={createElement(tag){return {tag,listeners:{},addEventListener(name,fn){this.listeners[name]=fn}}}};
+ const render=runInNewContext(art+';renderArt',{el:()=>node,document,cardImage:c=>c.src??''});
+ return {node,render};
+}
+test('2D card training shows original card art or visible name if an asset is missing',()=>{
+ const {node,render}=fixture();
+ render('trainingArt',{name:'昆虫A',rarity:'N',src:'/assets/cards/a.webp'});
+ assert.equal(node.children[0].tag,'img');assert.equal(node.children[0].alt,'昆虫A');
+ node.children[0].listeners.error();
+ assert.equal(node.children[0].textContent,'昆虫A');
+ render('trainingArt',{name:'昆虫B',rarity:'R'});
+ assert.equal(node.children[0].className,'art-fallback');assert.equal(node.children[0].textContent,'昆虫B');
 });
-
-test('WebGL context-loss fallback survives driver errors during cleanup',()=>{
- const handler=battle.split("model.canvas.addEventListener('webglcontextlost',()=>{")[1]?.split('},{once:true})')[0];
- assert.ok(handler?.includes('try{model.dispose()}catch{}finally{activeBattleModels.delete(id)}'));
- assert.ok(handler.includes('const imgSrc=cardImage(card)'));
+test('late failed image cannot overwrite a different selected card or recreate a GPU model',()=>{
+ const {node,render}=fixture();
+ render('trainingArt',{name:'甲虫A',rarity:'N',src:'/assets/cards/a.webp'});
+ const prior=node.children[0];
+ render('trainingArt',{name:'甲虫B',rarity:'SSR',src:'/assets/cards/b.webp'});
+ prior.listeners.error();
+ assert.equal(node.children[0].alt,'甲虫B');
+ assert.doesNotMatch(art,/canvas|WebGL|activeBattleModels|createBattleModel/);
 });

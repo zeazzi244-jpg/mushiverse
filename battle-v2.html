@@ -320,7 +320,7 @@ h1{font-family:system-ui,-apple-system,sans-serif;font-size:1.13rem;letter-spaci
 <script src="js/gacha-archived-cards.js"></script>
 <script src="js/gacha-original-cards.js"></script>
 <script src="js/battle-card-strength.js"></script>
-<script type="module">import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic} from "./js/battle-sfx.mjs";window.mushiverseBattleV2Sfx={play:battleSfx,stop:stopBattleSfx,music:startBattleMusic,stopMusic:stopBattleMusic};import {signatureFor,attackStyleFor} from "./js/battle-special-signatures.mjs";window.mushiverseSignatureFor=signatureFor;window.mushiverseAttackStyleFor=attackStyleFor;import {createBattleModel} from "./js/battle-webgl-model.mjs";window.mushiverseCreateBattleModel=createBattleModel;window.dispatchEvent(new Event('mushiverse:battle-webgl-ready'));</script>
+<script type="module">import {battleSfx,stopBattleSfx,startBattleMusic,stopBattleMusic} from "./js/battle-sfx.mjs";window.mushiverseBattleV2Sfx={play:battleSfx,stop:stopBattleSfx,music:startBattleMusic,stopMusic:stopBattleMusic};import {signatureFor,attackStyleFor} from "./js/battle-special-signatures.mjs";window.mushiverseSignatureFor=signatureFor;window.mushiverseAttackStyleFor=attackStyleFor;</script>
 <script>
 'use strict';
 const seraphName='創世の白蝶・アルバセラフ';
@@ -366,8 +366,6 @@ el('soundToggle').onclick=()=>setBattleSound(!soundEnabled);
 // this battle was already unlocked by a player gesture and remains active.
 document.addEventListener?.('visibilitychange',()=>{
  if(document.hidden){stopSound();return;}
- // iOS may pause requestAnimationFrame while backgrounded; resume live 3D models.
- for(const model of activeBattleModels.values())model.resume();
  if(soundReady&&soundEnabled&&!trainingOpen&&!selectionOpen&&state?.phase!=='ready'&&!state?.ended)syncMusic();
 });
 
@@ -381,32 +379,12 @@ function cardImage(card){
   return parsed.protocol===location.protocol&&parsed.host===location.host&&/\/assets\/(?:cards|ai-insects)\//.test(parsed.pathname)?parsed.href:'';
  }catch{return '';}
 }
-const activeBattleModels=new Map();
-window.addEventListener('mushiverse:battle-webgl-ready',()=>{for(const id of ['part','eart'])delete el(id).dataset.card;if(state)render()});
+// The shipped training/card-strength view and archived battle fixture use
+// existing card illustrations only. Do not request a GPU renderer.
 function renderArt(id,card){
  const node=el(id),key=card.name+'|'+card.rarity;
  if(node.dataset.card===key)return;
- activeBattleModels.get(id)?.dispose();activeBattleModels.delete(id);
  node.dataset.card=key;node.dataset.rarity=card.rarity;
- try{
-  const model=!trainingOpen&&!selectionOpen&&window.mushiverseCreateBattleModel?.(card,id==='part'?'player':'enemy',{reduceMotion:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false});
-  if(model){
-   activeBattleModels.set(id,model);node.replaceChildren(model.canvas);
-   model.canvas.addEventListener('webglcontextlost',()=>{
-    if(activeBattleModels.get(id)!==model)return;
-    // The GPU context is already lost: cleanup may throw on some iOS drivers.
-    // Always replace the canvas so the fighter stays visible.
-    try{model.dispose()}catch{}finally{activeBattleModels.delete(id)}
-    // Keep the identity key so subsequent renders do not repeatedly recreate
-    // WebGL on a device that has just lost its graphics context.
-    // A lost iOS WebGL context must not leave an invisible fighter.
-    const imgSrc=cardImage(card);
-    if(imgSrc){const img=document.createElement('img');img.alt=card.name;img.decoding='async';img.addEventListener('error',()=>{if(node.dataset.card===key){const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label)}},{once:true});node.replaceChildren(img);img.src=imgSrc;}
-    else{const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label);}
-   },{once:true});
-   return;
-  }
- }catch{/* WebGL is optional: retain the original card image fallback. */}
  const fallback=()=>{const label=document.createElement('span');label.className='art-fallback';label.textContent=card.name;node.replaceChildren(label)};
  const src=cardImage(card);if(!src){fallback();return;}
  const img=document.createElement('img');img.alt=card.name;img.decoding='async';
@@ -426,12 +404,6 @@ function playEffects(dealt,taken,special,rarity){
  const damage=Math.max(dealt,taken);arena.dataset.impactStrength=damage>=30?'heavy':'normal';
  if(dealt>0){arena.classList.add('attack-by-player','hit-enemy');arena.dataset.attackStyle=window.mushiverseAttackStyleFor?.(current())||'charge';}
  if(taken>0)arena.classList.add('attack-by-enemy','hit-player');
- // Both fighters can attack in the same RPS round. Do not overwrite the
- // player's strike with recoil, or omit the opponent's strike.
- if(dealt>0)activeBattleModels.get('part')?.animateAction(special?'toss':'strike',special?1100:650);
- else if(taken>0)activeBattleModels.get('part')?.animateAction('recoil',650);
- if(taken>0)activeBattleModels.get('eart')?.animateAction('strike',650);
- else if(dealt>0)activeBattleModels.get('eart')?.animateAction(special?'lifted':'recoil',special?1100:650);
  if(special&&dealt>0){arena.classList.add('special-effect','mv-special-impact');arena.dataset.specialMotion=signature(current()).motion;}
  if(special&&rarity==='LR')arena.classList.add('platinum');
  effectTimer=setTimeout(clearEffects,special?1180:1000);
@@ -457,7 +429,7 @@ function setView(view){
  if(trainingOnly)view='training';
  trainingOpen=view==='training';selectionOpen=view==='selection';
  el('battleScreen').hidden=view!=='battle';el('trainingScreen').hidden=!trainingOpen;el('selectionScreen').hidden=!selectionOpen;
- if(trainingOpen||selectionOpen){stopSound();for(const model of activeBattleModels.values())model.dispose();activeBattleModels.clear();for(const id of ['part','eart'])delete el(id).dataset.card;}
+ if(trainingOpen||selectionOpen){stopSound();for(const id of ['part','eart'])delete el(id).dataset.card;}
  else {if(hasBattle)syncMusic();for(const id of ['part','eart'])delete el(id).dataset.card;if(state)render();} // Resume an unlocked active battle after closing training/cards.
  if(trainingOpen)renderTraining();
  if(selectionOpen){el('editor').open=true;renderSelection()}
@@ -613,7 +585,7 @@ function finish(msg){clearEffects();window.mushiverseBattleV2Sfx?.stopMusic?.();
 function gentleDamage(base,max,special=false){const floor=Math.ceil(max*(special ? .14 : .09));const cap=Math.floor(max*(special ? .30 : .22));return Math.max(1,Math.min(cap,Math.max(floor,Math.round(base*.8))))}
 function resolve(move,timeout=false,special=false){if(trainingOnly||state.ended||state.busy||(!special&&!timeout&&!Object.prototype.hasOwnProperty.call(beats,move))||(special&&state.wins<3))return;state.busy=true;const p=current(),power=effectiveStats(p);const moves=Object.keys(beats);const foe=moves[Math.floor(Math.random()*moves.length)];const won=beats[move]===foe;const tie=move===foe;let dealt=0,taken=0;if(timeout){taken=gentleDamage(enemy.atk-power.def+8,p.hp)}else if(special){dealt=gentleDamage(power.atk*2-enemy.def,enemy.hp,true);state.wins=0}else if(won){dealt=gentleDamage(power.atk-enemy.def+8,enemy.hp);state.wins=Math.min(3,state.wins+1)}else if(!tie){taken=gentleDamage(enemy.atk-power.def+8,p.hp)}dealt=Math.min(state.enemyHp,Math.max(0,Math.round(dealt)));taken=Math.min(state.playerHp[state.index],Math.max(0,Math.round(taken)));/* HP changes on impact, not on the hand reveal. */const result=timeout?'じかん切れ！':special?signature(p).name+'！':tie?'あいこ！':won?'じゃんけん勝ち！':'じゃんけん負け！';el('playerHand').textContent=timeout?'−':special?'⚡':handSymbols[move];el('enemyHand').textContent=handSymbols[foe];el('playerHand').setAttribute('aria-label',timeout?'時間切れ':special?'ひっさつわざ':labels[move]);el('enemyHand').setAttribute('aria-label',labels[foe]);const summary=(special||timeout?'':labels[move]+' × '+labels[foe]+'　')+result+(dealt?' あいてに '+dealt+' ダメージ':taken?' じぶんに '+taken+' ダメージ':' ダメージなし');el('message').textContent=summary;render();const epoch=battleEpoch;playCue('rps-reveal');if(timeout)playCue('timeout');if(!dealt&&!taken)playCue('tie');if(special&&dealt)showSpecialWindup(p);if(dealt||taken){impactTimer=setTimeout(()=>{if(epoch!==battleEpoch||state.ended)return;state.enemyHp-=dealt;state.playerHp[state.index]-=taken;render();playEffects(dealt,taken,special,state.assist?'LR':p.rarity);showDamagePopup(dealt,taken);playCue(special?'special-'+signature(p).motion:(dealt?'hit-dealt':'hit-received'));if(dealt&&state.assist)playCue('assist');},260)}if(state.wins===3&&won&&!special)playCue('special-ready');roundTimer=setTimeout(()=>{if(epoch!==battleEpoch)return;clearEffects();if(state.enemyHp===0){finish('勝利！ やったね！');return}if(state.playerHp.every(h=>h===0)){finish('敗北。またチャレンジしよう！');return}let swapped=false;if(state.playerHp[state.index]===0){state.index=state.playerHp.findIndex(h=>h>0);swapped=true}state.turn++;state.seconds=secondsPerRound;state.choice=null;state.busy=false;el('message').textContent=swapped?'次のむしに交代！ 手をえらぼう！':'グー・チョキ・パーをえらぼう！';render()},special?1550:1200)}
 document.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>choose(b.dataset.move));el('special').onclick=()=>choose('rock',true);el('restart').onclick=()=>{el('battlePrep').open=false;el('editor').open=false;start()};el('replay').onclick=el('restart').onclick;start();setView(trainingOnly?'training':'selection');if(trainingOnly)el('closeTraining').textContent='カードへ戻る';
-window.addEventListener('pagehide',()=>{for(const model of activeBattleModels.values())model.dispose();activeBattleModels.clear()},{once:true});
+
 if(window.parent!==window){
  try{
   const parentDoc=window.parent.document;
