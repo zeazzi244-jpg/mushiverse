@@ -1,0 +1,36 @@
+name: Gacha single-ten visual evidence (offline)
+on:
+  push:
+    branches: ['dev/rikuto2-gacha-capsule-compare-20261226']
+permissions:
+  contents: read
+jobs:
+  capsule-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Offline browser and font
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          if [[ -z "$(fc-list :lang=ja family)" ]]; then
+            timeout 40s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 update -qq && timeout 70s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 install -y -qq fonts-noto-cjk || true
+            timeout 25s fc-cache -f || true
+          fi
+          locale=en
+          if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
+          echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
+      - name: Actual iPhone-sized offline capsule comparison
+        run: python3 tests/gacha-capsule-compare-preview.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capsule-comparison
+          path: capsule-comparison/
+          retention-days: 3
+          if-no-files-found: error
