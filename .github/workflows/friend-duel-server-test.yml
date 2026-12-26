@@ -1,7 +1,10 @@
 name: Friend duel isolated server
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-friend-duel-server-20261226', 'dev/friend-lifecycle-qa-20261227']
+    branches: ['dev/rikuto2-card-rarity-friend-duel-server-20261226']
+  pull_request:
+    branches: ['dev/rikuto2-card-rarity-friend-duel-server-20261226']
+    paths: ['tests/sql/**', 'tests/friend-duel-server-fixture.mjs', 'supabase/candidates/**', 'supabase/functions/friend-duel/**', '.github/workflows/friend-duel-server-test.yml']
   workflow_dispatch:
 permissions:
   contents: read
