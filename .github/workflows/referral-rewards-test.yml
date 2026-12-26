@@ -2,6 +2,9 @@ name: Referral reward isolated database
 on:
   push:
     branches: ['dev/rikuto2-card-rarity-referral-tutorial-20261226']
+  pull_request:
+    branches: ['dev/rikuto2-card-rarity-referral-tutorial-20261226']
+    paths: ['tests/sql/referral*', 'supabase/candidates/referral*', 'supabase/functions/referral-rewards/**', '.github/workflows/referral-rewards-test.yml']
   workflow_dispatch:
 permissions:
   contents: read
