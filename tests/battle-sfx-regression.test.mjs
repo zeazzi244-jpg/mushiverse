@@ -87,8 +87,13 @@ test('battle music has a fast metal loop and stops queued tones',async()=>{
  startBattleMusic(.75);assert.ok(starts.length>=7);assert.ok(peaks.every(v=>v<=.095));
  const initial=starts.length;startBattleMusic(.75);assert.equal(starts.length,initial);beat();assert.ok(starts.length>initial);
  battleSfx('hit-dealt',0,2.2);assert.ok(peaks.at(-2)>.15);
- stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,starts.length);
+ const totalVoices=starts.length;
+ assert.equal(stops.filter(t=>t!==undefined).length,totalVoices,'every voice schedules its natural end');
+ stopBattleMusic();assert.equal(cleared,1);
+ assert.equal(stops.filter(t=>t===undefined).length,totalVoices-2,'music stop cancels music but preserves the two hit effect voices');
+ stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.filter(t=>t===undefined).length,totalVoices-2,'repeated music stop is idempotent');
  stopBattleSfx();assert.equal(fake.state,'suspended');
+ assert.equal(stops.filter(t=>t===undefined).length,totalVoices,'closing cancels remaining effect voices');
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
 });
 
