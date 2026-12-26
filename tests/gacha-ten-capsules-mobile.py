@@ -32,7 +32,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.locator('nav [data-tab="gacha"]').tap()
             expect(page.locator("#mvImmersiveOpen")).to_be_visible()
             page.locator("#mvImmersiveOpen").tap()
-            expect(page.locator("body")).to_have_class(__import__("re").compile("mvImmersive"))
+            expect(page.locator("#mv101Machine")).to_have_class(__import__("re").compile("mvImmersive"))
             expect(page.locator("#mvFocusDraw")).to_be_visible()
             for n in (1,10):
                 page.locator(f'.mvCrankSelection [data-crank-count="{n}"]').tap()
