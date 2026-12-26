@@ -151,7 +151,7 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   assert.equal(grown.bossWins,1);assert.equal(grown.wins,2);assert.equal(grown.xp,80);assert.ok(grown.titles.includes('boss'));
   assert.deepEqual(JSON.parse(data.get(key)).cards,cards);
   // Open the actual home story list, play floor 1, and persist a single
-  // clear/reward without giving the ordinary +3 coins a second time.
+  // clear/reward plus the level-up bonus, without an extra ordinary win reward.
   dialog.close();
   const profile=new Element('section');profile.id='profile';const intro=new Element('div');intro.className='mvSectionIntro';profile.append(intro);root.append(profile);
   await import('../js/story-home.mjs?story-entry-test');
@@ -166,12 +166,12 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   root.querySelector('.rpsPrimary').click();advance(3000);
   for(let i=0;i<30&&!root.querySelector('.rpsResult');i++){selected();advance(10_000);advance(550);}
   assert.match(root.querySelector('.rpsResult').textContent,/1階クリア/);
-  const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,81);assert.deepEqual(afterStory.cards,cards);
+  const afterStory=JSON.parse(data.get(key));assert.equal(afterStory.coins,76+3+5);assert.equal(afterStory.soloLevelRewardThrough,2);assert.deepEqual(afterStory.cards,cards);
   assert.deepEqual(afterStory.storyProgress.cleared,['forest-01']);
   const storyGrowth=JSON.parse(data.get('mushiverse-solo-growth-v1:user:fixture'));
   assert.equal(storyGrowth.xp,115);
   assert.ok(all(dialog,n=>n.tagName==='button'&&n.textContent==='次の階層へ').length);
-  advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,81);
+  advance(40_000);assert.equal(JSON.parse(data.get(key)).coins,84);assert.equal(JSON.parse(data.get(key)).soloLevelRewardThrough,2);
   all(dialog,n=>n.tagName==='button'&&n.textContent==='次の階層へ')[0].click();
   assert.match(root.querySelector('.soloStoryInfo').textContent,/2\/100/);
   window.user={id:'other'};for(const cb of events.get('mushiverse:profile-account')||[])cb();assert.equal(dialog.open,false);assert.equal(musicIntervals.size,0,'account switch closes and stops the battle');
