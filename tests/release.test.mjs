@@ -178,7 +178,7 @@ test('gacha reveal uses longer three-stage variants without rerolling rewards', 
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /id="mvGachaMultiStage"/, 'Multi-stage styles missing');
   assert.match(html, /森の共鳴.*星屑の召喚.*古代遺跡の覚醒.*月光の羽化/, 'Four presentation variants missing');
-  assert.match(html, /top==='SSR'\?10500:top==='SR'\?8500/, 'Extended rare reveal duration missing');
+  assert.match(html, /\(top==='SSR'\|\|top==='LR'\)\?10500:top==='SR'\?8500/, 'Extended rare reveal duration missing');
   assert.match(html, /const updatePhase=\(\)=>/, 'Three-stage reveal controller missing');
   assert.match(html, /clearInterval\(phaseTimer\)/, 'Animation timer cleanup missing');
 });
