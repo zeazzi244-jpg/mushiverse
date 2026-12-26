@@ -1,0 +1,49 @@
+name: Social Edge offline candidate audit
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-social-edge-audit-20261226']
+permissions:
+  contents: read
+jobs:
+  isolated-edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Candidate SQL remains outside automatic migrations
+        run: |
+          set -euo pipefail
+          for name in referral_rewards_v1 mutual_friends_v1 friend_duel_v1; do
+            test -f "supabase/candidates/$name.sql"
+            test -z "$(find supabase/migrations -type f -iname "*$name*")"
+          done
+          if grep -RilE 'create (or replace )?function public\.(referral_rewards_v1|mutual_friends_v1|friend_duel_v1)' supabase/migrations; then exit 1; fi
+          echo 'All three SQL candidates are outside automatic migrations.'
+      - name: Deno TypeScript and full static import bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/social-edge-audit"
+          mkdir -p "$d"
+          npm install --prefix "$d" --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.120.0
+          cp -R supabase js "$d/"
+          cp tests/social-edge-bundled-fixture.mjs "$d/"
+          cd "$d"
+          npm exec --yes --package=deno@2.9.6 -- deno --version
+          npm exec --yes --package=deno@2.9.6 -- deno check --node-modules-dir=manual --no-lock \
+            supabase/functions/referral-rewards/index.ts \
+            supabase/functions/mutual-friends/index.ts \
+            supabase/functions/friend-duel/index.ts
+          mkdir bundles
+          for fn in referral-rewards mutual-friends friend-duel; do
+            npm exec --yes --package=deno@2.9.6 -- deno bundle --node-modules-dir=manual --no-lock \
+              --platform=deno -o "bundles/$fn.mjs" "supabase/functions/$fn/index.ts"
+            test -s "bundles/$fn.mjs"
+            wc -c "bundles/$fn.mjs"
+          done
+          npm exec --yes --package=deno@2.9.6 -- deno run --no-lock --allow-env --allow-read=bundles social-edge-bundled-fixture.mjs
