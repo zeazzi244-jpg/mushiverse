@@ -6,7 +6,7 @@ const owner=()=>window.user?.id??null;
 const kids=()=>{try{return document.body.classList.contains('mv128Kids')||localStorage.getItem('mushiverse-display-mode-v1')==='kids'}catch{return true}};
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
 const labels={rock:['グー','Rock'],scissors:['チョキ','Scissors'],paper:['パー','Paper']};
-let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=false,availableOwner=null,checkEpoch=0,epoch=0,actor=null,busy=false,bypass=false,poll=null,ticking=null;
+let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=false,availableOwner=null,checkEpoch=0,epoch=0,actor=null,busy=false,quietPolling=false,pendingAction=null,bypass=false,poll=null,ticking=null;
 let room=null,rankState=null,match=null,battleMode=null,screen='menu',joinCode=null,specialTurn=-1,special=false,rendered='',clockAt=0,serverTime=0,networkFailed=false;
 const node=(tag,text,id)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(id)e.id=id;return e};
 function button(label,fn,id){const e=node('button',label,id);e.type='button';e.addEventListener('click',fn);return e}
@@ -39,33 +39,35 @@ async function check(){
 }
 function stop(){clearTimeout(poll);clearInterval(ticking);poll=ticking=null}
 function close(){
- epoch++;stop();room=rankState=match=null;battleMode=null;joinCode=null;actor=null;busy=false;special=false;specialTurn=-1;rendered='';networkFailed=false;screen='menu';body?.replaceChildren();if(note)note.textContent='';if(dialog?.open)dialog.close()
+ epoch++;stop();room=rankState=match=null;battleMode=null;joinCode=null;actor=null;busy=false;quietPolling=false;pendingAction=null;special=false;specialTurn=-1;rendered='';networkFailed=false;screen='menu';body?.replaceChildren();if(note)note.textContent='';if(dialog?.open)dialog.close()
 }
 function syncClock(r){const x=Date.parse(r?.serverNow);if(Number.isFinite(x)){clockAt=performance.now();serverTime=x}}
 function seconds(){
  const d=Date.parse(match?.reconnectDeadline??match?.deadline);
  return Number.isFinite(d)?Math.max(0,Math.ceil((d-serverTime-(performance.now()-clockAt))/1000)):null
 }
-function setBusy(on){busy=on;for(const e of body.querySelectorAll('button,input'))e.disabled=on||e.dataset.unavailable==='true';updateTimer()}
+function setBusy(on,quiet=false){busy=on;quietPolling=on&&quiet;for(const e of body.querySelectorAll('button,input'))e.disabled=(on&&!quiet)||e.dataset.unavailable==='true';updateTimer()}
 function updateTimer(){
  if(screen!=='match'||!match)return;
  const sec=seconds(),c=body.querySelector('#mvOnlineRoomClock');
  if(c)c.textContent=sec===null?'':(match.awaitingReconnect?t('復帰猶予 ','Reconnect '):t('残り ','Time '))+sec+t(' 秒','s');
- for(const b of body.querySelectorAll('[data-online-hand],#mvOnlineRoomSpecial'))b.disabled=busy||networkFailed||!!match.selected||!!match.awaitingReconnect||sec===null||sec<=0;
- const claim=body.querySelector('#mvOnlineRoomClaim');if(claim)claim.disabled=busy||networkFailed||sec===null||sec>0;
+ for(const b of body.querySelectorAll('[data-online-hand],#mvOnlineRoomSpecial'))b.disabled=(busy&&!quietPolling)||networkFailed||!!match.selected||!!match.awaitingReconnect||sec===null||sec<=0;
+ const claim=body.querySelector('#mvOnlineRoomClaim');if(claim)claim.disabled=(busy&&!quietPolling)||networkFailed||sec===null||sec>0;
 }
 function schedule(){
  clearTimeout(poll);if(!dialog.open||document.hidden||networkFailed)return;
- if(screen==='waiting')poll=setTimeout(()=>void run(loadState),1200);
- else if(screen==='rankqueue')poll=setTimeout(()=>void run(loadRankState),1800);
- else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f)),1200)
+ if(screen==='waiting')poll=setTimeout(()=>void run(loadState,true),1200);
+ else if(screen==='rankqueue')poll=setTimeout(()=>void run(loadRankState,true),1800);
+ else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f),true),1200)
 }
-async function run(fn){
- if(busy||!valid(epoch,actor))return;
- const v=epoch,u=actor;clearTimeout(poll);setBusy(true);
+async function run(fn,quiet=false){
+ if(!valid(epoch,actor))return;
+ // A real user tap must not disappear during a read-only heartbeat.
+ if(busy){if(quietPolling&&!quiet&&!pendingAction)pendingAction=fn;return}
+ const v=epoch,u=actor;clearTimeout(poll);setBusy(true,quiet);
  const fresh=()=>valid(v,u);
  try{await fn(fresh)}catch{if(fresh())fail(null)}
- finally{if(fresh()){setBusy(false);schedule()}}
+ finally{if(fresh()){setBusy(false);const next=pendingAction;pendingAction=null;if(next&&!networkFailed)void run(next);else schedule()}}
 }
 function errorText(r){return ({CARD_NOT_OWNED:t('サーバーで確認できるカードを選んでね。','Choose a verified card.'),ALREADY_IN_BATTLE:t('すでに対戦中のため、新しい部屋には参加できません。','A match is already active.'),ROOM_UNAVAILABLE:t('合言葉を確認して、時間をおいてもう一度お試しください。','Check your code and try again later.'),SERVICE_BUSY:t('ただいま混み合っています。時間をおいてね。','The service is busy. Try again later.'),COUNTRY_UNAVAILABLE:t('確認済みの国情報がないため国内ランキングは利用できません。','Domestic ranking requires a verified country.'),MATCH_ALREADY_STARTED:t('試合が始まっています。対戦へ戻ってください。','The match has already started. Return to it.'),ended:t('対戦は終了しました。','The match ended.')})[r?.reason]??t('合言葉バトルに接続できません。','Unable to connect to the room battle.')}
 function fail(r){
@@ -156,7 +158,17 @@ function fighter(card,title){
 }
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
- if(screen==='match'&&rendered===sig){note.textContent='';updateTimer();if(m.phase==='playing'&&!ticking)ticking=setInterval(updateTimer,125);return;}
+ if(screen==='match'&&rendered){
+  let prev;try{prev=JSON.parse(rendered)}catch{}
+  // Do not replace tap targets when only selection/revision changes in the same attempt.
+  if(rendered===sig||(m.phase==='playing'&&prev?.phase==='playing'&&prev.id===m.id&&prev.turn===m.turn&&prev.awaitingReconnect===m.awaitingReconnect)){
+   rendered=sig;note.textContent='';
+   const lock=body.querySelector('#mvOnlineRoomLock'),foe=body.querySelector('#mvOnlineRoomOpponent');
+   if(lock)lock.textContent=m.selected?t('あなたの手は確定済み','Your choice is locked'):t('手を選んでね','Choose your hand');
+   if(foe)foe.textContent=m.opponentSelected?t('あいて：選択済み（非公開）','Opponent locked (hidden)'):t('あいて：選択中','Opponent choosing');
+   updateTimer();if(m.phase==='playing'&&!ticking)ticking=setInterval(updateTimer,125);return
+  }
+ }
  clearBody('match');rendered=sig;
  if(specialTurn!==m.turn){specialTurn=m.turn;special=false}
  if(m.phase==='expired'||m.phase==='cancelled'){
@@ -189,7 +201,7 @@ function renderMatch(){
   const sp=button(t('必殺技を選ぶ','Select special'),()=>{special=!special;sp.setAttribute('aria-pressed',String(special))},'mvOnlineRoomSpecial');
   sp.setAttribute('aria-pressed',String(special));sp.hidden=(m.own?.gauge??0)<100;body.append(sp);
   const controls=node('div',null,'mvOnlineRoomHands');
-  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;void run(f=>loadMatch('hand',f,{turn:m.turn,hand:key,special}))});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
+  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;const chosenSpecial=special;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
  }
  if(battleMode==='private')body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));
  else body.append(node('p',t('対戦中に閉じても復帰できますが、切断猶予後は不戦敗になることがあります。','Closing during a battle allows reconnect, but a disconnect may be forfeited after the grace period.')));

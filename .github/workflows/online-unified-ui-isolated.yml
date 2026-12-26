@@ -47,6 +47,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_foundation_v2.sql
           psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_combat_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_access_v2.sql
           psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_privacy_v2.sql
       - name: Browser harness
         run: |
