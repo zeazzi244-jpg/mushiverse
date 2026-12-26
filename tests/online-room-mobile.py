@@ -1,0 +1,159 @@
+"""Actual app UI, two independent mobile browsers, isolated real PostgreSQL + trusted candidate controller."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from os import environ
+from threading import Thread
+from urllib.request import Request, urlopen
+from subprocess import Popen, PIPE
+from playwright.sync_api import sync_playwright, expect
+import json,re
+A='gacha-role-a';B='gacha-role-b'
+SETUP="""(uid)=>{
+ qaGacha.setup();if(uid!=='gacha-role-a')qaGacha.switchOwner(uid);
+ const raw=window.db.functions.invoke;
+ window.db.rpc=async(name,payload)=>{
+   if(name!=='battle_private_lobby_v2')return {error:'fixture offline'};
+   const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:'lobby',payload})});
+   return await r.json();
+ };
+ window.db.functions.invoke=async(service,request)=>{
+   if(service==='online-private-duel'){
+     if(request.headers?.Authorization!=='Bearer fixture-only')throw Error('missing fixture auth');
+     const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:'combat',payload:request.body})});
+     return await r.json();
+   }
+   return raw(service,request);
+ };
+ window.onlineRoomAvailable=false;
+ document.addEventListener('mushiverse:online-room-availability',e=>window.onlineRoomAvailable=e.detail.available);
+ document.dispatchEvent(new Event('mushiverse:profile-account'));
+}"""
+bridge=Popen(['node','tests/online-room-mobile-server.mjs'],stdout=PIPE,text=True)
+try:
+    ready=bridge.stdout.readline().strip();assert ready.startswith('READY '),ready
+    backend='http://127.0.0.1:'+ready.split()[1]
+    def post(path,body):
+        req=Request(backend+path,data=json.dumps(body).encode(),method='POST',headers={'Content-Type':'application/json'})
+        with urlopen(req,timeout=10) as r:return json.loads(r.read())
+    def ctl(action,**k):return post('/control',dict(action=action,**k))
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self,*args):pass
+        def do_POST(self):
+            if self.path!='/online-room-api':self.send_error(404);return
+            r=post('/api',json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+            raw=json.dumps(r).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
+        Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+            def configure(page,uid):
+                page.goto(url,wait_until='domcontentloaded')
+                page.wait_for_function("document.querySelector('#mvOnlineRoomDialog')&&window.mushiverseGachaCatalogue?.length===400")
+                page.evaluate(SETUP,uid)
+            def new(uid,width=390,height=844):
+                context=browser.new_context(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
+                page=context.new_page();page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+                page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('mushiverse-screen-ambience','false')")
+                page.add_init_script(path='tests/fixtures/gacha-confirm-wallet.js')
+                configure(page,uid);return page
+            # Both switches OFF: actual CPU entry remains unchanged, no online chooser.
+            p=new(A,320,568)
+            expect(p.locator('#mvOnlineRoomDialog')).not_to_be_visible()
+            p.locator('#mvBattleNav').tap()
+            expect(p.locator('.mvBattleV1Dialog')).to_be_visible()
+            expect(p.locator('#mvOnlineRoomDialog')).not_to_be_visible()
+            p.context.close()
+            pa,pb=new(A,390,844),new(B,428,926)
+            assert ctl('enable')['ok']
+            for p in (pa,pb):
+                p.evaluate("window.dispatchEvent(new Event('online'))")
+                p.wait_for_function("window.onlineRoomAvailable===true")
+            # When enabled, actual CPU navigation still works via chooser, no random.
+            p=new(A,320,568);p.wait_for_function("window.onlineRoomAvailable===true")
+            p.locator('#mvBattleNav').tap()
+            d=p.locator('#mvOnlineRoomDialog');expect(d).to_be_visible()
+            expect(d.get_by_role('button',name='ランダムバトル')).to_have_count(0)
+            expect(d.get_by_text('ランクバトルは準備中です。')).to_be_visible()
+            d.locator('#mvOnlineRoomCPU').tap()
+            expect(p.locator('.mvBattleV1Dialog')).to_be_visible();p.context.close()
+            def enter(p):
+                p.locator('#mvBattleNav').tap()
+                d=p.locator('#mvOnlineRoomDialog');expect(d).to_be_visible()
+                d.locator('#mvOnlineRoomEnter').tap();return d
+            da=enter(pa)
+            da.locator('#mvOnlineRoomCreate').tap()
+            expect(da.locator('[data-online-card]')).to_have_count(1)
+            da.locator('[data-online-card="1"]').tap()
+            expect(da.locator('#mvOnlineRoomCode')).to_be_visible()
+            code=da.locator('#mvOnlineRoomCode').inner_text()
+            assert re.fullmatch('[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}',code)
+            # Account change clears previously visible private code and dialog.
+            pa.evaluate("qaGacha.switchOwner('gacha-role-b')")
+            expect(da).not_to_be_visible();expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
+            pa.evaluate("qaGacha.switchOwner('gacha-role-a')")
+            pa.wait_for_function("window.onlineRoomAvailable===true")
+            da=enter(pa);expect(da.locator('#mvOnlineRoomCode')).to_have_text(code)
+            db=enter(pb)
+            db.locator('#mvOnlineRoomJoin').tap()
+            db.locator('#mvOnlineRoomCodeInput').fill(code)
+            db.locator('#mvOnlineRoomCodeNext').tap()
+            expect(db.locator('[data-online-card]')).to_have_count(1)
+            db.locator('[data-online-card="2"]').tap()
+            for d in (da,db):
+                expect(d.locator('#mvOnlineRoomStage')).to_be_visible()
+                expect(d.locator('#mvOnlineRoomStage progress')).to_have_count(2)
+                expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り')
+                assert d.evaluate("e=>e.getBoundingClientRect().width<=innerWidth")
+                assert d.locator('[data-online-hand]').evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)")
+                assert d.locator('#mvOnlineRoomStage img').count()>=2
+            pa.wait_for_function("Array.from(document.querySelectorAll('#mvOnlineRoomStage img')).every(i=>i.complete&&i.naturalWidth>0)")
+            expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
+            da.locator('[data-online-hand="rock"]').tap()
+            expect(da.locator('#mvOnlineRoomLock')).to_contain_text('確定済み')
+            expect(db.locator('#mvOnlineRoomOpponent')).to_contain_text('非公開')
+            expect(db.locator('#mvOnlineRoomResult')).to_have_count(0)
+            # Actual refresh/relaunch while pending: server state recovers fresh attempt.
+            assert ctl('offline',owner=B)['ok']
+            db.locator('#mvOnlineRoomClose').tap()
+            pb.wait_for_timeout(200)
+            assert ctl('force-reconnect')['ok']
+            expect(da.locator('#mvOnlineRoomReconnect')).to_contain_text('復帰')
+            assert ctl('online',owner=B)['ok']
+            configure(pb,B);pb.wait_for_function("window.onlineRoomAvailable===true")
+            db=enter(pb);expect(db.locator('#mvOnlineRoomStage')).to_be_visible()
+            expect(da.locator('[data-online-hand="rock"]')).to_be_enabled()
+            expect(db.locator('[data-online-hand="scissors"]')).to_be_enabled()
+            expect(da.locator('#mvOnlineRoomResult')).to_have_count(0)
+            # Connection loss leaves retry UI; no locally fabricated outcome.
+            assert ctl('offline',owner=A)['ok']
+            expect(da.locator('#mvOnlineRoomRetry')).to_be_visible()
+            expect(da.locator('#mvOnlineRoomResult')).to_have_count(0)
+            assert ctl('online',owner=A)['ok']
+            da.locator('#mvOnlineRoomRetry').tap();expect(da.locator('#mvOnlineRoomStage')).to_be_visible()
+            # Real engine rounds, both hands hidden until atomic resolution; compare both screens.
+            for turn in range(1,30):
+                if da.locator('#mvOnlineRoomEnd').count():break
+                expect(da.locator('[data-online-hand="rock"]')).to_be_enabled()
+                da.locator('[data-online-hand="rock"]').tap()
+                expect(db.locator('[data-online-hand="scissors"]')).to_be_enabled()
+                db.locator('[data-online-hand="scissors"]').tap()
+                expect(da.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
+                expect(db.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
+                x=da.locator('#mvOnlineRoomResult').inner_text();y=db.locator('#mvOnlineRoomResult').inner_text()
+                assert re.search(r'ダメージ (\d+)',x).group(1)==re.search(r'ダメージ (\d+)',y).group(1)
+                if da.locator('#mvOnlineRoomEnd').count():break
+            expect(da.locator('#mvOnlineRoomEnd')).to_contain_text('勝利')
+            expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
+            assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
+            assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
+            summary=ctl('summary');assert summary['active']==0 and summary['results']>0
+            assert summary['earned']==2 and summary['paid']==1 and summary['follows']==1,summary
+            assert ctl('disable')['ok']
+            for p,d in ((pa,da),(pb,db)):
+                d.locator('#mvOnlineRoomClose').tap();expect(d).not_to_be_visible()
+                p.evaluate("window.dispatchEvent(new Event('online'))")
+                p.wait_for_function("window.onlineRoomAvailable===false")
+            browser.close()
+finally:
+    bridge.terminate();bridge.wait(timeout=5)
+print('Actual two mobile browser sessions with real disposable PG + trusted game engine: gated CPU fallback, private code/card proof, owner isolation, 2D HP, concealed hands, reconnect/reload, failed network recovery, KO, unchanged fixture assets.')

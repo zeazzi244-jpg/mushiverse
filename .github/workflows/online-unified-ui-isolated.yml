@@ -1,0 +1,57 @@
+name: Online unified V2 actual two-mobile UI
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-online-unified-v2-20261226']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  two-mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [private, ranked]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build real offline mobile web app
+        run: npm run build:web
+      - name: Disposable private database bootstrap (no production keys)
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-phase1-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+      - name: Disposable ranked integration schema
+        if: matrix.mode == 'ranked'
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_foundation_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_combat_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_privacy_v2.sql
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Two actual mobile browsers through real local DB and trusted engine
+        run: |
+          if [ "${{ matrix.mode }}" = private ]; then python3 tests/online-room-mobile.py; else python3 tests/online-ranked-mobile.py; fi

@@ -1,0 +1,21 @@
+#mvOnlineRoomDialog{box-sizing:border-box;width:min(480px,calc(100% - 16px));max-height:calc(94dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;overscroll-behavior:contain;border:1px solid #bfa266;border-radius:16px;background:#081a13;color:#fff5dd;padding:12px;margin:auto}
+#mvOnlineRoomDialog::backdrop{background:#040907ed}
+#mvOnlineRoomDialog button,#mvOnlineRoomDialog input{box-sizing:border-box;min-height:44px;max-width:100%;border:1px solid #d4b16f;border-radius:10px;padding:8px;color:#fff5dd;background:#153c2a;font-weight:700;overflow-wrap:anywhere}
+#mvOnlineRoomDialog button:disabled{opacity:.58}#mvOnlineRoomDialog button[hidden]{display:none}#mvOnlineRoomDialog input{width:100%;font-size:1.25rem;letter-spacing:.16em}
+#mvOnlineRoomBody>button{display:block;width:100%;margin:8px 0}#mvOnlineRoomClose{float:right}#mvOnlineRoomTitle{margin:.25em 0}
+#mvOnlineRoomStatus:empty{display:none}#mvOnlineRoomStatus{color:#ffce90;overflow-wrap:anywhere}#mvOnlineRoomCode{display:block;text-align:center;font-size:2rem;letter-spacing:.14em;font-variant-numeric:tabular-nums;padding:12px 0;user-select:text;color:#ffe39c}
+#mvOnlineRoomRoster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#mvOnlineRoomRoster button{display:flex;align-items:center;flex-direction:column;min-width:0;overflow:hidden}#mvOnlineRoomRoster button span{display:block;overflow-wrap:anywhere}
+#mvOnlineRoomStage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mvOnlineRoomFighter{display:flex;min-width:0;flex-direction:column;padding:8px;border:1px solid #76977e;border-radius:12px;text-align:center;overflow-wrap:anywhere}
+.mvOnlineRoomFighter h3,.mvOnlineRoomFighter p{margin:4px 0}.mvOnlineRoomFighter progress{width:100%;accent-color:#91e080}
+.mvOnlineRoomFighter img,#mvOnlineRoomRoster img{max-width:100%;height:auto;max-height:min(25dvh,210px);object-fit:contain}
+#mvOnlineRoomResult,#mvOnlineRoomClock,#mvOnlineRoomEnd{display:block;text-align:center;color:#ffe39c;font-size:1.25rem;font-weight:800;padding:6px}
+#mvOnlineRoomLock,#mvOnlineRoomOpponent,#mvOnlineRoomReconnect{text-align:center;margin:.4em 0}
+#mvOnlineRoomHands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+body.mv128Kids #mvOnlineRoomDialog{display:none!important}
+
+.mvOnlineRankToggle{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;border:1px solid #76977e;border-radius:10px;min-height:44px;box-sizing:border-box}
+#mvOnlineRoomDialog .mvOnlineRankToggle input{width:32px;height:32px;min-height:32px;flex:0 0 32px;accent-color:#d4b16f}
+#mvOnlineRankRows,#mvOnlineRankHistoryRows,#mvOnlineRankRewardRows{padding-left:24px;overflow-wrap:anywhere}
+#mvOnlineRankRows li,#mvOnlineRankHistoryRows li,#mvOnlineRankRewardRows li{padding:8px 0;border-bottom:1px solid #365d49}
+#mvOnlineRankQueueStatus,#mvOnlineRankOwn{color:#ffe39c}
