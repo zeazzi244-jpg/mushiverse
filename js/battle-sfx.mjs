@@ -7,7 +7,7 @@ let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
 let musicTimer=null,musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
 let bossSource=null,bossGain=null,bossFetchAbort=null,bossFailed=false;
-let selectionSource=null,selectionGain=null,selectionFailed=false;
+let selectionSource=null,selectionGain=null,selectionFailed=false,selectionRetryPending=false;
 const SELECTION_TRACK_LEVEL=.52;
 // User-approved original boss theme; packaged locally, never streamed.
 const bossTrackUrl=new URL('../assets/audio/mushiverse-dread-arena.mp3',import.meta.url);
@@ -92,12 +92,12 @@ export function battleSfx(kind,offset=0,level=1,rarity=null){
   const isTension=typeof kind==='string'&&kind.startsWith('tension-');
   const stale=()=>requestedGeneration!==generation||(isTension&&requestedTensionGeneration!==tensionGeneration);
   if(ctx.state!=='running'){
-    ctx.resume().then(()=>{
+    try{void Promise.resolve(ctx.resume()).then(()=>{
       if(!stale()&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
       // A mute or background event may happen while resume() is pending.
       // Do not leave the audio engine running silently and wasting battery.
       if(stale()&&ctx.state==='running'&&!musicPending&&musicTimer===null&&!bossSource&&!selectionSource&&!voices.size)ctx.suspend().catch(()=>{});
-    }).catch(()=>{});
+    }).catch(()=>{});}catch{/* iOS may throw synchronously. Audio stays optional. */}
     return;
   }
   playSound(ctx,kind,offset,level,rarity);
@@ -372,18 +372,36 @@ async function startBossLoop(ctx,amplitude,token){
     }
   }finally{if(current()){bossFetchAbort=null;musicPending=false;}}
 }
-export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false}={}){
+export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false,retryPending=false}={}){
   if(!(requestedVolume>0)||document.hidden)return;
   const ctx=getContext();if(!ctx)return;
   const mode=selection===true?'selection':boss===true?'boss':'normal';
   if(musicMode!==null&&(musicMode!==mode||musicOwnerContext!==ctx))stopBattleMusic();
-  if(musicPending)return;
+  const amplitude=Math.min(1,Math.max(0,requestedVolume));
+  if(musicPending){
+    // A WebView can leave the first resume pending. A subsequent trusted
+    // preparation gesture may issue one additional resume, but both callbacks
+    // share the same generation and can create only one selection source.
+    if(mode==='selection'&&retryPending&&!selectionSource&&!selectionFailed){
+      if(ctx.state==='running'){musicPending=false;startSelectionLoop(ctx,amplitude);return;}
+      if(!selectionRetryPending){
+        const token=musicGeneration;selectionRetryPending=true;
+        try{void Promise.resolve(ctx.resume()).then(()=>{
+          if(token!==musicGeneration){if(!musicPending&&musicTimer===null&&!bossSource&&!selectionSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return;}
+          if(musicMode!=='selection'||musicOwnerContext!==ctx||document.hidden||!volume()||ctx.state!=='running'||selectionSource||selectionFailed)return;
+          musicPending=false;startSelectionLoop(ctx,amplitude);
+        }).catch(()=>{}).finally(()=>{if(token===musicGeneration)selectionRetryPending=false;});}
+        catch{selectionRetryPending=false;}
+      }
+    }
+    return;
+  }
   if(musicTimer!==null||bossSource||bossFailed||selectionSource||selectionFailed){
     if(ctx.state==='running')return;
     stopBattleMusic(); // iOS can interrupt a context without suspending the page.
   }
   musicMode=mode;musicOwnerContext=ctx;
-  const amplitude=Math.min(1,Math.max(0,requestedVolume)),generation=musicGeneration;
+  const generation=musicGeneration;
   const start=()=>{
     if(generation!==musicGeneration){if(!musicPending&&musicTimer===null&&!bossSource&&!selectionSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});return}
     musicPending=false;if(document.hidden||ctx.state!=='running'||musicTimer!==null||bossSource||selectionSource)return;
@@ -404,10 +422,14 @@ export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=
     };
     beat();musicTimer=setInterval(beat,270);
   };
-  if(ctx.state!=='running'){musicPending=true;ctx.resume().then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}else start();
+  if(ctx.state!=='running'){
+    musicPending=true;
+    try{void Promise.resolve(ctx.resume()).then(start).catch(()=>{if(generation===musicGeneration)musicPending=false});}
+    catch{if(generation===musicGeneration)musicPending=false;}
+  }else start();
 }
 export function stopBattleMusic(){
-  restoreMusicMix();musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;bossFailed=false;selectionFailed=false;
+  restoreMusicMix();musicGeneration++;musicPending=false;musicMode=null;musicOwnerContext=null;bossFailed=false;selectionFailed=false;selectionRetryPending=false;
   if(musicTimer!==null)clearInterval(musicTimer);musicTimer=null;
   const prepSource=selectionSource,prepGain=selectionGain;
   selectionSource=null;selectionGain=null;

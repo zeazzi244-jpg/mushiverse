@@ -137,9 +137,9 @@ test('actual app uses confirmed game.boss only for combat; preparation is select
  const entry=readFileSync('js/battle-v1-preview.mjs','utf8');
  const starts=entry.match(/startBattleMusic\([^\n;]*?\)/g)||[];
  assert.equal(starts.length,5);
- assert.equal(starts.filter(call=>call==='startBattleMusic(undefined,{selection:true})').length,2);
+ assert.equal(starts.filter(call=>call.includes('{selection:true')).length,2);
  assert.equal(starts.filter(call=>call==='startBattleMusic(undefined,{boss:game.boss===true})').length,3);
- assert.match(entry,/if\(!game\|\|phase==='ready'\)startBattleMusic\(undefined,\{selection:true\}\)/);
+ assert.match(entry,/if\(!game\|\|phase==='ready'\)startBattleMusic\(undefined,\{selection:true,retryPending\}\)/);
  assert.match(entry,/phase==='ready'[^\n]+startBattleMusic\(undefined,\{boss:game\.boss===true\}\)[^\n]+enter\('battle'/);
  assert.match(entry,/boss=storyStage\?\.boss===true/);
  assert.match(entry,/boss=next\.boss/);

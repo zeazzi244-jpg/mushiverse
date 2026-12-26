@@ -141,9 +141,13 @@ def test_selection(page,url):
     page.wait_for_function('qaSelectionAudio.golden.size===1&&qaSelectionAudio.goldenLevel()>.1')
     state(0)
     open_prep()
-    page.wait_for_function('qaSelectionAudio.goldenLevel()<.01')
+    # The existing Battle nav first navigates to collection, so Golden Moment
+    # must stop rather than resume on the card screen after closing the modal.
+    page.wait_for_function("qaSelectionAudio.golden.size===0&&document.body.dataset.screen==='collection'")
     close()
-    page.wait_for_function('qaSelectionAudio.goldenLevel()>.1')
+    assert page.evaluate("document.body.dataset.screen==='collection'&&qaSelectionAudio.golden.size===0")
+    page.locator('nav [data-tab=gacha]').tap()
+    page.wait_for_function('qaSelectionAudio.golden.size===1&&qaSelectionAudio.goldenLevel()>.1')
     assert page.evaluate('qaSelectionAudio.starts===qaSelectionAudio.stops')
     assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
     assert not errors,errors

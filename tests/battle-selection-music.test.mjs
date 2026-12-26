@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function harness(id,run,{pending=false}={}){
+async function harness(id,run,{pending=false,throwFirstResume=false}={}){
  const saved={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch,interval:globalThis.setInterval,clear:globalThis.clearInterval};
  const sources=[],buffers=[],notes=[],fetches=[],intervals=new Map(),resumes=[],prefs=new Map([['mushiverse-battle-volume','0.75']]);
- let next=0,contexts=0;
+ let next=0,contexts=0,attempts=0;
  const param=()=>({values:[],setValueAtTime(v,t){this.values.push(v)},exponentialRampToValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){}});
  const ctx={state:pending?'suspended':'running',currentTime:1,destination:{},
   createGain(){return {gain:param(),connect(output){this.output=output},disconnect(){this.disconnected=true}}},
@@ -14,7 +14,7 @@ async function harness(id,run,{pending=false}={}){
   createOscillator(){return {frequency:param(),connect(){},disconnect(){},start(){notes.push(this)},stop(){this.stopped=true}}},
   decodeAudioData:async bytes=>{assert.equal(bytes.byteLength,848918);return {duration:35.343673};},
   suspend(){this.state='suspended';return Promise.resolve();},
-  resume(){if(!pending){this.state='running';return Promise.resolve();}return new Promise(resolve=>resumes.push(()=>{this.state='running';resolve()}));}
+  resume(){attempts++;if(throwFirstResume&&attempts===1)throw Error('iOS synchronous resume rejection');if(!pending){this.state='running';return Promise.resolve();}return new Promise(resolve=>resumes.push(()=>{this.state='running';resolve()}));}
  };
  try{
   globalThis.window={AudioContext:class{constructor(){contexts++;return ctx}},localStorage:{getItem:k=>prefs.get(k)??null,setItem:(k,v)=>prefs.set(k,String(v))}};
@@ -105,4 +105,27 @@ test('mute, background and explicit stop cancel selection and only restart in a 
   globalThis.document.hidden=false;mod.startBattleMusic(undefined,{selection:true});await flush();
   assert.equal(sources.length,2);mod.stopBattleSfx();assert.equal(sources[1].stops,1);
  });
+});
+
+test('a later trusted card gesture can retry a pending or synchronous iOS resume without duplicate loops',async()=>{
+ await harness('retry-pending',async({mod,sources,resumes})=>{
+  mod.startBattleMusic(.75,{selection:true});
+  mod.startBattleMusic(.75,{selection:true,retryPending:true});
+  mod.startBattleMusic(.75,{selection:true,retryPending:true});
+  assert.equal(resumes.length,2,'one explicit retry only while pending');
+  resumes[1]();await flush();assert.equal(sources.length,1);
+  resumes[0]();await flush();assert.equal(sources.length,1,'original resume cannot duplicate it');
+ },{pending:true});
+ await harness('retry-closed',async({mod,ctx,sources,resumes})=>{
+  mod.startBattleMusic(.75,{selection:true});mod.startBattleMusic(.75,{selection:true,retryPending:true});
+  mod.stopBattleSfx();resumes[1]();await flush();assert.equal(sources.length,0);assert.equal(ctx.state,'suspended');
+  resumes[0]();await flush();assert.equal(sources.length,0);assert.equal(ctx.state,'suspended');
+ },{pending:true});
+ await harness('sync-reject',async({mod,ctx,sources})=>{
+  ctx.state='suspended';
+  assert.doesNotThrow(()=>mod.startBattleMusic(.75,{selection:true}));
+  assert.equal(sources.length,0);
+  mod.startBattleMusic(.75,{selection:true,retryPending:true});await flush();
+  assert.equal(sources.length,1);
+ },{throwFirstResume:true});
 });

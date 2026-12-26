@@ -73,9 +73,9 @@ export function mountBattleV1Preview(){
  function stopAudio(suspend=true,keepSelection=false){stopBattleSfx({suspend,keepSelection});}
  // The same battle AudioContext owns selection, normal and boss modes. The
  // first trusted battle tap unlocks selection; READY→BATTLE switches once.
- function startCurrentMusic(){
+ function startCurrentMusic(retryPending=false){
   if(!audio||!valid()||document.hidden||phase==='result')return;
-  if(!game||phase==='ready')startBattleMusic(undefined,{selection:true});
+  if(!game||phase==='ready')startBattleMusic(undefined,{selection:true,retryPending});
   else startBattleMusic(undefined,{boss:game.boss===true});
  }
  function cleanup(suspendAudio=true,keepSelection=false){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
@@ -175,7 +175,7 @@ export function mountBattleV1Preview(){
  }
  function chooseOpponent(card){return storyStage?storyOpponent(storyStage,opponents):chooseSoloOpponent(card,opponents,{boss,difficulty});}
  function storyAvailable(){return !storyStage||['available','cleared'].includes(storyStageStatus(storyStage,readStoryProgress(localStorage,accountKey),readSoloProgress(localStorage,growthKey()).xp));}
- function selectCard(card){if(!valid())return;selected=card;opponent=chooseOpponent(card);notice='';render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
+ function selectCard(card){if(!valid())return;startCurrentMusic(true);selected=card;opponent=chooseOpponent(card);notice='';render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
  function start(){
   if(!valid()||!selected||!opponent||game&&phase!=='result')return;
   if(storyStage&&!storyAvailable()){notice=tr('この階層はまだ挑戦できません。','This stage is still locked.');cleanup(false,true);startCurrentMusic();render();return;}
@@ -188,14 +188,14 @@ export function mountBattleV1Preview(){
   game=createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=soloNormalMatchup(selected,opponent,{assist:game.assist,boss});
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+Date.now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
-  if(audio){startBattleMusic(undefined,{selection:true});battleSfx('select');battleCardSfx('card-appear',game.assist?'LR':game.player[0].rarity,.12);}
+  if(audio){startBattleMusic(undefined,{selection:true,retryPending:true});battleSfx('select');battleCardSfx('card-appear',game.assist?'LR':game.player[0].rarity,.12);}
   enter('ready',READY_MS);dialog.scrollTop=0;
  }
- function back(){cleanup(false,true);selected=null;opponent=null;demo=false;startCurrentMusic();render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
- function openTutorial(){if(!valid()||game)return;tutorial=newTutorial();phase='tutorial';render();}
+ function back(){cleanup(false,true);selected=null;opponent=null;demo=false;startCurrentMusic(true);render();dialog.scrollTop=0;body.querySelector('.soloStepTitle')?.focus();}
+ function openTutorial(){if(!valid()||game)return;tutorial=newTutorial();phase='tutorial';startCurrentMusic(true);render();}
  function closeTutorial(){
   if(!valid())return;
-  markTutorialSeen(localStorage,tutorialOwner);tutorial=null;phase='prep';render();
+  markTutorialSeen(localStorage,tutorialOwner);tutorial=null;phase='prep';startCurrentMusic(true);render();
  }
  function tutorialScreen(w){
   const state=tutorial||newTutorial(),step=['choose','hand','skill','finish'].indexOf(state.step);
@@ -280,7 +280,7 @@ export function mountBattleV1Preview(){
   }else if(!comparing){
     const modes=make('div',undefined,'rpsChoices soloModeTabs');
     for(const [value,label] of [[false,tr('通常バトル','Normal battle')],[true,tr('ボス戦','Boss battle')]]){
-      const choice=button(label,()=>{boss=value;render();});
+      const choice=button(label,()=>{boss=value;startCurrentMusic(true);render();});
       choice.setAttribute('aria-pressed',String(boss===value));modes.append(choice);
     }
     body.append(modes);
@@ -414,7 +414,7 @@ export function mountBattleV1Preview(){
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;body.dataset.clockPressure='idle';body.dataset.stakes='normal';
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):phase==='prep'?tr('バトル準備','Battle setup'):w.title));
-  if(game||phase==='prep'||phase==='tutorial'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){startCurrentMusic();battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
+  if(game||phase==='prep'||phase==='tutorial'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){startCurrentMusic(true);battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
   header.append(button(w.close,()=>dialog.close()));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const contacting=impactStep==='contact';
@@ -506,7 +506,7 @@ export function mountBattleV1Preview(){
    if(storyStage){
     const next=STORY_STAGES[storyStage.number];
     if(storyAward&&next&&storyStageStatus(next,readStoryProgress(localStorage,accountKey),progress?.xp??0)==='available'){
-      box.append(button(tr('次の階層へ','Next stage'),()=>{cleanup(false,true);storyStage=next;boss=next.boss;difficulty=Math.min(3,Math.floor((next.number-1)/25));opponent=chooseOpponent(selected);startCurrentMusic();render();},'rpsPrimary'));
+      box.append(button(tr('次の階層へ','Next stage'),()=>{cleanup(false,true);storyStage=next;boss=next.boss;difficulty=Math.min(3,Math.floor((next.number-1)/25));opponent=chooseOpponent(selected);startCurrentMusic(true);render();},'rpsPrimary'));
     }
     box.append(button(tr('階層一覧へ戻る','Return to stage list'),()=>dialog.close()));
    }
@@ -605,7 +605,7 @@ export function mountBattleV1Preview(){
   if(options.storyStageId&&(!storyStage||!storyAvailable())){storyStage=null;return;}
   boss=storyStage?.boss===true;
   difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
-  audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic();render();dialog.scrollTop=0;
+  audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic(true);render();dialog.scrollTop=0;
  };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }
