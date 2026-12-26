@@ -694,14 +694,14 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
-<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="newest">最近取得した順</option><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
+<div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" hidden style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="newest">最近取得した順</option><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
   <p>市場で独立発行されたカードのみ扱います。市場ポイントは購入・換金できません。</p>
   <div class="mvMarketContent"></div>
 </details><script src="js/card-market.js"></script>
 </div></section>
-<section id="profile"><div class="mvSectionIntro"><span class="mvSectionKicker">MUSHIVERSE · CARD BATTLE</span><h1>昆虫カードで、頂点を目指せ。</h1><p>集めて、育てて、戦おう。</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.getElementById('mvBattleNav')?.click()">⚔️ バトル</button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('nav [data-tab=gacha]')?.click()">ガチャ</button></div></div><button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
+<section id="profile"><div class="mvSectionIntro" hidden inert><span class="mvSectionKicker">MUSHIVERSE · CARD BATTLE</span><h1>昆虫カードで、頂点を目指せ。</h1><p>集めて、育てて、戦おう。</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.getElementById('mvBattleNav')?.click()">⚔️ バトル</button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('nav [data-tab=gacha]')?.click()">ガチャ</button></div></div><button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
 <h2 style="margin:0 0 10px">💎 現在の会員プラン</h2>
 <p id="mvMembershipLabel" role="status" aria-live="polite">会員状態を確認中…</p>
 <button type="button" id="mvMembershipRefresh" style="background:#246044;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px">🔄 会員状態を再確認</button>
@@ -4759,7 +4759,7 @@ function updateProfileRate(onDraw=false){
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
 function detail(name,rarity,count,number,opener){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;
 d.onclose=()=>{
-  if(d.open||$('mv90Gacha')?.hidden)return;
+  if(d.open||$('mv90Gacha')?.hidden||$('mvBattleV2Overlay'))return;
   const tile=opener?.isConnected?opener:[...($('mv90CardList')?.querySelectorAll('.mv90Tile')??[])].find(item=>item.dataset.cardName===name);
   (tile??$('mv90Search'))?.focus();
 };
@@ -4772,7 +4772,20 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
 art.append(window.mushiverseCardArt(name,rarity,true));
 art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
-d.append(close,h,p,art);const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
+d.append(close,h,p,art);
+// The catalogue no longer shows a duplicate full-width training launcher.
+// Use the existing owner-isolated training selection only from owned combat cards.
+if(count>0&&!window.mushiverseCardStrength.assist({name,rarity})){
+ const train=document.createElement('button');train.type='button';train.className='mv90TrainingAction';
+ train.textContent=({ja:'カード強化を開く',en:'Open card training',ko:'카드 강화 열기','zh-CN':'打开卡牌强化','zh-TW':'開啟卡牌強化',es:'Abrir mejora de cartas',fr:'Ouvrir le renforcement',de:'Kartenverbesserung öffnen'})[lang]||'Open card training';
+ train.onclick=()=>{
+  if(key!==favoritesKey()||!readCards().some(card=>card?.name===name)){d.close();return;}
+  const launcher=$('mvTrainingOpen');if(!launcher)return;
+  d.close();launcher.click();
+ };
+ art.before(train);
+}
+const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -5653,6 +5666,9 @@ html body[data-game-mode="gacha-battle"] #mv90CardNotice,
 html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvHomeRecentCards,#mvStoryHome,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
 html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
-html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
+/* Keep the home intro as a non-rendered insertion anchor for profile/recent/story. */
+html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro[hidden],
+html body[data-game-mode="gacha-battle"] #collection :is(#mvDuelOpen,#mvTrainingOpen){display:none!important}
+#mv90Dialog .mv90TrainingAction{display:block;width:100%;min-height:44px;margin:7px 0;padding:8px 10px;border:1px solid #b9a66b;border-radius:9px;background:#173d2c;color:#fff4d8;font-weight:800}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
 </style><link rel="stylesheet" href="css/home-legibility-hotfix.css"><script src="js/home-recent-cards.js" defer></script><script src="js/pre-draw-odds.js" defer></script></body></html>
