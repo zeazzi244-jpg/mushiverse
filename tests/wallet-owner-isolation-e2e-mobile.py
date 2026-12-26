@@ -139,6 +139,61 @@ def run(page,url):
     assert not errors,errors
     print('Actual bundled home and gacha: restore A, delayed A refresh during B switch, correct B balance/zero, sign-out and restore A; no stale display, no mutation, local assets unchanged.')
 
+def run_cold_restore(page,url):
+    """A previously signed-in account's SDK refresh temporarily fails after reopening."""
+    startup_sdk=SDK.replace("const s={owner:null,reads:[]", "const s={owner:A,restoreFailure:true,sessionReads:0,reads:[]")
+    startup_sdk=startup_sdk.replace(
+        "async getSession(){return {data:{session:sessionFor(s.owner)},error:null}},",
+        "async getSession(){s.sessionReads++;if(s.restoreFailure)return {data:{session:null},error:{name:'AuthRetryableFetchError'}};return {data:{session:sessionFor(s.owner)},error:null}},")
+    assert startup_sdk!=SDK
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url+"/") else r.abort())
+    page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body=startup_sdk))
+    page.add_init_script(FIXTURE+"""
+localStorage.setItem('mushiverse-v77-game:guest',JSON.stringify({coins:1234567,cards:[{name:'神威クワガタ',rarity:'SSR'}]}));
+""")
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.goto(url,wait_until='domcontentloaded')
+    page.wait_for_function("window.qaWallet?.sessionReads>0 && !!document.getElementById('authRestoreRetry')")
+    assert page.evaluate("typeof window.user==='undefined'")
+    before=page.evaluate("""()=>['guest','user:qa-wallet-a','user:qa-wallet-b'].map(k=>localStorage.getItem('mushiverse-v77-game:'+k))""")
+    page.locator('nav [data-tab=profile]').tap()
+    if not page.locator('#authRestoreRetry').is_visible():page.locator('#mv86AdvancedToggle').tap()
+    expect(page.locator('#authRestoreRetry')).to_be_visible()
+    expect(page.locator('#authEmail')).to_have_count(0)
+    expect(page.locator('#authPassword')).to_have_count(0)
+    expect(page.locator('#mv116Paid')).to_be_hidden()
+    page.locator('nav [data-tab=gacha]').tap()
+    for selector in ['#mv77Claim','#mv77Draw','#mv77Ten']:
+        expect(page.locator(selector)).to_be_disabled()
+    assert '1,234,567' not in page.locator('#mv77Coins').text_content()
+    page.locator('nav [data-tab=collection]').tap()
+    page.locator('#mv90Filter').select_option('owned')
+    expect(page.locator('#mv90CardList button.mv90Tile')).to_have_count(0)
+    assert page.evaluate("qaWallet.writes.length===0 && qaWallet.reads.length===0")
+    page.locator('nav [data-tab=profile]').tap()
+    if not page.locator('#authRestoreRetry').is_visible():page.locator('#mv86AdvancedToggle').tap()
+    page.evaluate("qaWallet.restoreFailure=false")
+    page.locator('#authRestoreRetry').tap()
+    page.wait_for_function("window.user?.id==='qa-wallet-a'")
+    expect(page.locator('#authRestoreRetry')).to_have_count(0)
+    expect(page.locator('#authEmail')).to_have_count(0)
+    expect(page.locator('#mv116Paid')).to_have_text('ムシコイン 2,000,017')
+    # A genuine logout remains a normal login form and does not leak A's wallet.
+    page.evaluate("qaWallet.switchOwner(null)")
+    page.wait_for_function("window.user===null")
+    expect(page.locator('#authEmail')).to_have_count(1)
+    expect(page.locator('#authRestoreRetry')).to_have_count(0)
+    expect(page.locator('#mv116Paid')).to_be_hidden()
+    page.evaluate("qaWallet.switchOwner('qa-wallet-b')")
+    page.wait_for_function("window.user?.id==='qa-wallet-b'")
+    expect(page.locator('#mv116Paid')).to_have_text('ムシコイン 533')
+    assert page.evaluate("""()=>['guest','user:qa-wallet-a','user:qa-wallet-b'].map(k=>localStorage.getItem('mushiverse-v77-game:'+k))""")==before
+    assert page.evaluate("qaWallet.writes.length===0")
+    assert not errors,errors
+    print('Actual iPhone-sized route: failed cold session restore shows retry, no password form or guest/account wallet reads or draws; retry restores A, real logout permits login, then B has only B balance; all ledgers unchanged.')
+
+
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}'
@@ -146,5 +201,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         b=pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
         page=b.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='reduce')
         page.set_default_timeout(10000)
-        try: run(page,url)
+        try:
+            run(page,url)
+            page.close()
+            page=b.new_page(viewport={'width':428,'height':926},is_mobile=True,has_touch=True,reduced_motion='reduce')
+            page.set_default_timeout(10000)
+            run_cold_restore(page,url)
         finally: b.close()

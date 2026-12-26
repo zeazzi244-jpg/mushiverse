@@ -12,7 +12,7 @@ const signedOut = { data: { session: null }, error: null };
 function harness(getSession, online = false) {
   let callback, loaded = 0;
   const timers = [];
-  const c = { window: {}, user: null, authRestorePending: true, syncedBillingPlan: null,
+  const c = { window: {}, user: null, authRestorePending: true, authRestoreError: false, syncedBillingPlan: null,
     db: { auth: { onAuthStateChange(fn) { callback = fn; }, getSession } }, navigator: { onLine: online },
     authUI() {}, document: { dispatchEvent() {} }, Event: class {}, $: () => null,
     authText: x => x, console: { warn() {} }, setTimeout(fn) { timers.push(fn); },
@@ -82,4 +82,34 @@ test('synchronous initial callback wins over a stale getSession result', async (
   h.c.db.auth.onAuthStateChange=fn=>fn('INITIAL_SESSION',signedIn.data.session);
   await h.run();
   assert.equal(h.c.window.user.id,'synthetic-user');
+});
+
+test('cold-start temporary restore error stays unknown, never requests a second login, and retries the same SDK session', async () => {
+  let response={data:{session:null},error:{name:'AuthRetryableFetchError'}};
+  const h=harness(async()=>response);
+  await h.run();
+  assert.equal(h.c.authRestorePending,true);
+  assert.equal(h.c.authRestoreError,true);
+  assert.equal(h.c.window.user,undefined);
+  assert.equal(h.loaded(),0);
+  response=signedIn;
+  await h.run();
+  assert.equal(h.c.window.user.id,'synthetic-user');
+  assert.equal(h.c.authRestorePending,false);
+  assert.equal(h.c.authRestoreError,false);
+});
+test('definitive missing session or explicit sign-out still resolves the guest/login UI after a failed refresh', async () => {
+  let response={data:{session:null},error:{name:'AuthRetryableFetchError'}};
+  const h=harness(async()=>response);await h.run();
+  response={data:{session:null},error:{name:'AuthSessionMissingError'}};
+  await h.run();
+  assert.equal(h.c.window.user,null);
+  assert.equal(h.c.authRestorePending,false);
+  assert.equal(h.c.authRestoreError,false);
+  response={data:{session:null},error:{name:'AuthRetryableFetchError'}};
+  const h2=harness(async()=>response);await h2.run();
+  h2.event('SIGNED_OUT',null);
+  assert.equal(h2.c.window.user,null);
+  assert.equal(h2.c.authRestorePending,false);
+  assert.equal(h2.c.authRestoreError,false);
 });

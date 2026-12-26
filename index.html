@@ -772,7 +772,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // v70: make HTML escaping available to later script blocks.
 window.esc=esc;
 let user=null,records=[],likes=[],selectedPhoto=null,currentAiName=null,currentAiConfidence=null;
-let authRestorePending=Boolean(db);
+let authRestorePending=Boolean(db),authRestoreError=false;
 // v68: expose the live record array to legacy scripts outside the core IIFE.
 // Getter follows reassignment after each Supabase refresh; no data is copied or reset.
 Object.defineProperty(window,'records',{configurable:true,enumerable:false,get:()=>records});
@@ -793,7 +793,13 @@ $('collection').querySelector('.hint').textContent='みんなの投稿から発�
 $('home').querySelector('.hint').textContent='みんなの採集記録を検索・並び替えしながら、季節のおすすめや人気地域も見られます。';
 function authUI(){
  if(authRestorePending&&!user){
-   $('authArea').innerHTML='<p role="status" aria-live="polite">'+authText('ログイン状態を確認しています…','Restoring your session…')+'</p>';
+   // A temporary Keychain/network/refresh failure is not a logout.
+   // Do not offer a second sign-in or expose a guest ledger until the SDK
+   // actually resolves the session (including a definitive null).
+   const status=authRestoreError?authText('ログイン状態を確認できませんでした。通信を確認して再試行してください。','Could not restore your session. Check your connection and retry.'):authText('ログイン状態を確認しています…','Restoring your session…');
+   $('authArea').innerHTML='<p role="status" aria-live="polite">'+status+'</p>'+(authRestoreError?'<button type="button" class="btn outline" id="authRestoreRetry">'+authText('再試行','Retry')+'</button>':'');
+   const retry=$('authRestoreRetry');
+   if(retry)retry.onclick=()=>{if(!authRestorePending)return;authRestoreError=false;authUI();void syncStartupBackend();};
    $('mvPostSignIn').hidden=true;
    $('recordForm').querySelector('button[type="submit"]').disabled=true;
    return;
@@ -2163,7 +2169,7 @@ let backendSync=null,authSubscribed=false,authRevision=0,backendResyncRequested=
 function applyStartupUser(next){
   const changed=user?.id!==next?.id||typeof window.user==='undefined';
   user=next;window.user=user;
-  const wasPending=authRestorePending;authRestorePending=false;
+  const wasPending=authRestorePending;authRestorePending=false;authRestoreError=false;
   if(changed||wasPending){syncedBillingPlan=null;authUI();if(changed)document.dispatchEvent(new Event('mushiverse:profile-account'))}
 }
 function syncStartupBackend(){
@@ -2206,9 +2212,9 @@ function syncStartupBackend(){
     await handleBillingReturn();
   })().catch(e=>{
     if(authRestorePending){
-      authRestorePending=false;authUI();
-      const feedback=$('authFeedback');
-      if(feedback)feedback.textContent=authText('ログイン状態を確認できませんでした。通信が戻ると再試行します。','Could not restore your session. Retrying when connected.');
+      // No definitive SDK identity yet. Keep the owner unknown and retain
+      // the existing credential store for retry; never enter guest mode here.
+      authRestoreError=true;authUI();
     }
     console.warn('MUSHIVERSE startup: backend sync',e?.name||'Error');
   }).finally(()=>{
@@ -4104,6 +4110,7 @@ let lastUserKey='',state=null,working=false,walletReadable=false,walletSnapshot=
 const el=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dayNumber=s=>{const a=s.split('-').map(Number);return Math.floor(Date.UTC(a[0],a[1]-1,a[2])/86400000)};
+const ownerRestoring=()=>Boolean(window.db)&&typeof window.user==='undefined';
 const userKey=()=>window.user?.id?'user:'+window.user.id:'guest';
 const storageKey=()=>PREFIX+userKey();
 function empty(){return {coins:0,tickets:0,streak:0,bonusDay:0,lastClaim:'',cards:[],history:[],srPity:0,ssrPity:0}}
@@ -4120,6 +4127,7 @@ function read(raw){
  }catch{walletReadable=false;walletSnapshot=null;return null;}
 }
 function syncWallet(){
+ if(ownerRestoring()){if(lastUserKey)window.mvCloseGachaReveal?.(false);lastUserKey='';state=null;walletReadable=false;walletSnapshot=null;return false;}
  const key=userKey();
  if(lastUserKey&&key!==lastUserKey)window.mvCloseGachaReveal?.(false);
  let raw;
@@ -4140,7 +4148,7 @@ function applyFreeCoinGrant(){
 }
 function save(){
  try{
-  if(!walletReadable||!state||lastUserKey!==userKey())throw Error('wallet_not_loaded');
+  if(ownerRestoring()||!walletReadable||!state||lastUserKey!==userKey())throw Error('wallet_not_loaded');
   const key=storageKey();
   if(localStorage.getItem(key)!==walletSnapshot){walletReadable=false;throw Error('wallet_changed');}
   if(!Number.isSafeInteger(state.coins)||state.coins<0||!Number.isSafeInteger(state.tickets)||state.tickets<0)throw Error('invalid_balance');
@@ -4175,7 +4183,7 @@ function renderBonusSchedule(claimed){
   schedule.replaceChildren(...entries);
 }
 function ensure(){const profile=el('profile');if(!profile)return;let panel=el('mvDailyGame');if(!panel){panel=document.createElement('section');panel.id='mvDailyGame';panel.setAttribute('aria-label','ログインボーナスとムシガチャ');panel.innerHTML=`<h2>🎁 ログインボーナス</h2><p class="mv77Sub">1日1回受け取れます。受け取れない日があっても、365日分の進み具合は引き継がれます。</p><p id="mv77BonusProgress" class="mv77Sub"></p><details><summary>365日分の報酬を見る</summary><ol id="mv77BonusSchedule" style="max-height:14rem;overflow:auto;list-style:none;padding-inline-start:1rem"></ol></details><div class="mv77Stats"><span class="mv77Stat" id="mv77Coins"></span><span class="mv77Stat" id="mv77Tickets"></span><span class="mv77Stat" id="mv77Streak"></span></div><button type="button" id="mv77Claim">🎁 今日のボーナスを受け取る</button><p id="mv77DrawHint" class="mv77Sub" hidden></p><button type="button" id="mv77Draw" aria-describedby="mv77DrawHint">1回引く · 50コイン／券1枚</button><button type="button" id="mv77Ten">10回引く · 450コイン</button><div id="mv77Result" class="mv77Result" role="status" aria-live="polite"></div><div class="mvGachaRetiredGallery" hidden inert><h3>📗 ガチャコレクション <span id="mv77Count"></span></h3><div id="mv79Progress" class="mv79Progress" aria-live="polite"></div><p class="mv79Note">ガチャで獲得したカードです。野外で発見・撮影した昆虫の図鑑記録とは別に管理されます。カードをタップすると詳細を表示します。</p><label for="mv81Page">ラインナップ</label> <select id="mv81Page"></select><div id="mv81Catalogue" class="mv81Catalogue" aria-label="架空昆虫のガチャカード図鑑"></div><h3>🎴 所持カード</h3><div id="mv77Cards" class="mv77Cards"></div><h3>📜 最近のガチャ履歴</h3><div id="mv78History" class="mv78History"></div></div><p class="mv77Warn">無料ボーナスとカードはこの端末に保存されます。アプリの削除や端末の変更で失われる場合があります。</p>`;const membership=el('mvMembershipStatus');if(membership&&membership.parentElement===profile)membership.insertAdjacentElement('afterend',panel);else profile.querySelector('h1')?.insertAdjacentElement('afterend',panel);panel.addEventListener('click',e=>{const id=e.target?.id;if(id==='mv77Claim')claim()});el('mv81Page').addEventListener('change',render)}const gachaMount=el('mv86GachaMount');if(gachaMount&&panel.parentElement!==gachaMount){el('mvGachaLoading')?.remove();gachaMount.append(panel)}return panel}
-function walletUnavailable(){for(const id of ['mv77Claim','mv77Draw','mv77Ten'])el(id).disabled=true;for(const id of ['mv77Coins','mv77Tickets','mv77Streak','mv77Count','mv79Progress']){const node=el(id);if(node)node.textContent='—';}for(const id of ['mv77Cards','mv78History','mv81Catalogue']){const node=el(id);if(node&&!node.closest?.('.mvGachaRetiredGallery'))node.replaceChildren();}const detail=el('mv80Dialog');if(detail?.open)detail.close();window.mushiverseCoinLinks?.free(null);drawStatus(gachaResultText('saveError','保存データを読み込めません。再起動して確認してください。'));return false;}
+function walletUnavailable(){for(const id of ['mv77Claim','mv77Draw','mv77Ten'])el(id).disabled=true;for(const id of ['mv77Coins','mv77Tickets','mv77Streak','mv77Count','mv79Progress']){const node=el(id);if(node)node.textContent='—';}for(const id of ['mv77Cards','mv78History','mv81Catalogue']){const node=el(id);if(node&&!node.closest?.('.mvGachaRetiredGallery'))node.replaceChildren();}const detail=el('mv80Dialog');if(detail?.open)detail.close();window.mushiverseCoinLinks?.free(null);drawStatus(ownerRestoring()?'ログイン状態を確認しています…':gachaResultText('saveError','保存データを読み込めません。再起動して確認してください。'));return false;}
 function render(applyGrant=true){if(!ensure())return false;if(!syncWallet())return walletUnavailable();if(applyGrant!==false)applyFreeCoinGrant();if(!walletReadable)return walletUnavailable();const claimed=state.lastClaim>=today();renderBonusSchedule(claimed);el('mv77Coins').innerHTML='<span class="mv118CoinRow"><span class="mvRainbowCoin" aria-hidden="true"><img src="assets/rainbow-insect-coin.svg" alt="" width="64" height="64"></span><span>'+Math.max(0,Math.floor(Number(state.coins)||0)).toLocaleString('ja-JP')+' コイン</span></span>';window.mushiverseCoinLinks?.free(state.coins);el('mv77Tickets').textContent='🎟️ '+state.tickets+' 枚';el('mv77Streak').textContent='🔥 連続 '+state.streak+' 日';el('mv77Claim').disabled=claimed||working;el('mv77Claim').textContent=claimed?'✓ 本日は受取済み':'🎁 今日のボーナスを受け取る';const needsCoins=state.coins<COST&&state.tickets<1;
 const cards=displayCards(state.cards);
 const drawHint=el('mv77DrawHint');
@@ -4825,7 +4833,7 @@ function translateControls(){
   for(const option of $(id).options)option.textContent=text(option.value);
  }
 }
-function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
+function readCards(){if(window.db&&typeof window.user==='undefined')return [];try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
 let previousCollector;
 let levelCelebration;
 function updateProfileRate(onDraw=false){
@@ -5246,7 +5254,7 @@ const legacyNames=new Set(window.mushiverseLegacyGachaNames||[]);
 const TOTAL=catalogueNames.size,KEY='mushiverse-v77-game:';
 const byId=x=>document.getElementById(x);
 const getUser=()=>window.user||null;
-const waitingForOwner=()=>typeof authRestorePending!=='undefined'&&authRestorePending;
+const waitingForOwner=()=>Boolean(window.db)&&typeof window.user==='undefined';
 function collection(user=getUser()){
  try{
   const key=KEY+(user?.id?'user:'+user.id:'guest'),raw=localStorage.getItem(key);
