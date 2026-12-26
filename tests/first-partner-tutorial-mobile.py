@@ -54,7 +54,16 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert not welcome.is_visible()
             assert record(owner) is None or not record(owner).get("cards")
             page.evaluate("qaFirst.blockWallet=false;document.dispatchEvent(new Event('mushiverse:shop-closed'))")
-            expect(welcome).to_be_visible(timeout=10000)
+            try:expect(welcome).to_be_visible(timeout=10000)
+            except AssertionError:
+                print("Onboarding diagnostic",page.evaluate("""id=>({owner:window.user?.id,screen:document.body.dataset.screen,
+                    status:window.mushiverseFirstPartnerServerEmpty?.(id),proof:window.mushiverseHasFreshSignup?.(window.user),
+                    wallet:localStorage.getItem('mushiverse-v77-game:user:'+id),record:window.mushiverseFirstPartnerState?.(id),
+                    dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id||d.className),
+                    actions:qaFirst.actions.slice(-15),kids:document.body.classList.contains('mv128Kids'),
+                    statusMessage:document.getElementById('mvPaidCoinMessage')?.textContent})""",owner))
+                print("Offline page errors",errors)
+                raise
             first=record(owner);assert len(first["cards"])==1 and first["cards"][0]["rarity"]=="N"
             assert first["coins"]==0 and first["history"]==[] and first["firstPartnerTutorial"]["status"]=="pending"
             assert page.evaluate("id=>!localStorage.getItem('mushiverse-first-partner-signup-v1:'+id)",owner)
