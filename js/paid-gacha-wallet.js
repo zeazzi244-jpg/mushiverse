@@ -180,6 +180,7 @@
   function ownedBeforeShared(owner){
     const snapshot=ownedReceiptSnapshot();
     const names=new Set(snapshot.names);
+    if(catalogueCertificates(duelHistory()).length)names.add('創世の白蝶・アルバセラフ');
     let complete=snapshot.complete;
     try{
       const raw=localStorage.getItem('mushiverse-v77-game:user:'+owner);
@@ -800,17 +801,19 @@
       balance=receipt.balance;freeBalance=receipt.free_balance;paidBalance=receipt.paid_balance;
       try {
         const hasLR=receipt.results.some(card=>card?.rarity==='LR');
-        if(hasLR){
+        if(hasLR&&receipt.results.length===1){
           if(!retry&&receipt.replayed===false)window.mushiverseShowAlbaSeraph?.(receipt,user.id);
         }else{
+          const serials=receipt.results.filter(card=>card?.rarity==='LR').map(card=>card.card_id===101&&Number.isInteger(card.edition)&&card.edition>=1&&card.edition<=3?card.edition:null);
+          if(serials.includes(null)||new Set(serials).size!==serials.length)throw Error('Invalid LR receipt edition');
           const cards=receipt.results.map(card=>{
-            const id=card?.card_id;
-            const name=Number.isInteger(id)&&id>=1&&id<=100
+            const id=card?.card_id,isLR=card?.rarity==='LR';
+            const name=isLR?'創世の白蝶・アルバセラフ':Number.isInteger(id)&&id>=1&&id<=100
               ?window.mushiverseClassicCards?.[id-1]?.name:null;
-            if(!name||!['N','R','SR','SSR'].includes(card.rarity))return null;
+            if(!name||!['N','R','SR','SSR','LR'].includes(card.rarity))return null;
             const isNew=!retry&&receipt.replayed===false&&preceding.complete&&!preceding.names.has(name);
             preceding.names.add(name);recentConfirmedNames.add(name);
-            return {name,rarity:card.rarity,isNew};
+            return {name,rarity:card.rarity,isNew,...(isLR?{edition:card.edition}:{})};
           });
           if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards,{confirmEffects:!retry&&receipt.replayed===false});
         }

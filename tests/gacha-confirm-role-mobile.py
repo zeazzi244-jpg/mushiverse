@@ -81,12 +81,31 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         # Valid fresh LR receipt opens platinum exactly once for one and ten.
         def fresh_lr(btn,n,expected_serial):
             wait_source(btn,"shared");before=count();draw(btn)
-            expect(alba).to_be_visible();expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","LR")
-            assert conf()[-1]=={"rarity":"LR","count":n} and count()==before+1
-            alba.locator(".mvAlbaRevealButton").evaluate("e=>e.click()")
-            expect(alba.locator(".mvAlbaRevealSerial")).to_contain_text(expected_serial)
-            alba.locator(".mvAlbaRevealButton").evaluate("e=>e.click()")
-            expect(alba).to_have_count(0);page.clock.run_for(10000);assert count()==before+1
+            if n==1:
+                expect(alba).to_be_visible();expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","LR")
+                assert conf()[-1]=={"rarity":"LR","count":n} and count()==before+1
+                alba.locator(".mvAlbaRevealButton").evaluate("e=>e.click()")
+                expect(alba.locator(".mvAlbaRevealSerial")).to_contain_text(expected_serial)
+                alba.locator(".mvAlbaRevealButton").evaluate("e=>e.click()")
+                expect(alba).to_have_count(0);page.clock.run_for(10000);assert count()==before+1
+            else:
+                expect(overlay).to_be_visible();expect(alba).to_have_count(0)
+                page.clock.run_for(4500)
+                expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","LR")
+                assert conf()[-1]=={"rarity":"LR","count":n} and count()==before+1
+                page.clock.run_for(7755)
+                card=overlay.locator(".mv88IndividualCard")
+                expect(card).to_have_attribute("data-card-index","1")
+                expect(card).to_have_attribute("data-tier","LR")
+                expect(card.locator(".mv88LegendSerial")).to_contain_text(expected_serial)
+                for index in range(2,11):
+                    overlay.locator(".mv88IndividualNext").evaluate("e=>e.click()")
+                    expect(card).to_have_attribute("data-card-index",str(index))
+                overlay.locator(".mv88IndividualNext").evaluate("e=>e.click()")
+                expect(overlay.locator(".mv88Card")).to_have_count(10)
+                expect(overlay.locator(".mv88Card-LR .mv88LegendSerial")).to_contain_text(expected_serial)
+                assert overlay.locator(".mv88Card > strong").all_text_contents()==["LR"]+["N"]*9
+                close_ssr();page.clock.run_for(10000);assert count()==before+1
         page.evaluate("qaGacha.rarity='LR'");funds(550,0);fresh_lr(single,1,"001/003")
         funds(0,600);fresh_lr(ten,10,"002/003")
         assert wallet()["spent"]==1500 and local()==local_snapshot
@@ -111,6 +130,21 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         assert requests[0]["action"]=="unified_draw" and requests[1]["action"]=="unified_receipt"
         assert requests[0]["draw_id"]==requests[1]["draw_id"] and requests[0]["owner"]==requests[1]["owner"]==A
         close_ssr()
+        # Recovered LR-containing ten-draw: exactly ten actual awards, serial retained, no fresh cue.
+        page.evaluate("qaGacha.rarity='LR';qaGacha.replayNext=true");funds(500,0)
+        wait_source(ten,"shared");spent=wallet()["spent"];new_before=event_count("mushiverse:gacha-new-card")
+        draw(ten);expect(overlay).to_have_attribute("data-presentation-mode","recovered");page.clock.run_for(1250)
+        card=overlay.locator(".mv88IndividualCard")
+        expect(card).to_have_attribute("data-card-index","1")
+        expect(card).to_have_attribute("data-new","false")
+        expect(card.locator(".mv88LegendSerial")).to_contain_text("003/003")
+        page.clock.run_for(5700)
+        expect(overlay.locator(".mv88Card")).to_have_count(10)
+        expect(overlay.locator(".mv88Card-LR .mv88LegendSerial")).to_contain_text("003/003")
+        assert count()==before and event_count("mushiverse:gacha-audio-start")==audio_before and event_count("mushiverse:gacha-new-card")==new_before
+        assert wallet()["spent"]==spent+450 and local()==local_snapshot
+        close_ssr()
+        page.evaluate("qaGacha.rarity='SSR'")
         # Delayed old-owner receipt: account change suppresses the old role and sound.
         funds(100,0);wait_source(single,"shared");page.evaluate("qaGacha.delayNext=true")
         b_before=wallet(B);b_local=local(B);draw(single)

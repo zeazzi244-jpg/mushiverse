@@ -178,7 +178,7 @@ test('gacha reveal uses longer three-stage variants without rerolling rewards', 
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /id="mvGachaMultiStage"/, 'Multi-stage styles missing');
   assert.match(html, /森の共鳴.*星屑の召喚.*古代遺跡の覚醒.*月光の羽化/, 'Four presentation variants missing');
-  assert.match(html, /top==='SSR'\?10500:top==='SR'\?8500/, 'Extended rare reveal duration missing');
+  assert.match(html, /\(top==='SSR'\|\|top==='LR'\)\?10500:top==='SR'\?8500/, 'Extended rare reveal duration missing');
   assert.match(html, /const updatePhase=\(\)=>/, 'Three-stage reveal controller missing');
   assert.match(html, /clearInterval\(phaseTimer\)/, 'Animation timer cleanup missing');
 });
@@ -211,11 +211,11 @@ test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
   const html = readFileSync('index.html', 'utf8');
   assert.match(html, /class="mv88MachinePaint"/, 'Machine reveal missing');
   assert.match(html, /const awakening=\(top==='SSR'\|\|top==='LR'\) && !reduced/, 'Awakening must require a genuinely awarded high rarity and motion permission');
-  assert.match(html, /const confirmed=ssrConfirmation&&phaseIndex>0&&!reduced/, 'SSR confirmation must be restricted to the awarded fresh result');
-  assert.match(html,/const ssrConfirmation=confirmEffects===true&&top==='SSR'/);
+  assert.match(html, /const confirmed=highConfirmation&&phaseIndex>0&&!reduced/, 'SSR confirmation must be restricted to the awarded fresh result');
+  assert.match(html,/const highConfirmation=confirmEffects===true&&\(top==='SSR'\|\|top==='LR'\)/);
   const wallet=readFileSync('js/paid-gacha-wallet.js','utf8');
   assert.match(wallet,/mushiversePresentSettledGacha\?\.\(cards,\{confirmEffects:!retry&&receipt\.replayed===false\}\)/);
-  assert.match(wallet, /const hasLR=receipt\.results\.some\(card=>card\?\.rarity==='LR'\);[\s\S]*?if\(hasLR\)\{[\s\S]*?mushiverseShowAlbaSeraph\?\.\(receipt,user\.id\)/, 'Server LR receipts must retain the separate legendary presentation');
+  assert.match(wallet, /const hasLR=receipt\.results\.some\(card=>card\?\.rarity==='LR'\);[\s\S]*?if\(hasLR&&receipt\.results\.length===1\)\{[\s\S]*?mushiverseShowAlbaSeraph\?\.\(receipt,user\.id\)/, 'Server LR receipts must retain the separate legendary presentation');
   assert.match(html, /phaseIndex===2/, 'Awakening should be the final phase');
   assert.match(html, /capsule\.dataset\.capsuleTone=final\?top/, 'Final transformation should color the capsule only');
   assert.match(html, /prefers-reduced-motion:reduce/, 'Reduced-motion support missing');
