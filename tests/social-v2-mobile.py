@@ -45,6 +45,7 @@ FIXTURE="""()=>{
  q.incoming=()=>{q.rows[q.actor].incoming=[{id:rel,...person}]};
  q.battle=()=>{q.rows[q.actor].battle_invites=[{id:invite,sender_id:peer,receiver_id:q.actor,expires_at:new Date(Date.now()+60000).toISOString(),status:'pending'}]};
  document.addEventListener('mushiverse:online-room-open-private',e=>q.handoffs.push(e.detail.roomId));
+ const rawTimeout=window.setTimeout;window.setTimeout=(fn,ms,...args)=>rawTimeout(fn,q.fast&&ms===45000?300:ms,...args);
  q.login(null);
 }"""
 
@@ -82,7 +83,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             expect(dialog.get_by_role('button',name='取り消す')).to_be_visible(timeout=12000);dialog.get_by_role('button',name='取り消す').tap()
             page.evaluate("qaSocialV2.incoming()");dialog.locator('#mvSocialV2Refresh').tap()
             expect(dialog.get_by_role('button',name='承認する',exact=True)).to_be_visible(timeout=12000);dialog.get_by_role('button',name='承認する',exact=True).tap()
+            page.evaluate("qaSocialV2.fast=true")
             dialog.locator('[data-view=friends]').tap()
+            page.evaluate("qaSocialV2.rows[qaSocialV2.a].friends[0].presence='online'")
+            expect(dialog.get_by_text('オンライン',exact=True)).to_be_visible(timeout=12000)
+            page.evaluate("qaSocialV2.fast=false")
             dialog.locator('#mvSocialV2Visibility').select_option('hidden');dialog.get_by_role('button',name='保存する').tap()
             page.wait_for_function("qaSocialV2.rows[qaSocialV2.a].profile.presence_visibility==='hidden'")
             page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:online-room-availability',{detail:{privateAvailable:true}}))")
@@ -96,6 +101,17 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             header.locator('[data-mv-header-action=social-v2-invite]').tap()
             visible(dialog,'#mvSocialV2InviteCode');expect(dialog.locator('#mvSocialV2InviteProgress')).to_have_text('3 / 10')
             page.wait_for_function("document.querySelector('#mvSocialV2ReferralInput')&&!document.querySelector('#mvSocialV2ReferralInput').disabled")
+            page.evaluate("qaSocialV2.fast=true")
+            dialog.locator('[data-view=referral]').tap()
+            dialog.locator('#mvSocialV2ReferralInput').fill('JKLM2345')
+            page.evaluate("qaSocialV2.rows[qaSocialV2.a].referral.monthly_count=4")
+            page.wait_for_timeout(750)
+            expect(dialog.locator('#mvSocialV2InviteProgress')).to_have_text('3 / 10')
+            expect(dialog.locator('#mvSocialV2ReferralInput')).to_have_value('JKLM2345')
+            dialog.locator('#mvSocialV2ReferralInput').evaluate('e=>e.blur()')
+            expect(dialog.locator('#mvSocialV2InviteProgress')).to_have_text('4 / 10',timeout=12000)
+            expect(dialog.locator('#mvSocialV2ReferralInput')).to_have_value('JKLM2345')
+            page.evaluate("qaSocialV2.fast=false")
             dialog.locator('#mvSocialV2ReferralInput').fill('EFGH6789');expect(dialog.locator('#mvSocialV2Register')).to_be_disabled()
             dialog.locator('#mvSocialV2ReferralInput').fill('JKLM2345');dialog.locator('#mvSocialV2Register').tap()
             expect(dialog.get_by_text('登録済みです。',exact=False)).to_be_visible(timeout=12000);expect(dialog.locator('#mvSocialV2ReferralInput')).to_have_count(0)
