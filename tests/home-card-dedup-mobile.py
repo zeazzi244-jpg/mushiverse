@@ -74,7 +74,7 @@ OUT=Path('rarity-artifacts');OUT.mkdir(exist_ok=True)
 def run(page,url,width):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url+"/") else r.abort())
     page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body=SDK))
-    page.add_init_script(FIXTURE+"""
+    page.add_init_script("(()=>{if(window.top!==window)return;"+FIXTURE+"""
     const owned={
       'qa-wallet-a':[{name:'神威クワガタ',rarity:'SSR'},{name:'嵐峰角ヴォルネ',rarity:'SSR'},{name:'神威クワガタ',rarity:'SSR'}],
       'qa-wallet-b':[{name:'葉刻カディル',rarity:'SSR'}]
@@ -84,7 +84,7 @@ def run(page,url,width):
       const v=JSON.parse(localStorage.getItem(key));v.cards=cards;localStorage.setItem(key,JSON.stringify(v));
       localStorage.setItem('mushiverse-solo-tutorial-v1:user:'+id,'done');
     }
-    """)
+    })();""")
     page.goto(url,wait_until='domcontentloaded')
     page.wait_for_function("window.qaWallet?.listeners.length>=2 && typeof qaWallet.releaseInitial==='function'")
     page.evaluate('qaWallet.releaseInitial()')
