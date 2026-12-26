@@ -8,8 +8,8 @@ function fixture(initial){
  const map=new Map([['test:user:owner',initial]]),ctx={
   window:{user:{id:'owner',app_metadata:{mushiverse_free_coin_grant_v2:1000}}},PREFIX:'test:',BONUS_DAYS:365,
   document:{getElementById:()=>null},drawStatus(){},gachaResultText:(k,v)=>v,
-  localStorage:{getItem(key){if(ctx.failRead)throw Error('temporary storage failure');return map.get(key)??null;},setItem(key,val){ctx.writes++;map.set(key,val);}},
-  writes:0,failRead:false
+  localStorage:{getItem(key){ctx.reads.push(key);if(ctx.failRead)throw Error('temporary storage failure');return map.get(key)??null;},setItem(key,val){ctx.writes++;map.set(key,val);}},
+  writes:0,reads:[],failRead:false
  };
  const run=code=>vm.runInNewContext(code,ctx);
  run(source);return {ctx,run,map};
@@ -87,4 +87,29 @@ test('CAS rejection reopens the same owner safely; a new explicit operation can 
  h.run('state.coins-=50');assert.equal(h.run('save()'),true);
  assert.equal(JSON.parse(h.map.get('test:user:owner')).coins,630);
  assert.equal(h.ctx.window.user.id,'owner');assert.equal(h.ctx.writes,1);
+});
+
+test('configured SDK with unresolved owner does not read or mutate guest or prior-account wallets',()=>{
+ const old=JSON.stringify({coins:100,cards:[{name:'owner'}],freeCoinGrantV2:true});
+ const guest=JSON.stringify({coins:500,cards:[{name:'guest'}]});
+ const h=fixture(old);
+ h.map.set('test:guest',guest);
+ assert.equal(h.run('syncWallet()'),true);
+ h.ctx.reads=[];
+ h.ctx.window.db={};delete h.ctx.window.user;
+ assert.equal(h.run('syncWallet()'),false);
+ assert.equal(h.run('state'),null);
+ assert.equal(h.run('save()'),false);
+ h.run('applyFreeCoinGrant()');
+ assert.deepEqual(h.ctx.reads,[]);
+ assert.equal(h.ctx.writes,0);
+ assert.equal(h.map.get('test:user:owner'),old);
+ assert.equal(h.map.get('test:guest'),guest);
+ // Explicitly signed-out users and independent offline guest mode are not blocked.
+ h.ctx.window.user=null;
+ assert.equal(h.run('syncWallet()'),true);
+ assert.equal(h.run('state.coins'),500);
+ delete h.ctx.window.user;delete h.ctx.window.db;
+ assert.equal(h.run('syncWallet()'),true);
+ assert.equal(h.run('state.coins'),500);
 });
