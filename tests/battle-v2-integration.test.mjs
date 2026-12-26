@@ -41,18 +41,22 @@ test('two-insect default roster and support placeholder',()=>{
  assert.match(battle,/サポートカードは今後追加予定/);
 });
 
-test('two-slot editor uses only owned cards and rejects duplicate species',()=>{
+test('official roster excludes loan cards and rechecks ownership; legacy editor remains isolated',()=>{
  const cardBattle=readFileSync(new URL('../js/card-battle.js',import.meta.url),'utf8');
- assert.match(cardBattle,/mushiverseOwnedBattleCards/);
- assert.match(cardBattle,/filter\(card=>!card\.loan\)/);
- assert.match(app,/type:'mv-battle-owned-cards'/);
+ const solo=readFileSync(new URL('../js/solo-battle.mjs',import.meta.url),'utf8');
+ assert.match(cardBattle,/const roster=pool\(species,raw,hasSeraph,3,wallet\)\.filter\(c=>!c\.loan&&c\.name!==seraph\)/);
+ assert.match(cardBattle,/const stillOwned=name=>\{/);
+ assert.match(cardBattle,/if\(\(window\.user\?\.id\?\?null\)!==account\)return false/);
+ assert.match(cardBattle,/mushiverseOpenBattlePreview\(roster,\{opponents,assistOwned:hasSeraph,stillOwned/);
+ assert.match(solo,/SOLO_TURN_MS=10_000/);
+ assert.match(solo,/function createSoloBattle\(own,opponent,/);
+ assert.doesNotMatch(app,/type:'mv-battle-owned-cards'/);
  assert.match(battle,/id="mainCard"/);
  assert.match(battle,/id="reserveCard"/);
  assert.match(battle,/first\.name===second\.name/);
- assert.match(battle,/event\.origin!==location\.origin/);
+ assert.match(battle,/event\.source!==window\.parent\|\|event\.origin!==location\.origin/);
  assert.match(battle,/species=\[first,second\]/);
 });
-
 test('both fighters show live numeric HP and accessible progress bars',()=>{
  for(const id of ['playerHpText','enemyHpText','playerHpBar','enemyHpBar'])assert.match(battle,new RegExp('id="'+id+'"'));
  assert.match(battle,/自分 HP /);
