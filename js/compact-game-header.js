@@ -13,7 +13,9 @@ const copy={
  fr:['Profil','Réglages','Amis','Inviter','Classement','Demandes d’amis'],
  de:['Profil','Einstellungen','Freunde','Einladen','Sammlungsrang','Anfragen']
 };
-const labels=()=>copy[window.globalPreferredLanguage?.()||document.documentElement.lang]||copy.en;
+const currentLanguage=()=>window.globalPreferredLanguage?.()||document.documentElement.lang;
+const labels=()=>copy[currentLanguage()]||copy.en;
+const languageLabels={ja:'表示言語',en:'Language',ko:'표시 언어','zh-Hans':'显示语言','zh-Hant':'顯示語言',es:'Idioma',fr:'Langue',de:'Sprache'};
 const iconPaths={
  profile:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.2 2.2m9.8 9.8 2.2 2.2M19.1 4.9l-2.2 2.2m-9.8 9.8-2.2 2.2"/>',
@@ -41,8 +43,25 @@ function openFriends(view){
  if(!availability.available||!window.user?.id||kids())return;
  document.dispatchEvent(new CustomEvent('mushiverse:friends-open',{detail:{view}}));
 }
+function syncLanguage(){
+ const setup=get('mv128Settings'),select=get('globalLanguage');if(!setup||!select)return;
+ let label=get('mvHeaderLanguage');
+ if(!label){label=document.createElement('label');label.id='mvHeaderLanguage';label.htmlFor=select.id;
+  const caption=document.createElement('span');label.append(caption,select);setup.append(label);
+  // Move the live select; keep its original listener and configure its existing options.
+  if(select.options.length<8)window.configureGlobalLanguageSelect?.(select);
+  // Legacy scripts may not have reached their listener after a partial init.
+  // Run the existing language setter only if the original handler did not act.
+  select.addEventListener('change',()=>queueMicrotask(()=>{if(currentLanguage()!==select.value)window.setGlobalLanguage?.(select.value);}));
+ }
+ const words=languageLabels[currentLanguage()]||languageLabels.en;
+ const caption=label.querySelector('span');if(caption.textContent!==words)caption.textContent=words;
+ const duplicate=get('profileGlobalLanguage')?.closest('label');if(duplicate){duplicate.hidden=true;duplicate.inert=true;}
+ if(!document.body.classList.contains('mvCompactHeaderLanguageReady'))document.body.classList.add('mvCompactHeaderLanguageReady');
+}
 function sync(){
  if(!parts)return;
+ syncLanguage();
  const [profile,settings,friends,invite,ranking,notice]=labels();
  const active=availability.available&&!!window.user?.id&&!kids();
  const n=availability.pendingCount;
@@ -64,7 +83,7 @@ function mount(){
  const word=document.createElement('strong');word.textContent='MUSHIVERSE';mark.append(image,word);
  const tools=document.createElement('div');tools.className='mvHeaderTools';
  const profile=makeButton('profile',()=>route('profile','mv86ProfileCard'));
- const settings=makeButton('settings',()=>route('profile','mv128Settings',true));
+ const settings=makeButton('settings',()=>{syncLanguage();route('profile','mv128Settings',true);});
  const notice=makeButton('notification',()=>openFriends('incoming'));
  const badge=document.createElement('small');badge.className='mvHeaderBadge';badge.hidden=true;notice.append(badge);
  tools.append(profile,notice,settings);brand.append(mark,tools);
