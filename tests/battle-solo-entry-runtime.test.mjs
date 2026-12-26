@@ -157,8 +157,9 @@ test('actual collection mount/battle entry opens owned solo selector, READY, BAT
   await import('../js/story-home.mjs?story-entry-test');
   const story=root.querySelector('#mvStoryHome');assert.ok(story);
   all(story,n=>n.tagName==='button'&&n.textContent==='冒険を始める')[0].click();
-  const floor1=all(story,n=>n.tagName==='button'&&n.textContent.startsWith('1階'))[0];
-  const floor2=all(story,n=>n.tagName==='button'&&n.textContent.startsWith('2階'))[0];
+  const floor1=all(story,n=>n.tagName==='button'&&n.textContent.startsWith('第1話 '))[0];
+  const floor2=all(story,n=>n.tagName==='button'&&n.textContent.startsWith('第2話 '))[0];
+  assert.ok(floor1&&floor2,'story stages must exist');
   assert.equal(floor1.disabled,false);assert.equal(floor2.disabled,true);
   floor1.click();assert.equal(dialog.open,true);assert.match(root.querySelector('.soloStoryInfo').textContent,/1\/100/);
   root.querySelectorAll('.soloRosterRow').find(n=>n.textContent.includes('甲虫')).click();
