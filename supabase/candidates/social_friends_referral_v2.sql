@@ -141,18 +141,18 @@ begin
  where i.status='pending' and (i.expires_at<=t or not exists(
   select 1 from mushiverse_online_v2.battle_rooms r where r.id=i.room_id and r.status='waiting'));
 end$$;
-create function mushiverse_social_v2.cancel_pair_invites(a uuid,b uuid) returns void language plpgsql security invoker set search_path='' as $$
+create function mushiverse_social_v2.cancel_pair_invites(p_a uuid,p_b uuid) returns void language plpgsql security invoker set search_path='' as $$
 begin
  -- Cancel all unplayed or active direct rooms for this pair, but preserve terminal history.
  update mushiverse_online_v2.battle_rooms r set status='cancelled',revision=r.revision+1
  from mushiverse_social_v2.friend_battle_invites i where r.id=i.room_id and
- ((i.sender_id=a and i.receiver_id=b) or(i.sender_id=b and i.receiver_id=a))
+ ((i.sender_id=p_a and i.receiver_id=p_b) or(i.sender_id=p_b and i.receiver_id=p_a))
  and i.status in('pending','accepted') and r.status in('waiting','ready','playing');
  delete from mushiverse_online_v2.battle_active_players p using mushiverse_online_v2.battle_rooms r
  where p.room_id=r.id and r.status='cancelled' and exists(select 1 from mushiverse_social_v2.friend_battle_invites i
- where i.room_id=r.id and ((i.sender_id=a and i.receiver_id=b) or(i.sender_id=b and i.receiver_id=a)));
+ where i.room_id=r.id and ((i.sender_id=p_a and i.receiver_id=p_b) or(i.sender_id=p_b and i.receiver_id=p_a)));
  update mushiverse_social_v2.friend_battle_invites i set status='declined'
- where i.status='pending' and ((i.sender_id=a and i.receiver_id=b) or(i.sender_id=b and i.receiver_id=a));
+ where i.status='pending' and ((i.sender_id=p_a and i.receiver_id=p_b) or(i.sender_id=p_b and i.receiver_id=p_a));
 end$$;
 create function mushiverse_social_v2.overview(u uuid,t timestamptz) returns jsonb language sql stable security invoker set search_path='' as $$
  select jsonb_build_object('ok',true,'available',true,'serverNow',t,
