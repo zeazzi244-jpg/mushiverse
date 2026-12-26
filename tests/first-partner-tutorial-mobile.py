@@ -99,6 +99,21 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(battle.locator(".soloFirstPartnerTip")).to_contain_text("10秒")
             expect(battle.locator(".mvBattleV1Panel").first).to_contain_text(first["cards"][0]["name"])
             page.screenshot(path=str(OUT/"actual-battle.png"),animations="disabled")
+            # Interrupt during a real round. Restore the same partner, never
+            # a second award or a false completed lesson. Restart the match.
+            battle.locator("[data-hand=paper]").evaluate("e=>e.click()")
+            page.clock.run_for(2400)
+            assert record(owner)==first and not battle.locator(".rpsResult").is_visible()
+            page.clock.resume()
+            page.reload(wait_until="domcontentloaded")
+            expect(welcome).to_be_visible(timeout=10000)
+            assert record(owner)==first and page.evaluate("qaFirst.events.length")==0
+            page.evaluate("Math.random=()=>0")
+            page.clock.pause_at(datetime.fromtimestamp((page.evaluate('Date.now()')+1000)/1000,timezone.utc))
+            welcome.locator("[data-first-partner-start]").tap()
+            expect(battle).to_be_visible()
+            page.clock.run_for(3000)
+            expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             seen_special=False
             for turn in range(20):
                 if battle.locator(".rpsResult").is_visible():break
