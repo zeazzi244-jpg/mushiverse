@@ -11,6 +11,7 @@ const run=promisify(execFile);
 const psql=async sql=>(await run('psql',['-v','ON_ERROR_STOP=1','-q','-A','-t','-c',sql])).stdout.trim();
 const q=x=>x==null?'null':typeof x==='number'||typeof x==='boolean'?String(x):"'"+String(typeof x==='object'?JSON.stringify(x):x).replaceAll("'","''")+"'";
 const actors={'gacha-role-a':'00000000-0000-4000-8000-000000000005','gacha-role-b':'00000000-0000-4000-8000-000000000006'};
+actors['00000000-0000-4000-8000-000000000005']=actors['gacha-role-a'];actors['00000000-0000-4000-8000-000000000006']=actors['gacha-role-b'];
 const offline=new Set();
 const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_private_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedRpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_ranked_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
@@ -19,11 +20,27 @@ const rankedApi=async (u,kind,p)=>{
  const def=definitions[kind];assert.ok(def);
  return JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.'+def[0]+'('+def[1].map(k=>q(p[k])).join(',')+');'))
 };
+const socialRpc={
+ get_social_overview:[],search_user_by_friend_code:['p_code'],send_friend_request:['p_target_code'],
+ respond_friend_request:['p_id','p_action'],remove_friend:['p_friend_id'],block_user:['p_target_id'],
+ unblock_user:['p_target_id'],update_presence_visibility:['p_visibility'],submit_invite_code:['p_invite_code'],
+ invite_friend_to_battle:['p_friend_id','p_card_id'],respond_battle_invite:['p_invite_id','p_action','p_card_id'],
+ request_friend_rematch:['p_previous']};
+const socialApi=async (u,name,p)=>{
+ const keys=socialRpc[name];if(!Array.isArray(keys))throw Error('unknown fixture social endpoint');
+ return JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.'+name+'('+keys.map(k=>q(p[k])).join(',')+');'));
+};
 const lobby=async (u,p)=>JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.battle_private_lobby_v2('+[p.p_action,p.p_card,p.p_code].map(q).join(',')+');'));
 async function control(r){
  if(r.action==='enable'||r.action==='disable'){
   const v=r.action==='enable'?'true':'false';
   await psql('update mushiverse_online_v2.battle_system_config set private_enabled='+v+',combat_enabled='+v);return {ok:true}
+ }
+ if(r.action==='social-enable'){
+  await psql("CREATE OR REPLACE FUNCTION mushiverse_social_v2.enabled() RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS 'SELECT true'");return {ok:true};
+ }
+ if(r.action==='social-summary'){
+  return {ok:true,records:Number(await psql('select count(*) from mushiverse_social_v2.invite_reward_ledger')),pending:Number(await psql("select count(*) from mushiverse_social_v2.invite_reward_ledger where reward_status='pending'")),qualified:Number(await psql('select count(*) from mushiverse_social_v2.invite_reward_ledger where qualified_at is not null')),payoutEnabled:(await psql('select mushiverse_social_v2.referral_payout_enabled()'))==='t'};
  }
  if(r.action==='rank-enable'||r.action==='rank-disable'){
   const v=r.action==='rank-enable'?'true':'false';
@@ -53,6 +70,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.url!=='/api'||!actors[r.owner]||offline.has(r.owner))return finish({error:'fixture offline'});
   const u=actors[r.owner];
   if(r.kind==='lobby')return finish({data:await lobby(u,r.payload)});
+  if(r.kind==='social')return finish({data:await socialApi(u,r.name,r.payload??{})});
   if(r.kind==='combat')return finish({data:await privateDuel(rpc,u,r.payload)});
   if(r.kind==='rankCombat')return finish({data:await rankedDuel(rankedRpc,u,r.payload)});
   if(['rankLobby','rankRead','rankVisibility','rankRematch'].includes(r.kind))return finish({data:await rankedApi(u,r.kind,r.payload)});

@@ -18,7 +18,7 @@ async function transport(kind,input,u){
  try{
   const work=(async()=>{const db=window.db,{data,error}=await db.auth.getSession(),s=data?.session;
    if(error||s?.user?.id!==u||!s.access_token||owner()!==u||kids())return null;
-   const names={lobby:'battle_private_lobby_v2',rankLobby:'ranked_lobby_v2',rankRead:'ranked_read_v2',rankVisibility:'ranked_visibility_v2',rankRematch:'ranked_rematch_v2'};
+   const names={lobby:'battle_private_lobby_v2',rankLobby:'ranked_lobby_v2',rankRead:'ranked_read_v2',rankVisibility:'ranked_visibility_v2',rankRematch:'ranked_rematch_v2',friendRematch:'request_friend_rematch'};
    let r;
    if(names[kind]){
     const request=db.rpc(names[kind],input);
@@ -35,6 +35,7 @@ const rankLobby=(action,card=null,u=actor)=>transport('rankLobby',{p_action:acti
 const rankRead=scope=>transport('rankRead',{p_scope:scope,p_limit:30},actor);
 const rankVisibility=(action,w=null,d=null)=>transport('rankVisibility',{p_action:action,p_share_world:w,p_share_domestic:d},actor);
 const rankRematch=mid=>transport('rankRematch',{p_previous:mid},actor);
+const friendRematch=mid=>transport('friendRematch',{p_previous:mid},actor);
 const combat=(payload)=>transport(battleMode==='ranked'?'rankCombat':'combat',payload,actor);
 async function check(){
  if(dialog?.open)return;
@@ -138,6 +139,16 @@ async function consumeRoom(r,fresh){
  if(r.room===null){return renderEntry()}
  if(!r.room||typeof r.room.id!=='string'||!uuid.test(r.room.id)||r.room.mode!=='private')return fail(null);
  room=r.room;
+ if(room.status==='waiting'&&room.friendInvite===true){
+  const sig=JSON.stringify(room);
+  if(screen!=='waiting'||rendered!==sig){
+   clearBody('waiting');rendered=sig;
+   body.append(node('h3',t('フレンドの承認待ち','Waiting for friend approval')),
+    node('p',t('招待は60秒で期限切れになります。','The invitation expires in 60 seconds.')),
+    button(t('招待を取り消す','Cancel invitation'),()=>void run(cancel),'mvOnlineRoomCancel'));
+  }
+  return;
+ }
  if(room.status==='waiting'&&roomCode.test(room.code)){
   const previous=rendered;const sig=JSON.stringify(room);
   if(screen!=='waiting'||sig!==previous){
@@ -189,6 +200,9 @@ function renderMatch(){
   const won=m.winner==='you';
   body.append(node('h2',m.finishReason==='disconnect'?(won?t('不戦勝','Disconnect win'):t('不戦敗','Disconnect loss')):(won?t('KO！ 勝利','KO! Victory'):t('KO！ 敗北','KO! Defeat')),'mvOnlineRoomEnd'),
    button(t('もどる','Back'),battleMode==='ranked'?renderRankEntry:renderEntry));
+  if(battleMode==='private'&&room?.friendInvite===true&&m.finishReason==='ko'){
+   body.append(button(t('再戦を申し込む（15秒以内）','Request rematch (within 15 sec)'),()=>void run(f=>requestFriendRematch(m.id,f)),'mvOnlineFriendRematch'));
+  }
   if(battleMode==='ranked'){
    body.append(button(t('もう一度対戦する','Re-enter matchmaking'),()=>void run(async f=>{const r=await rankRematch(m.id);if(!f())return;if(r?.ok===true){match=null;await consumeRank(r,f)}else fail(r)}),'mvOnlineRoomRematch'),
     button(t('今回のレート・履歴','Match rating & history'),()=>void run(f=>showRead('history',f)),'mvOnlineRoomResultHistory'));
@@ -211,6 +225,22 @@ function renderMatch(){
  if(battleMode==='private')body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));
  else body.append(node('p',t('対戦中に閉じても復帰できますが、切断猶予後は不戦敗になることがあります。','Closing during a battle allows reconnect, but a disconnect may be forfeited after the grace period.')));
  updateTimer();ticking=setInterval(updateTimer,125)
+}
+async function requestFriendRematch(previous,fresh){
+ const r=await friendRematch(previous);if(!fresh())return;
+ if(r?.ok!==true){
+  note.textContent=t('再戦できません。フレンド画面から招待し直してください。','Rematch unavailable. Invite again from Friends.');
+  return;
+ }
+ if(r.status==='pending'){
+  note.textContent=t('相手の同意を待っています。相手が同意したら「再戦を確認」を押してください。','Waiting for your friend. Tap Check rematch after they agree.');
+  const btn=body.querySelector('#mvOnlineFriendRematch');if(btn)btn.textContent=t('再戦を確認','Check rematch');
+  return;
+ }
+ if(r.status!=='accepted'||!uuid.test(r.roomId??'')){note.textContent=errorText(r);return;}
+ const current=await lobby('state');if(!fresh())return;
+ if(current?.ok!==true||current.room?.id!==r.roomId||current.room?.friendInvite!==true||current.room?.mode!=='private'||!['ready','playing'].includes(current.room.status)){note.textContent=errorText(current);return;}
+ match=null;await consumeRoom(current,fresh);
 }
 async function loadMatch(action,fresh,extra={}){
  const mid=match?.id??(battleMode==='ranked'?rankState?.matchId:room?.id);

@@ -59,6 +59,8 @@ jobs:
         run: python3 tests/mutual-friends-mobile.py
       - name: Referral tutorial contract and owner-safe Home entry
         run: python3 tests/referral-rewards-mobile.py
+      - name: Social V2 auth, private friend and invitation UI, isolated mock
+        run: python3 tests/social-v2-mobile.py
       - name: Home recent acquisitions and account isolation
         run: python3 tests/home-recent-cards-mobile.py
       - name: Pre-draw odds disclosure in actual cabinet

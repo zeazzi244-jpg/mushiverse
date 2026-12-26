@@ -15,6 +15,8 @@ function signal(result=null){
 function valid(r){return r?.ok===true&&typeof r.joined==='boolean'&&(r.code===null||code.test(r.code))&&Number.isSafeInteger(r.count)&&r.count>=0&&Number.isSafeInteger(r.pending)&&r.pending>=0&&Array.isArray(r.rows)}
 async function api(action,value,id){
  if(!id||owner()!==id||kids())return null;
+ if(await window.mushiverseSocialV2?.activeFor(id))return null;
+ if(owner()!==id||kids())return null;
  const db=window.db;let timer;
  try{const work=(async()=>{
    const {data,error}=await db.auth.getSession(),session=data?.session;
@@ -80,7 +82,7 @@ function render(){
  content.append(button(t('更新','Refresh'),()=>transact('status',null),'mvFriendsRefresh'),button(t('参加をやめる','Leave'),()=>{if(confirm(t('すべてのフレンドを解除し、コードを無効にします。よろしいですか？','Remove all friends and invalidate your code?')))void transact('leave',null)},'mvFriendsLeave'))
 }
 async function open(){
- if(!available||!owner()||kids()||dialog.open)return;
+ if(!available||!owner()||kids()||dialog.open||await window.mushiverseSocialV2?.activeFor(owner()))return;
  openOwner=owner();state=null;dialog.showModal();render();await transact('status',null)
 }
 function mount(){

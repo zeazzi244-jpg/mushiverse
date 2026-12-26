@@ -1,0 +1,31 @@
+/* Compact dark forest, gold accents; no layout or asset changes outside this dialog. */
+#mvSocialV2Dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 16px));max-width:100%;max-height:calc(100dvh - max(12px,env(safe-area-inset-top,0px)) - max(12px,env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain;border:1px solid #d4af37;border-radius:18px;padding:12px;background:#0a0b0d;color:#f7f3e4;box-shadow:0 20px 60px #000b;scroll-padding:12px}
+#mvSocialV2Dialog::backdrop{background:#000c}
+#mvSocialV2Dialog:not([open]){display:none!important}
+#mvSocialV2Dialog[open]{display:block}
+#mvSocialV2Dialog .socialV2Title{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#mvSocialV2Dialog .socialV2Title img{object-fit:contain;border-radius:8px;flex:0 0 36px}
+#mvSocialV2Dialog h2{color:#f3d983;font-size:20px;flex:1;margin:0}
+#mvSocialV2Dialog h3{color:#f6dda3;font-size:15px;margin:0 0 8px}
+#mvSocialV2Dialog p{font-size:13px;line-height:1.45;margin:8px 0}
+#mvSocialV2Dialog .socialV2Tabs{position:static!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:transparent!important;padding:0!important;margin:0 0 8px!important;width:auto!important;border:none!important}
+#mvSocialV2Dialog :is(button,input,select){box-sizing:border-box;min-width:44px;min-height:44px;padding:8px;border:1px solid #728c6f;border-radius:10px;background:#123026;color:#fff;font:700 13px/1.35 system-ui,sans-serif;touch-action:manipulation;margin:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#mvSocialV2Dialog button{cursor:pointer}
+#mvSocialV2Dialog button.selected{border-color:#d4af37;background:#57471d;color:#fff2cc}
+#mvSocialV2Dialog :is(button,input,select):focus-visible{outline:3px solid #f6d675;outline-offset:1px}
+#mvSocialV2Dialog button:disabled{opacity:.55;cursor:default}
+#mvSocialV2Dialog .socialV2Panel{background:#123026;border:1px solid #587260;border-radius:12px;padding:12px;margin:8px 0}
+#mvSocialV2Dialog .socialV2Panel .socialV2Panel{background:#0a1c16;margin:8px 0 0}
+#mvSocialV2Dialog output{display:block;font-size:20px;font-weight:800;color:#f3d983;letter-spacing:.12em;user-select:all;margin:4px 0 8px;overflow-wrap:anywhere}
+#mvSocialV2Dialog label{display:block;font-size:13px}
+#mvSocialV2Dialog input,#mvSocialV2Dialog select{display:block;width:100%;font-size:16px;background:#0a1b16;margin:4px 0 6px}
+#mvSocialV2Dialog .socialV2Actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#mvSocialV2Dialog .socialV2Actions>*{flex:1 1 80px;min-width:44px}
+#mvSocialV2Dialog progress{display:block;width:100%;height:12px;accent-color:#d4af37;margin:8px 0}
+#mvSocialV2Dialog #mvSocialV2Status{min-height:0;color:#ffdda0;overflow-wrap:anywhere}
+#mvSocialV2Dialog #mvSocialV2Status:empty{display:none}
+#mvSocialV2Dialog #mvSocialV2Cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#mvSocialV2Dialog #mvSocialV2Cards button{display:grid;gap:4px;justify-items:center;align-content:start}
+#mvSocialV2Dialog #mvSocialV2Cards img{width:70px!important;height:88px!important;object-fit:contain}
+#mvSocialV2Dialog #mvSocialV2Refresh{width:100%;margin-top:8px}
+body.mv128Kids #mvSocialV2Dialog{display:none!important}

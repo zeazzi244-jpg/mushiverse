@@ -31,3 +31,10 @@ test('friend handoff verifies exact active private server room and captured auth
  assert.match(ui,/\['ready','playing'\]\.includes\(r\.room\.status\)/);
  assert.match(ui,/request\.setHeader\('Authorization','Bearer '\+s\.access_token\)/);
 });
+
+test('private friend rematch requires a friend room and server-authorized exact replacement',()=>{
+ assert.match(ui,/room\?\.friendInvite===true&&m\.finishReason==='ko'/);
+ assert.match(ui,/request_friend_rematch/);
+ assert.match(ui,/current\.room\?\.id!==r\.roomId/);
+ assert.match(ui,/current\.room\?\.friendInvite!==true/);
+});

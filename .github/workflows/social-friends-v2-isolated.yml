@@ -1,0 +1,47 @@
+name: Social friends/referral V2 isolated
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-social-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Disposable fixture, no production credentials
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-phase1-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_foundation_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_combat_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_access_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_privacy_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/social_friends_referral_v2.sql
+      - name: Real role authorization, two-account private combat, zero payout
+        run: node tests/social-friends-v2-fixture.mjs
+      - name: No automatic social candidate migration
+        run: test -z "$(find supabase/migrations -name '*social_friends_referral_v2*')"

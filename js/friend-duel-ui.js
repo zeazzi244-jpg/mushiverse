@@ -12,7 +12,9 @@ function button(label,fn,id){const e=create('button',label,id);e.type='button';e
 function sign(value){available=value;document.dispatchEvent(new CustomEvent('mushiverse:friend-duel-availability',{detail:{available:value}}))}
 const valid=(v,actor)=>epoch===v&&owner()===actor&&!kids();
 async function api(body,actor){
- if(!actor||owner()!==actor||kids())return null;let timer;
+ if(!actor||owner()!==actor||kids())return null;
+ if(await window.mushiverseSocialV2?.activeFor(actor))return null;
+ if(owner()!==actor||kids())return null;let timer;
  try{const work=(async()=>{const db=window.db,{data,error}=await db.auth.getSession(),s=data?.session;
   if(error||s?.user?.id!==actor||!s.access_token||owner()!==actor)return null;
   const r=await db.functions.invoke('friend-duel',{body,headers:{Authorization:'Bearer '+s.access_token}});
