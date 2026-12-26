@@ -4659,7 +4659,7 @@ function initProfile(){
    if(cover)p.cover=cover;
    else if($('mv86RemoveCover').checked)delete p.cover;
    if(!save(key,p))throw Error('端末に保存できませんでした。空き容量を確認してください。');
-   paint();closeEditor();window.toast?.('プロフィールを保存しました');
+   paint();document.dispatchEvent(new Event('mushiverse:profile-display-name-changed'));closeEditor();window.toast?.('プロフィールを保存しました');
   }catch(e){$('mv86ProfileStatus').textContent=e.message}
   finally{button.disabled=false}
  };
@@ -5440,15 +5440,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="mv116HudLogic">
 (function(){'use strict';
 const $=id=>document.getElementById(id);
+// Match the editable, owner-scoped display name without consulting other accounts or email.
+function hudDisplayName(u,restoring=false){
+ if(restoring)return 'ログイン確認中…';
+ try{
+  const key='mushiverse-profile-v86:'+(u?.id?'user:'+u.id:'guest');
+  const profile=JSON.parse(localStorage.getItem(key)||'null');
+  const name=typeof profile?.name==='string'?profile.name.trim():'';
+  if(name)return name.slice(0,30);
+ }catch{}
+ if(!u?.id)return 'ゲスト';
+ for(const value of [u.user_metadata?.display_name,u.user_metadata?.username,u.user_metadata?.full_name]){
+  if(typeof value==='string'&&value.trim())return value.trim().slice(0,30);
+ }
+ return 'プレイヤー';
+}
 function refresh(){
  const hud=$('mv116Hud');if(!hud)return;
  const u=window.user||null;
+ const restoring=typeof window.user==='undefined'||(typeof authRestorePending!=='undefined'&&authRestorePending);
  const p=window.mushiverseGameProfileProgress;
  const progress=p&&p.owner===(u?.id??null)?p:null;
  const xp=progress?.xp??0,next=progress?.nextXp??10;
- const displayName=u?(String(u.user_metadata?.display_name||u.user_metadata?.username||u.user_metadata?.full_name||'プレイヤー')):'ゲスト';
- $('mv116Name').textContent=displayName;
- if(!u&&typeof window.user==='undefined')$('mv116Name').textContent='ログイン確認中…';
+ $('mv116Name').textContent=hudDisplayName(u,restoring);
  $('mv116Rank').textContent='Lv. '+(progress?.level??1)+' · カード収集';
  $('mv116Exp').textContent=progress?.nextXp===null?'最高ランク':xp+' / '+next+' XP';
  $('mv116ExpBar').style.width=(progress?.nextXp===null?100:Math.min(100,xp/Math.max(1,next)*100))+'%';
@@ -5459,6 +5473,8 @@ function refresh(){
 document.addEventListener('DOMContentLoaded',()=>{const b=$('mv116GoGacha');if(b)b.addEventListener('click',()=>{const t=document.querySelector('[data-tab="gacha"]');if(t)t.click()});refresh()});
 window.addEventListener('pageshow',refresh);
 window.addEventListener('storage',refresh);
+document.addEventListener('mushiverse:profile-account',refresh);
+document.addEventListener('mushiverse:profile-display-name-changed',refresh);
 setInterval(refresh,2000);
 })();
 </script><script id="mv120-custom-icon-library">

@@ -23,7 +23,7 @@ html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudTop{
 }
 html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudAvatar{flex:none;width:31px;height:31px;font-size:17px}
 html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity{flex:1 1 95px!important;min-width:0!important}
-html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity b{font-size:15px!important;color:#fff!important;overflow-wrap:anywhere;white-space:normal}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity b{font-size:15px!important;color:#fff!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity small{font-size:.72rem;color:#d9f3e3!important}
 html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin{
  display:flex!important;align-items:center;gap:4px!important;flex:0 1 auto!important;max-width:100%!important;min-width:0!important;

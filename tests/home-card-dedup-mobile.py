@@ -75,6 +75,9 @@ def run(page,url,width):
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(url+"/") else r.abort())
     page.route("**/assets/vendor/supabase/supabase.js",lambda r:r.fulfill(content_type="application/javascript",body=SDK))
     page.add_init_script("(()=>{if(window.top!==window)return;"+FIXTURE+"""
+    localStorage.setItem('mushiverse-profile-v86:user:qa-wallet-a',JSON.stringify({name:'採集家A'}));
+    localStorage.setItem('mushiverse-profile-v86:user:qa-wallet-b',JSON.stringify({name:'採集家B'}));
+    localStorage.setItem('mushiverse-profile-v86:guest',JSON.stringify({name:'ゲスト採集家'}));
     const owned={
       'qa-wallet-a':[{name:'神威クワガタ',rarity:'SSR'},{name:'嵐峰角ヴォルネ',rarity:'SSR'},{name:'神威クワガタ',rarity:'SSR'}],
       'qa-wallet-b':[{name:'葉刻カディル',rarity:'SSR'}]
@@ -89,6 +92,7 @@ def run(page,url,width):
     page.wait_for_function("window.qaWallet?.listeners.length>=2 && typeof qaWallet.releaseInitial==='function'")
     page.evaluate('qaWallet.releaseInitial()')
     page.wait_for_function('window.user===null')
+    expect(page.locator('#mv116Name')).to_have_text('ゲスト採集家')
     before=page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     page.evaluate("qaWallet.switchOwner('qa-wallet-a')")
     page.wait_for_function("window.user?.id==='qa-wallet-a'")
@@ -96,6 +100,16 @@ def run(page,url,width):
     expect(page.locator('#profile > .mvSectionIntro')).not_to_be_visible()
     expect(page.locator('#profile > .mvSectionIntro')).to_have_attribute('inert','')
     expect(page.locator('#mv86ProfileCard')).to_be_visible()
+    expect(page.locator('#mv116Name')).to_have_text('採集家A')
+    expect(page.locator('#mv86Name')).to_have_text('採集家A')
+    plus=page.locator('#mv116CoinsPlus')
+    expect(plus).to_be_visible()
+    assert plus.evaluate("e=>{const r=e.getBoundingClientRect(),p=getComputedStyle(e,'::before');return r.width>=44&&r.height>=44&&parseFloat(p.left)===6&&parseFloat(p.right)===6&&parseFloat(getComputedStyle(e).fontSize)<=19}")
+    page.locator('#mv86ProfileEdit').tap()
+    page.locator('#mv86EditName').fill('新しい採集家A')
+    page.locator('#mv86SaveProfile').tap()
+    expect(page.locator('#mv116Name')).to_have_text('新しい採集家A')
+    expect(page.locator('#mv86Name')).to_have_text('新しい採集家A')
     expect(page.locator('#mvHomeRecentCards')).to_have_count(0)
     expect(page.locator('#mv86ProfileCard .mvCollectorShowcase')).to_have_count(0)
     expect(page.locator('#mv86AdvancedToggle')).to_be_visible()
@@ -141,12 +155,14 @@ def run(page,url,width):
     open_detail('神威クワガタ');train.tap();expect(overlay).to_be_visible()
     page.evaluate("qaWallet.switchOwner('qa-wallet-b')")
     page.wait_for_function("window.user?.id==='qa-wallet-b'")
+    expect(page.locator('#mv116Name')).to_have_text('採集家B')
     expect(overlay).to_have_count(0)
     expect(page.locator('#mv90CardList .mv90Tile')).to_have_count(1)
     open_detail('葉刻カディル');expect(train).to_be_visible()
     stale=train.element_handle()
     page.evaluate("qaWallet.switchOwner('qa-wallet-a')")
     page.wait_for_function("window.user?.id==='qa-wallet-a'")
+    expect(page.locator('#mv116Name')).to_have_text('新しい採集家A')
     expect(page.locator('#mv90Dialog')).not_to_be_visible()
     stale.evaluate('e=>e.click()');expect(overlay).to_have_count(0)
     # Unowned cards still have detail but no training CTA.
