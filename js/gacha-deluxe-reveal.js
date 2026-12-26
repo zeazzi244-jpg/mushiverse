@@ -2,6 +2,8 @@
 (()=>{'use strict';
 const languages=['ja','en','ko','zh-Hans','zh-Hant','es','fr','de'];
 const captions={
+ result_lrConfirmed: ["LR確定！","LR confirmed!","LR 확정!","LR已确定！","LR已確定！","¡LR confirmado!","LR confirmé !","LR bestätigt!"],
+ result_legendSerial: ["世界限定3枚 · シリアル {n}","Worldwide limit: 3 · Serial {n}","세계 한정 3장 · 일련번호 {n}","全球限量3张 · 编号 {n}","全球限量3張 · 編號 {n}","Límite mundial: 3 · Serie {n}","Limite mondiale : 3 · Série {n}","Weltweit auf 3 begrenzt · Serie {n}"],
  result_ssrConfirmed: ["SSR確定！","SSR confirmed!","SSR 확정!","SSR已确定！","SSR已確定！","¡SSR confirmado!","SSR confirmé !","SSR bestätigt!"],
  result_capsuleColor: ["カプセルがレア度の色に変わる","The capsule changes to the rarity color","캡슐이 희귀도 색으로 변한다","胶囊变为对应稀有度的颜色","膠囊變為對應稀有度的顏色","La cápsula cambia al color de la rareza","La capsule prend la couleur de la rareté","Die Kapsel nimmt die Farbe der Seltenheit an"],
  result_forest: ["森の共鳴","Forest Resonance","숲의 공명","森林共鸣","森林共鳴","Resonancia del bosque","Résonance de la forêt","Waldresonanz"],
@@ -136,6 +138,9 @@ const CSS=`
 #mv88Reveal .mv88IndividualCard[data-tier="R"]{--individual:#81bfd8}
 #mv88Reveal .mv88IndividualCard[data-tier="SR"]{--individual:#bf9af5}
 #mv88Reveal .mv88IndividualCard[data-tier="SSR"]{--individual:#e9c55a}
+#mv88Reveal .mv88IndividualCard[data-tier="LR"]{--individual:#e9efff}
+#mv88Reveal .mv88Card-LR{border:2px solid #e9efff;box-shadow:0 0 9px #eceeff77}
+#mv88Reveal .mv88LegendSerial{display:block;font-size:12px;font-weight:750;color:#f3f4ff;text-align:center;overflow-wrap:anywhere}
 #mv88Reveal .mv88IndividualCard[data-new="true"]{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--individual),transparent 50%))}
 #mv88Reveal .mv88IndividualName{font-size:clamp(13px,4.3vw,19px);margin:0;text-align:center;line-height:1.2;overflow-wrap:anywhere}
 #mv88Reveal .mv88IndividualTier{color:var(--individual);font-weight:900;line-height:1.1}
@@ -374,8 +379,8 @@ function build(overlay){
    if(completed)return;completed=true;
    overlay.dataset.deluxeComplete='1';
    const cards=[...result.querySelectorAll('.mv88Card')];
-   const rarity=cards.some(x=>x.classList.contains('mv88Card-SSR'))?'SSR':cards.some(x=>x.classList.contains('mv88Card-SR'))?'SR':cards.some(x=>x.classList.contains('mv88Card-R'))?'R':'N';
-   final.textContent=rarity==='SSR'?caption('legend'):rarity==='SR'?caption('rare'):cards.length===10?caption('ten'):caption('companion');
+   const rarity=cards.some(x=>x.classList.contains('mv88Card-LR'))?'LR':cards.some(x=>x.classList.contains('mv88Card-SSR'))?'SSR':cards.some(x=>x.classList.contains('mv88Card-SR'))?'SR':cards.some(x=>x.classList.contains('mv88Card-R'))?'R':'N';
+   final.textContent=(rarity==='SSR'||rarity==='LR')?caption('legend'):rarity==='SR'?caption('rare'):cards.length===10?caption('ten'):caption('companion');
    count.textContent=caption(cards.length===1?'one':'many',cards.length);
    final.hidden=false;count.hidden=false;chapter.hidden=true;label.hidden=true;
    if(!reduceMotion()&&overlay.dataset.motion!=='still'&&!document.hidden){
