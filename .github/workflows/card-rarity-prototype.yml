@@ -47,6 +47,8 @@ jobs:
           if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
           echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
           echo "Screenshot language: $locale"
+      - name: Pre-draw odds disclosure in actual cabinet
+        run: python3 tests/pre-draw-odds-mobile.py
       - name: Rarity art in real battle screen and LR assist
         run: python3 tests/battle-card-rarity-mobile.py
       - name: Actual owner-safe card battle and contact integrity

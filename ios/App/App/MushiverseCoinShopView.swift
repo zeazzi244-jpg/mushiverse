@@ -10,6 +10,7 @@ struct MushiverseCoinShopView: View {
 
     // English keys share the same translations for buttons and purchase statuses.
     private static let shopTranslations: [String: [String]] = [
+        "Base gacha odds before purchase (per card): SSR 0.1%, SR 1.9%, R 18%, N 79.99–80%, LR 0–0.01%. LR is only available when enabled and in stock (3 worldwide). Each of the 100 regular cards within a rarity is equally likely. Verified guarantees may change base odds. Buying coins does not guarantee a specific card.": ["구매 전 기본 뽑기 확률 (카드당): SSR 0.1%, SR 1.9%, R 18%, N 79.99~80%, LR 0~0.01%. LR은 발행 중이며 재고가 있을 때만 가능 (전 세계 3장). 같은 희귀도의 일반 카드 100종은 등확률. 확인된 보장 발동 시 기본 확률이 달라집니다. 코인 구매는 특정 카드를 보장하지 않습니다.", "购买前基础抽取概率（每张）：SSR 0.1%、SR 1.9%、R 18%、N 79.99–80%、LR 0–0.01%。LR仅开放且有库存时可抽取（全球3张）。同稀有度100种普通卡等概率。已确认的保底生效时基础概率会改变。购买金币不保证获得特定卡片。", "購買前基礎抽取機率（每張）：SSR 0.1%、SR 1.9%、R 18%、N 79.99–80%、LR 0–0.01%。LR僅開放且有庫存時可抽取（全球3張）。同稀有度100種一般卡等機率。已確認的保底生效時基礎機率會改變。購買金幣不保證獲得特定卡片。", "Probabilidades base antes de comprar (por carta): SSR 0,1%, SR 1,9%, R 18%, N 79,99–80%, LR 0–0,01%. LR solo si está habilitada y hay stock (3 en el mundo). Las 100 cartas normales de igual rareza son equiprobables. Las garantías verificadas pueden cambiar la probabilidad base. Comprar monedas no garantiza una carta concreta.", "Chances de base avant achat (par carte) : SSR 0,1 %, SR 1,9 %, R 18 %, N 79,99–80 %, LR 0–0,01 %. LR uniquement si activée et en stock (3 au monde). Les 100 cartes ordinaires de même rareté sont équiprobables. Les garanties vérifiées peuvent modifier les chances de base. Acheter des pièces ne garantit aucune carte précise.", "Grundchancen vor Kauf (pro Karte): SSR 0,1 %, SR 1,9 %, R 18 %, N 79,99–80 %, LR 0–0,01 %. LR nur bei aktiver Ausgabe und Bestand (weltweit 3). Die 100 gewöhnlichen Karten gleicher Seltenheit sind gleich wahrscheinlich. Bestätigte Garantien können Grundchancen ändern. Münzkauf garantiert keine bestimmte Karte."],
         "Open Sandbox refund test": ["샌드박스 환불 테스트 열기", "打开沙盒退款测试", "開啟沙盒退款測試", "Abrir prueba de reembolso en Sandbox", "Ouvrir le test de remboursement Sandbox", "Sandbox-Erstattungstest öffnen"],
         "Sandbox refund request sent.": ["샌드박스 환불 요청을 보냈습니다.", "沙盒退款申请已提交。", "沙盒退款申請已送出。", "Solicitud de reembolso de Sandbox enviada.", "Demande de remboursement Sandbox envoyée.", "Sandbox-Erstattungsanfrage gesendet."],
         "Could not start the Sandbox refund request.": ["샌드박스 환불 요청을 시작할 수 없습니다.", "无法发起沙盒退款申请。", "無法提出沙盒退款申請。", "No se pudo iniciar la solicitud de reembolso de Sandbox.", "Impossible de lancer la demande de remboursement Sandbox.", "Sandbox-Erstattungsanfrage konnte nicht gestartet werden."],
@@ -96,6 +97,12 @@ struct MushiverseCoinShopView: View {
             }
             Text(Self.localized("価格と通貨はApp Storeの地域によって異なります。Appleの購入確認画面で合計額をご確認ください。", "Price and currency depend on your App Store region. Check the total on Apple’s confirmation screen."))
                 .font(.footnote)
+
+            // Disclosure is shown before any StoreKit purchase control.
+            Text(Self.localized("購入前のガチャ基本排出率（1枚）：SSR 0.1%、SR 1.9%、R 18%、N 79.99〜80%、LR 0〜0.01%。LRは排出ONかつ在庫ありの場合のみ（世界限定3枚）。同一レア内の100種類は等確率です。確認済みの天井発動時は基本率と異なります。コイン購入は特定のカードを保証しません。", "Base gacha odds before purchase (per card): SSR 0.1%, SR 1.9%, R 18%, N 79.99–80%, LR 0–0.01%. LR is only available when enabled and in stock (3 worldwide). Each of the 100 regular cards within a rarity is equally likely. Verified guarantees may change base odds. Buying coins does not guarantee a specific card."))
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("mushiversePrePurchaseOdds")
 
             HStack(spacing: 8) {
                 coinIcon
