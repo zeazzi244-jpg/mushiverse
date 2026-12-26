@@ -985,3 +985,65 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  .soloClashBadge{font-size:.59rem;padding:1px 3px}
  .mvBattleV1Playing .mvBattleV1Panel .rpsValue{font-size:.68rem}
 }
+
+/* 2D battle polish: move only the existing illustration during a choice.
+   Keep the card frame, HP, labels and controls still. At most 3 slow cycles
+   per 10s turn; no JS frame loop, canvas, new images or animated filters. */
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Playing[data-phase=play] .rpsArena[data-visual-mode=art] .rpsCard[data-art=true] .mvSharedCardArt{
+  transform-origin:50% 65%;animation:soloArtBreath 3.2s ease-in-out 3 both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Playing[data-phase=play] .rpsArena[data-visual-mode=art] .rpsCard[data-side=cpu] .mvSharedCardArt{
+  animation-delay:-1.6s;
+ }
+ @keyframes soloArtBreath{0%,100%{transform:scale(1)}50%{transform:translateY(-.55%) scale(1.024)}}
+}
+
+/* Center the skill name inside its original battlefield. Previous cascade
+   combined left/right insets with translateX(-50%), clipping the cut-in.
+   Static label stays readable with reduced motion, and never covers controls. */
+.mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsSpecialBanner{
+ left:4%;right:4%;top:5%;max-width:none;transform:none;
+ border:2px solid var(--flash,#d7bd89);border-radius:7px;
+ color:#fff4df;font-size:clamp(.80rem,3.7vw,1.04rem);font-weight:900;
+ line-height:1.24;padding:6px 8px;letter-spacing:.025em;
+ background:linear-gradient(100deg,#18161fef,#302420fa 50%,#18161fef);
+ text-shadow:0 1px #151010;box-shadow:0 3px 8px #0009;
+}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art][data-tier=SR] .rpsSpecialBanner{border-color:#d9b0ff;color:#f8e6ff}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art][data-tier=SSR] .rpsSpecialBanner{border-color:#ffe08a;color:#fff3bd}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art][data-tier=LR] .rpsSpecialBanner{border-color:#f6f4e9;color:#fffdf1}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Playing .rpsArena[data-impact-stage=lunge] .rpsSpecialBanner{
+  animation:soloSkillCutIn .22s ease-out both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Playing .rpsArena[data-impact-stage=contact] .rpsSpecialBanner{animation:none}
+ @keyframes soloSkillCutIn{0%{opacity:.55;transform:translateY(-5px) scale(.96)}100%{opacity:1;transform:none}}
+}
+/* Contact is legible even when the motion setting removes the wave. The
+   animated path uses a single local ring, never a full-screen flash. */
+.mvBattleV1Playing .rpsArena[data-visual-mode=art][data-impact-stage=contact] .rpsImpact{
+ opacity:.58;box-shadow:none;transform:none;
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Playing .rpsArena[data-visual-mode=art][data-impact-stage=contact] .rpsImpact{
+  animation:soloContactRing .48s ease-out both;
+ }
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Playing .rpsArena[data-visual-mode=art][data-impact-stage=contact][data-special=true] .rpsImpact{
+  animation-duration:.72s;
+ }
+ @keyframes soloContactRing{0%{opacity:.9;transform:scale(.52)}25%{opacity:.78;transform:scale(.88)}100%{opacity:0;transform:scale(1.22)}}
+}
+/* Final KO indicator remains sharp even after the defender's recoil ends;
+   only the illustration dims, not the textual badge or semantic result. */
+.mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard.soloDefeated{opacity:1}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard.soloDefeated :is(.mvSharedCardArt,.soloRarityFX){opacity:.55;animation:none}
+.mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsCard.soloDefeated::before{
+ content:"KO";position:absolute;left:50%;bottom:8%;transform:translateX(-50%);
+ z-index:3;padding:2px 9px;border:1px solid #f5ae91;border-radius:5px;
+ color:#ffeada;background:#381c1feb;font-weight:900;font-size:clamp(.78rem,4vw,1.1rem);
+ line-height:1.2;text-shadow:0 1px #160c0d;pointer-events:none;
+}
+@media(max-height:600px){
+ .mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsSpecialBanner{font-size:.76rem;padding:2px 5px;top:3%}
+}
