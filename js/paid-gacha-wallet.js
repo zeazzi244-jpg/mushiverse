@@ -49,13 +49,19 @@
   }
 
   function pendingKey() { return STORAGE + account; }
+  function parsePending(raw) {
+    const value=JSON.parse(raw);
+    if(!value||typeof value.id!=='string'||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i).test(value.id)||![1,10].includes(value.count))
+      throw Error('未完了の抽選IDを確認できません。データを保持して再確認してください。');
+    return value;
+  }
   function pendingRead() {
     const key = pendingKey();
     const saved = localStorage.getItem(key);
-    if (saved !== null) return JSON.parse(saved);
+    if (saved !== null) return parsePending(saved);
     const legacy = sessionStorage.getItem(key);
     if (legacy === null) return null;
-    const pending = JSON.parse(legacy);
+    const pending = parsePending(legacy);
     localStorage.setItem(key, legacy);
     sessionStorage.removeItem(key);
     return pending;
@@ -672,7 +678,7 @@
       if(reset)starterOffer=readStarter(result.starter)|| (starterOffer?.draw?starterOffer:null);
       page=requestPage; hasMore=result.has_more===true;
       const pending=pendingRead();
-      if(pending && draws.some(row=>row.draw_id===pending.id)) pendingSave(null);
+      if(pending && draws.some(row=>row?.draw_id===pending.id && row.draw_count===pending.count && Array.isArray(row.results) && row.results.length===pending.count)) pendingSave(null);
       message('');
     } catch(error) { if(isCurrent(user.id,epoch)){statusKnown=false;drawsEnabled=false;paidAvailable=false;message(error?.message || '残高情報を取得できませんでした。');} }
     finally { finishRequest(); }
@@ -731,7 +737,7 @@
       pending={id:window.crypto.randomUUID(),count};
       try { pendingSave(pending); } catch { message('抽選IDを保存できません。もう一度お試しください。'); return; }
     }
-    if(![1,10].includes(pending.count) || typeof pending.id!=='string') { pendingSave(null);return; }
+    if(![1,10].includes(pending.count) || typeof pending.id!=='string') { message('未完了の抽選IDを確認できません。データを保持して再確認してください。');return; }
     missingReceipt=null;
     busy=true;render();
     try {
