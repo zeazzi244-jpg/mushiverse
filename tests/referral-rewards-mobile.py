@@ -37,7 +37,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('mushiverse-screen-ambience','false')")
         page.add_init_script(path='tests/fixtures/gacha-confirm-wallet.js')
         page.goto(url,wait_until='domcontentloaded')
-        page.wait_for_function("document.querySelector('#mvReferralHomeOpen')&&window.mushiverseGachaCatalogue?.length===400")
+        try:
+            page.wait_for_function("document.querySelector('#mvReferralHomeOpen')&&window.mushiverseGachaCatalogue?.length===400",timeout=10000)
+        except Exception:
+            print(page.evaluate("()=>({profile:!!document.querySelector('#mv86ProfileBody'),referral:!!document.querySelector('#mvReferralHomeOpen'),catalogue:window.mushiverseGachaCatalogue?.length,ready:document.readyState})"),flush=True)
+            raise
         page.evaluate(FIXTURE)
         page.locator('nav [data-tab="profile"]').tap()
         home=page.locator('#mvReferralHomeOpen');expect(home).to_be_visible()

@@ -184,5 +184,8 @@ function mount(){
  if(typeof localStorage==='undefined')return;
  resetState()
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+// A deferred script runs at readyState=interactive before older DOMContentLoaded
+// listeners construct the profile card. Register the listener even then.
+document.addEventListener('DOMContentLoaded',mount,{once:true});
+if(document.readyState!=='loading')mount();
 })();
