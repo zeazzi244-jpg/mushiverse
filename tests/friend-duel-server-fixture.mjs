@@ -1,0 +1,58 @@
+// Disposable PostgreSQL fixture: actual service controller and real concurrent RPC calls.
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {friendDuel} from '../supabase/functions/friend-duel/controller.mjs';
+const run=promisify(execFile);
+const psql=async sql=>(await run('psql',['-v','ON_ERROR_STOP=1','-q','-A','-t','-c',sql])).stdout.trim();
+const q=x=>x===null||x===undefined?'null':typeof x==='boolean'||typeof x==='number'?String(x):"'"+String(typeof x==='object'?JSON.stringify(x):x).replaceAll("'","''")+"'";
+const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.friend_duel_v1('+['p_uid','p_action','p_match','p_rel','p_card','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
+const a='00000000-0000-4000-8000-000000000005',b='00000000-0000-4000-8000-000000000006',c='00000000-0000-4000-8000-000000000003';
+const rel=await psql("select id from mushiverse_friends.pairs where lo="+q(a)+" and hi="+q(b));
+const call=(uid,input,fn=rpc)=>friendDuel(fn,uid,input);
+assert.deepEqual((await call(a,{action:'cards'})).cards.map(x=>[x.card_id,x.rarity,x.copies]),[[1,'R',2]]);
+assert.deepEqual((await call(b,{action:'cards'})).cards.map(x=>[x.card_id,x.rarity,x.copies]),[[2,'N',1]]);
+const take=r=>{assert.equal(r.ok,true,JSON.stringify(r));return r.match};
+assert.equal((await call(c,{action:'invite',relationship:rel,card:1})).ok,false);
+assert.equal((await call(a,{action:'invite',relationship:rel,card:2})).reason,'not_owned');
+assert.equal((await call(a,{action:'invite',relationship:rel,card:1,copies:100})).reason,'invalid');
+let invite=take(await call(a,{action:'invite',relationship:rel,card:1}));
+assert.equal(invite.phase,'invited');assert.equal((await call(b,{action:'list'})).items[0].id,invite.id);
+assert.equal((await call(a,{action:'accept',match:invite.id,card:1})).ok,false);
+assert.equal((await call(c,{action:'status',match:invite.id})).ok,false);
+assert.equal(take(await call(b,{action:'decline',match:invite.id})).phase,'declined');
+invite=take(await call(a,{action:'invite',relationship:rel,card:1}));
+assert.equal(take(await call(a,{action:'invite',relationship:rel,card:1})).id,invite.id);
+assert.equal((await call(b,{action:'accept',match:invite.id,card:1})).reason,'not_owned');
+let state=take(await call(b,{action:'accept',match:invite.id,card:2}));const id=state.id;
+assert.equal(state.phase,'playing');assert.equal(state.opponent.rarity,'R');assert.equal(state.opponent.level,2);
+assert.equal(state.own.rarity,'N');assert.equal(state.deadline!==null,true);assert.ok(Date.parse(state.deadline)-Date.parse((await call(b,{action:'status',match:id})).serverNow)<=10000);
+let one=take(await call(a,{action:'hand',match:id,turn:0,hand:'rock',special:false}));
+assert.equal(one.selected,true);assert.equal(one.lastRound,null);
+let other=take(await call(b,{action:'status',match:id}));assert.equal(other.opponentSelected,true);assert.equal(other.lastRound,null);assert.ok(!JSON.stringify(other).includes('"rock"'));
+assert.equal(take(await call(a,{action:'hand',match:id,turn:0,hand:'paper',special:true})).selected,true);
+// Simulate Edge/network failure after second lock is durable, before settlement.
+let skipped=false;
+const broken=async args=>{if(args.p_action==='settle'){skipped=true;throw Error('connection gone')}return rpc(args)};
+assert.equal((await call(b,{action:'hand',match:id,turn:0,hand:'scissors',special:false},broken)).ok,false);assert.equal(skipped,true);
+state=take(await call(a,{action:'status',match:id}));
+assert.equal(state.turn,1);assert.equal(state.lastRound.playerHand,'rock');assert.equal(state.lastRound.cpuHand,'scissors');
+assert.equal(take(await call(b,{action:'hand',match:id,turn:0,hand:'paper',special:false})).turn,1);
+for(let i=0;i<40&&state.phase==='playing';i++){
+ const turn=state.turn;
+ await Promise.all([call(a,{action:'hand',match:id,turn,hand:'rock',special:true}),call(b,{action:'hand',match:id,turn,hand:'scissors',special:false})]);
+ state=take(await call(a,{action:'status',match:id}));assert.equal(state.turn,turn+1);
+}
+assert.equal(state.phase,'finished');assert.equal(state.opponent.hp,0);assert.equal(state.winner,'you');assert.equal(take(await call(b,{action:'status',match:id})).winner,'opponent');
+invite=take(await call(a,{action:'invite',relationship:rel,card:1}));state=take(await call(b,{action:'accept',match:invite.id,card:2}));
+await psql("update mushiverse_friend_duel.matches set deadline=clock_timestamp()-interval '1 second' where id="+q(state.id));
+assert.equal(take(await call(a,{action:'hand',match:state.id,turn:0,hand:'rock',special:false})).phase,'expired');
+invite=take(await call(a,{action:'invite',relationship:rel,card:1}));state=take(await call(b,{action:'accept',match:invite.id,card:2}));
+await psql("select public.mutual_friends_v1("+q(b)+",'block',null,"+q(rel)+")");
+assert.equal((await call(a,{action:'status',match:state.id})).reason,'ended');
+assert.equal(await psql("select phase from mushiverse_friend_duel.matches where id="+q(state.id)),'cancelled');
+assert.equal((await call(b,{action:'list'})).items.length,0);
+assert.equal(await psql("select count(*) from public.gacha_earned_draws"),'2');
+assert.equal(await psql("select count(*) from public.gacha_paid_draws"),'1');
+assert.equal(await psql("select count(*) from public.user_follows"),'1');
+console.log('friend duel server fixture: unauthorized/forged ownership, decline, replay, concurrent locks, reconnect, HP0, timeout, block cancellation, zero receipt and legacy modifications');

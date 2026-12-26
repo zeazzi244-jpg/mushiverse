@@ -1,0 +1,35 @@
+name: Friend duel isolated server
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-friend-duel-server-20261226','dev/rikuto2-card-rarity-friend-duel-ui-20261226']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Apply candidates only to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/friend-duel-bootstrap.sql
+      - name: Run real service adapter with two fixture owners
+        run: node tests/friend-duel-server-fixture.mjs

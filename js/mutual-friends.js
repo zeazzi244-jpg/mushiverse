@@ -5,7 +5,7 @@ const owner=()=>window.user?.id??null;
 const kids=()=>{try{return document.body.classList.contains('mv128Kids')||localStorage.getItem('mushiverse-display-mode-v1')==='kids'}catch{return true}};
 const code=/^MF-[A-F0-9]{32}$/,uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
-let dialog,status,content,openOwner=null,available=false,sequence=0,busy=false,state=null;
+let duelAvailable=false;let dialog,status,content,openOwner=null,available=false,sequence=0,busy=false,state=null;
 function node(tag,text,id){const n=document.createElement(tag);if(text)n.textContent=text;if(id)n.id=id;return n}
 function button(text,fn,id){const b=node('button',text,id);b.type='button';b.addEventListener('click',fn);return b}
 function signal(result=null){
@@ -57,6 +57,7 @@ function render(){
  if(!state.joined){
   content.append(node('p',t('参加すると共有用コードを発行します。承認するまでフレンドにはなりません。プロフィールや連絡先は公開しません。','Join to receive a shareable code. Friendship requires approval. No contact details or profile are published.')),button(t('参加する','Join'),()=>transact('join',null),'mvFriendsJoin'));return;
  }
+ if(duelAvailable)content.append(button(t('フレンド対戦の申請','Friend duel requests'),()=>document.dispatchEvent(new CustomEvent('mushiverse:friend-duel-open')),'mvFriendsDuelList'));
  content.append(node('p',t('フレンド '+state.count+'人・届いた申請 '+state.pending+'件','Friends '+state.count+' · Requests '+state.pending),'mvFriendsCounts'));
  content.append(node('p',t('自分のフレンドコード（知っている相手だけに共有）','My friend code (share with people you know)')));
  const own=node('output',state.code,'mvFriendsCode');content.append(own,button(t('コピー','Copy'),async()=>{try{await navigator.clipboard.writeText(state.code)}catch{status.textContent=t('コードを長押ししてコピーしてください。','Press and hold to copy.')}}));
@@ -72,7 +73,7 @@ function render(){
   const add=(label,action)=>card.append(button(label,()=>transact(action,row.id)));
   if(row.state==='pending'&&row.direction==='incoming'){add(t('承認する','Accept'),'accept');add(t('断る','Decline'),'reject')}
   if(row.state==='pending'&&row.direction==='outgoing')add(t('取り消す','Cancel request'),'cancel');
-  if(row.state==='accepted')add(t('解除する','Remove friend'),'remove');
+  if(row.state==='accepted'){if(duelAvailable)card.append(button(t('対戦を申し込む','Invite to duel'),()=>document.dispatchEvent(new CustomEvent('mushiverse:friend-duel-open',{detail:{relationship:row.id}}))));add(t('解除する','Remove friend'),'remove');}
   if(row.state==='blocked')add(t('ブロック解除','Unblock'),'unblock');else add(t('ブロック','Block'),'block');
   content.append(card)
  }
@@ -90,6 +91,7 @@ function mount(){
  dialog.append(node('h2',t('フレンド','Friends'),'mvFriendsTitle'),button(t('閉じる','Close'),()=>{close();void refresh()},'mvFriendsClose'),status,content);
  document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();void refresh()});
  document.addEventListener('mushiverse:friends-open',open);
+ document.addEventListener('mushiverse:friend-duel-availability',e=>{duelAvailable=e.detail?.available===true;if(dialog.open&&!busy&&state)render()});
  document.addEventListener('mushiverse:profile-account',()=>{close();void refresh()});
  document.addEventListener('mushiverse:home-opened',()=>void refresh());
  window.addEventListener('online',()=>void refresh());
