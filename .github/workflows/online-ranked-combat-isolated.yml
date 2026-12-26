@@ -56,6 +56,10 @@ jobs:
         run: node tests/online-private-phase2-fixture.mjs
       - name: Actual two-player ranked combat via trusted controller and Elo terminal trigger
         run: node tests/online-ranked-combat-fixture.mjs
+      - name: Apply privacy candidate only to disposable fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_privacy_v2.sql
+      - name: Ranking consent withdrawal, monthly day boundaries and bounded queue load
+        run: node tests/online-ranked-privacy-load-fixture.mjs
   edge-bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 10
