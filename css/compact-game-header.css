@@ -1,6 +1,6 @@
 /* Game-only compact shell; preserve the existing balance, shop button and XP markup. */
 html body[data-game-mode="gacha-battle"] .wrap{
- padding-top:env(safe-area-inset-top,0px)!important;
+ padding-top:max(var(--safe-top,0px),env(safe-area-inset-top,0px))!important;
 }
 html body[data-game-mode="gacha-battle"] #mv116Hud{
  background:linear-gradient(160deg,#102c21,#091711 65%,#08130e)!important;
@@ -53,3 +53,7 @@ html body[data-game-mode="gacha-battle"] #mv105PublicProfile button{min-width:44
  html body[data-game-mode="gacha-battle"] #mv116Hud .mvCompactActions .mvHeaderButton{font-size:10px}
 }
 body.mv128Kids #mv116Hud .mvCompactActions{display:none!important}
+
+/* Once the new shell is actually mounted, the old global title/language
+   band is redundant. Language is still editable via the real settings panel. */
+html body.mvCompactHeaderReady[data-game-mode="gacha-battle"] .wrap>header{display:none!important}

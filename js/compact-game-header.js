@@ -72,7 +72,7 @@ function mount(){
  const friends=makeButton('friends',()=>openFriends('friends'),true);
  const ranking=makeButton('ranking',()=>{if(!kids()&&get('mv104Ranking'))route('gacha','mv104Ranking');},true);
  actions.append(friends,ranking);
- hud.prepend(brand);hud.append(actions);parts={profile,settings,notice,badge,friends,ranking,actions};
+ hud.prepend(brand);hud.append(actions);document.body.classList.add('mvCompactHeaderReady');parts={profile,settings,notice,badge,friends,ranking,actions};
  // Transfer the actual already-gated referral element, not a second button;
  // its click, owner validation, refresh and hidden state remain untouched.
  if(!get('mvReferralHome')||!get('mv104Ranking')){watch=new MutationObserver(()=>{if(get('mvReferralHome')&&get('mv104Ranking')){watch.disconnect();watch=null;sync();}});watch.observe(document.body,{childList:true,subtree:true});}
