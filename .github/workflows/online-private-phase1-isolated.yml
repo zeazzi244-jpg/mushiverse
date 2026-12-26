@@ -1,4 +1,4 @@
-name: Online private phase1 isolated
+name: Online private phase1 and phase2 isolated
 on:
   push:
     branches: ['dev/rikuto2-card-rarity-online-phase1-v2-20261226']
@@ -40,3 +40,36 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "insert into public.gacha_earned_draws(draw_id,user_id,draw_count,coins_spent,results) values('C1','00000000-0000-4000-8000-000000000003',1,50,'[{\"card_id\":3,\"rarity\":\"N\"}]')"
       - name: V2 private phase1 authenticated SQL and concurrent admission
         run: node tests/online-private-phase1-fixture.mjs
+      - name: Apply phase2 only to disposable fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+      - name: V2 private phase2 two-account combat/reconnect fixture
+        run: node tests/online-private-phase2-fixture.mjs
+  edge-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Candidate SQL remains outside auto migrations
+        run: |
+          test -f supabase/candidates/online_private_phase1_v2.sql
+          test -f supabase/candidates/online_private_phase2_v2.sql
+          test -z "$(find supabase/migrations -iname '*online_private*')"
+      - name: Deno check bundle and offline handler fixture
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/private-edge-audit"
+          mkdir -p "$d"
+          npm install --prefix "$d" --ignore-scripts --no-audit --no-fund @supabase/supabase-js@2.120.0
+          cp -R supabase js "$d/"
+          cp tests/online-private-edge-bundled-fixture.mjs "$d/"
+          cd "$d"
+          npm exec --yes --package=deno@2.9.6 -- deno check --node-modules-dir=manual --no-lock supabase/functions/online-private-duel/index.ts
+          mkdir bundles
+          npm exec --yes --package=deno@2.9.6 -- deno bundle --node-modules-dir=manual --no-lock --platform=deno -o bundles/online-private-duel.mjs supabase/functions/online-private-duel/index.ts
+          test -s bundles/online-private-duel.mjs
+          npm exec --yes --package=deno@2.9.6 -- deno run --no-lock --allow-env --allow-read=bundles online-private-edge-bundled-fixture.mjs

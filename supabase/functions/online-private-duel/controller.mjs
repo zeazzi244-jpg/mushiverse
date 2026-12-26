@@ -1,0 +1,43 @@
+// Supabase Edge trusted controller. Raw pending picks never leave this module.
+import {createSoloBattle,resolveSoloRound} from '../../../js/solo-battle.mjs';
+import {classicNames} from '../friend-duel/catalogue.mjs';
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const hands=new Set(['rock','scissors','paper']);
+const reason=(reason='unavailable')=>({ok:false,reason});
+function card(s){
+ if(!Number.isSafeInteger(s?.card_id)||s.card_id<1||s.card_id>100||!['N','R','SR','SSR'].includes(s.rarity)||!Number.isSafeInteger(s.copies)||s.copies<1||s.copies>100)throw Error('invalid proof');
+ return {name:classicNames[s.card_id-1],rarity:s.rarity,copies:s.copies};
+}
+function view(m,uid,serverNow){
+ const a=m.a===uid;if(!a&&m.b!==uid)return reason();
+ const g=m.game;
+ return {ok:true,serverNow,match:{id:m.id,mode:'private',phase:m.status,turn:m.attempt_no-1,resolvedTurns:m.turn,revision:m.revision,
+  deadline:m.status==='playing'?m.round_deadline:null,
+  reconnectDeadline:m.status==='playing'?m.reconnect_deadline:null,awaitingReconnect:m.status==='playing'&&m.paused_for!==null?(m.paused_for===uid?'you':'opponent'):null,
+  selected:!!(a?m.a_hand:m.b_hand),opponentSelected:!!(a?m.b_hand:m.a_hand),
+  own:g?(a?g.player[0]:g.cpu[0]):null,opponent:g?(a?g.cpu[0]:g.player[0]):null,
+  lastRound:g?.history.at(-1)??null,
+  winner:m.status==='finished'?(m.disconnect_winner?(m.disconnect_winner===uid?'you':'opponent'):g?.winner?((g.winner==='player')===a?'you':'opponent'):null):null,
+  finishReason:m.status==='finished'?(m.disconnect_winner?'disconnect':'ko'):m.status==='expired'?'no_contest':null}};
+}
+export async function privateDuel(rpc,uid,input){
+ if(!uuid.test(uid)||!input||typeof input!=='object'||Array.isArray(input)||!['status','heartbeat','claim_disconnect','hand'].includes(input.action)||typeof input.match!=='string'||!uuid.test(input.match))return reason('invalid');
+ const action=input.action,keys=action==='hand'?['action','match','turn','hand','special']:['action','match'];
+ if(Object.keys(input).some(k=>!keys.includes(k))||keys.some(k=>!(k in input)))return reason('invalid');
+ if(action==='hand'&&(!Number.isSafeInteger(input.turn)||input.turn<0||!hands.has(input.hand)||typeof input.special!=='boolean'))return reason('invalid');
+ try{
+  const call=(act,extra={})=>rpc({p_uid:uid,p_action:act,p_match:input.match,p_turn:null,p_hand:null,p_special:null,p_revision:null,p_game:null,...extra});
+  let r=await call(action,{p_turn:input.turn??null,p_hand:input.hand??null,p_special:input.special??null});
+  for(let i=0;i<4;i++){
+   if(!r?.ok)return reason(['invalid','ended'].includes(r?.reason)?r.reason:'unavailable');
+   const m=r.match;if(!m||(m.a!==uid&&m.b!==uid))return reason();
+   if(m.status==='ready'){
+    r=await call('initialize',{p_revision:m.revision,p_game:createSoloBattle(card(m.a_card),card(m.b_card))});
+   }else if(m.status==='playing'&&!m.paused_for&&m.a_hand&&m.b_hand){
+    const game=resolveSoloRound(m.game,m.a_hand,m.b_hand,{special:m.a_special===true,cpuSkill:m.b_special===true});
+    r=await call('settle',{p_revision:m.revision,p_game:game});
+   }else return view(m,uid,r.server_now);
+  }
+  return r?.ok&&r.match?view(r.match,uid,r.server_now):reason();
+ }catch{return reason()}
+}

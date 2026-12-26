@@ -6,6 +6,7 @@ revoke all on schema mushiverse_online_v2 from public,anon,authenticated,service
 create table mushiverse_online_v2.battle_system_config(
  id int primary key check(id=1), private_enabled boolean not null default false,
  ranked_enabled boolean not null default false check(not ranked_enabled),
+ combat_enabled boolean not null default false,
  max_active_matches int not null default 80 check(max_active_matches between 1 and 100),
  max_queue_size int not null default 200 check(max_queue_size between 1 and 200));
 insert into mushiverse_online_v2.battle_system_config(id) values(1);
@@ -15,11 +16,11 @@ create table mushiverse_online_v2.battle_rooms(
  a uuid not null references auth.users(id) on delete cascade,
  b uuid references auth.users(id) on delete cascade,
  a_card jsonb not null, b_card jsonb,
- status text not null default 'waiting' check(status in('waiting','ready','expired','cancelled')),
+ status text not null default 'waiting' check(status in('waiting','ready','playing','finished','expired','cancelled')),
  expires_at timestamptz not null, created_at timestamptz not null default clock_timestamp(),
- check(a<>b), check((status<>'ready') or (b is not null and b_card is not null)));
+ check(a<>b), check((status not in('ready','playing','finished')) or (b is not null and b_card is not null)));
 create unique index online_waiting_code on mushiverse_online_v2.battle_rooms(code) where status='waiting';
-create index online_expiry on mushiverse_online_v2.battle_rooms(expires_at) where status in('waiting','ready');
+create index online_expiry on mushiverse_online_v2.battle_rooms(expires_at) where status in('waiting','ready','playing');
 create table mushiverse_online_v2.battle_active_players(
  user_id uuid primary key references auth.users(id) on delete cascade,
  room_id uuid not null references mushiverse_online_v2.battle_rooms(id) on delete cascade,
@@ -54,15 +55,15 @@ create function mushiverse_online_v2.sweep(t timestamptz) returns void
 language plpgsql security invoker set search_path='' as $$
 begin
  update mushiverse_online_v2.battle_rooms set status='expired'
- where status in('waiting','ready') and expires_at<=t;
+ where status in('waiting','ready','playing') and expires_at<=t;
  delete from mushiverse_online_v2.battle_active_players p using mushiverse_online_v2.battle_rooms r
- where p.room_id=r.id and r.status not in('waiting','ready');
+ where p.room_id=r.id and r.status not in('waiting','ready','playing');
 end$$;
 create function mushiverse_online_v2.occupied(p uuid,t timestamptz) returns boolean
 language sql stable security invoker set search_path='' as $$
  select exists(select 1 from mushiverse_online_v2.battle_active_players x
   join mushiverse_online_v2.battle_rooms r on r.id=x.room_id
-  where x.user_id=p and r.status in('waiting','ready') and r.expires_at>t)
+  where x.user_id=p and r.status in('waiting','ready','playing') and r.expires_at>t)
  or exists(select 1 from mushiverse_friend_duel.matches m where p in(m.a,m.b) and
   (m.phase='init' or (m.phase='invited' and m.deadline>t) or
    (m.phase='playing' and (m.deadline>t or (m.a_hand is not null and m.b_hand is not null)))))
@@ -77,7 +78,7 @@ begin
  if new.phase in('invited','init','playing') and exists(
   select 1 from mushiverse_online_v2.battle_active_players p
    join mushiverse_online_v2.battle_rooms r on r.id=p.room_id
-  where p.user_id in(new.a,new.b) and r.status in('waiting','ready') and r.expires_at>clock_timestamp())
+  where p.user_id in(new.a,new.b) and r.status in('waiting','ready','playing') and r.expires_at>clock_timestamp())
  then raise exception 'ALREADY_IN_BATTLE'; end if;
  return new;
 end$$;
@@ -90,7 +91,7 @@ begin
  if new.status in('waiting','ready','playing') and exists(
   select 1 from mushiverse_online_v2.battle_active_players p
    join mushiverse_online_v2.battle_rooms r on r.id=p.room_id
-  where p.user_id in(new.player_one,new.player_two) and r.status in('waiting','ready') and r.expires_at>clock_timestamp())
+  where p.user_id in(new.player_one,new.player_two) and r.status in('waiting','ready','playing') and r.expires_at>clock_timestamp())
  then raise exception 'ALREADY_IN_BATTLE'; end if;
  return new;
 end$$;
@@ -140,7 +141,7 @@ begin
   if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
   c:=mushiverse_friend_duel.owned(u,p_card);
   if c is null then return '{"ok":false,"reason":"CARD_NOT_OWNED"}';end if;
-  if (select count(*) from mushiverse_online_v2.battle_rooms where status in('waiting','ready'))>= config.max_active_matches then
+  if (select count(*) from mushiverse_online_v2.battle_rooms where status in('waiting','ready','playing'))>= config.max_active_matches then
    return '{"ok":false,"reason":"SERVICE_BUSY"}';end if;
   for i in 1..10 loop
    code:=mushiverse_online_v2.room_code();
