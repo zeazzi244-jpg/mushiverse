@@ -109,19 +109,36 @@ const CSS=`
  85%{transform:translate(-50%,-50%) rotate(369deg)}
  100%{transform:translate(-50%,-50%) rotate(360deg)}
 }
-#mv88Reveal .mvDeluxeDrop {
- position:absolute;z-index:2;left:50%;top:74%;width:12%;aspect-ratio:1;border-radius:50%;
- pointer-events:none;opacity:0;
+/* The post-settlement crank scene uses the original cabinet image large
+   and the actual count of silver, still-unrevealed capsules. */
+#mv88Reveal .mvWoodPrelude:not([hidden]){
+ width:min(100%,420px,48dvh);margin:5px auto;aspect-ratio:1;border:0;
+ background:radial-gradient(ellipse at 51% 46%,transparent 49%,#07140f 100%),url("assets/gacha/forest-machine.webp") center/cover;
+ border-radius:12px;
+}
+#mv88Reveal:not([data-phase]) .mv88Inner{border:0!important;box-shadow:none!important;padding:8px}
+#mv88Reveal:not([data-phase]) .mvDeluxeBackdrop{opacity:.16}
+#mv88Reveal:not([data-phase])::before,#mv88Reveal:not([data-phase])::after{opacity:.12;animation:none!important}
+#mv88Reveal .mvWoodRollout{position:absolute;inset:0;z-index:3;pointer-events:none;contain:layout paint}
+#mv88Reveal .mvDeluxeDrop{
+ position:absolute;left:var(--roll-x);top:var(--roll-y);width:var(--roll-size);
+ aspect-ratio:1;border-radius:50%;pointer-events:none;opacity:1;
+ border:1px solid #eef7e7c0;transform:translate(-50%,-50%);
  background:radial-gradient(ellipse 20% 7% at 32% 22%,#fff,transparent),
- radial-gradient(circle at 34% 30%,#edf8ed,#8fae96 54%,#25392c 92%);
- box-shadow:inset 0 0 0 1px #f7ffe6b3,0 0 .45rem #e6ffba63;
- animation:mvDeluxeShellDrop .36s .62s ease-out both;
+ radial-gradient(ellipse at 56% 20%,transparent 44%,#15233169 78%,#080f1bdd 100%),
+ radial-gradient(circle at 34% 30%,#e2eae7,#8c9d9d 54%,#25383d 92%);
+ box-shadow:inset -2px -3px 7px #10232d9a,0 3px 8px #040b09b0;
+ animation:mvDeluxeShellDrop .38s var(--roll-delay,590ms) cubic-bezier(.22,.72,.27,1) both;
+}
+#mv88Reveal .mvDeluxeDrop::after{
+ content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ background:linear-gradient(175deg,transparent 43%,#eaf8f36b 46%,#253333b3 49%,transparent 54%);
 }
 @keyframes mvDeluxeShellDrop {
- 0%{transform:translateY(-40%) scale(.55);opacity:0}
- 54%{transform:translateY(22%) scale(1.06,.9);opacity:1}
- 76%{transform:translateY(0) scale(.94,1.05);opacity:1}
- 100%{transform:none;opacity:1}
+ 0% {transform:translate(calc(-50% + var(--roll-dx)),calc(-50% + var(--roll-dy))) scale(.26);opacity:0}
+ 25% {transform:translate(calc(-50% + var(--roll-dx)*.8),calc(-50% + var(--roll-dy)*.7 + 14%)) scale(.67) rotate(18deg);opacity:1}
+ 72% {transform:translate(calc(-50% + var(--roll-dx)*.13),calc(-50% + var(--roll-dy)*.13 + 10%)) scale(1.04) rotate(104deg);opacity:1}
+ 100% {transform:translate(-50%,-50%) scale(1) rotate(180deg);opacity:1}
 }
 #mv88Reveal .mv88CapsuleOrb {
  border:1px solid #f0ffefbf;
@@ -281,11 +298,6 @@ function build(overlay){
  const title=overlay.querySelector('.mv88Title');
  if(!inner||!stage||!result||!title)return;
  overlay.dataset.deluxeReady='1';
- const prelude=overlay.querySelector('.mvWoodPrelude');
- if(prelude){
-  const drop=document.createElement('span');drop.className='mvDeluxeDrop';drop.setAttribute('aria-hidden','true');
-  prelude.append(drop);
- }
  const backdrop=document.createElement('div');backdrop.className='mvDeluxeBackdrop';backdrop.setAttribute('aria-hidden','true');overlay.prepend(backdrop);
  const chapter=document.createElement('div');chapter.className='mvDeluxeChapter';chapter.setAttribute('aria-hidden','true');
  for(let i=0;i<3;i++){const dot=document.createElement('span');chapter.append(dot)}

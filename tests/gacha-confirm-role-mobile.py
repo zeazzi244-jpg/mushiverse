@@ -43,7 +43,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             wait_source(btn,source);before=count();draw(btn)
             expect(overlay).to_be_visible();expect(role).to_have_count(0)
             assert count()==before
-            page.clock.run_for(3800)
+            page.clock.run_for(4500 if n==10 else 3800)
             expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","SSR")
             expect(role.locator(".mvConfirmWing")).to_have_count(2)
             expect(overlay.locator(".mv88Phase")).to_contain_text("SSR確定")

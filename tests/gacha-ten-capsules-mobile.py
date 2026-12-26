@@ -7,6 +7,8 @@ from pathlib import Path
 from threading import Thread
 from playwright.sync_api import sync_playwright,expect
 from PIL import Image
+from math import cos, sin, pi
+from io import BytesIO
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -28,16 +30,40 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.wait_for_function("typeof window.mushiversePresentSettledGacha==='function'&&window.mushiverseClassicCards?.length>=100")
             page.evaluate("qaGacha.setup()")
             page.locator('nav [data-tab="gacha"]').tap()
+            expect(page.locator("#mvImmersiveOpen")).to_be_visible()
+            page.locator("#mvImmersiveOpen").tap()
+            expect(page.locator("body")).to_have_class(__import__("re").compile("mvImmersive"))
+            expect(page.locator("#mvFocusDraw")).to_be_visible()
+            for n in (1,10):
+                page.locator(f'.mvCrankSelection [data-crank-count="{n}"]').tap()
+                if width==428:page.screenshot(path=str(OUT/f"focus-entry-{n}.png"),animations="disabled")
             page.clock.install()
             page.clock.pause_at(datetime.fromtimestamp((page.evaluate("Date.now()")+1000)/1000,timezone.utc))
             overlay=page.locator("#mv88Reveal");orb=overlay.locator(".mv88CapsuleOrb");role=overlay.locator(".mvGachaConfirmMechanism")
             page.evaluate("Math.random=()=>.99")
             def local():return page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:gacha-role-a'))")
             def tones():return orb.evaluate_all("els=>els.map(el=>el.dataset.capsuleTone)")
+            def gesture(count):
+                mode=page.locator(f'.mvCrankSelection [data-crank-count="{count}"]')
+                mode.tap()
+                expect(mode).to_have_attribute("aria-pressed","true")
+                handle=page.locator("#mv101Machine .mvWoodHandle")
+                handle.scroll_into_view_if_needed()
+                r=handle.bounding_box()
+                x,y=r["x"]+r["width"]/2,r["y"]+r["height"]/2
+                cdp=page.context.new_cdp_session(page)
+                def touch(kind,deg):
+                    pts=[] if kind=="touchEnd" else [{"x":x+r["width"]*.36*cos(deg*pi/180),"y":y+r["height"]*.36*sin(deg*pi/180)}]
+                    cdp.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":pts})
+                touch("touchStart",0)
+                for deg in range(15,361,15):touch("touchMove",deg)
+                expect(overlay).to_have_count(0)
+                touch("touchEnd",360)
+                cdp.detach()
             def show(count,source):
                 button=page.locator("#mvPaidCoinSingle" if count==1 else "#mvPaidCoinTen")
                 expect(button).to_have_attribute("data-draw-source",source,timeout=6000)
-                expect(button).to_be_enabled();button.evaluate("e=>e.click()")
+                expect(button).to_be_enabled();gesture(count)
                 expect(overlay).to_have_attribute("data-count",str(count))
                 expect(orb).to_have_count(count)
                 expect(overlay.locator(".mv88CapsuleGrid")).to_have_count(1 if count==10 else 0)
@@ -45,7 +71,26 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(overlay.locator(".mvWoodPrelude")).to_be_visible()
                 assert tones()==[None]*count
                 assert role.count()==0
-                page.clock.run_for(1350)
+                drops=overlay.locator(".mvWoodRollout .mvDeluxeDrop")
+                expect(drops).to_have_count(count)
+                assert drops.evaluate_all("""els=>els.every(e=>{
+                    const c=e.style, read=k=>parseFloat(c.getPropertyValue('--roll-'+k));
+                    return Math.abs(read('x')+read('dx')*read('size')/100-54.5)<.02 &&
+                           Math.abs(read('y')+read('dy')*read('size')/100-80.5)<.02;
+                })""")
+                delays=drops.evaluate_all("els=>els.map(e=>parseFloat(e.style.getPropertyValue('--roll-delay')))")
+                assert all(b>a for a,b in zip(delays,delays[1:]))
+                if width==428:
+                    frames=[]
+                    for ms in ([400,250,100,150,100] if count==1 else [400,250,125,125,125,125,125,125,125,125]):
+                        page.clock.run_for(ms)
+                        frames.append(Image.open(BytesIO(page.screenshot(animations="allow"))).convert("RGB"))
+                    frames[0].save(OUT/f"rollout-{count}.gif",save_all=True,append_images=frames[1:],duration=110,loop=0)
+                    frames[-1].save(OUT/f"rollout-{count}.png")
+                else:
+                    page.clock.run_for(2050 if count==10 else 1350)
+                if width==428:
+                    page.clock.run_for(400 if count==10 else 350)
                 expect(overlay).to_have_attribute("data-phase","1")
                 assert tones()==["neutral"]*count
                 for elem in orb.all():
@@ -110,7 +155,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.close()
             print(f"Actual capture {width}x{height}: single vs 10 separated capsules, actual SSR-only highlight, result count, reduced motion, no external traffic and fixture wallet safety")
         browser.close()
-for prefix in ("capsule","ssr","results"):
+for prefix in ("capsule","ssr","results","rollout","focus-entry"):
     left=Image.open(OUT/f"{prefix}-1.png").convert("RGB")
     right=Image.open(OUT/f"{prefix}-10.png").convert("RGB")
     image=Image.new("RGB",(left.width+right.width+12,max(left.height,right.height)),(15,28,21))

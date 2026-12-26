@@ -11,6 +11,9 @@ function gesture(finishRoll = 0.5) {
   const listeners = new Map();
   const draws = [];
   const local = {hidden:false,disabled:false,click:()=>draws.push(1)};
+  const localTen = {hidden:false,disabled:false,click:()=>draws.push(10)};
+  const paidTen = {hidden:false,disabled:false,dataset:{drawSource:'shared'},click:()=>draws.push('unified-ten')};
+  const cabinet = {dataset:{crankCount:'1'}};
   const unified = {hidden:false,disabled:false,dataset:{drawSource:'shared'},click:()=>draws.push('unified')};
   const view = {unified:false, modal:false};
   const window = {user:{id:'tester'}};
@@ -29,7 +32,7 @@ function gesture(finishRoll = 0.5) {
   runInNewContext(crank + '\ninstallGachaCrank();', {
     window,
     document: {body:{classList:{contains:()=>view.unified}},addEventListener: (type, callback) => listeners.set(type, callback)},
-    el: id => ({mv77Draw:local,mvPaidCoinSingle:unified,mv88Reveal:view.modal})[id]??null,
+    el: id => ({mv77Draw:local,mv77Ten:localTen,mvPaidCoinSingle:unified,mvPaidCoinTen:paidTen,mv101Machine:cabinet,mv88Reveal:view.modal})[id]??null,
     Math: Object.assign(Object.create(Math), { random: () => finishRoll }),
   });
   function send(type, degrees, radius = 26, pointerId = 1) {
@@ -41,7 +44,7 @@ function gesture(finishRoll = 0.5) {
       target: {closest: () => handle},
     });
   }
-  return {send, draws, finishes, window, view, unified, local};
+  return {send, draws, finishes, window, view, unified, local,localTen,paidTen,cabinet};
 }
 
 test('one continuous turn in either direction draws once on release', () => {
@@ -129,4 +132,21 @@ test('one full turn uses exactly the visible priced action, never a hidden fallb
     send('lostpointercapture',360);
     assert.deepEqual(draws,['shared','legacy'].includes(scenario)?['unified']:[],scenario);
   }
+});
+
+test('a ten-selected handle turns the exact ten action once and refuses a count changed mid-turn',()=>{
+ for(const scenario of ['legacy','shared','count-changed','source-changed','account-changed','disabled','cancel']){
+  const {send,draws,cabinet,view,paidTen,window}=gesture();
+  cabinet.dataset.crankCount='10';
+  view.unified=scenario!=='legacy';
+  if(scenario==='disabled')paidTen.disabled=true;
+  send('pointerdown',0);
+  for(let angle=30;angle<360;angle+=30)send('pointermove',angle);
+  if(scenario==='count-changed')cabinet.dataset.crankCount='1';
+  if(scenario==='source-changed')paidTen.dataset.drawSource='legacy';
+  if(scenario==='account-changed')window.user.id='other';
+  send(scenario==='cancel'?'pointercancel':'pointerup',360);
+  send('lostpointercapture',360);
+  assert.deepEqual(draws,scenario==='legacy'?[10]:scenario==='shared'?['unified-ten']:[],scenario);
+ }
 });

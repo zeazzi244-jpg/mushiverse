@@ -41,7 +41,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="www")) as s
             show("SSR", count=1 if width==320 else 10)
             expect(art).to_be_hidden()
             assert not overlay.evaluate("e=>e.classList.contains('mv88GoldScene')")
-            page.clock.run_for(3800)
+            page.clock.run_for(4500 if width!=320 else 3800)
             expect(art).to_be_visible()
             expect(art).to_have_attribute("data-confirm-tier","SSR")
             expect(art).to_have_attribute("data-confirm-active","true")

@@ -176,6 +176,89 @@ const css=`
 #mv88Reveal .mv88Stage{min-height:min(42dvh,390px)}
 #mv88Reveal .mv88Title{text-shadow:0 0 12px #ffe09b,0 0 36px #c29b61}
 #mv88Reveal.mv88-SSR .mv88Title,#mv88Reveal.mv103Rare .mv88Title{animation:mvImmersiveBreath .55s ease-in-out infinite alternate;color:#ffe6a1}
+/* Focus-only cabinet treatment: original forest art, restrained background,
+   visible real odds and prices, one physical crank with a count setting. */
+html body[data-screen="gacha"][data-game-mode="gacha-battle"] main > #gacha{
+ background:radial-gradient(ellipse at 50% 32%,#183327,#081610 72%)!important;
+}
+#gacha.mvGachaMinimal #mv101Machine:not(.mvImmersive) .mvWoodMachine{
+ width:min(100%,460px,56dvh);margin:5px auto 2px;background:none!important;
+ border:0!important;border-radius:4px;
+}
+#gacha #mv101Machine .mvWoodMachine > img{
+ -webkit-mask-image:radial-gradient(ellipse 64% 60% at 50% 48%,#000 63%,transparent 98%);
+ mask-image:radial-gradient(ellipse 64% 60% at 50% 48%,#000 63%,transparent 98%);
+}
+#gacha #mv101Machine .mvCrankSelection{
+ display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:6px;text-align:center;
+ width:min(100%,440px);margin:6px auto;color:#cbd9c9;font-size:12px;
+}
+#gacha #mv101Machine .mvCrankSelection > button{
+ min-height:44px;border-radius:10px;background:#18291e;border:1px solid #536958;color:#e8e6cf;
+ font-size:15px;font-weight:750;touch-action:manipulation;
+}
+#gacha #mv101Machine .mvCrankSelection > button[aria-pressed="true"]{
+ border-color:#e7c884;background:#51472a;color:#fff1bd;box-shadow:inset 0 0 0 1px #b8964e80;
+}
+#gacha #mv101Machine .mvCrankSelection small{white-space:normal;line-height:1.25}
+#gacha #mv101Machine #mvFocusDraw{display:none!important}
+#gacha #mv101Machine .mvWoodHeader #mvImmersiveOpen{
+ margin:0;padding:5px 7px;min-width:44px;min-height:44px;font-size:.7rem;max-width:7rem;
+ border-radius:10px;line-height:1.25;
+}
+#gacha #mv101Machine #mvFocusMute{
+ flex:none;min-width:44px;min-height:44px;margin:0;padding:5px 8px;
+ background:#18291e;border:1px solid #526958;border-radius:10px;color:#f2deb0;font-size:15px;
+}
+#gacha #mv101Machine #mvFocusMute[aria-pressed="true"]{opacity:.74}
+#gacha #mv101Machine.mvImmersive{
+ padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px)!important;
+ background:radial-gradient(ellipse at 50% 35%,#173629,#081610 72%)!important;
+ gap:5px!important;
+}
+#gacha #mv101Machine.mvImmersive:before{display:none!important}
+#gacha #mv101Machine.mvImmersive #mvImmersiveClose{
+ position:absolute;left:12px;right:auto;top:calc(env(safe-area-inset-top) + 10px);
+ padding:5px 8px;min-height:44px;border-radius:10px;font-size:12px;
+}
+#gacha #mv101Machine.mvImmersive .mvWoodHeader{
+ order:0;width:min(100%,440px);box-sizing:border-box;min-height:44px;
+ padding-left:70px;margin:0;text-align:center;justify-content:center;
+}
+#gacha #mv101Machine.mvImmersive .mvWoodHeader h2{
+ flex:1;font-size:clamp(16px,5vw,20px)!important;margin:0;text-shadow:none!important
+}
+#gacha #mv101Machine.mvImmersive .mvWoodClock{display:none}
+#gacha #mv101Machine.mvImmersive .mvWoodBalance{order:1;margin:0 auto!important;max-width:100%}
+#gacha #mv101Machine.mvImmersive #mvPreDrawOdds{
+ order:2;width:min(100%,440px);margin:0 auto;padding:7px 9px;font-size:11px;flex:none;
+}
+#gacha #mv101Machine.mvImmersive .mvWoodMachine{
+ order:3;width:min(100%,440px,47dvh)!important;flex:none;margin:0 auto!important;
+ background:none!important;border:0!important;border-radius:0;box-shadow:none!important;animation:none!important;
+}
+@media(min-height:800px){
+ #gacha #mv101Machine.mvImmersive .mvWoodMachine{order:2;width:min(100%,440px,47dvh)!important}
+ #gacha #mv101Machine.mvImmersive #mvPreDrawOdds{order:3}
+}
+#gacha #mv101Machine.mvImmersive .mvCrankSelection{order:4;margin:0 auto}
+#gacha #mv101Machine.mvImmersive #mvFocusDraw{
+ order:5;display:block!important;width:min(100%,440px);min-height:54px;flex:none;
+ background:linear-gradient(180deg,#f1d990,#c29a4e)!important;color:#1a271c!important;
+ border:1px solid #f5dfa8;border-radius:12px;font-weight:850;font-size:15px;
+}
+#gacha #mv101Machine.mvImmersive #mvFocusDraw:disabled{opacity:.5}
+#gacha #mv101Machine.mvImmersive .mvWoodActions{order:6;margin:0 auto!important}
+#gacha #mv101Machine.mvImmersive .mvWoodActions > :is(#mv77Draw,#mv77Ten,#mvPaidCoinSingle,#mvPaidCoinTen){display:none!important}
+#gacha #mv101Machine.mvImmersive #mvCabinetMessage{order:7;width:min(100%,440px);margin:3px auto}
+#gacha #mv101Machine.mvImmersive :is(.mvGachaOdds,.mvWoodAudio,.mvGachaRarityHint,.mvWoodCollection,#mvGachaOptionsToggle,#mvImmersiveInstruction){display:none!important}
+#gacha #mv101Machine.mvImmersive #mvWoodStatus{
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+@media(max-height:760px){
+ #gacha #mv101Machine.mvImmersive .mvWoodMachine{width:min(100%,380px,38dvh)!important}
+ #gacha #mv101Machine.mvImmersive #mvPreDrawOdds{font-size:10px;padding:4px 7px}
+}
 @keyframes mvImmersiveRays{to{transform:rotate(360deg)}}@keyframes mvImmersiveArrival{from{transform:scale(.78) translateY(30px);opacity:.4}to{transform:scale(1) translateY(0);opacity:1}}@keyframes mvImmersiveBreath{to{filter:brightness(1.45);transform:scale(1.035)}}
 @media(prefers-reduced-motion:reduce){#mv101Machine.mvImmersive:before,#mv101Machine.mvImmersive .mvWoodMachine,#mv88Reveal:before,#mv88Reveal:after,#mv88Reveal.mv88-SSR .mv88Title,#mv88Reveal.mv103Rare .mv88Title{animation:none!important}}
 .forceReduce #mv101Machine.mvImmersive:before,.forceReduce #mv101Machine.mvImmersive .mvWoodMachine,.forceReduce #mv88Reveal:before,.forceReduce #mv88Reveal:after,.forceReduce #mv88Reveal.mv88-SSR .mv88Title,.forceReduce #mv88Reveal.mv103Rare .mv88Title{animation:none!important}
@@ -190,6 +273,16 @@ body.mvGachaEco #mv88Reveal:after{
  transition:none!important;
 }
 `;
+const crankModeWords={
+ ja:['ハンドル回数','1回','10連','ハンドルを回して1回引く','ハンドルを回して10連引く','音を消す','音を出す'],
+ en:['Handle count','1 draw','10 draws','Turn the handle for one draw','Turn the handle for ten draws','Mute','Unmute'],
+ ko:['핸들 횟수','1회','10회','핸들을 돌려 1회 뽑기','핸들을 돌려 10회 뽑기','음소거','음소거 해제'],
+ 'zh-Hans':['手柄次数','1次','10连','转动手柄抽1次','转动手柄抽10次','静音','取消静音'],
+ 'zh-Hant':['手柄次數','1次','10連','轉動手柄抽1次','轉動手柄抽10次','靜音','取消靜音'],
+ es:['Tiradas','1','10','Gira la manivela una vez','Gira la manivela para 10 tiradas','Silenciar','Activar sonido'],
+ fr:['Tirages','1','10','Tournez la poignée pour 1 tirage','Tournez la poignée pour 10 tirages','Muet','Activer le son'],
+ de:['Ziehungen','1','10','Kurbel für 1 Ziehung drehen','Kurbel für 10 Ziehungen drehen','Stumm','Ton einschalten']
+};
 const compactOptionWords={
  ja:'排出率・設定・ボーナス',en:'Rates, settings & bonuses',ko:'확률 · 설정 · 보너스',
  'zh-Hans':'概率 · 设置 · 奖励','zh-Hant':'機率 · 設定 · 獎勵',
@@ -228,7 +321,20 @@ function init(){
  const style=document.createElement('style');style.id='mvImmersiveStyle';style.textContent=css;document.head.append(style);
  const open=document.createElement('button');open.type='button';open.id='mvImmersiveOpen';
  const settings=unit.querySelector('.mvWoodAudio');
- if(settings)settings.append(open);else machine.before(open);
+ const header=unit.querySelector('.mvWoodHeader');
+ if(header)header.append(open);else if(settings)settings.append(open);else machine.before(open);
+ const muteInput=unit.querySelector('.mvWoodMute');
+ const soundButton=document.createElement('button');soundButton.type='button';soundButton.id='mvFocusMute';
+ function paintSound(){
+  if(!muteInput)return;
+  const muted=!!muteInput.checked,copy=crankModeWords[stageLanguage()]||crankModeWords.en;
+  soundButton.textContent=muted?'♪ ×':'♪';soundButton.setAttribute('aria-pressed',String(muted));
+  soundButton.setAttribute('aria-label',muted?copy[6]:copy[5]);
+ }
+ if(header&&muteInput){
+  header.append(soundButton);soundButton.addEventListener('click',()=>muteInput.click());
+  muteInput.addEventListener('change',paintSound);paintSound();
+ }
  const close=document.createElement('button');close.type='button';close.id='mvImmersiveClose';close.hidden=true;
  const instruction=document.createElement('p');instruction.id='mvImmersiveInstruction';instruction.hidden=true;
  machine.before(instruction);unit.prepend(close);
@@ -253,10 +359,16 @@ function init(){
   const localRates=unit.querySelector('.mvGachaOdds summary');
   if(localRates)localRates.textContent=({'ja':'端末保存分の排出率','en':'On-device drop rates','ko':'기기 저장분 확률','zh-Hans':'设备抽取概率','zh-Hant':'裝置抽取機率','es':'Probabilidades locales','fr':'Taux sur cet appareil','de':'Lokale Ziehungsraten'})[stageLanguage()]||'On-device drop rates';
   unit.setAttribute('aria-label',tr('ガシャポン筐体イラスト','Gacha machine'));
-  unit.querySelector('.mvWoodHandle')?.setAttribute('aria-label',tr('ハンドルを回して1回引く','Turn the handle for one draw'));
+  const crank=crankModeWords[stageLanguage()]||crankModeWords.en;
+  const countLabel=unit.querySelector('.mvCrankCountLabel');if(countLabel)countLabel.textContent=crank[0];
+  const one=unit.querySelector('[data-crank-count="1"]'),ten=unit.querySelector('[data-crank-count="10"]');
+  if(one)one.textContent=crank[1];if(ten)ten.textContent=crank[2];
+  unit.querySelector('.mvWoodHandle')?.setAttribute('aria-label',unit.dataset.crankCount==='10'?crank[4]:crank[3]);
+  paintSound();
   machine.querySelector('img')?.setAttribute('alt',tr('森の切り株に作られたガチャ筐体','Gacha machine carved into a forest tree stump'));
  }
  document.addEventListener('mushiverse:language-changed',localize);
+ document.addEventListener('mushiverse:gacha-crank-selection',localize);
  const languageObserver=new MutationObserver(localize);
  function resume(){
   localize();
