@@ -3,6 +3,7 @@ import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js';
 import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
+import {playKoNarration,stopKoNarration} from './battle-ko-narration.mjs';
 import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
@@ -58,7 +59,7 @@ export function mountBattleV1Preview(){
  const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
  const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
- let timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
+ let koAnnounced=false,timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
  let originScreen=null,audio=false,accountKey=null,search='',sort='power',rosterPage=0,demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
@@ -70,7 +71,7 @@ export function mountBattleV1Preview(){
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
- function stopAudio(suspend=true,keepSelection=false){stopBattleSfx({suspend,keepSelection});}
+ function stopAudio(suspend=true,keepSelection=false){stopKoNarration();stopBattleSfx({suspend,keepSelection});}
  // The same battle AudioContext owns selection, normal and boss modes. The
  // first trusted battle tap unlocks selection; READY→BATTLE switches once.
  function startCurrentMusic(retryPending=false){
@@ -78,7 +79,7 @@ export function mountBattleV1Preview(){
   if(!game||phase==='ready')startBattleMusic(undefined,{selection:true,retryPending});
   else startBattleMusic(undefined,{boss:game.boss===true});
  }
- function cleanup(suspendAudio=true,keepSelection=false){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function cleanup(suspendAudio=true,keepSelection=false){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;koAnnounced=false;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();originScreen=null;duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  function closeForRoute(){if(dialog.open){cleanup();dialog.close();}}
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())closeForRoute();});
@@ -154,6 +155,11 @@ export function mountBattleV1Preview(){
     battleContactSfx(impact.skillUsed?'special':impact.outcome===1?'hit-dealt':'hit-received',attacker.rarity);
     if(impact.knockout)battleSfx('ko',.14);
    }catch{}
+   // The rules have already settled. Announce only the final visible KO,
+   // once per match, never a reveal-only animation or an ordinary hit.
+   if(impact.knockout&&game.winner&&!koAnnounced){
+    koAnnounced=true;playKoNarration({boss:game.boss===true,enabled:audio});
+   }
   }
   enter('impact',impactTiming[step]);
  }

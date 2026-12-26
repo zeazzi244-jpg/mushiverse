@@ -1,0 +1,24 @@
+name: Approved KO narration validation (isolated)
+on:
+  push:
+    branches: [dev/rikuto2-approved-ko-narration-20261226]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact signed-bundle media and full release suite
+        run: npm run test:release
+      - name: Real local 2D combat with both approved WAVs
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROMIUM"
+          python3 tests/battle-ko-narration-mobile.py

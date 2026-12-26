@@ -93,6 +93,7 @@ const battleRuntimeAssets = [
   'js/battle-webgl-model.mjs',
   'js/battle-insect-mesh.mjs',
   'js/battle-sfx.mjs',
+  'js/battle-ko-narration.mjs',
   'js/battle-special-signatures.mjs',
 ];
 for (const relative of battleRuntimeAssets) {
@@ -108,6 +109,17 @@ if(!existsSync(bossTrackPath)||!lstatSync(bossTrackPath).isFile())throw new Erro
 const bossTrack=readFileSync(bossTrackPath);
 if(bossTrack.length!==848918||createHash('sha256').update(bossTrack).digest('hex')!=='1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de'){
   throw new Error('Release bundle boss soundtrack does not match the approved original');
+}
+// Exact original KO voices explicitly approved by the owner; no re-encode,
+// alternate narrator or network TTS may replace either shipped WAV.
+for(const [relative,size,digest] of [
+ ['assets/audio/mushiverse_ko_narrator_high_rise_v2.wav',229364,'7dff193e283e36d90610f36a2f556bd451c6e5c47e15c00ce13db184e4c28aba'],
+ ['assets/audio/mushiverse_boss_ko_narrator_high_rise_v2.wav',308744,'250abf20b77e9998d57296b3e1cd37b64f818f40b65bb18d303b1b92cd0cec55']
+]){
+ const file=join(staging,relative);
+ if(!existsSync(file)||!lstatSync(file).isFile())throw new Error('Release bundle is missing approved KO narration: '+relative);
+ const content=readFileSync(file);
+ if(content.length!==size||createHash('sha256').update(content).digest('hex')!==digest)throw new Error('Release bundle KO narration does not match approved original: '+relative);
 }
 // User-approved exact gacha soundtrack and separately confirmed high-rarity sting.
 for(const [relative,size,digest] of [
