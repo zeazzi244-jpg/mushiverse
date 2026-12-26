@@ -2,6 +2,7 @@ import {createPrivateKey, sign, createHash, X509Certificate} from 'node:crypto';
 import {readFile, writeFile, rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
+import {REVIEW_UPLOAD_BRANCH,reviewModeAllowed} from './check-review-upload-validation.mjs';
 export function token(env=process.env) {
  const now=Math.floor(Date.now()/1000), part=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
  const body=part({alg:'ES256',kid:env.ASC_KEY_ID,typ:'JWT'})+'.'+part({iss:env.ASC_ISSUER_ID,iat:now,exp:now+120,aud:'appstoreconnect-v1'});
@@ -15,6 +16,7 @@ export async function apple(path,method='GET',data,fetcher=fetch) {
 export function signingRefAllowed(env=process.env){
  const ref=env.GITHUB_REF;
  if(ref==='refs/heads/main')return true;
+ if(ref==='refs/heads/'+REVIEW_UPLOAD_BRANCH)return reviewModeAllowed(env);
  const internal=env.TESTFLIGHT_INTERNAL==='true' && env.REVIEW_CANDIDATE!=='true' && env.NET_RECEIPT_INTERNAL!=='true' && env.SANDBOX_REFUND_INTERNAL!=='true';
  if(ref==='refs/heads/dev/battle-first-navigation'||ref==='refs/heads/dev/battle-rebuild-v2-20261222')return internal;
  // This card-rarity lane is independently manual, internal only, and

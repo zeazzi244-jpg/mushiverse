@@ -22,6 +22,14 @@ on:
         description: 'Required for App Store candidates (e.g. 1.0.6); must match the checked-in project'
         type: string
         default: ''
+      review_owner_verified_sha:
+        description: 'Review lane only: source SHA of the owner-confirmed internal iPhone build'
+        type: string
+        default: ''
+      review_owner_verified_build:
+        description: 'Review lane only: owner-confirmed TestFlight build number; do not enter before physical device confirmation'
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -31,7 +39,7 @@ permissions:
   actions: read
 jobs:
   signed-archive:
-    if: github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/dev/battle-first-navigation' || github.ref == 'refs/heads/dev/battle-rebuild-v2-20261222' || ((github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' || github.ref == 'refs/heads/dev/rikuto2-card-rarity-internal-20261226') && github.event_name == 'workflow_dispatch')) && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true)
+    if: github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/dev/battle-first-navigation' || github.ref == 'refs/heads/dev/battle-rebuild-v2-20261222' || ((github.ref == 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' || github.ref == 'refs/heads/dev/rikuto2-card-rarity-internal-20261226') && github.event_name == 'workflow_dispatch')) && inputs.battle_internal == true && inputs.review_candidate_upload != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true) || (github.ref == 'refs/heads/dev/rikuto2-card-rarity-review-upload-20261226' && github.event_name == 'workflow_dispatch' && inputs.review_candidate_upload == true && inputs.review_candidate_version == '1.0.11' && inputs.battle_internal == false && inputs.net_receipt_internal == false && inputs.sandbox_refund_internal == false && inputs.review_owner_verified_sha != '' && inputs.review_owner_verified_build != '')
     runs-on: macos-26-intel
     timeout-minutes: 60
     concurrency:
@@ -44,6 +52,8 @@ jobs:
       APPLE_TEAM_ID: 7Q5539YU7V
       REVIEW_CANDIDATE: ${{ inputs.review_candidate_upload && 'true' || 'false' }}
       REQUESTED_CANDIDATE_VERSION: ${{ inputs.review_candidate_version }}
+      REVIEW_OWNER_SHA: ${{ inputs.review_owner_verified_sha }}
+      REVIEW_OWNER_BUILD: ${{ inputs.review_owner_verified_build }}
       NET_RECEIPT_INTERNAL: ${{ inputs.net_receipt_internal && 'true' || 'false' }}
       TESTFLIGHT_INTERNAL: ${{ (inputs.battle_internal || inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
       SANDBOX_REFUND_INTERNAL: ${{ inputs.sandbox_refund_internal && 'true' || 'false' }}
@@ -95,6 +105,22 @@ jobs:
             const checkoutSha = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
             const checked = await verifyCardRarityValidation({github,context,checkoutSha});
             core.info('Exact card rarity release and browser validation passed: run ' + checked.runId);
+      - name: Require exact review-only source and validation before signing
+        if: github.ref == 'refs/heads/dev/rikuto2-card-rarity-review-upload-20261226'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {pathToFileURL} = require('url');
+            const {join} = require('path');
+            const {execFileSync} = require('child_process');
+            const {verifyReviewUploadValidation} = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/check-review-upload-validation.mjs')).href);
+            const checkoutSha = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+            const checked = await verifyReviewUploadValidation({github,context,checkoutSha});
+            core.info('Exact review validation and owner-only signed source proof passed: run ' + checked.runId);
+      - name: Verify owner-only audience for review-eligible upload before signing
+        if: github.ref == 'refs/heads/dev/rikuto2-card-rarity-review-upload-20261226'
+        run: node scripts/check-review-upload-audience.mjs
       - name: Verify the owner-only internal audience before signing
         if: inputs.battle_internal
         run: node scripts/check-owner-testflight.mjs
@@ -145,7 +171,14 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            if (context.ref === 'refs/heads/dev/rikuto2-card-rarity-review-upload-20261226') {
+              const {pathToFileURL} = require('url');
+              const {join} = require('path');
+              const {reviewModeAllowed}=await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/check-review-upload-validation.mjs')).href);
+              if (!reviewModeAllowed({...process.env,GITHUB_REF:context.ref,GITHUB_EVENT_NAME:context.eventName})) throw new Error('Unexpected review signing ref or mode');
+            } else {
             if (context.ref !== 'refs/heads/main' && !((context.ref === 'refs/heads/dev/battle-first-navigation' || context.ref === 'refs/heads/dev/battle-rebuild-v2-20261222' || (context.ref === 'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225' && context.eventName === 'workflow_dispatch') || (context.ref === 'refs/heads/dev/rikuto2-card-rarity-internal-20261226' && context.eventName === 'workflow_dispatch' && process.env.REVIEW_CANDIDATE === 'false' && process.env.NET_RECEIPT_INTERNAL === 'false' && process.env.SANDBOX_REFUND_INTERNAL === 'false' && process.env.REQUESTED_CANDIDATE_VERSION === '')) && process.env.TESTFLIGHT_INTERNAL === 'true')) throw new Error('Unexpected signing ref');
+            }
             const run = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:42912429942})).data;
             const current = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId})).data;
             if (run.workflow_id !== current.workflow_id || run.head_branch !== 'codex/verified-changes-20261028' || run.conclusion !== 'success') throw new Error('Unexpected signing backup source');
@@ -195,6 +228,9 @@ jobs:
       - name: Recheck internal distribution immediately before upload
         if: inputs.battle_internal
         run: node scripts/check-owner-testflight.mjs
+      - name: Recheck review-only audience immediately before upload
+        if: github.ref == 'refs/heads/dev/rikuto2-card-rarity-review-upload-20261226'
+        run: node scripts/check-review-upload-audience.mjs
       - name: Export signed IPA for App Store distribution
         shell: bash
         run: |
@@ -255,6 +291,9 @@ jobs:
           echo 'IPA submitted to App Store Connect; Apple processing and TestFlight acceptance are pending.' >> "$GITHUB_STEP_SUMMARY"
       - name: Verify TestFlight processing
         run: node scripts/check-testflight-processing.mjs
+      - name: Verify review upload did not attach or externally distribute the candidate
+        if: github.ref == 'refs/heads/dev/rikuto2-card-rarity-review-upload-20261226'
+        run: node scripts/check-review-upload-audience.mjs --post-upload
       - name: Confirm the processed build is assigned only to the owner
         if: inputs.battle_internal
         run: node scripts/check-owner-testflight.mjs --assign
