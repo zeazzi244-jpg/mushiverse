@@ -7,7 +7,7 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync('www/js/screen-ambience.js','utf8');
 const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
-function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false}={}) {
+function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false,screen='profile'}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[], requests=[];
   const decoded={duration:48.039184,kind:"golden-moment"};
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
@@ -15,7 +15,7 @@ function harness({on,defer=false,native=false,autoplay,media=false,mediaError=fa
   const levels=[];
   const document={
     readyState:'complete', documentElement:{lang:'ja'}, hidden:false,
-    body:{dataset:{screen:'gacha'},classList:{contains:name=>name==='mv128Kids'&&kids}},
+    body:{dataset:{screen},classList:{contains:name=>name==='mv128Kids'&&kids}},
     head:{append(){}}, addEventListener:(name,fn)=>listeners.set(name,[...(listeners.get(name)||[]),fn]),
     getElementById:id=>sections[id],
     createElement(){return {setAttribute(k,v){this[k]=v},addEventListener(_name,fn){this.tap=fn}}}
@@ -41,7 +41,7 @@ function harness({on,defer=false,native=false,autoplay,media=false,mediaError=fa
     send:(event,attrs)=>(listeners.get(event)||[]).forEach(fn=>fn(attrs)),go(screen){document.body.dataset.screen=screen;watchers.forEach(fn=>fn());}};
 }
 
-test('app uses one soundtrack across all screens without restarting it',()=>{
+test('app uses one existing shared soundtrack across non-gacha screens without restarting it',()=>{
   assert.equal(html.split('<script src="js/screen-ambience.js"></script>').length,2);
   const app=harness({on:false});
   app.send('click',{isTrusted:true});
@@ -50,7 +50,7 @@ test('app uses one soundtrack across all screens without restarting it',()=>{
   app.sections.gacha.button.tap({isTrusted:true});
   assert.equal(app.store.get(key),'true');
   assert.ok(Object.values(app.sections).every(s=>s.button['aria-pressed']==='true'));
-  for(const screen of ['post','map','collection','shop','profile','home','gacha']) app.go(screen);
+  for(const screen of ['post','map','collection','shop','profile','home']) app.go(screen);
   assert.equal(app.created(),1);
   assert.equal(app.buffers.length,1);
   assert.equal(app.sources.length,1);
@@ -84,22 +84,20 @@ test('gacha effects mute the music without restarting it; backgrounding and mute
   assert.equal(app.buffers.length,1);
 });
 
-test('kids mode still silences ambience outside the gacha',()=>{
+test('kids display keeps home/card music but suppresses disabled map/post routes',()=>{
   const app=harness({on:true});
-  app.go('map'); app.kids(true);
-  app.send('click',{isTrusted:true});
-  assert.equal(app.created(),0);
-  app.go('gacha'); app.send('click',{isTrusted:true});
-  assert.equal(app.sources.length,1);
-  app.go('post'); assert.equal(app.sources[0].stops.length,1);
-  app.kids(false); assert.equal(app.sources.length,2);
+  app.go('map');app.kids(true);app.send('click',{isTrusted:true});assert.equal(app.created(),0);
+  app.go('profile');app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
+  app.go('collection');assert.equal(app.sources.length,1);
+  app.go('post');assert.equal(app.sources[0].stops.length,1);
+  app.kids(false);assert.equal(app.sources.length,2);
 });
 
 test('untrusted or delayed gesture resumes never play while hidden or duplicate a loop',async()=>{
   const app=harness({on:true,defer:true});
   app.send('click',{isTrusted:false}); assert.equal(app.created(),0);
   app.send('click',{isTrusted:true}); app.send('click',{isTrusted:true});
-  assert.equal(app.resumed(),1);
+  assert.equal(app.resumed(),2,'one additional trusted retry while pending');
   app.go('map');
   app.document.hidden=true; app.send('visibilitychange');
   app.unlock(); await new Promise(setImmediate);
@@ -195,16 +193,13 @@ test('approved bundled GOLDEN MOMENT is gacha-only, replaces shared music withou
  assert.equal(app.sources[4].stops.length,1);
 });
 
-test('a failed bundled media load keeps the original soundtrack and does not retry on every screen mutation',async()=>{
- const app=harness({on:true,media:true,mediaError:true});
- app.send('click',{isTrusted:true});
- await new Promise(setImmediate);
- assert.equal(app.requests.length,1);
- assert.equal(app.sources.length,1);
- assert.equal(app.sources[0].buffer,app.buffers[0]);
- app.go('profile');app.go('gacha');app.send('click',{isTrusted:true});
- assert.equal(app.requests.length,1);
- assert.equal(app.sources.length,1);
+test('failed local gacha audio never substitutes a shared soundtrack and retries only on reentry or later gesture',async()=>{
+ const app=harness({on:true,media:true,mediaError:true,screen:'gacha'});
+ app.send('click',{isTrusted:true});await new Promise(setImmediate);
+ assert.equal(app.requests.length,1);assert.equal(app.sources.length,0);
+ app.send('click',{isTrusted:true});await new Promise(setImmediate);assert.equal(app.requests.length,1);
+ app.go('profile');assert.equal(app.sources.length,1);assert.equal(app.sources[0].buffer,app.buffers[0]);
+ app.go('gacha');await new Promise(setImmediate);assert.equal(app.requests.length,2);assert.equal(app.sources[0].stops.length,1);assert.equal(app.sources.length,1);
 });
 
 test('there is exactly one GOLDEN MOMENT playback owner; the old approved file stays archived',()=>{
@@ -225,7 +220,7 @@ test('battle overlay ducks the app-wide soundtrack without restarting it and res
 });
 
 test('gacha mute and volume update GOLDEN MOMENT only, ordinary screens retain their prior mix',async()=>{
- const app=harness({on:true,media:true});
+ const app=harness({on:true,media:true,screen:'gacha'});
  app.send('click',{isTrusted:true});await new Promise(setImmediate);
  const loop=app.sources.at(-1);
  assert.equal(loop.buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.35);

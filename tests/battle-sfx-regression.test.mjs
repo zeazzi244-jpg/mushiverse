@@ -78,48 +78,26 @@ test('optional louder effect gain is capped and does not change default sound',a
  }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;}
 });
 
-test('battle music has a soft repeating instrumental loop and stops queued tones',async()=>{
- const prevW=globalThis.window,prevD=globalThis.document,prevI=globalThis.setInterval,prevC=globalThis.clearInterval;
- const starts=[],stops=[],peaks=[];let beat,cleared=0;
- const fake={state:'running',currentTime:0,destination:{},createOscillator(){return {frequency:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){},start(t){starts.push(t)},stop(t){stops.push(t)}}},createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(v){if(v>.001)peaks.push(v)}},connect(){},disconnect(){}}},suspend(){this.state='suspended';return Promise.resolve()}};
- try{globalThis.window={AudioContext:class{constructor(){return fake}}};globalThis.document={hidden:false};
- globalThis.setInterval=(fn,ms)=>{assert.equal(ms,270);beat=fn;return 42};globalThis.clearInterval=id=>{assert.equal(id,42);cleared++};
- const {startBattleMusic,stopBattleMusic,battleSfx,stopBattleSfx}=await import('../js/battle-sfx.mjs?music-loop-test');
- startBattleMusic(.75);const initial=starts.length;assert.ok(initial>0);assert.ok(peaks.every(v=>v<=.05));
- startBattleMusic(.75);assert.equal(starts.length,initial,'starting twice must not duplicate music');beat();assert.ok(starts.length>initial);
- const musicCount=starts.length;
- battleSfx('hit-dealt',0,2.2);assert.equal(starts.length,musicCount+2);assert.ok(peaks.at(-2)>.15&&peaks.at(-2)<=.25);
- stopBattleMusic();assert.equal(cleared,1);assert.equal(stops.length,musicCount*2+2,'stop music cancels each music voice, not effects');
- stopBattleSfx();assert.equal(stops.length,musicCount*2+4);assert.equal(fake.state,'suspended');
- }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
+test('approved normal loop stops separately from queued sound effects',async()=>{
+ const {harness,flush,TRACKS}=await import('./helpers/approved-battle-audio-fixture.mjs');
+ await harness('regression-loop',async({mod,notes,sources,fetches})=>{
+  mod.startBattleMusic(.75);await flush();assert.equal(sources.length,1);assert.equal(sources[0].buffer.track,TRACKS.normal.name);
+  mod.startBattleMusic(.75);await flush();assert.equal(sources.length,1);assert.equal(fetches.length,1);
+  mod.battleSfx('hit-dealt',0,2.2);assert.equal(notes.length,2);
+  mod.stopBattleMusic();assert.equal(sources[0].stops,1);assert.ok(notes.every(n=>n.stopCount===1));
+  mod.stopBattleSfx();assert.ok(notes.every(n=>n.stopCount===2));
+ });
 });
-
-test('battle sound can recover from an iOS interrupted context and ignores unrelated mute settings',async()=>{
- const prevW=globalThis.window,prevD=globalThis.document,prevI=globalThis.setInterval,prevC=globalThis.clearInterval;
- const prefs=new Map([['mushiverse-gacha-mute','true'],['mushiverse-tap-sounds-enabled','false'],['mushiverse-screen-ambience','false']]);
- const localStorage={getItem:k=>prefs.get(k)??null,setItem:(k,v)=>prefs.set(k,v)};
- const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
- let interval=0,starts=0,resumes=0;
- const fake={state:'interrupted',currentTime:0,destination:{},
-  createOscillator(){return {frequency:param(),connect(){},disconnect(){},start(){starts++},stop(){}};},
-  createGain(){return {gain:param(),connect(){},disconnect(){}};},
-  resume(){resumes++;this.state='running';return Promise.resolve();},
-  suspend(){this.state='suspended';return Promise.resolve();}
- };
- try{
-  globalThis.window={localStorage,AudioContext:class{constructor(){return fake}}};
-  globalThis.document={hidden:false};globalThis.setInterval=()=>++interval;globalThis.clearInterval=()=>{};
-  const {startBattleMusic,stopBattleSfx,battleAudioEnabled,setBattleAudioEnabled}=await import('../js/battle-sfx.mjs?ios-interruption');
-  assert.equal(battleAudioEnabled(),true);
-  startBattleMusic();await Promise.resolve();assert.equal(resumes,1);assert.ok(starts>0);
-  fake.state='interrupted';startBattleMusic();await Promise.resolve();assert.equal(resumes,2);assert.equal(interval,2);
-  setBattleAudioEnabled(false);stopBattleSfx();assert.equal(battleAudioEnabled(),false);
-  startBattleMusic();await Promise.resolve();assert.equal(interval,2);
-  setBattleAudioEnabled(true);assert.equal(battleAudioEnabled(),true);
-  startBattleMusic();await Promise.resolve();assert.equal(interval,3);
-  stopBattleSfx();
-  assert.equal(prefs.get('mushiverse-gacha-mute'),'true');
-  assert.equal(prefs.get('mushiverse-tap-sounds-enabled'),'false');
-  assert.equal(prefs.get('mushiverse-screen-ambience'),'false');
- }finally{if(prevW===undefined)delete globalThis.window;else globalThis.window=prevW;if(prevD===undefined)delete globalThis.document;else globalThis.document=prevD;globalThis.setInterval=prevI;globalThis.clearInterval=prevC;}
+test('battle audio recovers from an iOS interrupted context and ignores unrelated mute settings',async()=>{
+ const {harness,flush}=await import('./helpers/approved-battle-audio-fixture.mjs');
+ await harness('regression-interrupted',async({mod,ctx,sources,prefs})=>{
+  prefs.set('mushiverse-gacha-mute','true');prefs.set('mushiverse-tap-sounds-enabled','false');prefs.set('mushiverse-screen-ambience','false');
+  assert.equal(mod.battleAudioEnabled(),true);
+  ctx.state='interrupted';mod.startBattleMusic();await flush();assert.equal(sources.length,1);
+  ctx.state='interrupted';mod.startBattleMusic();await flush();assert.equal(sources.length,2);assert.equal(sources[0].stops,1);assert.equal(ctx.state,'running');
+  mod.setBattleAudioEnabled(false);mod.stopBattleSfx();assert.equal(mod.battleAudioEnabled(),false);
+  mod.startBattleMusic();await flush();assert.equal(sources.length,2);
+  mod.setBattleAudioEnabled(true);mod.startBattleMusic();await flush();assert.equal(sources.length,3);mod.stopBattleSfx();
+  assert.equal(prefs.get('mushiverse-gacha-mute'),'true');assert.equal(prefs.get('mushiverse-tap-sounds-enabled'),'false');assert.equal(prefs.get('mushiverse-screen-ambience'),'false');
+ });
 });

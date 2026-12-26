@@ -432,7 +432,7 @@ export function mountBattleV1Preview(){
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;body.dataset.clockPressure='idle';body.dataset.stakes='normal';
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):phase==='prep'?tr('バトル準備','Battle setup'):w.title));
   if(game||phase==='prep'||phase==='tutorial'){const mute=button(undefined,()=>{audio=!audio;setBattleAudioEnabled(audio);if(audio&&phase!=='result'){startCurrentMusic(true);battleSfx('select');}else stopAudio();render();},'rpsAudioToggle');mute.append(battleSoundArt(audio));mute.setAttribute('aria-label',w.sound);mute.setAttribute('aria-pressed',String(audio));header.append(mute);}
-  header.append(button(w.close,()=>dialog.close()));body.append(header);
+  header.append(button(w.close,closeForRoute));body.append(header);
   if(!game){if(phase==='tutorial')tutorialScreen(w);else prepare(w);return;}
   const contacting=impactStep==='contact';
   const player=game.player[0],cpu=game.cpu[0],displayPlayer=impactBefore&&!contacting?impactBefore.player:player,displayCpu=impactBefore&&!contacting?impactBefore.cpu:cpu;
@@ -525,7 +525,7 @@ export function mountBattleV1Preview(){
     if(storyAward&&next&&storyStageStatus(next,readStoryProgress(localStorage,accountKey),progress?.xp??0)==='available'){
       box.append(button(tr('次の階層へ','Next stage'),()=>{cleanup(false,true);storyStage=next;boss=next.boss;difficulty=Math.min(3,Math.floor((next.number-1)/25));opponent=chooseOpponent(selected);startCurrentMusic(true);render();},'rpsPrimary'));
     }
-    box.append(button(tr('階層一覧へ戻る','Return to stage list'),()=>dialog.close()));
+    box.append(button(tr('階層一覧へ戻る','Return to stage list'),closeForRoute));
    }
    middle.append(box);
   }
