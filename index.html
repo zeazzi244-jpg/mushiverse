@@ -4425,7 +4425,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .nav{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:2px!important;padding-left:3px!important;padding-right:3px!important}
 .nav button{min-width:0!important;padding:7px 1px!important;font-size:10px!important;letter-spacing:-.5px!important}
 .nav button b{font-size:22px!important;display:block!important;margin-bottom:3px}
-#profile:not(.mv86Expanded)>:not(:is(h1,#mv86ProfileCard,#mv86AdvancedToggle,#mvMembershipStatus,.mvSectionIntro,#mvStoryHome,#mvHomeRecentCards)){display:none!important}
+#profile:not(.mv86Expanded)>:not(:is(h1,#mv86ProfileCard,#mv86AdvancedToggle,#mvMembershipStatus,.mvSectionIntro,#mvStoryHome)){display:none!important}
 #profile #mv86ProfileCard{display:block!important;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 4px 18px #25432b1a;margin:10px 0 16px}
 #mv86Cover{height:160px;background:linear-gradient(135deg,#176c54,#81b966);background-size:cover;background-position:center;position:relative}
 #mv86CoverButton{position:absolute;right:10px;bottom:10px;border:0;border-radius:20px;padding:9px 12px;background:#ffffffed;color:#1b513a;font-weight:700}
@@ -4744,11 +4744,7 @@ function updateProfileRate(onDraw=false){
  window.mushiverseGameProfileProgress=progress?{...progress,owner}:null;
  const showcase=window.mushiverseCollectorShowcase;
  const data=showcase?.summarize(species,cards,window.mushiverseCollectionTools.readFavorites(localStorage,favoritesKey()));
- if(data)showcase.renderProfile($('mv86ProfileCard'),data,copy().lang,localStorage,owner,card=>{
-  if((window.user?.id??null)!==owner)return;
-  const current=readCards().filter(entry=>entry?.name===card.name).length;
-  if(current)detail(card.name,card.rarity,current,speciesNumbers.get(card.name));
- });
+ // Keep achievement summaries and progress; the home showcase is intentionally not mounted.
  if(!progress || previousCollector?.owner!==owner)levelCelebration=null;
  if(onDraw && progress && previousCollector?.owner===owner && (progress.level>previousCollector.level || (data?.achieved??0)>previousCollector.achieved)){
   levelCelebration={owner,level:progress.level,leveled:progress.level>previousCollector.level,data};
@@ -5663,7 +5659,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 html body[data-game-mode="gacha-battle"] main > :is(#home,#post,#map),
 html body[data-game-mode="gacha-battle"] #collection > :is(.mv90Tabs,#mv90Wild),
 html body[data-game-mode="gacha-battle"] #mv90CardNotice,
-html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvHomeRecentCards,#mvStoryHome,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
+html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvStoryHome,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
 html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 /* Keep the home intro as a non-rendered insertion anchor for profile/recent/story. */
@@ -5671,4 +5667,4 @@ html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro[hidden],
 html body[data-game-mode="gacha-battle"] #collection :is(#mvDuelOpen,#mvTrainingOpen){display:none!important}
 #mv90Dialog .mv90TrainingAction{display:block;width:100%;min-height:44px;margin:7px 0;padding:8px 10px;border:1px solid #b9a66b;border-radius:9px;background:#173d2c;color:#fff4d8;font-weight:800}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><link rel="stylesheet" href="css/home-legibility-hotfix.css"><script src="js/home-recent-cards.js" defer></script><script src="js/pre-draw-odds.js" defer></script></body></html>
+</style><link rel="stylesheet" href="css/home-legibility-hotfix.css"><script src="js/pre-draw-odds.js" defer></script></body></html>

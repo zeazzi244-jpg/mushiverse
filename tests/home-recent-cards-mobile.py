@@ -1,4 +1,4 @@
-"""Actual built-home recent cards and owner-scoped collection order.
+"""Actual clean home and owner-scoped collection order.
 Fixture SDK at the application's SDK entry. No production network or writes.
 Does not verify a real iPhone or any particular person's account.
 """
@@ -88,38 +88,49 @@ def run(page,url):
     page.wait_for_function("window.qaWallet?.listeners.length>=2 && typeof qaWallet.releaseInitial==='function'")
     page.locator('nav [data-tab="profile"]').tap()
     panel=page.locator('#mvHomeRecentCards')
-    expect(panel).to_be_visible()
-    expect(panel).not_to_contain_text('神威クワガタ')
-    expect(panel).not_to_contain_text('QA_GUEST_SENTINEL')
+    achievements=page.locator('#mv86ProfileCard .mvCollectorShowcase')
+    def assert_home_clean():
+        expect(panel).to_have_count(0)
+        expect(achievements).to_have_count(0)
+        expect(page.locator('#mv86AdvancedToggle')).to_be_visible()
+    assert_home_clean()
     page.evaluate('qaWallet.releaseInitial()')
     page.wait_for_function('window.user===null')
     before=page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     page.evaluate("qaWallet.switchOwner('qa-wallet-a')")
     page.wait_for_function("window.user?.id==='qa-wallet-a'")
-    expect(panel.locator('.mvHomeRecentItems span')).to_have_count(2)
-    assert panel.locator('.mvHomeRecentItems span').all_text_contents()==['SSR · 神威クワガタ','SSR · 嵐峰角ヴォルネ']
-    panel.locator('button').tap()
+    assert_home_clean()
+    expect(page.locator('#mv86Posts')).to_have_text('3')
+    page.locator('nav [data-tab="collection"]').tap()
     expect(page.locator('#collection')).to_be_visible()
-    expect(page.locator('#mv90Sort')).to_have_value('newest')
+    page.locator('#mv90Filter').select_option('owned')
+    page.locator('#mv90Sort').select_option('newest')
+    expect(page.locator('#mv90CardList button.mv90Tile')).to_have_count(2)
     assert page.locator('#mv90CardList button.mv90Tile').first.get_attribute('data-card-name')=='神威クワガタ'
     page.locator('#mv90Sort').select_option('copiesAsc')
     expect(page.locator('#mv90Sort')).to_have_value('copiesAsc')
     page.locator('nav [data-tab="profile"]').tap()
     page.evaluate("qaWallet.switchOwner('qa-wallet-b')")
     page.wait_for_function("window.user?.id==='qa-wallet-b'")
-    expect(panel.locator('.mvHomeRecentItems span')).to_have_count(1)
-    expect(panel).to_contain_text('葉刻カディル')
-    expect(panel).not_to_contain_text('神威クワガタ')
+    assert_home_clean()
+    expect(page.locator('#mv86Posts')).to_have_text('1')
+    page.locator('nav [data-tab="collection"]').tap()
+    page.locator('#mv90Filter').select_option('owned')
+    expect(page.locator('#mv90CardList button.mv90Tile')).to_have_count(1)
+    assert page.locator('#mv90CardList button.mv90Tile').first.get_attribute('data-card-name')=='葉刻カディル'
+    page.locator('nav [data-tab="profile"]').tap()
     page.evaluate("qaWallet.switchOwner(null)")
     page.wait_for_function("window.user===null")
-    expect(panel).not_to_contain_text('葉刻カディル')
+    assert_home_clean()
     page.evaluate("qaWallet.switchOwner('qa-wallet-a')")
-    expect(panel).to_contain_text('神威クワガタ')
+    page.wait_for_function("window.user?.id==='qa-wallet-a'")
+    expect(page.locator('#mv86Posts')).to_have_text('3')
+    assert_home_clean()
     after=page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     assert before==after
     assert page.evaluate("qaWallet.writes.length")==0
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
-    print('Home recent cards: actual mobile home -> collection newest, duplicate recency, copiesAsc preserved, A/B/guest isolated, zero mutations.')
+    print('Clean home: no recent/achievement panels, collection newest, duplicate recency, copiesAsc preserved, A/B/guest isolated, zero mutations.')
 
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start()

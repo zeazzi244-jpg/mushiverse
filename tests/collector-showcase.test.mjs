@@ -72,7 +72,8 @@ test('eight languages show achievements; index refreshes presentation on confirm
   assert.equal(titles[3],titles[4]); // These characters are identical in both Chinese writing systems.
   assert.equal(new Set(titles).size,7);
   assert.match(head,/<script src="js\/collector-showcase\.js"><\/script>/);
-  assert.match(head,/showcase\.renderProfile\(\$\('mv86ProfileCard'\)/);
+  assert.doesNotMatch(head,/showcase\.renderProfile\(\$\('mv86ProfileCard'\)/);
+  assert.match(head,/window\.mushiverseGameProfileProgress=progress/);
   assert.match(head,/showcase\.catalogueLabel\(showcase\.summarize\(species,cards,favorites\),lang\)/);
   assert.match(head,/for\(const event of \['mushiverse:gacha-drawn','mushiverse:profile-account'\]\)/);
 });
