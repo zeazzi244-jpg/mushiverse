@@ -143,7 +143,7 @@ begin
    ha:=(p_game->'player'->0->>'hp')::int;hb:=(p_game->'cpu'->0->>'hp')::int;
    if evt->>'playerHand' is distinct from state->>'a_hand' or evt->>'cpuHand' is distinct from state->>'b_hand'
     or evt->>'turn' is distinct from (m.turn+1)::text or ha is null or hb is null or ha<0 or hb<0 or(ha=0 and hb=0)
-    or p_game->>'winner' is distinct from case when hb=0 then 'player' when ha=0 then 'cpu' else null end then return invalid;end if;
+    or p_game->>'winner' is distinct from (case when hb=0 then 'player' when ha=0 then 'cpu' else null end) then return invalid;end if;
    insert into mushiverse_online_v2.battle_round_results(match_id,round_no,event,hp_a_after,hp_b_after)
     values(m.id,m.attempt_no,evt,ha,hb);
    update mushiverse_online_v2.battle_rooms set game=p_game,turn=turn+1,attempt_no=attempt_no+1,revision=revision+1,
