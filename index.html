@@ -4925,7 +4925,12 @@ const setArtZoom=zoomed=>{
 };
 art.append(zoomHint,window.mushiverseCardArt(name,rarity,true));
 setArtZoom(false);
-art.onclick=()=>setArtZoom(art.getAttribute('aria-pressed')!=='true');
+art.onclick=()=>{
+  setArtZoom(art.getAttribute('aria-pressed')!=='true');
+  // Resizing may push the artwork's centre and its label outside a short
+  // scrollable dialog. Restore the tap target to the visible area immediately.
+  art.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'auto'});
+};
 d.append(close,h,p,art);
 // The catalogue no longer shows a duplicate full-width training launcher.
 // Use the existing owner-isolated training selection only from owned combat cards.

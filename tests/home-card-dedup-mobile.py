@@ -184,7 +184,10 @@ def run(page,url,width):
         if width==428:page.screenshot(path=str(OUT/'card-zoom-428.png'),animations='disabled')
         # Even the actual image can be tapped to reduce; not a separate tiny tap target.
         image=art.locator('.mvSharedCardArt').bounding_box()
-        page.touchscreen.tap(image['x']+image['width']/2,image['y']+image['height']/2)
+        x=image['x']+image['width']/2;y=image['y']+image['height']/2
+        target=page.evaluate("([x,y])=>Boolean(document.elementFromPoint(x,y)?.closest('.mv90ArtZoom'))",[x,y])
+        assert 0<=x<=width and 0<=y<=page.viewport_size['height'] and target,(width,image,x,y)
+        page.touchscreen.tap(x,y)
         expect(art).to_have_attribute('aria-pressed','false')
         expect(hint).to_have_text('イラストを拡大')
         assert abs(art.bounding_box()['width']-small)<1.5
