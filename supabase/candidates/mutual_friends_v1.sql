@@ -45,7 +45,7 @@ declare m mushiverse_friends.members%rowtype; pair mushiverse_friends.pairs%rowt
  peer uuid; a uuid; b uuid; rows jsonb; cnt integer;
  denied jsonb:='{"ok":false,"reason":"unavailable"}';
 begin
- if p_action not in ('status','join','request','accept','reject','cancel','remove','block','unblock','leave') or p_uid is null then return denied; end if;
+ if p_action not in ('status','join','search','request','accept','reject','cancel','remove','block','unblock','leave') or p_uid is null then return denied; end if;
  if not mushiverse_friends.eligible(p_uid) then return denied; end if;
  -- Serialize mutations, including leave/block vs request. Candidate bounded scale:
  -- global transaction lock is deliberately conservative; load test before rollout.
@@ -59,7 +59,7 @@ begin
    -- would drop blocks, so instead use an explicit membership flag below.
    update mushiverse_friends.members set code='MF-'||upper(replace(gen_random_uuid()::text,'-','')),active=false where uid=p_uid;
    update mushiverse_friends.pairs set state='removed',touched=now() where lo=p_uid or hi=p_uid;
- elsif p_action='request' then
+ elsif p_action in('search','request') then
    if m.uid is null or not m.active then return denied; end if;
    if p_code is null or p_code !~ '^MF-[A-F0-9]{32}$' then return '{"ok":false,"reason":"invalid"}'; end if;
    if (select count(*) from mushiverse_friends.attempts where uid=p_uid and at>now()-interval '1 hour')>=8 then return '{"ok":false,"reason":"rate_limited"}'; end if;
@@ -74,6 +74,7 @@ begin
    if pair.touched>now()-interval '1 day' then return '{"ok":false,"reason":"invalid"}'; end if;
    if (select count(*) from mushiverse_friends.pairs where (lo=peer or hi=peer) and state in ('pending','accepted'))>=100 or
       (select count(*) from mushiverse_friends.pairs where (lo=p_uid or hi=p_uid) and state in ('pending','accepted'))>=100 then return '{"ok":false,"reason":"invalid"}'; end if;
+   if p_action='search' then return jsonb_build_object('ok',true,'found',true); end if;
    -- New ID after a rejected/removed request prevents old stale buttons accepting new requests.
    insert into mushiverse_friends.pairs(lo,hi,sender,state) values(a,b,p_uid,'pending')
    on conflict(lo,hi) do update set id=gen_random_uuid(),sender=p_uid,state='pending',touched=now();

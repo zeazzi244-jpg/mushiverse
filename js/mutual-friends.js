@@ -19,7 +19,7 @@ async function api(action,value,id){
  try{const work=(async()=>{
    const {data,error}=await db.auth.getSession(),session=data?.session;
    if(error||owner()!==id||session?.user?.id!==id||!session.access_token)return null;
-   const body=action==='request'?{action,code:value}:value?{action,pair:value}:{action};
+   const body=(action==='request'||action==='search')?{action,code:value}:value?{action,pair:value}:{action};
    const response=await db.functions.invoke('mutual-friends',{body,headers:{Authorization:'Bearer '+session.access_token}});
    return owner()===id&&!kids()&&!response.error?response.data:null;
    })();return await Promise.race([work,new Promise(resolve=>timer=setTimeout(()=>resolve(null),6000))]);
@@ -40,7 +40,11 @@ async function transact(action,value){
  const result=await api(action,value,id);
  if(sequence!==seq||owner()!==id||!dialog.open||kids())return;
  busy=false;
- if(valid(result)){state=result;signal(result);render();status.textContent=t('更新しました。','Updated.');}
+ if(action==='search'&&result?.ok===true&&result.found===true&&state){
+  render();const input=document.getElementById('mvFriendsInput');input.value=value;input.dispatchEvent(new Event('input'));
+  document.getElementById('mvFriendsApply').disabled=false;
+  status.textContent=t('コードが一致しました。この相手に申請を送りますか？','Code matched. Send this friend a request?');
+ }else if(valid(result)){state=result;signal(result);render();status.textContent=t('更新しました。','Updated.');}
  else {
   if(action==='status'){state=null;signal();render()}
   else if(state)render();
@@ -59,7 +63,8 @@ function render(){
  const label=node('label',t('相手のフレンドコード','Friend code'));label.htmlFor='mvFriendsInput';
  const input=node('input',null,'mvFriendsInput');input.type='text';input.maxLength=35;input.autocomplete='off';input.spellcheck=false;input.autocapitalize='characters';
  const apply=button(t('申請を送る','Send request'),()=>{const value=input.value.trim().toUpperCase();if(code.test(value))void transact('request',value)},'mvFriendsApply');apply.disabled=true;
- input.addEventListener('input',()=>apply.disabled=!code.test(input.value.trim().toUpperCase()));content.append(label,input,apply);
+ const search=button(t('IDを検索','Find ID'),()=>{const value=input.value.trim().toUpperCase();if(code.test(value))void transact('search',value)},'mvFriendsSearch');search.disabled=true;
+ input.addEventListener('input',()=>{apply.disabled=true;search.disabled=!code.test(input.value.trim().toUpperCase())});content.append(label,input,search,apply);
  for(const row of state.rows){
   if(!uuid.test(row.id)||!['incoming','outgoing'].includes(row.direction)||!['pending','accepted','blocked'].includes(row.state))continue;
   const card=node('section'),title=row.state==='accepted'?t('フレンド','Friend'):row.state==='blocked'?t('ブロック中','Blocked'):row.direction==='incoming'?t('届いた申請','Incoming request'):t('送った申請','Sent request');

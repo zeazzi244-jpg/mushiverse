@@ -19,7 +19,9 @@ begin
  assert public.mutual_friends_v1(a,'status')->>'joined'='false';
  ac:=public.mutual_friends_v1(a,'join')->>'code';bc:=public.mutual_friends_v1(b,'join')->>'code';
  perform public.mutual_friends_v1(c,'join');
- assert public.mutual_friends_v1(a,'request',ac)->>'reason'='self';
+ assert public.mutual_friends_v1(a,'search',ac)->>'reason'='self';
+ assert public.mutual_friends_v1(a,'search',bc)->>'found'='true';
+ assert (select count(*) from mushiverse_friends.pairs)=0;
  r:=public.mutual_friends_v1(a,'request',bc);p:=(r->'rows'->0->>'id')::uuid;
  assert r->>'count'='0' and r->'rows'->0->>'direction'='outgoing';
  assert public.mutual_friends_v1(b,'status')->>'pending'='1';

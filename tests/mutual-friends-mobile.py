@@ -15,6 +15,7 @@ FIXTURE="""()=>{
    if(request.headers?.Authorization!=='Bearer fixture-only')throw Error('token');
    const {action,code,pair}=request.body;q.events.push(request.body);
    if(q.fail)return{error:'offline'};
+   if(action==='search')return {data:{ok:true,found:true}};
    if(action==='join')q.joined=true;
    if(action==='request')q.rows=[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',state:'pending',direction:'outgoing'}];
    if(action==='cancel'||action==='reject'||action==='remove')q.rows=[];
@@ -48,6 +49,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         expect(dialog.locator('#mvFriendsCode')).to_have_text('MF-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
         assert dialog.evaluate("e=>e.getBoundingClientRect().width<=innerWidth")
         dialog.locator('#mvFriendsInput').fill('MF-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB')
+        expect(dialog.locator('#mvFriendsApply')).to_be_disabled();dialog.locator('#mvFriendsSearch').tap();expect(dialog.locator('#mvFriendsApply')).to_be_enabled();
         dialog.locator('#mvFriendsApply').tap();expect(dialog.get_by_text('送った申請',exact=False)).to_be_visible()
         dialog.get_by_role('button',name='取り消す').tap();expect(dialog.get_by_text('送った申請',exact=False)).to_be_hidden()
         page.evaluate("qaFriends.rows=[{id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',state:'pending',direction:'incoming'}]")

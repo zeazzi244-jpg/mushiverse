@@ -31,8 +31,8 @@ Deno.serve(async(request:Request)=>{
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user||user.is_anonymous===true||!user.email_confirmed_at||user.app_metadata?.mushiverse_friends_eligible!==true)return respond({ok:false,reason:"unavailable"});
   const input=await requestBody(request),action=input.action;
-  if(typeof action!=="string"||!["status","join","leave","request",...pairActions].includes(action))return respond({ok:false,reason:"invalid"},400);
-  const pair=pairActions.has(action),requesting=action==="request";
+  if(typeof action!=="string"||!["status","join","leave","search","request",...pairActions].includes(action))return respond({ok:false,reason:"invalid"},400);
+  const pair=pairActions.has(action),requesting=action==="request"||action==="search";
   if(Object.keys(input).some(k=>k!=="action"&&!(pair&&k==="pair")&&!(requesting&&k==="code"))
      ||pair&&(typeof input.pair!=="string"||!uuidPattern.test(input.pair))
      ||requesting&&(typeof input.code!=="string"||!codePattern.test(input.code)))return respond({ok:false,reason:"invalid"},400);
@@ -40,6 +40,7 @@ Deno.serve(async(request:Request)=>{
   const {data,error:rpcError}=await admin.rpc("mutual_friends_v1",{p_uid:user.id,p_action:action,p_code:requesting?input.code:null,p_pair:pair?input.pair:null});
   if(rpcError||!data||typeof data.ok!=="boolean")return respond({ok:false,reason:"unavailable"},503);
   if(!data.ok)return respond({ok:false,reason:["invalid","exists","self","rate_limited"].includes(data.reason)?data.reason:"unavailable"});
+  if(action==="search"&&data.found===true)return respond({ok:true,found:true});
   if(typeof data.joined!=="boolean"||!(data.code===null||typeof data.code==="string"&&codePattern.test(data.code))||!Number.isSafeInteger(data.count)||!Number.isSafeInteger(data.pending)||!Array.isArray(data.rows))return respond({ok:false,reason:"unavailable"},503);
   const rows=data.rows.filter((r:Record<string,unknown>)=>typeof r.id==="string"&&uuidPattern.test(r.id)&&["pending","accepted","blocked"].includes(String(r.state))&&["incoming","outgoing"].includes(String(r.direction))).map((r:Record<string,unknown>)=>({id:r.id,state:r.state,direction:r.direction,label:String(r.id).slice(0,8)}));
   return respond({ok:true,joined:data.joined,code:data.code,count:data.count,pending:data.pending,rows});
