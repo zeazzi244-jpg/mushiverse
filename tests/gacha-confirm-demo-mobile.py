@@ -78,7 +78,7 @@ async def capture(url,scratch):
         single=page.locator("#mvPaidCoinSingle")
         await expect(single).to_have_attribute("data-draw-source","legacy",timeout=6000)
         # Approved looping audio must be decoded and played, not substituted.
-        await page.wait_for_function("qaGachaAudio.starts.some(x=>x.loop&&Math.abs(x.duration-48.039)<.4)",timeout=8000)
+        await page.wait_for_function("qaGachaAudio.starts.some(x=>x.loop&&Math.abs(x.duration-53.333333)<.08)",timeout=8000)
         await page.screenshot(path=str(OUT/"gacha-wood-cabinet.png"),animations="allow",scale="css")
         cdp=await page.context.new_cdp_session(page);frames=[];recording=True;start=monotonic()
         async def frame_event(event):
@@ -138,7 +138,7 @@ async def capture(url,scratch):
     run(["ffmpeg","-loglevel","error","-y","-f","concat","-safe","0","-i",str(timeline),"-i",str(audio_path),"-af","apad","-c:a","aac","-b:a","128k","-vf","fps=25","-c:v","libx264","-preset","fast","-crf","22","-pix_fmt","yuv420p","-movflags","+faststart","-t",f"{duration:.3f}",str(output)],check=True)
     actual=float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(output)],capture_output=True,text=True,check=True).stdout.strip())
     assert actual>7 and actual<18
-    print(f"Actual gacha role demo: {actual:.2f}s, {len(pairs)} compositor frames, actual gold and platinum confirmed roles once each; approved 48s music / 1.776s confirm sources observed; recorded audio peak {peak[1]} dB.")
+    print(f"Actual gacha role demo: {actual:.2f}s, {len(pairs)} compositor frames, actual gold and platinum confirmed roles once each; approved IRON VAULT 53.333s loop / 1.776s confirm sources observed; recorded audio peak {peak[1]} dB.")
 
 with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as server,TemporaryDirectory() as tmp:
     Thread(target=server.serve_forever,daemon=True).start()

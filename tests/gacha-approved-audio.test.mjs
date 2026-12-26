@@ -9,11 +9,12 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const confirmEvent='mushiverse:gacha-confirmed-high-rarity';
 const revealEvent='mushiverse:rarity-reveal';
 const assets=[
+ ['assets/audio/mushiverse-iron-vault.mp3',1281546,'4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9'],
  ['assets/audio/mushiverse-golden-moment.mp3',1153610,'3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7'],
  ['assets/audio/mushiverse-gold-confirm.mp3',43301,'7f6127a508cddf57dbcea5092c1b4d9f01983fc7fc32f01c1dca7fad245dd97f']
 ];
 
-test('both approved local gacha audio assets ship byte-identical',()=>{
+test('current and archived approved local gacha audio assets ship byte-identical',()=>{
  for(const [path,size,digest] of assets){
   const file=readFileSync(path),bundled=readFileSync('www/'+path);
   assert.equal(file.length,size);

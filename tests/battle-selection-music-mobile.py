@@ -109,23 +109,23 @@ def test_selection(page,url):
     open_prep()
     page.locator('nav [data-tab=gacha]').evaluate('e=>e.click()')
     expect(d).not_to_be_visible();state(0)
-    # Existing gacha-only approved GOLDEN MOMENT must remain isolated.
+    # Existing gacha-only approved IRON VAULT must remain isolated.
     page.evaluate("""()=>{localStorage.setItem('mushiverse-screen-ambience','true');
       localStorage.setItem('mushiverse-gacha-mute','false');
       localStorage.setItem('mushiverse-gacha-volume','0.35');
       window.dispatchEvent(new StorageEvent('storage',{key:'mushiverse-screen-ambience'}));
     }""")
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
-    page.wait_for_function("qaApprovedAudio.verified('golden')")
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
+    page.wait_for_function("qaApprovedAudio.verified('iron')")
     open_prep()
     # The existing Battle nav first navigates to collection, so Golden Moment
     # must stop rather than resume on the card screen after closing the modal.
-    page.wait_for_function("!qaApprovedAudio.names().includes('golden')&&document.body.dataset.screen==='collection'")
+    page.wait_for_function("!qaApprovedAudio.names().includes('iron')&&document.body.dataset.screen==='collection'")
     close()
-    assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('golden')")
+    assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('iron')")
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
     # Existing Lucky Turn must play in the actual Kids-mode home/card tabs.
     page.locator('nav [data-tab=profile]').tap()
     page.locator('#mv86AdvancedToggle').tap()
@@ -144,7 +144,7 @@ def test_selection(page,url):
     assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky+1
     assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1,'resume reuses original shared buffer'
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
     # The real master toggle is in the cabinet audio controls.
     if not page.locator('#gacha .mvScreenAmbience').is_visible():
         if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
@@ -163,7 +163,7 @@ def test_selection(page,url):
             page.locator('#mvGachaOptionsToggle').tap()
         if not master.is_visible():page.locator('#gacha .mvWoodAudio > summary').tap()
     master.tap();expect(master).to_have_attribute('aria-pressed','true')
-    page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
     page.locator('nav [data-tab=profile]').tap();lucky_on()
     open_prep()
     page.wait_for_function("qaApprovedAudio.luckyLevel()<.005&&qaApprovedAudio.names().join(',')==='selection'")
@@ -174,9 +174,9 @@ def test_selection(page,url):
     assert page.evaluate("qaApprovedAudio.count('selection')===qaApprovedAudio.count('selection',qaApprovedAudio.stops)")
     assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
     assert page.evaluate("qaApprovedAudio.clean()"),page.evaluate("({overlaps:qaApprovedAudio.overlaps,hashes:qaApprovedAudio.hashes,decodes:qaApprovedAudio.decodes,unknown:qaApprovedAudio.unknownLoops})")
-    assert page.evaluate("['selection','normal','boss','golden'].every(n=>qaApprovedAudio.verified(n))")
+    assert page.evaluate("['selection','normal','boss','iron'].every(n=>qaApprovedAudio.verified(n))")
     assert not errors,errors
-    print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; GOLDEN MOMENT isolated.')
+    print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; IRON VAULT isolated.')
 
 # A strict iOS-like harness: WebAudio is unavailable, but the Capacitor
 # bridge records native player calls. The normal browser fixture above

@@ -9,7 +9,7 @@ const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
 function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false,screen='profile'}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[], requests=[];
-  const decoded={duration:48.039184,kind:"golden-moment"};
+  const decoded={duration:53.333333,kind:"iron-vault"};
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
   const levels=[];
@@ -32,7 +32,7 @@ function harness({on,defer=false,native=false,autoplay,media=false,mediaError=fa
     createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(v){levels.push(v)},cancelScheduledValues(){},setTargetAtTime(v){levels.push(v)}}};}
   }
-  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(1153610))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
+  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(1281546))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
     document,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){watchers.push(fn)} observe(){}}});
   return {document,buffers,sources,store,sections,lifecycle,levels,requests,decoded,
@@ -156,10 +156,10 @@ test('autoplay-restricted first launch waits for a trusted tap without a pending
 });
 
 
-test('approved bundled GOLDEN MOMENT is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
- const asset=readFileSync('www/assets/audio/mushiverse-golden-moment.mp3');
- assert.equal(asset.length,1153610);
- assert.equal(createHash('sha256').update(asset).digest('hex'),'3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7');
+test('approved bundled IRON VAULT is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
+ const asset=readFileSync('www/assets/audio/mushiverse-iron-vault.mp3');
+ assert.equal(asset.length,1281546);
+ assert.equal(createHash('sha256').update(asset).digest('hex'),'4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9');
  const app=harness({on:true,media:true});
  app.go('collection');app.send('click',{isTrusted:true});
  assert.equal(app.requests.length,0);
@@ -167,7 +167,7 @@ test('approved bundled GOLDEN MOMENT is gacha-only, replaces shared music withou
  app.go('gacha');
  await new Promise(setImmediate);
  assert.equal(app.requests.length,1);
- assert.equal(app.requests[0].url,'assets/audio/mushiverse-golden-moment.mp3');
+ assert.equal(app.requests[0].url,'assets/audio/mushiverse-iron-vault.mp3');
  assert.equal(app.sources.length,2);
  assert.equal(app.sources[0].stops.length,1);
  assert.equal(app.sources[1].buffer,app.decoded);
@@ -202,13 +202,17 @@ test('failed local gacha audio never substitutes a shared soundtrack and retries
  app.go('gacha');await new Promise(setImmediate);assert.equal(app.requests.length,2);assert.equal(app.sources[0].stops.length,1);assert.equal(app.sources.length,1);
 });
 
-test('there is exactly one GOLDEN MOMENT playback owner; the old approved file stays archived',()=>{
- assert.ok(source.includes("assets/audio/mushiverse-golden-moment.mp3"));
+test('there is exactly one IRON VAULT playback owner; the old approved file stays archived',()=>{
+ assert.ok(source.includes("assets/audio/mushiverse-iron-vault.mp3"));
  assert.ok(!source.includes("assets/audio/gacha-bubble-pop.mp3"));
+ assert.ok(!source.includes("assets/audio/mushiverse-golden-moment.mp3"));
+ const archived=readFileSync('assets/audio/mushiverse-golden-moment.mp3');
+ assert.equal(archived.length,1153610);
+ assert.equal(createHash('sha256').update(archived).digest('hex'),'3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7');
  const old=readFileSync("assets/audio/gacha-bubble-pop.mp3");
  assert.equal(createHash("sha256").update(old).digest("hex"),"26f4149188efcdc3ad8ef59853f60f3babe9154994573835cad96f3f84470105");
  const effects=readFileSync('www/js/forest-gacha-audio.js','utf8');
- assert.ok(!effects.includes("assets/audio/mushiverse-golden-moment.mp3"));
+ assert.ok(!effects.includes("assets/audio/mushiverse-iron-vault.mp3"));
 });
 
 test('battle overlay ducks the app-wide soundtrack without restarting it and restores on close',()=>{
@@ -219,7 +223,7 @@ test('battle overlay ducks the app-wide soundtrack without restarting it and res
  const battle=readFileSync('www/js/battle-v1-preview.mjs','utf8');assert.match(battle,/mushiverse:battle-audio-open/);assert.match(battle,/mushiverse:battle-audio-close/);
 });
 
-test('gacha mute and volume update GOLDEN MOMENT only, ordinary screens retain their prior mix',async()=>{
+test('gacha mute and volume update IRON VAULT only, ordinary screens retain their prior mix',async()=>{
  const app=harness({on:true,media:true,screen:'gacha'});
  app.send('click',{isTrusted:true});await new Promise(setImmediate);
  const loop=app.sources.at(-1);

@@ -170,6 +170,37 @@ body:is(.forceReduce,.mvGachaEco) #mv88Reveal :is(.mvWoodPrelude::after,.mvDelux
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="R"] { --shell:#429fea; --shellShade:#163e84; --shellGlow:#5fb8ffbd }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SR"] { --shell:#b484e3; --shellShade:#543378; --shellGlow:#be73ffbf }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="SSR"] { --shell:#f2c464; --shellShade:#8b510f; --shellGlow:#ffda6cbd }
+/* Ten settled cards share the cabinet and the existing effects, but each
+   card receives a separate visual capsule. A single draw stays unchanged. */
+#mv88Reveal .mv88CapsuleGrid{
+ grid-area:1/1;position:relative;z-index:2;box-sizing:border-box;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;
+ gap:clamp(6px,1.7vw,10px);padding:12px 8px;
+ width:min(76vw,21rem);max-width:100%;border:1px solid #d3c89670;
+ border-radius:16px;background:#071620bd;box-shadow:0 4px 18px #0008;
+}
+#mv88Reveal .mv88CapsuleCell{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+#mv88Reveal .mv88CapsuleGrid .mv88CapsuleOrb{
+ grid-area:auto;inline-size:100%;max-inline-size:58px;flex:none;
+}
+#mv88Reveal .mv88CapsuleLabel{
+ font-size:clamp(10px,2.8vw,12px);font-weight:800;line-height:1.2;
+ min-height:1.2em;color:#dcebe8;white-space:nowrap;
+}
+#mv88Reveal .mv88CapsuleLabel[data-tier="N"]{color:#a4ffbf}
+#mv88Reveal .mv88CapsuleLabel[data-tier="R"]{color:#b2deff}
+#mv88Reveal .mv88CapsuleLabel[data-tier="SR"]{color:#e7c4ff}
+#mv88Reveal .mv88CapsuleLabel[data-tier="SSR"]{color:#ffe6a0}
+#mv88Reveal .mv88CapsuleGrid .mv88CapsuleOrb[data-capsule-tone="SSR"]{
+ outline:2px solid #fff2bd;outline-offset:2px;
+}
+/* Only existing compositor effects, once per group; no tenfold particle DOM. */
+#mv88Reveal[data-phase="1"] .mv88CapsuleGrid .mv88CapsuleOrb{
+ animation-duration:.52s;animation-delay:var(--capsule-delay,0ms);
+}
+#mv88Reveal[data-count="10"] .mv88RankBurst{z-index:1;opacity:.7}
+body:is(.forceReduce,.mvGachaEco) #mv88Reveal .mv88CapsuleGrid .mv88CapsuleOrb{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mv88CapsuleGrid .mv88CapsuleOrb{animation:none!important;transition:none!important}}
 #mv88Reveal .mv88CapsuleOrb[data-capsule-signal="confirmed"] { border-color:#fff1b9 }
 #mv88Reveal .mv88CapsuleOrb[data-capsule-tone="LR"] {
  --shell:#f9f6ff; --shellShade:#9faacb; --shellGlow:#f8efffff;

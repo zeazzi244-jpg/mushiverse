@@ -384,4 +384,4 @@
   });
 })();
 
-// GOLDEN MOMENT remains owned by screen-ambience.js; this file handles one-shot draw/reveal sounds.
+// IRON VAULT remains owned by screen-ambience.js; this file handles one-shot draw/reveal sounds.

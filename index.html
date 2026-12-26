@@ -4204,7 +4204,20 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  const stage=document.createElement('div');stage.className='mv88Stage';stage.innerHTML='<div class="mv88Halo" aria-hidden="true"></div>';
  const scene=document.createElement('div');scene.className='mv88CapsuleScene';scene.setAttribute('aria-hidden','true');
  scene.innerHTML='<div class="mv88MachinePaint"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt=""></div>';
- const capsule=document.createElement('span');capsule.className='mv88CapsuleOrb';scene.append(capsule);
+ const capsule=document.createElement('span');capsule.className='mv88CapsuleOrb';
+ // The settled 10-card group gets one visible capsule per returned card.
+ // Individual rarity is revealed only by the existing confirmed-award phase.
+ const tenCapsules=[];
+ if(got.length===10){
+  const grid=document.createElement('div');grid.className='mv88CapsuleGrid';
+  for(let i=0;i<got.length;i++){
+   const cell=document.createElement('div');cell.className='mv88CapsuleCell';
+   const orb=document.createElement('span');orb.className='mv88CapsuleOrb';orb.style.setProperty('--capsule-delay',(i*14)+'ms');
+   const label=document.createElement('span');label.className='mv88CapsuleLabel';label.textContent=String(i+1);
+   cell.append(orb,label);grid.append(cell);tenCapsules.push({orb,label});
+  }
+  scene.append(grid);
+ }else scene.append(capsule);
  const burst=document.createElement('div');burst.className='mv88RankBurst';burst.hidden=true;
  for(let i=0;i<12;i++){
   const spark=document.createElement('i');
@@ -4275,6 +4288,17 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  overlay.dataset.phase=String(phaseIndex+1);
  capsule.dataset.capsuleTone=final?top:(confirmed?top:phaseIndex===1?'charge':'neutral');
  capsule.dataset.capsuleSignal=confirmed?'confirmed':'normal';
+ for(let i=0;i<tenCapsules.length;i++){
+  const {orb,label}=tenCapsules[i],actual=got[i].rarity;
+  const known=['N','R','SR','SSR'].includes(actual);
+  const isConfirmed=confirmed&&actual==='SSR';
+  // A confirmed SSR beat highlights only SSRs that really were awarded.
+  // Lower rarity cells stay charged/neutral until the final rarity reveal.
+  orb.dataset.capsuleTone=(final&&known)?actual:isConfirmed?'SSR':phaseIndex===1?'charge':'neutral';
+  orb.dataset.capsuleSignal=isConfirmed?'confirmed':'normal';
+  label.textContent=final&&known?actual:String(i+1);
+  label.dataset.tier=final&&known?actual:'';
+ }
  overlay.classList.toggle('mv88GoldScene',capsule.dataset.capsuleTone==='SSR');
  if(!reduced)document.dispatchEvent(new CustomEvent('mushiverse:gacha-audio-phase',{detail:phaseIndex}));
  // This beat follows a successful save or fresh authenticated receipt.
