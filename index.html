@@ -4189,8 +4189,14 @@ function draw(n){if(working||document.getElementById('mv88Reveal'))return;workin
 function markNewCards(results, owned){
  const other=typeof window==='undefined'?null:window.mushiverseGachaOwnedSnapshot?.();
  const seen=new Set([...owned.map(card=>card?.name),...(other?.names??[])]);
+ // Shared receipts can only award classic IDs 1..100 (and the separate LR).
+ // For other catalogue names, a complete local copy history proves absence
+ // even when shared receipt history is paginated.
+ const classic=typeof window==='undefined'?null:window.mushiverseClassicCards;
+ const sharedNames=Array.isArray(classic)&&classic.length===100?new Set(classic.map(card=>card.name)):null;
  return results.map(card=>{
-  const isNew=other?.complete!==false&&!seen.has(card.name);
+  const localExclusive=card.rarity!=='LR'&&sharedNames?.has(card.name)===false;
+  const isNew=(other?.complete!==false||localExclusive)&&!seen.has(card.name);
   seen.add(card.name);
   return {...card,isNew};
  });
