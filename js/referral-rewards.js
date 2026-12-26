@@ -30,6 +30,8 @@ function unavailable(reason='unavailable'){return {ok:false,reason}}
 function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
 async function request(action,code,id){
  if(!id||owner()!==id||kids())return unavailable('verification_required');
+ if(await window.mushiverseSocialV2?.activeFor(id))return unavailable();
+ if(owner()!==id||kids())return unavailable('verification_required');
  const client=window.db;
  if(!client?.auth?.getSession||!client?.functions?.invoke)return unavailable();
  let timer;

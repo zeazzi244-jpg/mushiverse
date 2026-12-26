@@ -23,7 +23,7 @@ const iconPaths={
  friends:'<circle cx="10" cy="8" r="3"/><path d="M4 19v-2a6 6 0 0 1 12 0v2m1-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 2 4v1"/>',
  ranking:'<path d="M8 3h8v7a4 4 0 0 1-8 0V3zm0 2H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 2v5m-4 1h8"/>'
 };
-let parts=null,availability={available:false,count:0,pendingCount:0},watch=null;
+let parts=null,availability={available:false,count:0,pendingCount:0},v2={available:false,count:0,pendingCount:0},watch=null;
 function safeCount(value){return Number.isSafeInteger(value)&&value>=0?value:0;}
 function available(value,next){value.hidden=!next;value.inert=!next;}
 function setLabel(button,label,short=false){button.setAttribute('aria-label',label);button.title=label;if(!short)button.querySelector('span').textContent=label;}
@@ -40,7 +40,7 @@ function route(tab,target,expand=false){
  requestAnimationFrame(()=>{const el=get(target);if(!el||!el.getClientRects().length)return;el.scrollIntoView({block:'start',behavior:'auto'});el.tabIndex=-1;el.focus({preventScroll:true});});
 }
 function openFriends(view){
- if(!availability.available||!window.user?.id||kids())return;
+ if(!(v2.available||availability.available)||!window.user?.id||kids())return;
  document.dispatchEvent(new CustomEvent('mushiverse:friends-open',{detail:{view}}));
 }
 function syncLanguage(){
@@ -63,14 +63,16 @@ function sync(){
  if(!parts)return;
  syncLanguage();
  const [profile,settings,friends,invite,ranking,notice]=labels();
- const active=availability.available&&!!window.user?.id&&!kids();
- const n=availability.pendingCount;
- const c=availability.count;
+ const a=v2.available?v2:availability;
+ const active=a.available&&!!window.user?.id&&!kids();
+ const n=a.pendingCount;
+ const c=a.count;
  setLabel(parts.profile,profile,true);setLabel(parts.settings,settings,true);
  setLabel(parts.friends,friends+(active?' '+c:''));parts.friends.dataset.mvHeaderFriends='';
  setLabel(parts.notice,notice+(n?' '+n:''),true);
  parts.badge.textContent=n>99?'99+':String(n);parts.badge.hidden=!n;
  available(parts.friends,active);available(parts.notice,active);
+ setLabel(parts.invite,invite);available(parts.invite,v2.available&&active);
  setLabel(parts.ranking,ranking);available(parts.ranking,!kids()&&!!get('mv104Ranking'));
  const referral=get('mvReferralHome');if(referral){if(referral.parentElement!==parts.actions)parts.actions.insertBefore(referral,parts.ranking);const button=get('mvReferralHomeOpen');if(button){button.textContent=invite;button.setAttribute('aria-label',invite);button.title=invite;}if(watch&&get('mv104Ranking')){watch.disconnect();watch=null;}}
 }
@@ -89,9 +91,10 @@ function mount(){
  tools.append(profile,notice,settings);brand.append(mark,tools);
  const actions=document.createElement('div');actions.className='mvCompactActions';
  const friends=makeButton('friends',()=>openFriends('friends'),true);
+ const invite=document.createElement('button');invite.type='button';invite.className='mvHeaderButton';invite.dataset.mvHeaderAction='social-v2-invite';invite.append(document.createElement('span'));invite.hidden=true;invite.addEventListener('click',()=>{if(v2.available&&!kids()&&window.user?.id)document.dispatchEvent(new CustomEvent('mushiverse:social-v2-open',{detail:{view:'referral'}}))});
  const ranking=makeButton('ranking',()=>{if(!kids()&&get('mv104Ranking'))route('gacha','mv104Ranking');},true);
- actions.append(friends,ranking);
- hud.prepend(brand);hud.append(actions);document.body.classList.add('mvCompactHeaderReady');parts={profile,settings,notice,badge,friends,ranking,actions};
+ actions.append(friends,invite,ranking);
+ hud.prepend(brand);hud.append(actions);document.body.classList.add('mvCompactHeaderReady');parts={profile,settings,notice,badge,friends,invite,ranking,actions};
  // Transfer the actual already-gated referral element, not a second button;
  // its click, owner validation, refresh and hidden state remain untouched.
  if(!get('mvReferralHome')||!get('mv104Ranking')){watch=new MutationObserver(()=>{if(get('mvReferralHome')&&get('mv104Ranking')){watch.disconnect();watch=null;sync();}});watch.observe(document.body,{childList:true,subtree:true});}
@@ -102,7 +105,8 @@ document.addEventListener('mushiverse:friends-availability',event=>{
  const value=event.detail;
  availability={available:value?.available===true,count:safeCount(value?.count),pendingCount:safeCount(value?.pendingCount)};sync();
 });
-document.addEventListener('mushiverse:profile-account',()=>{availability={available:false,count:0,pendingCount:0};sync();});
+document.addEventListener('mushiverse:social-v2-availability',event=>{const value=event.detail;v2={available:value?.available===true,count:safeCount(value?.count),pendingCount:safeCount(value?.pendingCount)};sync();});
+document.addEventListener('mushiverse:profile-account',()=>{availability={available:false,count:0,pendingCount:0};v2={available:false,count:0,pendingCount:0};sync();});
 document.addEventListener('mushiverse:language-changed',sync);
 document.addEventListener('DOMContentLoaded',()=>{mount();sync();},{once:true});
 if(document.readyState!=='loading')mount();
