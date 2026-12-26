@@ -186,8 +186,8 @@ NATIVE_INIT = """
 (()=>{
  const native={active:null,commands:[],starts:[],last:0,hidden:false,attempts:0};
  window.qaNativeMusic=native;
- Object.defineProperty(window,'AudioContext',{configurable:true,get(){native.attempts++;throw Error('WKWebView AudioContext unavailable');}});
- Object.defineProperty(window,'webkitAudioContext',{configurable:true,get(){throw Error('WKWebView AudioContext unavailable');}});
+ Object.defineProperty(window,'AudioContext',{configurable:true,value:undefined});
+ Object.defineProperty(window,'webkitAudioContext',{configurable:true,value:undefined});
  Object.defineProperty(document,'hidden',{configurable:true,get:()=>native.hidden});
  native.setHidden=value=>{native.hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
  window.Capacitor.isPluginAvailable=name=>name==='MushiverseBattleMusic'||name in window.Capacitor.Plugins;
