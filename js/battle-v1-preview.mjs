@@ -220,7 +220,7 @@ export function mountBattleV1Preview(){
   pane.setAttribute('aria-label',tr('バトルのあそびかた','How to battle'));
   const progress=make('div',undefined,'soloTutorialProgress');
   progress.append(make('strong',tr('はじめてのバトル','First battle')),make('span',String(step+1)+' / 4'));pane.append(progress);
-  const samples=opponents.filter(c=>c.rarity==='N'||c.rarity==='R').slice(0,2);
+  const samples=roster.length?roster.slice(0,2):opponents.filter(c=>c.rarity==='N'||c.rarity==='R').slice(0,2);
   if(!samples.length)samples.push(...opponents.slice(0,2));
   const sample=samples[state.sample]??samples[0];
   const act=(action,value)=>{if(!valid())return;tutorial=tutorialAction(state,action,value);render();};
@@ -247,7 +247,15 @@ export function mountBattleV1Preview(){
    const skill=button('⚡ '+tr('必殺技をためす','Try a special'),()=>act('skill'),'rpsSkill soloTutorialSpecial');skill.dataset.tutorialSkill='true';pane.append(skill);
   }else{
    pane.append(make('h3',tr('④ れんしゅうクリア！','4. Lesson complete!')),make('p',tr('必殺技がきまった！相手のHPを0にしたら勝利。','Special move landed! Reduce the opponent’s HP to zero to win.')),make('strong','HP 80 → 50','soloPower'),make('p',tr('本番は10秒のあいだにグー・チョキ・パーをえらぼう。勝ったり負けたりすると経験値がたまるよ。','In a real duel, choose rock, scissors or paper within 10 seconds. Battles earn practice XP.')));
-   const done=button(tr('カードをえらぶ','Choose my card'),closeTutorial,'rpsPrimary');done.dataset.tutorialDone='true';pane.append(done);
+   const partner=roster.find(card=>card.name===sample?.name);
+   const beginWithPartner=()=>{
+    if(!valid())return;
+    closeTutorial();
+    selected=partner;
+    opponent=chooseOpponent(partner);
+    start();
+   };
+   const done=button(partner?tr('この相棒で初バトル','Battle with this partner'):tr('カードをえらぶ','Choose my card'),partner?beginWithPartner:closeTutorial,'rpsPrimary');done.dataset.tutorialDone='true';pane.append(done);
   }
   if(sample&&state.step!=='choose')pane.append(make('small',tr('れんしゅうカード：','Practice card: ')+sample.name));
   pane.append(make('small',tr('この練習だけではコイン・カード・経験値は変わらないよ。','This tutorial never changes coins, cards or XP.')));
