@@ -72,8 +72,8 @@ export function mountBattleV1Preview(){
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
  function stopAudio(suspend=true,keepSelection=false){stopKoNarration();stopBattleSfx({suspend,keepSelection});}
- // The same battle AudioContext owns selection, normal and boss modes. The
- // first trusted battle tap unlocks selection; READY→BATTLE switches once.
+ // One battle music engine (native iOS or browser WebAudio) owns all
+ // modes. First tap starts selection; READY→BATTLE switches once.
  function startCurrentMusic(retryPending=false){
   if(!audio||!valid()||document.hidden||phase==='result')return;
   if(!game||phase==='ready')startBattleMusic(undefined,{selection:true,retryPending});
@@ -101,6 +101,7 @@ export function mountBattleV1Preview(){
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();stopBattleHaptics();}
   else if(valid()){startCurrentMusic();render();beginClock();}
  });
+ window.addEventListener('focus',()=>{if(valid())startCurrentMusic(true);});
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;lastTickSeconds=null;render();beginClock();}
  // Visual pressure never changes the deadline, selected hand or combat rules.
