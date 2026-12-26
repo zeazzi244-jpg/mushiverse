@@ -69,3 +69,17 @@ for(const [buildNumber,expectedID] of Object.entries(expected)){
   ownerDeviceInstallationVerified:false}));
 }
 console.log('Read-only ASC diagnostics complete; no assignment/upload/invitation was performed.');
+
+// Public release metadata only. No submission, distribution or commerce mutation.
+const versions=await attempt(()=>all('apps/'+APP+'/appStoreVersions',{'fields[appStoreVersions]':'versionString,appStoreState,appVersionState,platform,releaseType','filter[platform]':'IOS'},get));
+if(versions.ok){
+ for(const v of versions.value.slice(0,30)){
+  const a=v.attributes??{};
+  const b=await attempt(()=>get('appStoreVersions/'+v.id+'/build?fields[builds]=version,processingState,buildAudienceType'));
+  console.log(JSON.stringify({storeVersion:version(a.versionString),state:enumValue(a.appStoreState),versionState:enumValue(a.appVersionState),platform:enumValue(a.platform),releaseType:enumValue(a.releaseType),attachedBuild:unwrap(b,x=>x.data?{version:version(x.data.attributes?.version),state:enumValue(x.data.attributes?.processingState),audience:enumValue(x.data.attributes?.buildAudienceType)}:null)}));
+ }
+}else console.log(JSON.stringify({storeVersionsUnavailable:versions.status}));
+const purchases=await attempt(()=>all('apps/'+APP+'/inAppPurchasesV2',{'fields[inAppPurchases]':'productId,state,inAppPurchaseType'},get));
+console.log(JSON.stringify({iap:unwrap(purchases,x=>x.map(p=>({productId:/^mushiverse\.coins\.\d+$/.test(p.attributes?.productId??'')?p.attributes.productId:'other',state:enumValue(p.attributes?.state),type:enumValue(p.attributes?.inAppPurchaseType)})))}));
+const submissions=await attempt(()=>all('apps/'+APP+'/reviewSubmissions',{'fields[reviewSubmissions]':'state,platform,submittedDate'},get));
+console.log(JSON.stringify({reviewSubmissions:unwrap(submissions,x=>x.slice(0,25).map(s=>({state:enumValue(s.attributes?.state),platform:enumValue(s.attributes?.platform),submittedDate:date(s.attributes?.submittedDate)})))}));
