@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const sql=readFileSync('supabase/candidates/mutual_friends_v1.sql','utf8'),ui=readFileSync('js/mutual-friends.js','utf8'),edge=readFileSync('supabase/functions/mutual-friends/index.ts','utf8');
+test('mutual friends candidate keeps historical follow and wallet data independent',()=>{assert.doesNotMatch(sql,/user_follows|coin_wallet|purchase|gacha/);assert.match(sql,/unique\(lo,hi\)/);assert.match(sql,/pair.sender=p_uid/);assert.match(sql,/pg_advisory_xact_lock/)});
+test('verified server authority and fail-closed availability',()=>{assert.match(sql,/raw_app_meta_data/);assert.match(edge,/MUSHIVERSE_MUTUAL_FRIENDS_ENABLED/);assert.match(edge,/auth.getUser\(\)/);assert.match(edge,/p_uid:user.id/);assert.doesNotMatch(ui,/localStorage.setItem|\.from\(/);assert.match(ui,/session\?\.user\?\.id!==id/);assert.match(ui,/mushiverse:friends-availability/)});
