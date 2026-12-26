@@ -45,6 +45,18 @@ begin
  update mushiverse_friends.pairs set touched=now()-interval '2 days';
  r:=public.mutual_friends_v1(a,'request',bc);p:=(r->'rows'->0->>'id')::uuid;
  assert public.mutual_friends_v1(a,'cancel',null,p)->'rows'='[]'::jsonb;
+ -- Use the third member's own fresh request budget for the removal lifecycle.
+ r:=public.mutual_friends_v1(c,'request',bc);
+ p:=(r->'rows'->0->>'id')::uuid;
+ assert public.mutual_friends_v1(b,'accept',null,p)->>'count'='1';
+ assert public.mutual_friends_v1(a,'remove',null,p)->>'ok'='false';
+ assert public.mutual_friends_v1(c,'remove',null,p)->>'count'='0';
+ assert public.mutual_friends_v1(b,'status')->>'count'='0';
+ assert public.mutual_friends_v1(b,'request',public.mutual_friends_v1(c,'status')->>'code')->>'reason'='invalid';
+ for i in 1..7 loop
+   perform public.mutual_friends_v1(c,'search',bc);
+ end loop;
+ assert public.mutual_friends_v1(c,'request',bc)->>'reason'='rate_limited';
  assert (select count(*) from public.user_follows)=1;
  assert not exists(select 1 from mushiverse_friends.members where uid=d);
 end $$;
