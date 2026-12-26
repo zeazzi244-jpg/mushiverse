@@ -128,12 +128,14 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 neutral_from(0,count)
             def open_capsule(index,count,tier,shot=False):
                 expect(cells.nth(index-1)).to_be_enabled()
+                before_events=page.evaluate("qaGacha.events.filter(e=>['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card'].includes(e.type)).length")
                 # A tap on the actual capsule, followed by repeated JS click
                 # attempts on the same and next disabled capsule, cannot skip.
                 cells.nth(index-1).tap()
                 cells.nth(index-1).evaluate("e=>e.click()")
                 if index<count:cells.nth(index).evaluate("e=>e.click()")
                 expect(overlay).to_have_attribute("data-opening-index",str(index))
+                assert page.evaluate("qaGacha.events.filter(e=>['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card'].includes(e.type)).length")==before_events+1
                 assert all(c.is_disabled() for c in cells.all())
                 expect(card.locator(".mv88IndividualArt")).to_have_count(0)
                 neutral_from(index-1,count)
@@ -156,6 +158,11 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(card).to_have_attribute("data-card-index",str(index))
                 expect(card).to_have_attribute("data-tier",tier)
                 expect(card.locator(".mv88IndividualArt")).to_be_visible()
+                events=page.evaluate("qaGacha.events.filter(e=>['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card'].includes(e.type))")
+                assert len(events)==before_events+2,events[-4:]
+                assert events[-2]["detail"]=={"index":index,"count":count}
+                assert events[-1]["detail"]=={"index":index,"count":count,"rarity":tier}
+                assert events[-1]["at"]-events[-2]["at"]==3000
                 # Old automatic advancing timers must no longer exist.
                 page.clock.fast_forward(12000)
                 expect(card).to_have_attribute("data-card-index",str(index))

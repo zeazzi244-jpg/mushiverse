@@ -4355,7 +4355,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
     try{
      const role=window.mushiverseCreateConfirmMechanism?.(card.rarity);
      if(role){
-      scene.append(role);
+      (got.length===10?individualCard:scene).append(role);
       if(window.mushiverseOpenConfirmMechanism?.(role)===true){
        confirmationMechanism=role;confirmedEffect=true;
        phase.textContent=card.rarity==='SSR'?gachaResultText('ssrConfirmed','SSR確定！'):gachaResultText('lrConfirmed','LR確定！');
@@ -4374,6 +4374,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
    burst.hidden=true;
    item.cell.dataset.openState='opened';item.orb.dataset.capsuleTone=card.rarity;
    item.label.textContent=card.rarity;item.label.dataset.tier=card.rarity;
+   item.cell.setAttribute('aria-label',gachaResultText('openedCapsule','開封済みカプセル '+opened,opened)+' · '+card.rarity);
    individualCard.dataset.cardIndex=String(opened);individualCard.dataset.tier=card.rarity;individualCard.dataset.new=String(isNew);
    const name=document.createElement('h3');name.className='mv88IndividualName';name.textContent=card.name;
    const rarity=document.createElement('b');rarity.className='mv88IndividualTier';rarity.textContent=card.rarity;

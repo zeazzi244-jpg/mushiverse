@@ -92,6 +92,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert count()==before
             cells.first.evaluate("e=>e.click()");page.clock.run_for(820)
             expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","LR")
+            expect(cells.first.locator(".mv88CapsuleOrb")).to_have_attribute("data-capsule-tone","LR")
+            assert "251, 216, 247" in cells.first.locator(".mv88ShellTop").evaluate("e=>getComputedStyle(e).backgroundImage")
             assert conf()[-1]=={"rarity":"LR","count":n} and count()==before+1
             page.clock.run_for(2180)
             card=overlay.locator(".mv88IndividualCard")
