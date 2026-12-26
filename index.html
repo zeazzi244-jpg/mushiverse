@@ -4917,9 +4917,15 @@ function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite'
 paintStar(tools.readFavorites(localStorage,key).has(name));
 star.onclick=()=>{if(key!==favoritesKey()){d.close();return}try{paintStar(tools.toggleFavorite(localStorage,key,name));updateProfileRate();render()}catch{window.toast?.(text('favoriteError'))}};
 const art=document.createElement('button');art.type='button';art.className='mv90ArtZoom';art.dataset.owned=String(count>0);
-art.setAttribute('aria-label',text('zoom'));art.setAttribute('aria-pressed','false');
-art.append(window.mushiverseCardArt(name,rarity,true));
-art.onclick=()=>art.setAttribute('aria-pressed',String(art.getAttribute('aria-pressed')!=='true'));
+const zoomHint=document.createElement('span');zoomHint.className='mv90ZoomHint';zoomHint.setAttribute('aria-hidden','true');
+const setArtZoom=zoomed=>{
+  art.setAttribute('aria-pressed',String(zoomed));
+  const label=text(zoomed?'resetZoom':'zoom');
+  art.setAttribute('aria-label',label);zoomHint.textContent=label;
+};
+art.append(zoomHint,window.mushiverseCardArt(name,rarity,true));
+setArtZoom(false);
+art.onclick=()=>setArtZoom(art.getAttribute('aria-pressed')!=='true');
 d.append(close,h,p,art);
 // The catalogue no longer shows a duplicate full-width training launcher.
 // Use the existing owner-isolated training selection only from owned combat cards.
@@ -5822,8 +5828,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <h2 id="mvAlbaGuideTitle" lang="en">ALBA SERAPH</h2>
     <p data-alba-guide="subtitle">創世の白蝶</p>
     <div class="mvAlbaGuideTags"><span data-alba-guide="rarity">神話級 LR</span><span data-alba-guide="limit">世界に3枚だけ</span></div>
-    <figure class="mvAlbaGuideArt"><img src="./assets/cards/albaseraph.webp" width="768" height="1152" loading="lazy" decoding="async" data-alba-guide="art" alt="白金の光輪を背に六つの翅を広げる神話級の昆虫"><figcaption aria-hidden="true">LR</figcaption></figure>
     <button type="button" class="mvAlbaGuideButton" data-alba-guide="zoom" aria-pressed="false">イラストを拡大</button>
+    <figure class="mvAlbaGuideArt"><img src="./assets/cards/albaseraph.webp" width="768" height="1152" loading="lazy" decoding="async" data-alba-guide="art" alt="白金の光輪を背に六つの翅を広げる神話級の昆虫"><figcaption aria-hidden="true">LR</figcaption></figure>
   </header>
   <p data-alba-guide="lore"></p>
   <div class="mvAlbaGuideFacts" role="status">

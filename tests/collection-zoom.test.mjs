@@ -32,8 +32,17 @@ test('collection artwork zoom and close controls work in all eight languages', (
    assert.ok(dialog.children.find(n=>n.className==='mv90PowerPanel'));
    assert.ok(art.attrs['aria-label']);
    assert.equal(art.attrs['aria-pressed'],'false');
-   art.onclick();assert.equal(art.attrs['aria-pressed'],'true');
-   art.onclick();assert.equal(art.attrs['aria-pressed'],'false');
+   const initialLabel=art.attrs['aria-label'];
+   const hint=art.children.find(n=>n.className==='mv90ZoomHint');
+   assert.equal(hint.textContent,initialLabel);
+   for(let i=0;i<3;i++){
+    art.onclick();assert.equal(art.attrs['aria-pressed'],'true');
+    assert.notEqual(art.attrs['aria-label'],initialLabel);
+    assert.equal(hint.textContent,art.attrs['aria-label']);
+    art.onclick();assert.equal(art.attrs['aria-pressed'],'false');
+    assert.equal(art.attrs['aria-label'],initialLabel);
+    assert.equal(hint.textContent,initialLabel);
+   }
    dialog.children[0].onclick();assert.equal(dialog.open,false);
    assert.equal(focused,'opener');
    opener.isConnected=false;dialog.onclose();assert.equal(focused,'replacement');

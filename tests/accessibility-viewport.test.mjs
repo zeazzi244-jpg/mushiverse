@@ -26,3 +26,20 @@ test('bundled app does not block accessibility pinch zoom', () => {
   const html = readFileSync('www/index.html', 'utf8');
   assert.deepEqual(viewportIssues(html), [], 'App Store build must not disable pinch-to-zoom');
 });
+
+test('iOS explicitly enables Capacitor pinch and only offers a native reset while enlarged', () => {
+  const config=JSON.parse(readFileSync('capacitor.config.json','utf8'));
+  assert.equal(config.ios.zoomEnabled,true,'Capacitor 8 otherwise disables the recognizer when zoom starts');
+  const source=readFileSync('ios/App/App/MushiverseBridgeViewController.swift','utf8');
+  assert.match(source,/button\.isHidden = true/);
+  assert.match(source,/scrollView\.zoomScale > scrollView\.minimumZoomScale \+ 0\.02/);
+  assert.match(source,/button\.isHidden = !visible/);
+  assert.match(source,/button\.widthAnchor\.constraint\(equalToConstant: 48\)/);
+  assert.match(source,/view\.safeAreaLayoutGuide\.topAnchor/);
+  assert.match(source,/view\.addSubview\(button\)/);
+  assert.match(source,/scrollView\.setZoomScale\(scrollView\.minimumZoomScale, animated: false\)/);
+  // The fallback is an opt-in control; do not take over UIKit's gesture delegate
+  // or disable/restrict pinch, and do not reload the WebView to reset zoom.
+  const recovery=source.slice(source.indexOf('private func installViewportRecovery'),source.indexOf('@objc(MushiverseCoinPlugin)'));
+  assert.doesNotMatch(recovery,/pinchGestureRecognizer\??\.isEnabled\s*=|scrollView\.delegate\s*=|maximumZoomScale\s*=|minimumZoomScale\s*=|\.reload\(/);
+});

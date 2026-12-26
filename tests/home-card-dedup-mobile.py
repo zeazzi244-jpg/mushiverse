@@ -130,10 +130,68 @@ def run(page,url,width):
     expect(page.locator('#mv90CardList .mv90Tile')).to_have_count(2)
     page.evaluate('window.scrollTo(0,0)')
     page.screenshot(path=str(OUT/f'dedup-cards-{width}.png'),animations='disabled')
+    # Page-scale round-trip in the actual mobile viewport. CDP scale emulation
+    # exercises the real browser visualViewport, not a mocked CSS property.
+    # This is independent of the native WKWebView recognizer tested at install.
+    cdp=page.context.new_cdp_session(page)
+    cdp.send('Emulation.setPageScaleFactor',{'pageScaleFactor':1.65})
+    page.wait_for_function('visualViewport.scale>1.4')
+    cdp.send('Emulation.setPageScaleFactor',{'pageScaleFactor':1})
+    page.wait_for_function('Math.abs(visualViewport.scale-1)<0.05')
+    cdp.detach()
+    # LR guide: its existing single zoom button is now above the artwork.
+    # Test both tap-to-reduce and explicit-button recovery, then close/reopen.
+    lr=page.locator('#collection details.mvAlbaseraph')
+    lr.locator('summary').tap()
+    lr.locator('[data-mv-alba-guide-open]').tap()
+    guide=page.locator('#mvAlbaGuide');expect(guide).to_be_visible()
+    ga=guide.locator('.mvAlbaGuideArt')
+    gz=guide.locator('[data-alba-guide=zoom]')
+    expect(gz).to_have_attribute('aria-pressed','false')
+    assert gz.bounding_box()['y']<ga.bounding_box()['y']
+    small=ga.bounding_box()['width']
+    gz.tap();expect(gz).to_have_attribute('aria-pressed','true')
+    assert ga.bounding_box()['width']>small+12,(width,small,ga.bounding_box())
+    expect(gz).to_contain_text('拡大を戻す')
+    guide.locator('[data-alba-guide=art]').tap()
+    expect(gz).to_have_attribute('aria-pressed','false')
+    assert abs(ga.bounding_box()['width']-small)<1.5
+    gz.tap();expect(gz).to_have_attribute('aria-pressed','true')
+    guide.evaluate('e=>e.scrollTop=Math.min(e.scrollHeight-e.clientHeight, 220)')
+    gz.tap();expect(gz).to_have_attribute('aria-pressed','false')
+    gz.tap();expect(gz).to_have_attribute('aria-pressed','true')
+    guide.locator('[data-alba-guide=close]').tap();expect(guide).not_to_be_visible()
+    lr.locator('[data-mv-alba-guide-open]').tap();expect(guide).to_be_visible()
+    expect(gz).to_have_attribute('aria-pressed','false')
+    guide.locator('[data-alba-guide=close]').tap()
+    lr.locator('summary').tap()
     def open_detail(name):
         page.locator('#mv90CardList .mv90Tile[data-card-name="'+name+'"]').tap()
         expect(page.locator('#mv90Dialog')).to_be_visible()
     open_detail('神威クワガタ')
+    detail=page.locator('#mv90Dialog')
+    art=detail.locator('.mv90ArtZoom')
+    hint=art.locator('.mv90ZoomHint')
+    expect(art).to_have_attribute('aria-pressed','false')
+    expect(hint).to_have_text('イラストを拡大')
+    small=art.bounding_box()['width']
+    for _ in range(2):
+        art.tap();expect(art).to_have_attribute('aria-pressed','true')
+        expect(hint).to_have_text('イラストを縮小')
+        large=art.bounding_box()
+        assert large['width']>small+20,(width,small,large)
+        assert large['x']>=0 and large['x']+large['width']<=width+1,(width,large)
+        if width==428:page.screenshot(path=str(OUT/'card-zoom-428.png'),animations='disabled')
+        # Even the actual image can be tapped to reduce; not a separate tiny tap target.
+        image=art.locator('.mvSharedCardArt').bounding_box()
+        page.touchscreen.tap(image['x']+image['width']/2,image['y']+image['height']/2)
+        expect(art).to_have_attribute('aria-pressed','false')
+        expect(hint).to_have_text('イラストを拡大')
+        assert abs(art.bounding_box()['width']-small)<1.5
+    art.tap();expect(art).to_have_attribute('aria-pressed','true')
+    detail.locator('.mv90Close').tap();expect(detail).not_to_be_visible()
+    open_detail('神威クワガタ')
+    expect(art).to_have_attribute('aria-pressed','false')
     train=page.locator('#mv90Dialog .mv90TrainingAction')
     expect(train).to_be_visible()
     assert train.bounding_box()['height']>=44 and train.bounding_box()['width']>=44
@@ -219,7 +277,7 @@ def run(page,url,width):
     assert before==page.evaluate("""()=>['qa-wallet-a','qa-wallet-b'].map(id=>localStorage.getItem('mushiverse-v77-game:user:'+id))""")
     assert page.evaluate('qaWallet.writes.length')==0
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-    print(f'{width}px: home hero and both duplicate catalogue CTAs not visible; four tabs/filter values intact; owned detail training actual isolated frame A/B, stale click denied, unowned no CTA, missing/null/foreign/detached messages rejected and actual iframe return accepted, battle/gacha functional.')
+    print(f'{width}px: page-scale recovery, card/LR artwork toggle and close/reopen; home hero and both duplicate catalogue CTAs not visible; four tabs/filter values intact; owned detail training actual isolated frame A/B, stale click denied, unowned no CTA, missing/null/foreign/detached messages rejected and actual iframe return accepted, battle/gacha functional.')
 
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}'

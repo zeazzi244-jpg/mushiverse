@@ -17,9 +17,15 @@
 .mvAlbaGuideHero {text-align:center}
 .mvAlbaGuideTags {display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center}
 .mvAlbaGuideTags span {color:#231e27;background:#f8e4b4;padding:.25rem .65rem; border-radius:999px; font-weight:650}
-.mvAlbaGuideArt {width:min(100%,15rem); margin:.85rem auto;position:relative;border:2px solid #f9e8bd;border-radius:1rem;
+.mvAlbaGuideArt {width:min(100%,12rem,35dvh); margin:.55rem auto;position:relative;border:2px solid #f9e8bd;border-radius:1rem;
   overflow:hidden; box-shadow:0 0 2rem #dbc48663}
-.mvAlbaGuide[data-zoom="true"] .mvAlbaGuideArt {width:min(100%,25rem)}
+.mvAlbaGuide[data-zoom="true"] .mvAlbaGuideArt {width:min(100%,25rem,64dvh)}
+/* Keep the existing single zoom action directly above the artwork. Sticky
+   within its header makes the way back reachable even when the image is tall. */
+.mvAlbaGuideHero [data-alba-guide="zoom"] {
+  position:sticky;top:0;z-index:2;
+  display:block;margin:.5rem auto .25rem;touch-action:manipulation;
+}
 .mvAlbaGuideArt img {width:100%;height:auto;display:block}
 .mvAlbaGuideArt figcaption {position:absolute;top:.45rem;inset-inline-end:.5rem;
   background:#f8e4b4;color:#201923;border-radius:.4rem;padding:.18rem .5rem;font-weight:800}

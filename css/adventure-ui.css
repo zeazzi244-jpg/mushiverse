@@ -1820,3 +1820,36 @@ body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPane
 body.mvOneGacha #gacha.mvGachaMinimal:not(.mvGachaOptionsOpen) > #mvPaidCoinPanel:has(#mvStarterGacha:not([hidden])) :is(#mvEarnedBonusClaim,details,#mvPaidCoinMessage) {
   display:none!important
 }
+
+/* Card detail is a real reversible artwork toggle, not a page zoom trap.
+   The same large touch target reduces the artwork; the label stays above it. */
+#mv90Dialog {
+  box-sizing:border-box;
+  width:min(calc(100% - 16px),430px);
+  max-width:calc(100% - 16px);
+  max-height:calc(100dvh - 16px);
+  overflow:auto;
+  padding:12px clamp(12px,4vw,20px);
+  overflow-wrap:anywhere;
+}
+#mv90Dialog .mv90Close {
+  position:sticky;top:0;z-index:3;
+  min-width:44px;min-height:44px;
+  color:#152b20;background:#ecf3e7;touch-action:manipulation;
+}
+#mv90Dialog .mv90ArtZoom {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:5px;
+  box-sizing:border-box;min-width:44px;min-height:44px;
+  width:min(100%,11rem,45dvh);max-width:100%;
+  margin:6px auto 10px;padding:5px;
+  border:1px solid #c9b57e;border-radius:10px;background:#162c25;color:#fff4d8;
+  cursor:pointer;touch-action:manipulation;
+}
+#mv90Dialog .mv90ArtZoom[aria-pressed="true"] {width:min(100%,22rem,64dvh)}
+#mv90Dialog .mv90ArtZoom .mv90ZoomHint {
+  display:block;min-width:0;font-size:.88rem;font-weight:750;line-height:1.25;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;
+}
+#mv90Dialog .mv90ArtZoom :is(.mvSharedCardArt,img,svg) {max-width:100%;pointer-events:none}
+#mv90Dialog .mv90ArtZoom .mvSharedCardArt {width:100%;margin:0;aspect-ratio:1}
+#mv90Dialog .mv90ArtZoom:focus-visible {outline:3px solid #f0cc66;outline-offset:2px}

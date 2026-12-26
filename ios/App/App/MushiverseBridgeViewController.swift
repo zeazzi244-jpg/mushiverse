@@ -1,15 +1,85 @@
 import Capacitor
 import SwiftUI
 import UIKit
+import WebKit
 import Security
 import AVFAudio
 
 final class MushiverseBridgeViewController: CAPBridgeViewController {
+    private weak var viewportScrollView: UIScrollView?
+    private var viewportResetButton: UIButton?
+    private var viewportZoomObservation: NSKeyValueObservation?
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(MushiverseCoinPlugin())
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
         bridge?.registerPluginInstance(MushiverseBattleMusicPlugin())
         bridge?.registerPluginInstance(MushiverseAuthStoragePlugin())
+        if let scrollView = webView?.scrollView {
+            installViewportRecovery(on: scrollView)
+        }
+    }
+
+    // Capacitor normally disables WKWebView's pinch recognizer when
+    // ios.zoomEnabled is absent. Keep pinch accessible in both directions.
+    // A native control outside WebKit's scrolling content also stays on-screen
+    // when the scaled HTML viewport or a modal no longer fits the device.
+    private func installViewportRecovery(on scrollView: UIScrollView) {
+        guard viewportResetButton == nil else { return }
+        viewportScrollView = scrollView
+        let button = UIButton(type: .system)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.setTitle("1×", for: .normal)
+        button.setTitleColor(.white, for: .normal)
+        button.titleLabel?.font = .boldSystemFont(ofSize: 16)
+        button.backgroundColor = UIColor(red: 0.08, green: 0.20, blue: 0.15, alpha: 0.96)
+        button.layer.cornerRadius = 12
+        button.layer.borderWidth = 1
+        button.layer.borderColor = UIColor(red: 0.84, green: 0.72, blue: 0.39, alpha: 1).cgColor
+        button.accessibilityIdentifier = "mvViewportReset"
+        let lang = String((Locale.preferredLanguages.first ?? "en").prefix(2))
+        let labels = ["ja":"画面の拡大を戻す", "en":"Reset page zoom", "ko":"화면 확대 초기화",
+                      "zh":"还原页面大小", "es":"Restablecer zoom de página", "fr":"Réinitialiser le zoom", "de":"Seitenzoom zurücksetzen"]
+        button.accessibilityLabel = labels[lang] ?? labels["en"]
+        button.isHidden = true
+        button.addTarget(self, action: #selector(resetPageZoom), for: .touchUpInside)
+        view.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            button.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -8),
+            button.widthAnchor.constraint(equalToConstant: 48),
+            button.heightAnchor.constraint(equalToConstant: 48)
+        ])
+        viewportResetButton = button
+
+        // Observe, but never replace WebKit's UIScrollView delegate or disable
+        // its built-in pinch recognizer. The gesture callback also covers the
+        // end of a pinch when WKWebView may settle its scale after a callback.
+        viewportZoomObservation = scrollView.observe(\.zoomScale, options: [.initial, .new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.refreshViewportRecovery() }
+        }
+        scrollView.pinchGestureRecognizer?.addTarget(self, action: #selector(viewportPinchChanged(_:)))
+    }
+
+    @objc private func viewportPinchChanged(_ recognizer: UIPinchGestureRecognizer) {
+        refreshViewportRecovery()
+        if recognizer.state == .ended || recognizer.state == .cancelled {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.refreshViewportRecovery() }
+        }
+    }
+
+    private func refreshViewportRecovery() {
+        guard let scrollView = viewportScrollView, let button = viewportResetButton else { return }
+        let visible = scrollView.zoomScale > scrollView.minimumZoomScale + 0.02
+        if visible && button.isHidden { view.bringSubviewToFront(button) }
+        button.isHidden = !visible
+    }
+
+    @objc private func resetPageZoom() {
+        guard let scrollView = viewportScrollView else { return }
+        scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false)
+        refreshViewportRecovery()
+        DispatchQueue.main.async { [weak self] in self?.refreshViewportRecovery() }
     }
 }
 

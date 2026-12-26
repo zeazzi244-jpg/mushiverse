@@ -40,6 +40,9 @@
     fields.close.focus({preventScroll:true});
   });
   fields.zoom.addEventListener('click',()=>{zoomed=!zoomed;translate();});
+  // On a touch screen the enlarged illustration itself also reduces it.
+  // The separate existing button remains the keyboard/assistive-tech action.
+  fields.art.addEventListener('click',()=>{if(zoomed){zoomed=false;translate();fields.zoom.focus({preventScroll:true});}});
   fields.close.addEventListener('click',()=>dialog.close());
   fields.catalogue.addEventListener('click',()=>{
     const tab=document.querySelector('nav [data-tab="collection"]');

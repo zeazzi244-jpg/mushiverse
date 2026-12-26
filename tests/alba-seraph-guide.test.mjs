@@ -43,6 +43,11 @@ test('the LR guide opens from its card, localizes, zooms and navigates to the ow
     assert.equal(dialog.lang,l);
     assert.ok(controls.lore.textContent.length>25);
   }
+  controls.art.click();
+  assert.equal(dialog.dataset.zoom,'false');
+  assert.equal(controls.zoom['aria-pressed'],'false');
+  assert.equal(focus,controls.zoom);
+  controls.zoom.click();
   controls.close.click();
   assert.equal(focus,launcher);
   assert.equal(dialog.dataset.zoom,'false');
