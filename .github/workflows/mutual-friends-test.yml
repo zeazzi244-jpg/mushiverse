@@ -42,4 +42,4 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "set role service_role;select public.mutual_friends_v1('$a','request','$bc');" & p1=$!
           psql -v ON_ERROR_STOP=1 -c "set role service_role;select public.mutual_friends_v1('$b','request','$ac');" & p2=$!
           wait "$p1"; wait "$p2"
-          psql -v ON_ERROR_STOP=1 -c "do $ begin assert (select count(*) from mushiverse_friends.pairs where lo='$a' and hi='$b' and state='pending')=1; end $;"
+          test "$(psql -At -c "select count(*) from mushiverse_friends.pairs where lo='$a' and hi='$b' and state='pending'")" = 1
