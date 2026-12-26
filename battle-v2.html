@@ -560,7 +560,9 @@ function showOwnedCards(cards){
 
 }
 window.addEventListener('message',event=>{
+ if(!window.parent||window.parent===window||!event.source)return;
  if(event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='mv-battle-owned-cards')return;
+ if(!Array.isArray(event.data.cards))return;
  showOwnedCards(event.data.cards);
 });
 el('applyDeck').onclick=()=>{
