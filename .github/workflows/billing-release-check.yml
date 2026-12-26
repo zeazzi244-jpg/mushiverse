@@ -1,7 +1,7 @@
 name: Billing and release regression checks
 on:
   push:
-    branches: [main]
+    branches: [main, dev/rikuto2-billing-release-audit-20261226]
     paths:
       - 'index.html'
       - 'ios/**'
