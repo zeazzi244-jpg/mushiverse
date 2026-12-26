@@ -49,6 +49,8 @@ jobs:
           echo "Screenshot language: $locale"
       - name: Actual initial partner signup tutorial, owner isolation and resume
         run: python3 tests/first-partner-tutorial-mobile.py
+      - name: Compact header actual navigation and account-gated shortcuts
+        run: python3 tests/compact-game-header-mobile.py
       - name: Actual home and collection duplicate controls with owner-safe detail training
         run: python3 tests/home-card-dedup-mobile.py
       - name: Referral tutorial contract and owner-safe Home entry
