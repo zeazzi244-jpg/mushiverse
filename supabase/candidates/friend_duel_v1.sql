@@ -53,12 +53,12 @@ begin
  ts:=clock_timestamp();
  if p_action='cards' then
   return jsonb_build_object('ok',true,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
-   (select jsonb_build_object('card_id',(c->>'card_id')::integer,'copies',least(count(*),100),
-      'rarity',(array_agg(c->>'rarity' order by array_position(array['N','R','SR','SSR'],c->>'rarity') desc))[1]) s
+   (select jsonb_build_object('card_id',(item->>'card_id')::integer,'copies',least(count(*),100),
+      'rarity',(array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]) s
     from (select results from public.gacha_earned_draws where user_id=p_uid union all select results from public.gacha_paid_draws where user_id=p_uid) receipts
-    cross join lateral jsonb_array_elements(receipts.results) c
-    where c->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(c->'card_id')='number' and c->>'rarity' in ('N','R','SR','SSR')
-    group by c->>'card_id') cards),'[]'::jsonb),'server_now',clock_timestamp());
+    cross join lateral jsonb_array_elements(receipts.results) item
+    where item->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(item->'card_id')='number' and item->>'rarity' in ('N','R','SR','SSR')
+    group by item->>'card_id') cards),'[]'::jsonb),'server_now',clock_timestamp());
  elsif p_action='list' then
   -- Only participant rows; filter revoked connections, no card IDs/choices here.
   return jsonb_build_object('ok',true,'items',coalesce((select jsonb_agg(to_jsonb(x)) from
