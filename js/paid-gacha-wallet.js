@@ -800,10 +800,9 @@
       pendingSave(null);
       balance=receipt.balance;freeBalance=receipt.free_balance;paidBalance=receipt.paid_balance;
       try {
-        const hasLR=receipt.results.some(card=>card?.rarity==='LR');
-        if(hasLR&&receipt.results.length===1){
-          if(!retry&&receipt.replayed===false)window.mushiverseShowAlbaSeraph?.(receipt,user.id);
-        }else{
+        // Use one neutral, tap-to-open presentation for every validated paid receipt.
+        // This is after ledger settlement, never changes a debit or card award.
+        {
           const serials=receipt.results.filter(card=>card?.rarity==='LR').map(card=>card.card_id===101&&Number.isInteger(card.edition)&&card.edition>=1&&card.edition<=3?card.edition:null);
           if(serials.includes(null)||new Set(serials).size!==serials.length)throw Error('Invalid LR receipt edition');
           const cards=receipt.results.map(card=>{

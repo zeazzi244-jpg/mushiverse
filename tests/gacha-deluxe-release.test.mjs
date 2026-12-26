@@ -130,7 +130,7 @@ test('cached page restores the observer for subsequent full-screen reveals', () 
 
 test('capsule shells use distinct rarity palettes while the cabinet remains neutral', () => {
   const text = readFileSync(new URL('../js/gacha-deluxe-reveal.js', import.meta.url), 'utf8');
-  const palette=[...text.matchAll(/data-capsule-tone="(N|R|SR|SSR)"[^\n]*--shell:(#[0-9a-f]{6})/g)];
+  const palette=[...text.matchAll(/mv88ManualShell\)\[data-capsule-tone="(N|R|SR|SSR)"[^\n]*--shell:(#[0-9a-f]{6})/g)];
   assert.deepEqual(palette.map(row=>row[1]),['N','R','SR','SSR']);
   assert.equal(new Set(palette.map(row=>row[2])).size,4);
   assert.match(text,/data-phase="3"[^\n]+mv88CapsuleOrb/);

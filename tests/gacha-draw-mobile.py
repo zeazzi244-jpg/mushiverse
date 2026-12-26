@@ -11,7 +11,8 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
  page=b.new_page(viewport={'width':375,'height':667},is_mobile=True,has_touch=True,reduced_motion='reduce')
  page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url+'/') else r.abort())
- page.set_default_timeout(3500)
+ page.set_default_timeout(6000)
+ page.clock.install()
  failures=[]
  page.on('pageerror',lambda e: failures.append(e.stack[:380]))
  page.add_init_script("""
@@ -51,19 +52,23 @@ with sync_playwright() as pw:
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='legacy'")
  def local():
   return page.evaluate("""()=>JSON.parse(localStorage.getItem('mushiverse-v77-game:user:fixture'))""")
+ def finish(count):
+  for index in range(count):
+   page.locator('#mv88Reveal .mv88CapsuleCell').nth(index).tap()
+   page.clock.run_for(3000)
+   page.wait_for_selector(f'#mv88Reveal .mv88IndividualCard[data-card-index="{index+1}"]')
+  page.locator('#mv88Reveal .mv88Close').tap()
+  page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
  before=local()
  single.tap()
- page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
+ finish(1)
  assert local()['coins']==before['coins']-50 and len(local()['cards'])==len(before['cards'])+1
  page.locator('#mv88Reveal .mv88Close').tap()
  page.wait_for_selector('#mv88Reveal',state='detached')
  assert single.is_enabled(), "signed-in legacy button stayed disabled after closing the result"
  assert ten.is_enabled(), "10-draw stayed disabled after closing the result"
  ten.tap()
- page.wait_for_selector('#mv88Reveal .mv88IndividualCard[data-card-index="1"]')
- # Ten draws remain sequential with reduced motion. Allow ten verified NEW
- # discoveries to hold for 1.8s each before the same settled result appears.
- page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])',timeout=23000)
+ finish(10)
  assert page.locator('#mv88Reveal .mv88Card').count()==10
  assert local()['coins']==before['coins']-500 and len(local()['cards'])==len(before['cards'])+11
  page.locator('#mv88Reveal .mv88Close').tap()
@@ -72,7 +77,7 @@ with sync_playwright() as pw:
  page.evaluate("fixture.amount=550;document.dispatchEvent(new Event('mushiverse:shop-closed'))")
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='shared'")
  single.tap()
- page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
+ finish(1)
  assert page.evaluate("fixture.spent===50")
  assert local()['coins']==before['coins']-500
  page.locator('#mv88Reveal .mv88Close').tap()
@@ -91,7 +96,7 @@ with sync_playwright() as pw:
  page.evaluate("""value=>{localStorage.setItem('mushiverse-v77-game:user:fixture',JSON.stringify(value));window.dispatchEvent(new Event('pageshow'));document.dispatchEvent(new Event('mushiverse:shop-closed'));}""",valid)
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='legacy'")
  single.tap()
- page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
+ finish(1)
  assert local()['coins']==valid['coins']-50 and local()['cards'][:len(valid['cards'])]==valid['cards'] and len(local()['cards'])==len(valid['cards'])+1
  assert page.evaluate("window.user.id==='fixture'&&fixture.spent===50")
  page.locator('#mv88Reveal .mv88Close').tap()
