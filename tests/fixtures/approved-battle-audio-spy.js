@@ -1,9 +1,11 @@
 // Fixture-only Web Audio observations. Real local assets are fetched/decoded/played unchanged.
 (()=>{
- const specs={"selection":["assets/audio/mushiverse_dark_metal_edm_preview.wav",27.428571,1,1209644,"856e96dd4e1b029e0df1515c868bcf3e6fc5e5d97838722095bdc0d2034971fd"],"normal":["assets/audio/mushiverse_battle_dark_metal_edm_v1.wav",30,1,1323044,"e7bda7ee6a869740b0bf2ad5edc1e9bc160972dd86812fb6b6e5b70c7d02379c"],"crisis":["assets/audio/mushiverse_last_stand_metal_edm_preview.wav",22.588209,1,996184,"a3b281dcaa52606991b841a2be5900a7a30a22b3742315fb5e9e6340c885d882"],"boss":["assets/audio/mushiverse-dread-arena.mp3",35.343673,2,848918,"1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de"],"golden":["assets/audio/mushiverse-golden-moment.mp3",48.039,2,1153610,"3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7"]},qa={specs,loads:[],hashes:[],decodes:[],starts:[],stops:[],active:new Map(),overlaps:[],unknownLoops:[],hidden:false};
+ const specs={"selection":["assets/audio/mushiverse_dark_metal_edm_preview.wav",27.428571,1,1209644,"856e96dd4e1b029e0df1515c868bcf3e6fc5e5d97838722095bdc0d2034971fd"],"normal":["assets/audio/mushiverse_battle_dark_metal_edm_v1.wav",30,1,1323044,"e7bda7ee6a869740b0bf2ad5edc1e9bc160972dd86812fb6b6e5b70c7d02379c"],"crisis":["assets/audio/mushiverse_last_stand_metal_edm_preview.wav",22.588209,1,996184,"a3b281dcaa52606991b841a2be5900a7a30a22b3742315fb5e9e6340c885d882"],"boss":["assets/audio/mushiverse-dread-arena.mp3",35.343673,2,848918,"1d79a32eed03c520a47d319504ae5a003a3c34ce17a86b0573db25172715d7de"],"golden":["assets/audio/mushiverse-golden-moment.mp3",48.039,2,1153610,"3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7"]},qa={specs,loads:[],hashes:[],decodes:[],starts:[],stops:[],active:new Map(),overlaps:[],unknownLoops:[],lucky:new Set(),luckyStarts:[],luckyStops:0,luckyBuffers:new Set(),hidden:false};
  window.qaApprovedAudio=qa;
  const named=url=>{try{const u=new URL(String(url),location.href);if(u.origin!==location.origin)return null;return Object.keys(specs).find(name=>u.pathname.endsWith('/'+specs[name][0]))||null;}catch{return null}};
- const byBuffer=new WeakMap(),byBytes=new WeakMap(),byResponse=new WeakMap(),outputs=new WeakMap();
+ const byBuffer=new WeakMap(),byBytes=new WeakMap(),byResponse=new WeakMap(),outputs=new WeakMap(),createdLucky=new WeakSet();
+ const create=AudioContext.prototype.createBuffer;
+ AudioContext.prototype.createBuffer=function(channels,frames,rate){const b=create.call(this,channels,frames,rate);if(channels===2&&rate===12000&&Math.abs(b.duration-17.777777)<.002)createdLucky.add(b);return b;};
  const fetchOriginal=window.fetch.bind(window);
  window.fetch=async function(url,...args){
   const name=named(url instanceof Request?url.url:url);
@@ -38,13 +40,21 @@
  AudioBufferSourceNode.prototype.start=function(...args){
   const result=start.apply(this,args);if(!this.loop)return result;
   const b=this.buffer,name=byBuffer.get(b);
+  if(!name&&createdLucky.has(b)){
+   let sum=0,count=0,peak=0;
+   for(let c=0;c<b.numberOfChannels;c++){const data=b.getChannelData(c);for(let i=0;i<data.length;i+=31){const v=data[i];sum+=v*v;count++;peak=Math.max(peak,Math.abs(v));}}
+   qa.lucky.add(this);qa.luckyBuffers.add(b);qa.luckyStarts.push({duration:b.duration,channels:b.numberOfChannels,sampleRate:b.sampleRate,rms:Math.sqrt(sum/count),peak,loop:this.loop});
+   return result;
+  }
   if(!name){if(document.querySelector('.mvBattleV1Dialog[open]'))qa.unknownLoops.push({duration:b?.duration,channels:b?.numberOfChannels});return result;}
   const gain=outputs.get(this)?.gain?.value??null;
   qa.starts.push({name,duration:b.duration,channels:b.numberOfChannels,loop:this.loop,loopStart:this.loopStart,loopEnd:this.loopEnd,gain});
   qa.active.set(this,name);if(qa.active.size>1)qa.overlaps.push([...qa.active.values()]);
   return result;
  };
- AudioBufferSourceNode.prototype.stop=function(...args){const result=stop.apply(this,args);const name=qa.active.get(this);if(name){qa.active.delete(this);qa.stops.push(name);}return result;};
+ AudioBufferSourceNode.prototype.stop=function(...args){const result=stop.apply(this,args);if(qa.lucky.delete(this))qa.luckyStops++;const name=qa.active.get(this);if(name){qa.active.delete(this);qa.stops.push(name);}return result;};
+ qa.luckyLevel=()=>Math.max(0,...Array.from(qa.lucky,s=>outputs.get(s)?.gain?.value||0));
+ qa.luckyVerified=()=>qa.luckyStarts.length>0&&qa.luckyStarts.every(x=>x.loop&&x.channels===2&&x.sampleRate===12000&&Math.abs(x.duration-17.777777)<.002&&x.rms>.005&&x.peak>.03);
  qa.names=()=>Array.from(qa.active.values()).sort();
  qa.level=name=>Math.max(0,...Array.from(qa.active).filter(([,n])=>n===name).map(([source])=>outputs.get(source)?.gain?.value||0));
  qa.count=(name,events=qa.starts)=>events.filter(e=>(typeof e==='string'?e:e.name)===name).length;

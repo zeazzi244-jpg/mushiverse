@@ -126,6 +126,51 @@ def test_selection(page,url):
     assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('golden')")
     page.locator('nav [data-tab=gacha]').tap()
     page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    # Existing Lucky Turn must play in the actual Kids-mode home/card tabs.
+    page.locator('nav [data-tab=profile]').tap()
+    page.locator('#mv86AdvancedToggle').tap()
+    page.locator('#mv128Settings select[aria-label="表示モード"]').select_option('kids')
+    page.wait_for_function("document.body.classList.contains('mv128Kids')&&document.body.dataset.screen==='profile'")
+    def lucky_on():
+        page.wait_for_function("qaApprovedAudio.lucky.size===1&&qaApprovedAudio.luckyVerified()&&Math.abs(qaApprovedAudio.luckyLevel()-.28)<.03&&qaApprovedAudio.names().length===0")
+    lucky_on()
+    initial_lucky=page.evaluate('qaApprovedAudio.luckyStarts.length')
+    page.locator('nav [data-tab=collection]').tap();lucky_on()
+    page.locator('nav [data-tab=profile]').tap();lucky_on()
+    assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky,'home/card must reuse the same loop'
+    page.evaluate('qaApprovedAudio.setHidden(true)')
+    page.wait_for_function('qaApprovedAudio.lucky.size===0')
+    page.evaluate('qaApprovedAudio.setHidden(false)');lucky_on()
+    assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky+1
+    assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1,'resume reuses original shared buffer'
+    page.locator('nav [data-tab=gacha]').tap()
+    page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    # The real master toggle is in the cabinet audio controls.
+    if not page.locator('#gacha .mvScreenAmbience').is_visible():
+        if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
+            page.locator('#mvGachaOptionsToggle').tap()
+        if not page.locator('#gacha .mvScreenAmbience').is_visible():
+            page.locator('#gacha .mvWoodAudio > summary').tap()
+    master=page.locator('#gacha .mvScreenAmbience')
+    expect(master).to_be_visible();expect(master).to_have_attribute('aria-pressed','true')
+    master.tap();expect(master).to_have_attribute('aria-pressed','false')
+    page.wait_for_function("qaApprovedAudio.names().length===0&&qaApprovedAudio.lucky.size===0")
+    page.locator('nav [data-tab=profile]').tap()
+    assert page.evaluate("qaApprovedAudio.lucky.size===0&&localStorage.getItem('mushiverse-screen-ambience')==='false'")
+    page.locator('nav [data-tab=gacha]').tap()
+    if not master.is_visible():
+        if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
+            page.locator('#mvGachaOptionsToggle').tap()
+        if not master.is_visible():page.locator('#gacha .mvWoodAudio > summary').tap()
+    master.tap();expect(master).to_have_attribute('aria-pressed','true')
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='golden'&&qaApprovedAudio.level('golden')>.1")
+    page.locator('nav [data-tab=profile]').tap();lucky_on()
+    open_prep()
+    page.wait_for_function("qaApprovedAudio.luckyLevel()<.005&&qaApprovedAudio.names().join(',')==='selection'")
+    close();lucky_on()
+    assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1
+    assert page.evaluate("qaApprovedAudio.luckyStarts.length-qaApprovedAudio.luckyStops===1")
+    print("Kids home/cards: original non-silent stereo Lucky Turn 17.777s, same loop across tabs, master mute/resume, background and exclusive audible gacha/battle routes passed.")
     assert page.evaluate("qaApprovedAudio.count('selection')===qaApprovedAudio.count('selection',qaApprovedAudio.stops)")
     assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
     assert page.evaluate("qaApprovedAudio.clean()"),page.evaluate("({overlaps:qaApprovedAudio.overlaps,hashes:qaApprovedAudio.hashes,decodes:qaApprovedAudio.decodes,unknown:qaApprovedAudio.unknownLoops})")

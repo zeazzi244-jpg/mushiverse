@@ -1,0 +1,20 @@
+name: Actual Lucky Turn home and card audio QA
+on:
+  push:
+    branches: [dev/rikuto2-qa-lucky-home-20261226]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/battle-selection-music-mobile.py
