@@ -73,11 +73,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             page.wait_for_function("document.querySelector('#mvSocialV2Refresh')&&!document.querySelector('#mvSocialV2Refresh').disabled")
             assert page.evaluate("document.querySelectorAll('dialog[open]').length") == 1
             assert page.evaluate("qaSocialV2.legacy.length") == 0, 'legacy endpoints invoked with V2 active'
-            assert dialog.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height<=innerHeight&&[...e.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length).every(n=>n.clientHeight>=44&&n.clientWidth>=44)}")
+            assert dialog.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height<=innerHeight&&[...e.querySelectorAll('button,input,select')].filter(n=>n.getClientRects().length).every(n=>n.getBoundingClientRect().height>=44&&n.getBoundingClientRect().width>=44)}")
             dialog.locator('#mvSocialV2SearchInput').fill('O1234567')
             expect(dialog.get_by_role('button',name='検索する')).to_be_disabled()
             dialog.locator('#mvSocialV2SearchInput').fill('JKLM2345');dialog.get_by_role('button',name='検索する').tap()
-            visible(dialog,'#mvSocialV2SearchResult button');dialog.get_by_role('button',name='申請する').tap()
+            expect(dialog.get_by_role('button',name='申請する')).to_be_visible(timeout=12000);dialog.get_by_role('button',name='申請する').tap()
             dialog.locator('[data-view=requests]').tap()
             expect(dialog.get_by_role('button',name='取り消す')).to_be_visible(timeout=12000);dialog.get_by_role('button',name='取り消す').tap()
             page.evaluate("qaSocialV2.incoming()");dialog.locator('#mvSocialV2Refresh').tap()

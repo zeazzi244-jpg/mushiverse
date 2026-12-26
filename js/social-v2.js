@@ -9,7 +9,9 @@ const owner=()=>authReady()&&UUID.test(window.user?.id??'')&&!kids()?window.user
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
 const el=(tag,txt,id)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=String(txt);if(id)n.id=id;return n};
 let dialog,body,notice,tabbar,profile=null,view='friends',activeOwner=null,loaded=null,inflight=null,version=0,requestEpoch=0,busy=false,poll=null,clock=null,searchResult=null,searchText='',firstSeen=new Set(),activeSession=false;
-let battleAvailable=false,selectedInvite=null;
+let battleAvailable=false,selectedInvite=null,operation=0,serverClock=NaN,syncedAt=0,legacyAllowed=false;
+const now=()=>Number.isFinite(serverClock)?serverClock+performance.now()-syncedAt:Date.now();
+function applyOverview(r){loaded=r;profile=r.profile;serverClock=Date.parse(r.serverNow??r.server_now??'');syncedAt=performance.now()}
 const validOwner=id=>id!==null&&id===owner();
 const current=(id,epoch)=>validOwner(id)&&activeOwner===id&&epoch===requestEpoch&&dialog?.open;
 const arrays=r=>['friends','incoming','outgoing','blocked','battle_invites'].every(k=>Array.isArray(r?.[k]));
@@ -35,27 +37,29 @@ async function rpc(name,args,id){
   q=q.setHeader('Authorization','Bearer '+session.access_token);
   if(typeof q.abortSignal==='function')q=q.abortSignal(controller.signal);
   const out=await q;
-  return validOwner(id)&&!out?.error?out?.data:null;
+  if(!validOwner(id))return null;
+  if(name==='get_social_overview'&&out?.error?.code==='PGRST202')return {ok:false,reason:'MISSING_RPC'};
+  return !out?.error?out?.data:null;
  })();
  return await Promise.race([work,new Promise(resolve=>timer=setTimeout(()=>{controller.abort();resolve(null)},6000))]);
  }catch{return null}finally{clearTimeout(timer)}
 }
 function signal(available){
- document.dispatchEvent(new CustomEvent('mushiverse:social-v2-availability',{detail:{available,count:available?loaded.friends.length:0,pendingCount:available?loaded.incoming.length+loaded.battle_invites.filter(x=>x.status==='pending'&&x.receiver_id===owner()&&Date.parse(x.expires_at)>Date.now()).length:0}}));
+ document.dispatchEvent(new CustomEvent('mushiverse:social-v2-availability',{detail:{available,count:available?loaded.friends.length:0,pendingCount:available?loaded.incoming.length+loaded.battle_invites.filter(x=>x?.status==='pending'&&x.receiver_id===owner()&&Date.parse(x.expires_at)>now()).length:0}}));
 }
-function reset(){version++;requestEpoch++;clearTimeout(poll);clearInterval(clock);poll=clock=null;profile=null;loaded=null;inflight=null;activeOwner=null;searchResult=null;searchText='';selectedInvite=null;busy=false;activeSession=false;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();signal(false)}
+function reset(){version++;requestEpoch++;clearTimeout(poll);clearInterval(clock);poll=clock=null;profile=null;loaded=null;inflight=null;activeOwner=null;searchResult=null;searchText='';selectedInvite=null;busy=false;activeSession=false;battleAvailable=false;serverClock=NaN;legacyAllowed=false;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();signal(false)}
 async function probe(id=owner(),force=false){
  if(!validOwner(id))return false;
  if(activeOwner!==id){reset();activeOwner=id}
  if(inflight)return inflight;
  if(!force&&loaded&&activeSession)return true;
- if(!force&&inflight===null&&activeSession===false&&profile===false)return false;
+ if(!force&&inflight===null&&activeSession===false&&profile===false)return !legacyAllowed;
  const e=++version;
  const promise=(async()=>{const r=await rpc('get_social_overview',{},id);if(version!==e||!validOwner(id)||activeOwner!==id)return false;
-  if(valid(r)){loaded=r;profile=r.profile;activeSession=true;signal(true);return true}
+  if(valid(r)){applyOverview(r);activeSession=true;legacyAllowed=false;signal(true);return true}
   // Once an authenticated account has confirmed V2 support, transient failure
   // must not reactivate legacy writes. Keep it unavailable until a fresh probe.
-  loaded=null;profile=false;signal(false);return activeSession;
+  loaded=null;profile=false;legacyAllowed=!activeSession&&r?.ok===false&&['UNAVAILABLE','MISSING_RPC'].includes(r.reason);signal(false);return !legacyAllowed;
  })();
  inflight=promise;const result=await promise;
  if(inflight===promise)inflight=null;
@@ -63,28 +67,28 @@ async function probe(id=owner(),force=false){
 }
 // Legacy modules wait for this account-scoped capability decision. It is not
 // an authorization bypass: every RPC independently verifies the current session.
-window.mushiverseSocialV2=Object.freeze({activeFor:id=>probe(id),available:()=>activeSession&&validOwner(activeOwner)&&!!loaded});
+window.mushiverseSocialV2=Object.freeze({activeFor:id=>activeSession&&validOwner(id)&&activeOwner===id?Promise.resolve(true):probe(id),available:()=>activeSession&&validOwner(activeOwner)&&!!loaded});
 function schedule(){clearTimeout(poll);if(dialog?.open&&!document.hidden&&!busy&&view!=='cards')poll=setTimeout(()=>void quietRefresh(),45000)}
 async function quietRefresh(){
- const id=activeOwner,e=requestEpoch;
+ const id=activeOwner,e=requestEpoch,op=++operation;
  if(!current(id,e)||busy)return;
  const r=await rpc('get_social_overview',{},id);
- if(!current(id,e))return;
- if(valid(r)){const old=JSON.stringify(loaded);loaded=r;profile=r.profile;signal(true);if(view==='requests'&&!body.querySelector('input:focus')&&old!==JSON.stringify(r))render();msg('')}
+ if(!current(id,e)||op!==operation)return;
+ if(valid(r)){const old=JSON.stringify(loaded);applyOverview(r);signal(true);if(view==='requests'&&!body.querySelector('input:focus')&&old!==JSON.stringify(r))render();msg('')}
  else msg(errorText(r));
  schedule()
 }
 function setBusy(on){busy=on;for(const n of dialog.querySelectorAll('button,input,select'))if(n.id!=='mvSocialV2Close')n.disabled=on||n.dataset.disabled==='true';if(on)clearTimeout(poll);else schedule()}
 async function run(name,args,after){
  const id=activeOwner,e=requestEpoch;if(!current(id,e)||busy)return;
- setBusy(true);msg(t('確認中…','Checking…'));
+ ++operation;setBusy(true);msg(t('確認中…','Checking…'));
  const r=await rpc(name,args,id);
  if(!current(id,e))return;
  if(r?.ok!==true){setBusy(false);msg(errorText(r));return}
- if(after){setBusy(false);await after(r);return}
+ if(after){try{await after(r)}catch{if(current(id,e))msg(errorText(null))}finally{if(current(id,e))setBusy(false)}return}
  const snapshot=await rpc('get_social_overview',{},id);
  if(!current(id,e))return;
- if(valid(snapshot)){loaded=snapshot;profile=snapshot.profile;signal(true);searchResult=null;render();msg(t('更新しました。','Updated.'))}
+ if(valid(snapshot)){applyOverview(snapshot);signal(true);searchResult=null;render();msg(t('更新しました。','Updated.'))}
  else {loaded=null;render();msg(errorText(snapshot))}
  setBusy(false)
 }
@@ -148,9 +152,9 @@ function requests(){
   if(!loaded[k].length)p.append(el('p',t('申請はありません。','No requests.')));body.append(p)
  }
  const p=panel(t('対戦招待','Battle invitations'));
- for(const r of loaded.battle_invites.filter(x=>UUID.test(x.id??'')&&['pending','accepted'].includes(x.status))){
+ for(const r of loaded.battle_invites.filter(x=>UUID.test(x?.id??'')&&['pending','accepted'].includes(x.status))){
   const out=r.sender_id===activeOwner,inc=r.receiver_id===activeOwner;if(!out&&!inc)continue;
-  const c=el('div');const seconds=Math.max(0,Math.ceil((Date.parse(r.expires_at)-Date.now())/1000));
+  const c=el('div');const seconds=Math.max(0,Math.ceil((Date.parse(r.expires_at)-now())/1000));
   c.append(el('strong',out?t('送った対戦招待','Sent battle invite'):t('届いた対戦招待','Incoming battle invite')));
   if(r.status==='accepted'&&UUID.test(r.room_id??r.roomId??'')){
    c.append(makeButton(t('対戦へ戻る','Return to battle'),()=>handoff(r.room_id??r.roomId)));p.append(c);continue
@@ -159,7 +163,7 @@ function requests(){
   const countdown=el('p',t('残り ','Time ')+seconds+t(' 秒','s'));
   countdown.dataset.expires=r.expires_at;c.append(countdown);
   const controls=actionRow();
-  if(!out&&battleAvailable)controls.append(makeButton(t('承認して対戦','Accept and battle'),()=>{if(Date.parse(r.expires_at)>Date.now())chooseCards('accept',r.id)}));
+  if(!out&&battleAvailable)controls.append(makeButton(t('承認して対戦','Accept and battle'),()=>{if(Date.parse(r.expires_at)>now())chooseCards('accept',r.id)}));
   controls.append(makeButton(out?t('取り消す','Cancel'):t('辞退する','Decline'),()=>void run('respond_battle_invite',{p_invite_id:r.id,p_action:out?'cancel':'decline',p_card_id:null})));
   for(const child of controls.children)child.dataset.inviteExpires=r.expires_at;c.append(controls);p.append(c)
  }
@@ -167,8 +171,8 @@ function requests(){
  // Display only; the authoritative server decides expiry. No client state
  // transition, rating update or payout on a countdown reaching zero.
  clearInterval(clock);clock=setInterval(()=>{
-  for(const n of p.querySelectorAll('[data-expires]')){const v=Math.max(0,Math.ceil((Date.parse(n.dataset.expires)-Date.now())/1000));n.textContent=v>0?t('残り ','Time ')+v+t(' 秒','s'):t('期限切れ','Expired')}
-  for(const n of p.querySelectorAll('[data-invite-expires]'))if(Date.parse(n.dataset.inviteExpires)<=Date.now()){n.dataset.disabled='true';n.disabled=true}
+  for(const n of p.querySelectorAll('[data-expires]')){const v=Math.max(0,Math.ceil((Date.parse(n.dataset.expires)-now())/1000));n.textContent=v>0?t('残り ','Time ')+v+t(' 秒','s'):t('期限切れ','Expired')}
+  for(const n of p.querySelectorAll('[data-invite-expires]'))if(Date.parse(n.dataset.inviteExpires)<=now()){n.dataset.disabled='true';n.disabled=true}
  },1000)
 }
 function handoff(roomId){
@@ -178,7 +182,7 @@ function handoff(roomId){
 async function chooseCards(mode,id){
  if(!battleAvailable||busy)return;
  selectedInvite={mode,id};view='cards';render();
- const actor=activeOwner,e=requestEpoch;setBusy(true);
+ const actor=activeOwner,e=requestEpoch;++operation;setBusy(true);
  const r=await rpc('battle_private_lobby_v2',{p_action:'cards',p_card:null,p_code:null},actor);
  if(!current(actor,e)||selectedInvite?.id!==id)return;
  if(r?.ok!==true||!Array.isArray(r.cards)){setBusy(false);msg(errorText(r));return}
@@ -190,7 +194,7 @@ async function chooseCards(mode,id){
   const b=makeButton(info.name+' · '+c.rarity+' ×'+c.copies,()=>void run(mode==='send'?'invite_friend_to_battle':'respond_battle_invite',mode==='send'?{p_friend_id:id,p_card_id:c.card_id}:{p_invite_id:id,p_action:'accept',p_card_id:c.card_id},async out=>{
     if(out.status==='accepted'&&UUID.test(out.roomId??'')){handoff(out.roomId);return}
     if(out.status==='pending'&&UUID.test(out.inviteId??'')){view='requests';selectedInvite=null;const snapshot=await rpc('get_social_overview',{},actor);if(!current(actor,e))return;
-     if(valid(snapshot)){loaded=snapshot;profile=snapshot.profile;signal(true);render();msg(t('対戦招待を送信しました。','Battle invite sent.'))}else msg(errorText(snapshot));return}
+     if(valid(snapshot)){applyOverview(snapshot);signal(true);render();msg(t('対戦招待を送信しました。','Battle invite sent.'))}else msg(errorText(snapshot));return}
     msg(errorText(out));
    }));
    try{const a=window.mushiverseCardArt?.(info.name,c.rarity,true);if(a instanceof HTMLElement)b.prepend(a)}catch{}
@@ -224,12 +228,12 @@ function render(){
  body.append(makeButton(t('更新','Refresh'),()=>void refreshOpen(),'mvSocialV2Refresh'));schedule()
 }
 async function refreshOpen(){const id=activeOwner,e=requestEpoch;if(!current(id,e)||busy)return;
- setBusy(true);const r=await rpc('get_social_overview',{},id);if(!current(id,e))return;
- if(valid(r)){loaded=r;profile=r.profile;signal(true);render();msg('')}else{loaded=null;signal(false);render();msg(errorText(r))}setBusy(false)}
+ ++operation;setBusy(true);const r=await rpc('get_social_overview',{},id);if(!current(id,e))return;
+ if(valid(r)){applyOverview(r);signal(true);render();msg('')}else{loaded=null;signal(false);render();msg(errorText(r))}setBusy(false)}
 function close(){requestEpoch++;clearTimeout(poll);clearInterval(clock);busy=false;searchResult=null;searchText='';selectedInvite=null;body?.replaceChildren();msg('');if(dialog?.open)dialog.close()}
 async function open(next='friends'){
  const id=owner();if(!id)return;
- if(!(await probe(id))||!validOwner(id)||activeOwner!==id||!loaded)return;
+ if(!(await probe(id,true))||!validOwner(id)||activeOwner!==id||!loaded)return;
  if(!dialog.open){requestEpoch++;dialog.showModal()}
  view=next==='incoming'?'requests':next==='invite'?'referral':['friends','requests','referral'].includes(next)?next:'friends';render();void refreshOpen()
 }
