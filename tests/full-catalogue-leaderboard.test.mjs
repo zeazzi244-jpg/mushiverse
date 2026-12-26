@@ -12,7 +12,7 @@ function harness({stored=true,member=true,current=null}={}){
   const cards=[{id:'classic',name:names[0]},{id:'original',name:names[104]},{id:'original',name:names[104]},
     {id:'not-in-catalogue',name:'unknown'}];
   const mock={
-    present:member, kids:false, events:[], entries:[], methods:[], get latest(){return this.methods.at(-1);},
+    present:member, kids:false, events:[], entries:[], error:null, methods:[], get latest(){return this.methods.at(-1);},
   };
   const nodes=new Map([
     ['mv104Name',{value:'森の旅人'}],['mv104Status',{textContent:''}],
@@ -24,7 +24,7 @@ function harness({stored=true,member=true,current=null}={}){
       select(c){mock.methods.push(['select',c]);return this;},
       eq(c,v){mock.methods.push(['eq',c,v]);return this;},
       order(c,v){mock.methods.push(['order',c,v.ascending]);return this;},
-      limit(n){mock.methods.push(['limit',n]);return Promise.resolve({data:entries});},
+      limit(n){mock.methods.push(['limit',n]);return Promise.resolve({data:entries,error:mock.error});},
       maybeSingle(){return Promise.resolve({data:mock.present?{user_id:'owner',catalogue_total_species:current?.total??null,catalogue_unique_species:current?.count??null}:null});},
       upsert(data){mock.methods.push(['upsert',data]);return Promise.resolve({});},
       update(data){mock.methods.push(['update',data]);return this;},
@@ -87,4 +87,23 @@ test('old opted-in rows can be refreshed but there is no enrollment or data-eras
     await r.syncOptedInRanking();
     assert.equal(r.mock.methods.some(([method])=>method==='upsert'||method==='update'),false);
   }
+});
+
+test('gacha owns one ranking, ties share rank and failed or kid-mode reads never show stale rows',async()=>{
+ const r=harness();
+ assert.match(ranking,/const mount=byId\('gacha'\);/u);
+ assert.match(ranking,/同じ収集数は同順位/u);
+ r.mock.entries=[{display_name:'A',catalogue_unique_species:300,catalogue_total_species:400},{display_name:'B',catalogue_unique_species:300,catalogue_total_species:400},{display_name:'C',catalogue_unique_species:201,catalogue_total_species:400},{display_name:'invalid',catalogue_unique_species:401,catalogue_total_species:400}];
+ await r.refresh();
+ const list=r.nodes.get('mv104List');
+ assert.deepEqual(list.children.map(v=>v.value),[1,1,3]);
+ assert.match(r.nodes.get('mv104Status').textContent,/上位3人/u);
+ r.mock.error={message:'offline'};await r.refresh();
+ assert.equal(list.children.length,0);
+ assert.match(r.nodes.get('mv104Status').textContent,/読み込めません/u);
+ r.mock.kids=true;const reads=r.mock.methods.length;await r.refresh();
+ assert.equal(r.mock.methods.length,reads);
+ const absent=harness({stored:false});
+ await absent.publish();
+ assert.equal(absent.mock.methods.some(([m])=>m==='upsert'),false);
 });

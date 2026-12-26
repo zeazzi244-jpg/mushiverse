@@ -5104,18 +5104,22 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="js/gacha-haptics.js"></script>
 
 <style id="mv104-ranking-style">
-#mv104Ranking{margin:18px auto;padding:16px;border-radius:18px;background:#f0f9ed;border:1px solid #b1d4ae;color:#234b31;max-width:650px}
-#mv104Ranking h2{font-size:19px;margin:0 0 10px}
-#mv104Ranking .mv104Progress{height:12px;border-radius:999px;background:#d4e6ce;overflow:hidden;margin:8px 0}
-#mv104Ranking .mv104Bar{height:100%;background:linear-gradient(90deg,#228a61,#91c35b);width:0}
-#mv104Ranking label[for="mv104Name"]{display:block;font-weight:800;margin-top:.75rem}
-#mv104Ranking .mv104Actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-#mv104Ranking button{padding:10px;border:0;border-radius:10px;background:#22704d;color:white;font-weight:bold}
-#mv104Ranking input{min-width:0;flex:1;padding:10px;border:1px solid #a2c5ad;border-radius:10px}
-#mv104Ranking ol{margin:12px 0;padding-left:30px;max-height:540px;overflow:auto}
-#mv104Ranking li{padding:8px 5px;border-bottom:1px solid #d5e6d5}
-#mv104Ranking li strong{float:right}
-#mv104Ranking .mv104Help{font-size:12px;opacity:.8;line-height:1.5}
+#gacha>#mv104Ranking{box-sizing:border-box;margin:18px auto;padding:16px;border-radius:18px;background:#10251d;border:1px solid #ac935b;color:#f5f1dd;max-width:650px;width:100%;min-width:0}
+#gacha>#mv104Ranking h2{font-size:clamp(17px,4.7vw,20px);margin:0 0 10px;color:#ffe3a0}
+#gacha>#mv104Ranking .mv104Progress{height:12px;border-radius:999px;background:#314537;overflow:hidden;margin:8px 0}
+#gacha>#mv104Ranking .mv104Bar{height:100%;background:linear-gradient(90deg,#409b6c,#edca82);width:0}
+#gacha>#mv104Ranking label[for="mv104Name"]{display:block;font-weight:800;margin-top:.75rem}
+#gacha>#mv104Ranking .mv104Actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#gacha>#mv104Ranking button{padding:10px;border:1px solid #7d946e;border-radius:10px;background:#23533d;color:#fff;font-weight:bold;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#gacha>#mv104Ranking input{box-sizing:border-box;min-width:0;width:100%;flex:1 0 100%;padding:10px;border:1px solid #ac935b;border-radius:10px;background:#081b13;color:#fff;min-height:44px}
+#gacha>#mv104Ranking ol{margin:12px 0;padding-inline-start:32px;max-height:540px;overflow:auto}
+#gacha>#mv104Ranking li{padding:8px 5px;border-bottom:1px solid #506343;overflow-wrap:anywhere}
+#gacha>#mv104Ranking li::marker{font-weight:850;color:#ffd687}
+#gacha>#mv104Ranking li strong{display:inline-block;margin-inline-start:6px;color:#ffeab9;vertical-align:middle;font-variant-numeric:tabular-nums}
+#gacha>#mv104Ranking .mv104Help{font-size:13px;color:#e0e6d4;line-height:1.6}
+#gacha>#mv104Ranking #mv104Status{color:#e1e6d4;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#gacha>#mv104Ranking .mv105ProfileLink{background:transparent;color:#f9efd3;text-decoration:underline;text-underline-offset:3px;padding:6px;font-weight:800;text-align:left;border:0}
+#gacha>#mv104Ranking button:disabled{opacity:.55}
 </style>
 <script id="mv104-ranking">
 (()=>{'use strict';
@@ -5124,6 +5128,7 @@ const legacyNames=new Set(window.mushiverseLegacyGachaNames||[]);
 const TOTAL=catalogueNames.size,KEY='mushiverse-v77-game:';
 const byId=x=>document.getElementById(x);
 const getUser=()=>window.user||null;
+const waitingForOwner=()=>typeof authRestorePending!=='undefined'&&authRestorePending;
 function collection(user=getUser()){
  try{
   const key=KEY+(user?.id?'user:'+user.id:'guest'),raw=localStorage.getItem(key);
@@ -5142,41 +5147,50 @@ function scoreText(count,total){
 }
 window.mushiverseCatalogueRankingScore=entry=>scoreText(entry.catalogue_unique_species,entry.catalogue_total_species);
 function init(){
- const mount=byId('collection')||byId('gacha');if(!mount||byId('mv104Ranking'))return;
- const panel=document.createElement('section');panel.id='mv104Ranking';
- panel.innerHTML='<h2>🏆 ガチャカード収集ランキング TOP 50</h2><div id="mv104MyRate"></div><div class="mv104Progress"><div class="mv104Bar" id="mv104Bar"></div></div><p class="mv104Help">図鑑に載っているすべてのガチャカードが対象です。ランキング参加者の表示名と収集数は全ユーザーに公開されます。参加は任意です。</p><label for="mv104Name">ランキングに公開する名前</label><div class="mv104Actions"><input id="mv104Name" type="text" maxlength="24" placeholder="ニックネームを入力"><button type="button" id="mv104Join">ランキングに登録・更新</button><button type="button" id="mv104Leave">参加を取り消す</button></div><button type="button" id="mv104Refresh">ランキング更新</button><p id="mv104Status" role="status"></p><ol id="mv104List"></ol>';
+ const mount=byId('gacha');if(!mount||byId('mv104Ranking'))return;
+ const panel=document.createElement('section');panel.id='mv104Ranking';panel.setAttribute('aria-label','ガチャカード収集ランキング');
+ panel.innerHTML='<h2>🏆 ガチャカード収集ランキング TOP 50</h2><div id="mv104MyRate" aria-live="polite"></div><div class="mv104Progress" aria-hidden="true"><div class="mv104Bar" id="mv104Bar"></div></div><p class="mv104Help">図鑑に載っているすべてのガチャカードが対象です。ランキング参加者の表示名と収集数は全ユーザーに公開されます。参加は任意です。収集した種類数で順位を決め、同じ収集数は同順位です。公表された端末の集計値を表示し、課金額は順位に含めません。</p><label for="mv104Name">ランキングに公開する名前</label><div class="mv104Actions"><input id="mv104Name" type="text" maxlength="24" placeholder="ニックネームを入力"><button type="button" id="mv104Join">ランキングに登録・更新</button><button type="button" id="mv104Leave">参加を取り消す</button></div><button type="button" id="mv104Refresh">ランキング更新</button><p id="mv104Status" role="status"></p><ol id="mv104List"></ol>';
  mount.append(panel);
  byId('mv104Join').addEventListener('click',publish);
  byId('mv104Leave').addEventListener('click',leave);
  byId('mv104Refresh').addEventListener('click',refresh);
- updateSelf();refresh();
+ updateSelf();
+ if(document.body.dataset?.screen==='gacha')refresh();
 }
 function updateSelf(){
- const n=collection().count,rate=percentage(n,TOTAL);
- if(byId('mv104MyRate'))byId('mv104MyRate').textContent=TOTAL?'あなたの収集率 '+rate+'%（'+n+' / '+TOTAL+'種類）':'図鑑の読み込み待ち';
- if(byId('mv104Bar'))byId('mv104Bar').style.width=rate+'%';
+ const waiting=waitingForOwner(),stats=waiting?{count:0,readable:false}:collection();
+ const n=stats.count,rate=percentage(n,TOTAL);
+ if(byId('mv104MyRate'))byId('mv104MyRate').textContent=waiting?'ログイン情報を確認中…':!TOTAL?'図鑑の読み込み待ち':!stats.readable?'あなたの収集情報はまだ取得できません':'あなたの収集率 '+rate+'%（'+n+' / '+TOTAL+'種類）';
+ if(byId('mv104Bar'))byId('mv104Bar').style.width=(stats.readable?rate:0)+'%';
+ for(const id of ['mv104Join','mv104Leave']){const button=byId(id);if(button)button.disabled=waiting||!getUser()?.id}
 }
 let refreshSequence=0;
 async function refresh(){
  updateSelf();const list=byId('mv104List'),status=byId('mv104Status');if(!list||!TOTAL)return;
  const seq=++refreshSequence,db=window.db;
+ list.replaceChildren();
+ if(document.body.classList.contains('mv128Kids')){status.textContent='';return}
  if(!db?.from){status.textContent='ランキングサーバーに接続できません';return}
+ status.textContent='ランキング読み込み中…';
  try{
   const {data,error}=await db.from('gacha_collection_leaderboard')
    .select('user_id,display_name,catalogue_unique_species,catalogue_total_species')
    .eq('catalogue_total_species',TOTAL).order('catalogue_unique_species',{ascending:false})
    .order('catalogue_updated_at',{ascending:true}).order('user_id',{ascending:true}).limit(50);
-  if(seq!==refreshSequence)return;
+  if(seq!==refreshSequence||document.body.classList.contains('mv128Kids'))return;
   if(error)throw error;
-  list.replaceChildren();
-  for(const entry of data||[]){
+  const entries=(Array.isArray(data)?data:[]).filter(entry=>Number.isSafeInteger(entry?.catalogue_unique_species)&&entry.catalogue_total_species===TOTAL&&entry.catalogue_unique_species>=0&&entry.catalogue_unique_species<=TOTAL);
+  let rank=0,previous=null;
+  for(const [index,entry] of entries.entries()){
+   if(index===0||entry.catalogue_unique_species!==previous)rank=index+1;
+   previous=entry.catalogue_unique_species;
    const li=document.createElement('li'),name=document.createElement('button'),score=document.createElement('strong');
-   name.type='button';name.className='mv105ProfileLink';name.textContent=String(entry.display_name||'匿名');
+   li.value=rank;name.type='button';name.className='mv105ProfileLink';name.textContent=String(entry.display_name||'匿名');
    name.setAttribute('aria-label',name.textContent+'のプロフィールを開く');
    name.addEventListener('click',()=>openPublicProfile(entry));score.textContent=window.mushiverseCatalogueRankingScore(entry);
    li.append(name,score);list.append(li);
   }
-  status.textContent=(data||[]).length?'上位'+data.length+'人を表示しています':'図鑑全体で集計済みの参加者はまだいません';
+  status.textContent=entries.length?'上位'+entries.length+'人を表示しています':'図鑑全体で集計済みの参加者はまだいません';
  }catch{if(seq===refreshSequence)status.textContent='図鑑全体ランキングを読み込めません。時間をおいて更新してください'}
 }
 async function openPublicProfile(entry){
@@ -5215,25 +5229,29 @@ async function openPublicProfile(entry){
 async function publish(){
  if(document.body.classList.contains('mv128Kids'))return;
  const status=byId('mv104Status'),user=getUser(),db=window.db;
- if(!user?.id||!db?.from){status.textContent='参加にはログインが必要です';return}
+ if(waitingForOwner()||!user?.id||!db?.from){status.textContent='参加にはログインが必要です';return}
  const name=byId('mv104Name')?.value.trim();if(!name||name.length>24){status.textContent='公開する名前を1〜24文字で入力してください';return}
  if(!TOTAL||!legacyNames.size){status.textContent='図鑑の読み込み後にもう一度お試しください';return}
  const stats=collection(user),at=new Date().toISOString();
+ if(!stats.readable){status.textContent='収集情報を読み込んでから更新してください';return}
+ if(getUser()?.id!==user.id)return;
  const {error}=await db.from('gacha_collection_leaderboard').upsert({
   user_id:user.id,display_name:name,unique_species:stats.legacy,total_species:legacyNames.size,updated_at:at,
   catalogue_unique_species:stats.count,catalogue_total_species:TOTAL,catalogue_updated_at:at
  },{onConflict:'user_id'});
+ if(getUser()?.id!==user.id)return;
  status.textContent=error?'ランキング登録に失敗しました':'ランキングに登録・更新しました';if(!error)refresh();
 }
 async function leave(){
  if(document.body.classList.contains('mv128Kids'))return;
- const user=getUser(),db=window.db,status=byId('mv104Status');if(!user?.id||!db?.from){status.textContent='ログインが必要です';return}
+ const user=getUser(),db=window.db,status=byId('mv104Status');if(waitingForOwner()||!user?.id||!db?.from){status.textContent='ログインが必要です';return}
  const {error}=await db.from('gacha_collection_leaderboard').delete().eq('user_id',user.id);
+ if(getUser()?.id!==user.id)return;
  status.textContent=error?'参加の取り消しに失敗しました':'ランキングから参加を取り消しました';if(!error)refresh();
 }
 let syncBusy=false;
 async function syncOptedInRanking(){
- if(syncBusy||!TOTAL||document.body.classList.contains('mv128Kids'))return;
+ if(syncBusy||!TOTAL||waitingForOwner()||document.body.classList.contains('mv128Kids'))return;
  const user=getUser(),db=window.db;
  if(!user?.id||!db?.from)return;
  syncBusy=true;
@@ -5253,7 +5271,11 @@ async function syncOptedInRanking(){
 function start(){
  init();
  document.addEventListener('mushiverse:gacha-drawn',()=>{updateSelf();syncOptedInRanking()});
- document.addEventListener('mushiverse:profile-account',()=>{updateSelf();syncOptedInRanking()});
+ document.addEventListener('mushiverse:profile-account',()=>{
+  const input=byId('mv104Name'),dialog=byId('mv105PublicProfile');if(input)input.value='';if(dialog?.open)dialog.close();
+  updateSelf();syncOptedInRanking();if(document.body.dataset?.screen==='gacha')refresh();
+ });
+ document.addEventListener('click',event=>{if(event.target.closest?.('nav [data-tab="gacha"]'))refresh()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateSelf();syncOptedInRanking();refresh()}});
  syncOptedInRanking();
 }
@@ -5292,7 +5314,7 @@ async function refresh(){
  output.replaceChildren();
  const list=document.createElement('ul'),names=new Map((people||[]).map(x=>[x.user_id,x]));
  for(const uid of ids){const p=names.get(uid),item=document.createElement('li');
- if(p){const button=document.createElement('button');button.textContent=String(p.display_name||'ユーザー')+'（'+window.mushiverseCatalogueRankingScore(p)+'）';button.addEventListener('click',()=>{document.querySelector('[data-tab="collection"]')?.click();document.getElementById('mv104Ranking')?.scrollIntoView({block:'start',behavior:'smooth'})});item.append(button)}
+ if(p){const button=document.createElement('button');button.textContent=String(p.display_name||'ユーザー')+'（'+window.mushiverseCatalogueRankingScore(p)+'）';button.addEventListener('click',()=>{document.querySelector('[data-tab="gacha"]')?.click();document.getElementById('mv104Ranking')?.scrollIntoView({block:'start',behavior:'smooth'})});item.append(button)}
  else item.textContent='ランキング未参加のユーザー';
  list.append(item)}
  output.append(list);
