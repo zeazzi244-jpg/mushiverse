@@ -55,7 +55,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         page.evaluate(MOCK)
         panel=page.locator('#mv104Ranking')
         expect(panel).to_have_count(1)
-        assert panel.evaluate("e=>e.parentElement.id==='gacha'&&e.parentElement.lastElementChild===e")
+        page.wait_for_function("()=>{const e=document.querySelector('#mv104Ranking');return e?.parentElement?.id==='gacha'&&e.parentElement.lastElementChild===e}")
         page.locator('nav [data-tab="collection"]').tap()
         expect(panel).to_be_hidden()
         page.locator('nav [data-tab="gacha"]').tap()

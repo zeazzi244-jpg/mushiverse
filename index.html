@@ -5136,7 +5136,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #gacha>#mv104Ranking .mv104Actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 #gacha>#mv104Ranking button{padding:10px;border:1px solid #7d946e;border-radius:10px;background:#23533d;color:#fff;font-weight:bold;min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 #gacha>#mv104Ranking input{box-sizing:border-box;min-width:0;width:100%;flex:1 0 100%;padding:10px;border:1px solid #ac935b;border-radius:10px;background:#081b13;color:#fff;min-height:44px}
-#gacha>#mv104Ranking ol{margin:12px 0;padding-inline-start:32px;max-height:540px;overflow:auto}
+#gacha>#mv104Ranking ol{margin:12px 0;padding-inline-start:32px;max-height:540px;overflow:auto;list-style:decimal}
 #gacha>#mv104Ranking li{padding:8px 5px;border-bottom:1px solid #506343;overflow-wrap:anywhere}
 #gacha>#mv104Ranking li::marker{font-weight:850;color:#ffd687}
 #gacha>#mv104Ranking li strong{display:inline-block;margin-inline-start:6px;color:#ffeab9;vertical-align:middle;font-variant-numeric:tabular-nums}
@@ -5175,6 +5175,10 @@ function init(){
  const panel=document.createElement('section');panel.id='mv104Ranking';panel.setAttribute('aria-label','ガチャカード収集ランキング');
  panel.innerHTML='<h2>🏆 ガチャカード収集ランキング TOP 50</h2><div id="mv104MyRate" aria-live="polite"></div><div class="mv104Progress" aria-hidden="true"><div class="mv104Bar" id="mv104Bar"></div></div><p class="mv104Help">図鑑に載っているすべてのガチャカードが対象です。ランキング参加者の表示名と収集数は全ユーザーに公開されます。参加は任意です。収集した種類数で順位を決め、同じ収集数は同順位です。公表された端末の集計値を表示し、課金額は順位に含めません。</p><label for="mv104Name">ランキングに公開する名前</label><div class="mv104Actions"><input id="mv104Name" type="text" maxlength="24" placeholder="ニックネームを入力"><button type="button" id="mv104Join">ランキングに登録・更新</button><button type="button" id="mv104Leave">参加を取り消す</button></div><button type="button" id="mv104Refresh">ランキング更新</button><p id="mv104Status" role="status"></p><ol id="mv104List"></ol>';
  mount.append(panel);
+ // Existing wallet/odds components may mount after DOM ready. Move only
+ // this section to the end, without changing those components' order.
+ const placeLast=()=>{if(panel.parentElement===mount&&mount.lastElementChild!==panel)mount.append(panel)};
+ if(typeof MutationObserver==='function')new MutationObserver(placeLast).observe(mount,{childList:true});
  byId('mv104Join').addEventListener('click',publish);
  byId('mv104Leave').addEventListener('click',leave);
  byId('mv104Refresh').addEventListener('click',refresh);
@@ -5186,7 +5190,7 @@ function updateSelf(){
  const n=stats.count,rate=percentage(n,TOTAL);
  if(byId('mv104MyRate'))byId('mv104MyRate').textContent=waiting?'ログイン情報を確認中…':!TOTAL?'図鑑の読み込み待ち':!stats.readable?'あなたの収集情報はまだ取得できません':'あなたの収集率 '+rate+'%（'+n+' / '+TOTAL+'種類）';
  if(byId('mv104Bar'))byId('mv104Bar').style.width=(stats.readable?rate:0)+'%';
- for(const id of ['mv104Join','mv104Leave']){const button=byId(id);if(button)button.disabled=waiting||!getUser()?.id}
+ for(const id of ['mv104Name','mv104Join','mv104Leave']){const button=byId(id);if(button)button.disabled=waiting||!getUser()?.id}
 }
 let refreshSequence=0;
 async function refresh(){
