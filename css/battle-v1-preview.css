@@ -1047,3 +1047,50 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 @media(max-height:600px){
  .mvBattleV1Playing .rpsArena[data-visual-mode=art] .rpsSpecialBanner{font-size:.76rem;padding:2px 5px;top:3%}
 }
+
+/* Compact pre-battle roster: the original portrait keeps nearly the same
+   dimensions, but uses the empty sides for its name and stats. No gameplay,
+   card data, controls, filter or paging rules are removed. */
+.mvBattleV1Dialog.soloPrepFocus .mvBattleV1Body{
+ align-content:start;height:auto;min-height:0;margin:0;
+ gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 10px calc(env(safe-area-inset-bottom) + 8px);
+}
+.soloPrepFocus .mvBattleV1Top{gap:6px;padding-bottom:4px}
+.soloPrepFocus .soloStep{gap:6px}
+.soloPrepFocus .soloStepCount{padding:3px 6px}
+.soloPrepFocus h3.soloStepTitle{font-size:clamp(1rem,4.4vw,1.2rem)}
+.soloPrepFocus .soloFilters :is(input,select){box-sizing:border-box;min-height:44px}
+.soloPrepFocus .soloRoster{gap:6px}
+.soloPrepFocus .soloRoster .soloRosterRow{
+ grid-template-columns:clamp(54px,17vw,76px) minmax(0,1fr);
+ grid-template-rows:auto;align-items:center;align-content:center;
+ min-height:0!important;gap:5px;padding:5px;
+}
+.soloPrepFocus .soloRosterThumb{height:clamp(82px,23vw,100px);border-radius:5px}
+.soloPrepFocus .soloRosterCaption{padding:0;gap:3px;line-height:1.2}
+.soloPrepFocus .soloRosterName{font-size:.84rem}
+.soloPrepFocus .soloRosterMeta{font-size:.71rem;line-height:1.2}
+.soloPrepFocus .soloRosterCaption .soloPower{font-size:.87rem;line-height:1.2}
+.soloPrepFocus .soloRosterPages button{min-height:44px}
+/* The disabled arrows carry no action on a single page. Keep the count and
+   restore the arrows automatically on multi-page results (older iOS retains
+   the original disabled arrows if :has is not supported). */
+@supports selector(:has(*)){
+ .soloPrepFocus .soloRosterPages:has(>button:first-child:disabled):has(>button:last-child:disabled){
+  grid-template-columns:1fr!important;text-align:center;gap:0;
+ }
+ .soloPrepFocus .soloRosterPages:has(>button:first-child:disabled):has(>button:last-child:disabled)>button{display:none}
+}
+.soloPrepFocus .soloCompactRecord{padding:0 2px}
+.soloPrepFocus .soloCompactRecord summary{line-height:1.3;display:list-item;padding-block:12px;box-sizing:border-box}
+.soloPrepFocus .soloComparison{gap:6px}
+.soloPrepFocus .soloCompare{gap:4px;padding:6px}
+.soloPrepFocus .soloCompare .mvSharedCardArt{height:clamp(90px,28vw,145px)}
+.soloPrepFocus .soloMatchup{padding:6px 9px}
+@media(max-width:340px){
+ .mvBattleV1Dialog.soloPrepFocus .mvBattleV1Body{gap:5px;padding-inline:7px}
+ .soloPrepFocus .soloRoster{gap:5px}
+ .soloPrepFocus .soloRoster .soloRosterRow{gap:4px;padding:4px}
+ .soloPrepFocus .soloRosterName{font-size:.8rem}
+ .soloPrepFocus .soloRosterCaption .soloPower{font-size:.82rem}
+}
