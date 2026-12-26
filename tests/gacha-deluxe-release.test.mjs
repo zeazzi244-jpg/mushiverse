@@ -155,3 +155,15 @@ test('regular and legendary capsules are the large centered focus, even on short
     assert.doesNotMatch(orb,/position:\s*absolute|\b(?:right|bottom):/);
   }
 });
+
+test('paginated shared history never produces false NEW, while local-exclusive species can be verified',()=>{
+  const source=html.slice(html.indexOf('function markNewCards('),html.indexOf('function showGachaReveal('));
+  const classics=Array.from({length:100},(_,i)=>({name:'classic-'+i}));
+  const window={mushiverseClassicCards:classics,mushiverseGachaOwnedSnapshot:()=>({complete:false,names:['classic-0']})};
+  const mark=runInNewContext(source+'\nmarkNewCards',{window});
+  const got=['classic-0','classic-1','extra-1','extra-1','extra-2','extra-3'].map((name,i)=>Object.freeze({name,rarity:i===5?'LR':'R'}));
+  const owned=Object.freeze([{name:'extra-2'}]);
+  assert.deepEqual(Array.from(mark(got,owned),c=>c.isNew),[false,false,true,false,false,false]);
+  window.mushiverseClassicCards=classics.slice(0,10);
+  assert.deepEqual(Array.from(mark(got,owned),c=>c.isNew),[false,false,false,false,false,false]);
+});
