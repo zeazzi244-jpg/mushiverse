@@ -56,7 +56,8 @@ async function rpc(name,args,id){
 function signal(available){
  document.dispatchEvent(new CustomEvent('mushiverse:social-v2-availability',{detail:{available,count:available?loaded.friends.length:0,pendingCount:available?loaded.incoming.length+loaded.battle_invites.filter(x=>x?.status==='pending'&&x.receiver_id===owner()&&Date.parse(x.expires_at)>now()).length:0}}));
 }
-function reset(){version++;requestEpoch++;clearTimeout(poll);clearInterval(clock);poll=clock=null;profile=null;loaded=null;inflight=null;activeOwner=null;searchResult=null;searchText='';referralDraft='';visibilityDraft=null;renderedFingerprint='';selectedInvite=null;busy=false;activeSession=false;battleAvailable=false;serverClock=NaN;legacyAllowed=false;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();signal(false)}
+function enableTabs(){for(const b of tabbar?.children??[])b.disabled=false;}
+function reset(){version++;requestEpoch++;clearTimeout(poll);clearInterval(clock);poll=clock=null;profile=null;loaded=null;inflight=null;activeOwner=null;searchResult=null;searchText='';referralDraft='';visibilityDraft=null;renderedFingerprint='';selectedInvite=null;busy=false;activeSession=false;battleAvailable=false;serverClock=NaN;legacyAllowed=false;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();enableTabs();signal(false)}
 async function probe(id=owner(),force=false){
  if(!validOwner(id))return false;
  if(activeOwner!==id){reset();activeOwner=id}
@@ -241,11 +242,11 @@ function render(){
 async function refreshOpen(){const id=activeOwner,e=requestEpoch;if(!current(id,e)||busy)return;
  ++operation;setBusy(true);const r=await rpc('get_social_overview',{},id);if(!current(id,e))return;
  if(valid(r)){applyOverview(r);signal(true);render();msg('')}else{loaded=null;signal(false);render();msg(errorText(r))}setBusy(false)}
-function close(){requestEpoch++;clearTimeout(poll);clearInterval(clock);busy=false;searchResult=null;searchText='';referralDraft='';visibilityDraft=null;renderedFingerprint='';selectedInvite=null;body?.replaceChildren();msg('');if(dialog?.open)dialog.close()}
+function close(){requestEpoch++;clearTimeout(poll);clearInterval(clock);busy=false;searchResult=null;searchText='';referralDraft='';visibilityDraft=null;renderedFingerprint='';selectedInvite=null;body?.replaceChildren();msg('');if(dialog?.open)dialog.close();enableTabs()}
 async function open(next='friends'){
  const id=owner();if(!id)return;
  if(!(await probe(id,true))||!validOwner(id)||activeOwner!==id||!loaded)return;
- if(!dialog.open){requestEpoch++;dialog.showModal()}
+ if(!dialog.open){requestEpoch++;enableTabs();dialog.showModal()}
  view=next==='incoming'?'requests':next==='invite'?'referral':['friends','requests','referral'].includes(next)?next:'friends';render()
 }
 function mount(){
