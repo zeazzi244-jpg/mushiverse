@@ -1,0 +1,5 @@
+# Account status candidate – isolated only
+
+Adds page-independent account summary to the existing RPC entry used by the account gacha. It returns proof-derived rarity counts, LR editions, and 30/100 remaining progress without mutating wallet, receipt, stock, or counter state. It preserves existing balance/history page fields. Old history progress is explicitly a lower bound until the first committed new draw. Invalid receipt histories return an unverified marker, not false zero ownership. Current account-issued card mapping remains 1–100, LR 101, unchanged; no invented mapping for the remaining 300, no starter or local legacy ownership included, no client or production activation. Before any future rollout, independently reconcile historical data and global LR serial integrity, review query performance, verify Edge authentication and legacy client compatibility, and reconcile verified starter receipts without counting them toward pity.
+
+All changes are restricted to the disposable fixture workflow. No migration, live Supabase operation, release or public deployment.
