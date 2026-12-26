@@ -97,3 +97,10 @@ if(versions.ok)for(const v of versions.value.filter(v=>['1.0.9','1.0.10','1.0.11
  const loc=await attempt(()=>all('appStoreVersions/'+v.id+'/appStoreVersionLocalizations',{'fields[appStoreVersionLocalizations]':'locale,description,promotionalText,whatsNew,supportUrl,marketingUrl'},get));
  console.log(JSON.stringify({storeMetadataVersion:v.attributes?.versionString,localizations:unwrap(loc,x=>x.map(l=>({locale:l.attributes?.locale,description3D:mention(l.attributes?.description),promo3D:mention(l.attributes?.promotionalText),whatsNew3D:mention(l.attributes?.whatsNew),support:urlInfo(l.attributes?.supportUrl),marketing:urlInfo(l.attributes?.marketingUrl)})))}));
 }
+
+// Unauthenticated GET only: verify these already-public support/privacy pages.
+for(const path of ['contact.html','privacy.html']){
+ try{const url='https://zeazzi244-jpg.github.io/mushiverse/'+path,response=await fetch(url,{method:'GET',redirect:'follow',signal:AbortSignal.timeout(15000)});const body=await response.text();
+ console.log(JSON.stringify({publicPage:path,httpStatus:response.status,https:new URL(response.url).protocol==='https:',expectedTitle:path==='contact.html'?/<title[^>]*>[^<]*お問い合わせ/.test(body):/<title[^>]*>[^<]*プライバシーポリシー/.test(body),mentions3D:mention(body)}));}
+ catch{console.log(JSON.stringify({publicPage:path,unavailable:true}));}
+}
