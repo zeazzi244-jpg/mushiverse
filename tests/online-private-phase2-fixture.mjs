@@ -41,12 +41,12 @@ else{
 }
 let id=await pair();assert.equal((await status(a,id)).ok,false,'default combat disabled');
 await psql('update mushiverse_online_v2.battle_system_config set combat_enabled=true');
-let s=take(await status(a,id));assert.equal(s.phase,'playing');assert.equal(s.own.rarity,'R');assert.equal(s.own.level,2);
+let s=take(await status(a,id));assert.equal(s.phase,'playing');assert.equal(s.seat,'a');assert.equal(s.own.rarity,'R');assert.equal(s.own.level,2);
 assert.ok(Date.parse(s.deadline)-Date.now()<=10000);assert.equal(s.own.hp,s.own.maxHp);
 assert.equal((await status(c,id)).ok,false);
 assert.equal((await call(a,{action:'status',match:id,user_id:b})).reason,'invalid');
 assert.equal((await call(a,{action:'hand',match:id,turn:0,hand:'rock',special:false,hp:999999})).reason,'invalid');
-assert.equal(take(await status(b,id)).opponent.rarity,'R');
+assert.equal(take(await status(b,id)).seat,'b');assert.equal(take(await status(b,id)).opponent.rarity,'R');
 await assert.rejects(invite,/ALREADY_IN_BATTLE/);
 let one=take(await hand(a,id,0,'rock'));assert.equal(one.selected,true);assert.equal(one.lastRound,null);
 let other=take(await status(b,id));assert.equal(other.opponentSelected,true);assert.equal(other.lastRound,null);

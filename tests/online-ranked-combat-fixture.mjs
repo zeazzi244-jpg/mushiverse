@@ -28,10 +28,15 @@ const snapshot=()=>psql("SELECT jsonb_build_array((SELECT jsonb_agg(to_jsonb(x) 
 const before=await snapshot();
 assert.equal(await scalar('count(*) FROM mushiverse_ranked_v2.ranked_results'),'0','private combat has no Elo effects');
 why(await lobby(a,'enqueue',1),'UNAVAILABLE');why(await rematch(a,uid(1)),'UNAVAILABLE');
+ assert.equal((await lobby(a,'capabilities')).available,false);why(await lobby(a,'cards'),'UNAVAILABLE');
+ why(await lobby(a,'capabilities',1),'INVALID');why(await lobby(null,'capabilities'),'AUTH_REQUIRED');
+ assert.equal((await privateLobby(a,'capabilities')).available,true,'private already enabled, rank must remain gated');
 await assert.rejects(()=>psql("SET ROLE authenticated; SELECT public.battle_ranked_combat_v2("+q(a)+",'status',"+q(uid(1))+")"),/permission denied/);
 await assert.rejects(()=>psql("SET ROLE service_role; SELECT mushiverse_ranked_v2.accept_terminal(null,null,'ko',0,1)"),/permission denied/);
 await psql("UPDATE mushiverse_ranked_v2.config SET enabled=true; INSERT INTO mushiverse_ranked_v2.verified_country(user_id,country_code) VALUES("+q(a)+",'JP'),("+q(b)+",'JP'),("+q(c)+",'GB')");
-const cards=new Map([[a,1],[b,2],[c,3]]);
+assert.equal((await lobby(a,'capabilities')).available,false,'rank combat flag still off');
+ why(await lobby(a,'cards'),'UNAVAILABLE');
+ const cards=new Map([[a,1],[b,2],[c,3]]);
 async function paired(x,y,previous=null){
  const rr=previous?await Promise.all([rematch(x,previous),rematch(y,previous)]):await Promise.all([lobby(x,'enqueue',cards.get(x)),lobby(y,'enqueue',cards.get(y))]);
  assert.ok(rr.every(r=>r.ok),JSON.stringify(rr));
@@ -42,8 +47,16 @@ async function paired(x,y,previous=null){
 let id=await paired(a,b);
 assert.equal((await status(a,id)).ok,false,'rank combat gate off, private gate cannot enable rank');
 assert.equal((await privateDuel(privateRPC,a,{action:'status',match:id})).ok,false,'private never reaches ranked room');
-await psql('UPDATE mushiverse_ranked_v2.config SET combat_enabled=true');
-let s=match(await status(a,id));assert.equal(s.phase,'playing');assert.equal(s.own.rarity,'R');assert.equal(s.own.level,2);
+await psql('UPDATE mushiverse_ranked_v2.config SET combat_enabled=true; UPDATE mushiverse_online_v2.battle_system_config SET private_enabled=false');
+const reservationsBefore=await scalar('jsonb_agg(to_jsonb(r) ORDER BY r.user_id) FROM mushiverse_ranked_v2.reservations r');
+assert.equal((await lobby(a,'capabilities')).available,true);why(await privateLobby(a,'capabilities'),'UNAVAILABLE');
+assert.deepEqual((await lobby(a,'cards')).cards,[{card_id:1,copies:2,rarity:'R'}]);
+assert.deepEqual((await lobby(b,'cards')).cards,[{card_id:2,copies:1,rarity:'N'}]);
+assert.deepEqual((await lobby(c,'cards')).cards,[{card_id:3,copies:1,rarity:'N'}]);
+assert.equal(await scalar('jsonb_agg(to_jsonb(r) ORDER BY r.user_id) FROM mushiverse_ranked_v2.reservations r'),reservationsBefore,'capability and card discovery must not mutate queues');
+let s=match(await status(a,id));
+assert.ok(['a','b'].includes(s.seat));assert.notEqual(match(await status(b,id)).seat,s.seat);
+await psql('UPDATE mushiverse_online_v2.battle_system_config SET private_enabled=true');assert.equal(s.phase,'playing');assert.equal(s.own.rarity,'R');assert.equal(s.own.level,2);
 assert.equal((await status(c,id)).ok,false);
 assert.equal((await privateDuel(privateRPC,a,{action:'status',match:id})).ok,false,'private never reaches initialized ranked');
 assert.equal(await scalar('count(*) FROM mushiverse_online_v2.battle_active_players WHERE room_id='+q(id)),'0','rank retains separate reservations');

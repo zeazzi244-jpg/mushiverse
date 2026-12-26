@@ -49,7 +49,7 @@ const result=await call(request);
 assert.equal(result.body.ok,true);
 assert.equal(rpc.length,1);assert.ok(rpc[0].path.endsWith('/battle_ranked_combat_v2'));
 assert.equal(rpc[0].body.p_uid,uid);assert.equal(rpc[0].body.p_action,'status');
-assert.equal(result.body.match.opponentSelected,true);assert.equal(result.body.match.mode,'ranked');
+assert.equal(result.body.match.opponentSelected,true);assert.equal(result.body.match.mode,'ranked');assert.equal(result.body.match.seat,'a');
 assert.ok(!JSON.stringify(result.body).includes('rock'));assert.ok(!JSON.stringify(result.body).includes('must not leak'));
 assert.ok(auth.every(h=>h==='Bearer fixture-user'));
 console.log('online-ranked-duel bundled handler: OFF gate, token/verified identity, spoof rejection, sanitized pending-choice result');

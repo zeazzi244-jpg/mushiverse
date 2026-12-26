@@ -1,7 +1,7 @@
 name: Online ranked trusted combat isolated
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-ranked-combat-v2-20261226']
+    branches: ['dev/rikuto2-card-rarity-online-unified-v2-20261226']
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,6 +52,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "UPDATE mushiverse_ranked_v2.config SET enabled=false"
       - name: Apply trusted ranked combat candidate only to disposable fixture
         run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_combat_v2.sql
+      - name: Apply rank read-only capability/cards contract to fixture
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_access_v2.sql
       - name: Existing private combat through shared core (no Elo)
         run: node tests/online-private-phase2-fixture.mjs
       - name: Actual two-player ranked combat via trusted controller and Elo terminal trigger
