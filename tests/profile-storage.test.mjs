@@ -27,3 +27,23 @@ test('profile images survive a reload and account changes preserve each owner an
   window.user = {id:'a'};
   assert.equal(profile.load().avatar, 'photo-a');
 });
+
+test('HUD uses the currently selected local display name, never another profile or email',()=>{
+ const html=readFileSync('www/index.html','utf8');
+ const source=html.match(/function hudDisplayName\(u,restoring=false\)\{[\s\S]*?(?=\nfunction refresh\(\))/)[0];
+ const stored=new Map([
+  ['mushiverse-profile-v86:user:a','{"name":" 採集家A " }'],
+  ['mushiverse-profile-v86:user:b','{"name":"採集家B"}'],
+  ['mushiverse-profile-v86:guest','{"name":"ゲスト名"}'],
+  ['mushiverse-profile-v86','{"name":"旧アカウント"}']
+ ]);
+ const get=runInNewContext(source+'\nhudDisplayName',{localStorage:{getItem:k=>stored.get(k)}});
+ assert.equal(get({id:'a',user_metadata:{display_name:'別名'}}),'採集家A');
+ assert.equal(get({id:'b'}),'採集家B');
+ assert.equal(get({id:'c',email:'secret@example.invalid'}),'プレイヤー');
+ assert.equal(get({id:'c',user_metadata:{display_name:'メタ名'}}),'メタ名');
+ assert.equal(get(null),'ゲスト名');
+ assert.equal(get({id:'a'},true),'ログイン確認中…');
+ stored.set('mushiverse-profile-v86:user:a','not-json');
+ assert.equal(get({id:'a'}),'プレイヤー');
+});
