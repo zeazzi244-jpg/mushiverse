@@ -191,7 +191,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 page.clock.run_for(4000)
                 results(10)
                 assert overlay.locator(".mv88Card .mv88New").count()==2
-                assert overlay.locator(".mv88Card strong").all_text_contents()==["N","R","R","N","SR","SR","N","SSR","N","R"]
+                assert overlay.locator(".mv88Card > strong").all_text_contents()==["N","R","R","N","SR","SR","N","SSR","N","R"]
                 assert page.evaluate("qaGacha.events.filter(e=>e.type==='mushiverse:gacha-new-card').map(e=>e.detail.index)")==[2,5]
                 close()
                 assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==950
@@ -205,6 +205,17 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert overlay.locator(".mv88Card .mv88New").count()==0
                 close()
                 assert local()==reduced and page.evaluate("qaGacha.wallets['gacha-role-b']")==b_before
+                # Account transition invalidates the presentation/timer.
+                page.evaluate("qaGacha.setFunds(550,0)")
+                show(10,"shared");page.clock.run_for(12255)
+                expect(card).to_have_attribute("data-card-index","1")
+                b_local=page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-b')")
+                page.evaluate("qaGacha.switchOwner('gacha-role-b')")
+                expect(overlay).to_have_count(0)
+                page.clock.run_for(20000)
+                assert page.evaluate("qaGacha.wallets['gacha-role-b']")==b_before
+                assert page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-b')")==b_local
+                assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==1850
             assert not errors,errors
             page.close()
             print(f"Actual capture {width}x{height}: single vs 10 separated capsules, actual SSR-only highlight, result count, reduced motion, no external traffic and fixture wallet safety")
