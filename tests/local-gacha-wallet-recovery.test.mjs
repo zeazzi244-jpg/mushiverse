@@ -74,3 +74,17 @@ test('actual draw and claim return before coin, pity or reward mutation if the r
  assert.equal(h.ctx.writes,0);
  assert.equal(h.map.get('test:user:owner'),'broken');
 });
+
+test('CAS rejection reopens the same owner safely; a new explicit operation can use the refreshed data',()=>{
+ const h=fixture(JSON.stringify({coins:500,cards:[{name:'old'}],freeCoinGrantV2:true}));
+ assert.equal(h.run('syncWallet()'),true);
+ h.run('state.coins-=50');
+ const newer=JSON.stringify({coins:680,cards:[{name:'old'},{name:'new'}],freeCoinGrantV2:true});
+ h.map.set('test:user:owner',newer);
+ assert.equal(h.run('save()'),false);assert.equal(h.ctx.writes,0);
+ assert.equal(h.run('syncWallet()'),true);assert.equal(h.run('state.coins'),680);
+ assert.equal(h.run('state.cards.length'),2);
+ h.run('state.coins-=50');assert.equal(h.run('save()'),true);
+ assert.equal(JSON.parse(h.map.get('test:user:owner')).coins,630);
+ assert.equal(h.ctx.window.user.id,'owner');assert.equal(h.ctx.writes,1);
+});
