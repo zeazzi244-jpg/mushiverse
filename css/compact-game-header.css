@@ -1,0 +1,59 @@
+/* Game-only compact shell; preserve the existing balance, shop button and XP markup. */
+html body[data-game-mode="gacha-battle"] .wrap{
+ padding-top:max(var(--safe-top,0px),env(safe-area-inset-top,0px))!important;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud{
+ background:linear-gradient(160deg,#102c21,#091711 65%,#08130e)!important;
+ border-color:#7d744b!important;border-radius:12px!important;
+ padding:5px 8px 6px!important;margin:0 8px 6px!important;max-width:calc(100% - 16px)!important;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mvCompactBrand{
+ display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;min-width:0;
+ border-bottom:1px solid #b9aa7138;margin:0 0 4px;padding:0 0 3px;
+}
+.mvCompactBrand .mvHeaderMark{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
+.mvCompactBrand .mvHeaderMark img{width:29px!important;height:29px!important;object-fit:contain;border-radius:6px;flex:none}
+.mvCompactBrand .mvHeaderMark strong{font:800 clamp(11px,3.48vw,18px)/1.15 system-ui,sans-serif;letter-spacing:.03em;color:#f8e6ab;overflow:hidden;text-overflow:ellipsis}
+.mvCompactBrand .mvHeaderTools{display:flex;align-items:center;gap:2px;flex:none}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mvHeaderButton{
+ position:relative;display:flex!important;align-items:center;justify-content:center;gap:4px;
+ box-sizing:border-box;min-width:44px;min-height:44px;width:auto;height:auto;padding:0 5px!important;margin:0!important;
+ border:1px solid #82927766;border-radius:9px;background:#152c20!important;color:#f9ebbd!important;
+ font:750 11px/1.25 system-ui,sans-serif;touch-action:manipulation;cursor:pointer;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mvHeaderTools .mvHeaderButton{width:44px;padding:0!important;border-color:transparent;background:transparent!important}
+#mv116Hud .mvHeaderButton svg{flex:none;color:#f4d28c}
+#mv116Hud .mvHeaderButton span{min-width:0;overflow-wrap:anywhere;text-align:center}
+#mv116Hud .mvHeaderBadge{position:absolute;right:1px;top:1px;background:#a63131;color:#fff;border-radius:11px;padding:2px 4px;font:750 10px/1 system-ui;min-width:14px;text-align:center;border:1px solid #ffe4cb}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mvCompactActions{
+ display:flex;align-items:stretch;gap:4px;margin-top:5px;min-width:0;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mvCompactActions>*{flex:1 1 0;min-width:0}
+#mv116Hud .mvCompactActions .mvHeaderButton svg{width:17px;height:17px}
+html body[data-game-mode="gacha-battle"] #mv116Hud #mvReferralHome{margin:0!important;min-width:0;max-width:100%}
+html body[data-game-mode="gacha-battle"] #mv116Hud #mvReferralHomeOpen{
+ box-sizing:border-box;width:100%;min-width:44px;min-height:44px;height:100%;padding:0 5px!important;margin:0!important;border:1px solid #82927766;
+ border-radius:9px;background:#152c20!important;color:#f9ebbd!important;font:750 11px/1.25 system-ui,sans-serif;touch-action:manipulation;
+}
+#mv116Hud #mvReferralHomeStatus{font-size:10px;overflow-wrap:anywhere}
+html body[data-game-mode="gacha-battle"] #mv116Hud :is(.mvHeaderButton,#mvReferralHome,.mvHeaderBadge)[hidden]{display:none!important}
+html body[data-game-mode="gacha-battle"]:not([data-screen="profile"]) #mv116Hud .mvCompactActions{display:none!important}
+#mv116Hud :is(.mvHeaderButton,#mvReferralHomeOpen):focus-visible{outline:3px solid #ffda74!important;outline-offset:1px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudCoin{background:#071c14!important;border-color:#d9bc75!important;border-radius:10px}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudIdentity b{font-size:14px!important}
+html body[data-game-mode="gacha-battle"] #mv116Hud .mv116HudBottom{margin-top:2px!important}
+html body[data-game-mode="gacha-battle"] #profile #mv86Stats>[hidden],html body[data-game-mode="gacha-battle"] #mv108Follows{display:none!important}
+html body[data-game-mode="gacha-battle"] #profile #mv86Stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;margin-top:6px!important;padding-top:6px!important}
+html body[data-game-mode="gacha-battle"] #mv105PublicProfile{box-sizing:border-box;max-width:calc(100% - 24px);background:#10251d!important;color:#faeed2!important;border:1px solid #baaa73;padding:16px}
+html body[data-game-mode="gacha-battle"] #mv105PublicProfile button{min-width:44px;min-height:44px}
+@media(max-width:350px){
+ .mvCompactBrand .mvHeaderMark{gap:4px}.mvCompactBrand .mvHeaderMark img{width:25px!important;height:25px!important}
+ .mvCompactBrand .mvHeaderMark strong{font-size:11px}
+ html body[data-game-mode="gacha-battle"] #mv116Hud .mvHeaderTools{gap:0}
+ html body[data-game-mode="gacha-battle"] #mv116Hud .mvCompactActions .mvHeaderButton{font-size:10px}
+}
+body.mv128Kids #mv116Hud .mvCompactActions{display:none!important}
+
+/* Once the new shell is actually mounted, the old global title/language
+   band is redundant. Language is still editable via the real settings panel. */
+html body.mvCompactHeaderReady[data-game-mode="gacha-battle"] .wrap>header{display:none!important}

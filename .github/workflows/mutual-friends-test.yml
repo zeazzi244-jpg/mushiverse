@@ -1,0 +1,45 @@
+name: Mutual friends isolated database
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-mutual-friends-20261226']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Apply candidate to disposable database only
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/mutual-friends-fixture.sql
+      - name: Opposing simultaneous requests never auto-accept
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=00000000-0000-4000-8000-000000000005
+          b=00000000-0000-4000-8000-000000000006
+          ac=$(psql -At -c "select code from mushiverse_friends.members where uid='$a'")
+          bc=$(psql -At -c "select code from mushiverse_friends.members where uid='$b'")
+          psql -v ON_ERROR_STOP=1 -c "set role service_role;select public.mutual_friends_v1('$a','request','$bc');" & p1=$!
+          psql -v ON_ERROR_STOP=1 -c "set role service_role;select public.mutual_friends_v1('$b','request','$ac');" & p2=$!
+          wait "$p1"; wait "$p2"
+          test "$(psql -At -c "select count(*) from mushiverse_friends.pairs where lo='$a' and hi='$b' and state='pending'")" = 1
