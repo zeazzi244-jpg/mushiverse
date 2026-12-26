@@ -49,6 +49,8 @@ jobs:
           echo "Screenshot language: $locale"
       - name: Actual home and collection duplicate controls with owner-safe detail training
         run: python3 tests/home-card-dedup-mobile.py
+      - name: Referral tutorial contract and owner-safe Home entry
+        run: python3 tests/referral-rewards-mobile.py
       - name: Home recent acquisitions and account isolation
         run: python3 tests/home-recent-cards-mobile.py
       - name: Pre-draw odds disclosure in actual cabinet
