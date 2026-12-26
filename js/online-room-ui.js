@@ -63,7 +63,7 @@ async function run(fn){
 }
 function errorText(r){return ({CARD_NOT_OWNED:t('サーバーで確認できるカードを選んでね。','Choose a verified card.'),ALREADY_IN_BATTLE:t('すでに対戦中のため、新しい部屋には参加できません。','A match is already active.'),ROOM_UNAVAILABLE:t('合言葉を確認して、時間をおいてもう一度お試しください。','Check your code and try again later.'),SERVICE_BUSY:t('ただいま混み合っています。時間をおいてね。','The service is busy. Try again later.'),ended:t('対戦は終了しました。','The match ended.')})[r?.reason]??t('合言葉バトルに接続できません。','Unable to connect to the room battle.')}
 function fail(r){
- networkFailed=true;stop();note.textContent=errorText(r);body.replaceChildren(button(t('再確認','Retry'),()=>void run(match?.id?f=>loadMatch('status',f):loadState),'mvOnlineRoomRetry'));
+ networkFailed=true;stop();rendered='';note.textContent=errorText(r);body.replaceChildren(button(t('再確認','Retry'),()=>void run(match?.id?f=>loadMatch('status',f):loadState),'mvOnlineRoomRetry'));
  body.append(button(t('もどる','Back'),renderMenu,'mvOnlineRoomBack'))
 }
 function clearBody(next){
@@ -148,7 +148,7 @@ function fighter(card,title){
 }
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
- if(screen==='match'&&rendered===sig){note.textContent='';updateTimer();return;}
+ if(screen==='match'&&rendered===sig){note.textContent='';updateTimer();if(m.phase==='playing'&&!ticking)ticking=setInterval(updateTimer,125);return;}
  clearBody('match');rendered=sig;
  if(specialTurn!==m.turn){specialTurn=m.turn;special=false}
  if(m.phase==='expired'||m.phase==='cancelled'){
