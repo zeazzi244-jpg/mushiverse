@@ -68,3 +68,10 @@ Apple公式では一般版の新規version作成には現行版が配信可能�
 - [審査提出とdraftの区別](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/)
 - [手動リリース設定と公開](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/select-an-app-store-version-release-option/)
 - [App Review Guidelines 3.1.1（事前の確率開示）](https://developer.apple.com/app-store/review/guidelines/)
+
+## 5. upload-only 専用枝の準備結果（11:27 JST、未署名）
+- 候補: dev/rikuto2-card-rarity-review-upload-20261226 / 1dd4886193105cc556288c57674cfa221a90265e。親は本人限定候補5248619fc0a9c44953c7ea2ef1a903c2520c5081。変更は署名・検査・テスト6ファイルのみ、runtime/asset差分なし。exact CI [51883632367](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/51883632367) release 900/900・browser全検証成功。
+- 未実施の署名実行は本人実機確認後、統括から個別指示を受けること。manual dispatch時の入力は review_candidate_upload=true, review_candidate_version=1.0.11, battle_internal=false, net_receipt_internal=false, sandbox_refund_internal=false, review_owner_verified_sha=実機確認した内部source SHA, review_owner_verified_build=実機確認した内部build番号。未確認の値を入れない。review候補が本人版の確認済みsourceと異なる場合は停止（許される差分は6ガード/testファイルのみ）。
+- gateは本人内部署名のexact SHA/Workflow/成功run_numberとattemptからbuild番号を計算・照合し、owner preflight/assignment stepの成功も確認。最新review候補exact CI の全release/browser必須工程が成功していなければ秘匿署名素材へ進まない。実機操作自体は自動証明できない。
+- ASC GET-only audience preflightを署名前・upload直前・upload後に実行。公開中1.0.9、未公開1.0.10/MANUAL、1.0.11公開版なしを要求。全内部グループがAccount Holderのみ、外部・公開リンク・個別配布は不可。候補buildがAPP_STORE_ELIGIBLE/VALID/1.0.11/未配置でなければ保留、誤公開・自動配布で迂回しない。
+- [実ASC読み取り 51883860538](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/51883860538) は11:27 JST時点で内部group 1、外部0、公開リンク0、owner以外内部0、1.0.10保留継続を確認。同時点で最新内部署名/本人実機確認をまだ終えていないこととは明確に区別。
