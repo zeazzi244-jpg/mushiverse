@@ -11,10 +11,13 @@ const out = join(root, 'www');
 const staging = join(root, 'www-build-staging');
 const allowedExtensions = new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.m4a','.aac','.ogg','.mp4','.webm','.webmanifest']);
 const excluded = new Set(['node_modules','ios','android','www','www-build-staging','www-build-previous','.git','.github','scripts']);
-// Keep experimental 3D previews in source control, out of the signed app.
-// The formal battle imports battle-webgl-model.mjs; it must ship in the signed iOS bundle.
-// Only the standalone experimental preview remains excluded.
-const developmentOnly = new Set([join(root,'battle-3d-prototype.html')]);
+// Preserve the archived 3D authoring source in Git, but ship only the
+// approved 2D battle/training runtime. No owned card or image is removed.
+const developmentOnly = new Set([
+ join(root,'battle-3d-prototype.html'),
+ join(root,'js','battle-webgl-model.mjs'),
+ join(root,'js','battle-insect-mesh.mjs')
+]);
 const publicFolders = new Set(['assets','images','img','css','js','fonts','media','audio','sounds','video']);
 
 function allowedName(name) {
@@ -86,12 +89,12 @@ for (const relative of requiredAssets) {
     throw new Error('Release bundle is missing required startup asset: ' + relative);
   }
 }
-// The formal battle imports these modules at runtime. A missing dependency
-// silently leaves iOS users with static card images instead of 3D fighters.
+// Required offline dependencies of the 2D battle and read-only training.
 const battleRuntimeAssets = [
   'battle-v2.html',
-  'js/battle-webgl-model.mjs',
-  'js/battle-insect-mesh.mjs',
+  'js/battle-insect-species.mjs',
+  'js/solo-battle.mjs',
+  'js/battle-v1-preview.mjs',
   'js/battle-sfx.mjs',
   'js/battle-ko-narration.mjs',
   'js/battle-special-signatures.mjs',
@@ -99,7 +102,7 @@ const battleRuntimeAssets = [
 for (const relative of battleRuntimeAssets) {
   const target = join(staging, relative);
   if (!existsSync(target) || !lstatSync(target).isFile() || lstatSync(target).size === 0) {
-    throw new Error('Release bundle is missing formal 3D battle dependency: ' + relative);
+    throw new Error('Release bundle is missing formal 2D battle dependency: ' + relative);
   }
 }
 // Pin the exact user-approved original boss soundtrack. No other downloaded

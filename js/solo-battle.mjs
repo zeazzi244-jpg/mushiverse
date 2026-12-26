@@ -1,6 +1,6 @@
 import {BATTLE_MODES,createSingleBattle,compareHands} from './battle-modes-engine.mjs';
 import {specialMoveFor} from './battle-special-moves.mjs';
-import {insectSpecies} from './battle-insect-mesh.mjs';
+import {insectSpecies} from './battle-insect-species.mjs';
 export const SERAPH='創世の白蝶・アルバセラフ';
 export const SOLO_TURN_MS=10_000;
 export const READY_MS=2000;
