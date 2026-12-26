@@ -5,7 +5,7 @@
  const qa={owner:'gacha-role-a',wallets:{'gacha-role-a':initial(),'gacha-role-b':initial()},
   rarity:'SSR',events:[],actions:[],nextEdition:1,replayNext:false,loseNext:false,blockStatus:false,delayNext:false,release:null};
  window.qaGacha=qa;
- for(const event of ['mushiverse:gacha-new-card','mushiverse:gacha-confirmed-high-rarity','mushiverse:rarity-reveal','mushiverse:gacha-audio-start','mushiverse:gacha-audio-close']){
+ for(const event of ['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card','mushiverse:gacha-new-card','mushiverse:gacha-confirmed-high-rarity','mushiverse:rarity-reveal','mushiverse:gacha-audio-start','mushiverse:gacha-audio-close']){
   document.addEventListener(event,e=>qa.events.push({type:event,detail:e.detail??null,at:Date.now()}));
  }
  window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{

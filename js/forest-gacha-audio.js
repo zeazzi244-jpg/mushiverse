@@ -216,9 +216,9 @@
     }
   }
 
-  const newCardCues=new Set();
+  const newCardCues=new Set(),openedCues=new Set(),cardCues=new Set();
   document.addEventListener('mushiverse:gacha-audio-start', () => {
-    newCardCues.clear();
+    newCardCues.clear();openedCues.clear();cardCues.clear();
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
     drawOpen = true;
@@ -305,6 +305,31 @@
     }
   });
 
+  // Manual capsule opening: short original, non-melodic shell crack and
+  // metal impact, once per tap/receipt position. Keep approved BGM untouched.
+  function manualCue(detail,seen,effect){
+    if(!drawOpen||!inGacha()||document.hidden||![1,10].includes(detail?.count)||
+       !Number.isInteger(detail.index)||detail.index<1||detail.index>detail.count||seen.has(detail.index))return;
+    seen.add(detail.index);
+    const current=++turn;
+    const play=()=>{if(drawOpen&&current===turn&&inGacha())cue(effect);};
+    if(audio?.state==='running')play();
+    else if(audio&&volume())try{void Promise.resolve(audio.resume()).then(play).catch(()=>{});}catch{}
+  }
+  document.addEventListener('mushiverse:gacha-capsule-open',({detail})=>manualCue(detail,openedCues,time=>{
+    noise(time,880,.19,.26);tone(time,190,.12,.20,'triangle',68);
+    noise(time+.19,2400,.10,.19);tone(time+.2,390,.14,.13,'triangle',160);
+    noise(time+.39,1250,.13,.14);
+  }));
+  document.addEventListener('mushiverse:gacha-capsule-card',({detail})=>{
+    const levels={N:1,R:2,SR:3,SSR:4,LR:5};
+    const rise=levels[detail?.rarity];if(!rise)return;
+    manualCue(detail,cardCues,time=>{
+      noise(time,1600+rise*370,.16,.15+rise*.02);
+      bell(time,620+rise*117,.29+rise*.05,.10+rise*.012);
+      if(rise>=3){noise(time+.10,2700,.16,.11);bell(time+.11,1110+rise*95,.36,.11);}
+    });
+  });
   document.addEventListener('mushiverse:gacha-new-card',({detail})=>{
     if(!drawOpen||!inGacha()||document.hidden||detail?.count!==10||!Number.isInteger(detail.index)||detail.index<1||detail.index>10||newCardCues.has(detail.index))return;
     newCardCues.add(detail.index);
@@ -324,6 +349,7 @@
     drawOpen = false;
     turn++;
     stop();
+    if(detail?.manualComplete===true){cancelConfirmation();return;}
     const high=['SSR','LR'].includes(detail?.rarity);
     if(detail?.skipped===true){cancelConfirmation();if(high)return;}
     if(high&&(confirmRequest||detail?.confirmedEffect===true))return; // no second high fanfare

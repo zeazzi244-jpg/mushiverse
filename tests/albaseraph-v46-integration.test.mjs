@@ -63,12 +63,13 @@ function startApp({replay=false, loseFirst=false, dropBefore=false, startingBala
   const window=new Events();
   const rows={alice:[],bob:[]};
   const balances={alice:startingBalance,bob:0};
-  const requests=[];
+  const requests=[],presentations=[];
   let pendingStock, statusUnavailable=false;
   const requestIds=[], counts=[];
   const allocation=()=>({enabled:true,cap:3,issued:rows.alice.length,remaining:3-rows.alice.length});
   Object.assign(window,{user:{id:'alice'},crypto:{randomUUID:()=>receiptId},
     setInterval:()=>1,clearInterval(){},mushiverseCardArt:()=>new Node('img'),
+    mushiversePresentSettledGacha(cards,options){presentations.push({owner:window.user.id,cards:JSON.parse(JSON.stringify(cards)),options:JSON.parse(JSON.stringify(options))});return true;},
     db:{
       auth:{async getSession(){return {data:{session:{user:window.user,access_token:'integration-fixture'}}};}},
       functions:{async invoke(service,{body}) {
@@ -123,7 +124,7 @@ function startApp({replay=false, loseFirst=false, dropBefore=false, startingBala
   }
   document.dispatchEvent(new Event('DOMContentLoaded'));
   return {
-    window,profile,catalogue,requests,requestIds,state,count,balances,counts,
+    window,profile,catalogue,requests,requestIds,state,count,balances,counts,presentations,
     button:id=>document.getElementById(id),
     ten:()=>document.getElementById('mvPaidCoinTen').click(),
     holdStock(factory){pendingStock=factory;},
@@ -143,9 +144,9 @@ test('settled LR receipt reaches reveal, catalogue, private title and authentica
   app.draw();
   await idle();
   assert.deepEqual(app.requests.filter(([,action])=>action==='unified_draw'),[['alice','unified_draw']]);
-  const reveal=app.reveal();
-  assert.equal(reveal?.dataset.mode,'still');
-  assert.match(reveal.all(node=>node.classList.contains('mvAlbaRevealSerial'))[0].textContent,/001\/003/);
+  assert.equal(app.reveal(),null,'No separate preannounced LR cinematic');
+  assert.equal(app.presentations.length,1);
+  assert.deepEqual(app.presentations[0],{owner:'alice',cards:[{name:'創世の白蝶・アルバセラフ',rarity:'LR',isNew:true,edition:1}],options:{confirmEffects:true}});
   assert.match(app.certificate().children[0].textContent,/神話の継承者/);
   app.showcase().querySelector('button').click();
   assert.equal(app.showcase().children[0].children[0].textContent,'神話の継承者');
@@ -176,6 +177,8 @@ test('a replayed LR receipt restores ownership without repeating the cinematic',
   app.draw();
   await idle();
   assert.equal(app.reveal(),null);
+  assert.equal(app.presentations.length,1);assert.equal(app.presentations[0].options.confirmEffects,false);
+  assert.equal(app.presentations[0].cards[0].edition,1);
   assert.equal(app.certificate().children[0].textContent,'神話の継承者');
   assert.equal(app.showcase().children[0].hidden,true);
   assert.equal(app.requests.filter(([,action])=>action==='unified_draw').length,1);
@@ -196,6 +199,8 @@ test('a lost response after settlement keeps the draw ID and recovers without re
   assert.equal(app.requests.filter(([,action])=>action==='unified_receipt').length,1);
   assert.equal(app.pending(),undefined);
   assert.equal(app.reveal(),null);
+  assert.equal(app.presentations.length,1);assert.equal(app.presentations[0].options.confirmEffects,false);
+  assert.equal(app.presentations[0].cards[0].edition,1);
   assert.equal(app.certificate().children.filter(item=>item.tag==='button').length,1);
   assert.match(app.certificate().children[1].textContent,/001\/003/);
 });

@@ -90,8 +90,8 @@ with sync_playwright() as pw:
  if __import__('os').environ.get('VISUAL_PREVIEW'):
   page.screenshot(path='/tmp/mv-crank.png')
  orb.wait_for(state='visible')
- assert orb.evaluate("e=>getComputedStyle(e).backgroundImage.split('gradient').length>=6")
- assert orb.evaluate("e=>getComputedStyle(e,'::after').content")=='""'
+ assert orb.locator(".mv88ShellTop").evaluate("e=>getComputedStyle(e).backgroundImage.split('gradient').length>=3")
+ assert orb.locator(".mv88ShellBottom").evaluate("e=>getComputedStyle(e).backgroundImage.includes('gradient')")
  if __import__('os').environ.get('VISUAL_PREVIEW'):
   page.screenshot(path='/tmp/mv-shell.png')
  page.locator('#mv88Reveal .mv88Close').tap()
@@ -108,6 +108,8 @@ with sync_playwright() as pw:
  assert page.evaluate("fixture.spent===50")
  page.emulate_media(reduced_motion='reduce')
  single.tap()
+ page.wait_for_selector('#mv88Reveal .mv88CapsuleCell:not(:disabled)')
+ page.locator('#mv88Reveal .mv88Close').tap()
  page.wait_for_selector('#mv88Reveal .mv88Results:not([hidden])')
  assert not pre.is_visible()
  assert not failures,failures

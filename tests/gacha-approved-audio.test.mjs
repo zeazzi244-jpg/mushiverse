@@ -139,3 +139,17 @@ test('a battle overlay cancels an active gacha confirmation before route attribu
  a.send('mushiverse:battle-audio-open');assert.equal(sting.stops.length,1);
  a.confirm('SSR');await flush();assert.equal(a.confirmations().length,1);
 });
+
+test('manual shell and card sounds begin after the actual index and never duplicate or outlive cancellation',async()=>{
+ const a=harness();a.start();await flush();
+ const open={index:1,count:10};
+ a.send('mushiverse:gacha-capsule-open',open);
+ const size=a.oscillators.length;assert.ok(size>0);
+ a.send('mushiverse:gacha-capsule-open',open);assert.equal(a.oscillators.length,size);
+ a.send('mushiverse:gacha-capsule-card',{...open,rarity:'SSR'});
+ const next=a.oscillators.length;assert.ok(next>size);
+ a.send('mushiverse:gacha-capsule-card',{...open,rarity:'SSR'});assert.equal(a.oscillators.length,next);
+ a.send('mushiverse:gacha-audio-close');a.send('mushiverse:gacha-capsule-open',{index:2,count:10});
+ assert.equal(a.oscillators.length,next);
+ a.start();a.send('mushiverse:gacha-capsule-open',open);assert.ok(a.oscillators.length>next);
+});

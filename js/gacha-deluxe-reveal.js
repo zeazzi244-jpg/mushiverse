@@ -25,6 +25,10 @@ const captions={
  result_prelude: ["ハンドルを回して、カプセルを取り出す…","The handle turns and a capsule appears…","손잡이가 돌아가고 캡슐이 나온다…","转动手柄，胶囊出现了…","轉動手柄，膠囊出現了…","La manivela gira y aparece una cápsula…","La manivelle tourne et une capsule apparaît…","Der Griff dreht sich und eine Kapsel erscheint…"],
  result_dialog: ["ガチャ結果","Gacha results","뽑기 결과","扭蛋结果","扭蛋結果","Resultados de la tirada","Résultats du tirage","Ziehungsergebnisse"],
  result_wait: ["光が集まっている…","Light is gathering…","빛이 모이고 있어요…","光芒正在汇聚…","光芒正在匯聚…","La luz se concentra…","La lumière se rassemble…","Das Licht sammelt sich…"],
+ result_openCapsule: ["カプセル {n} を開ける","Open capsule {n}","캡슐 {n} 열기","打开第 {n} 个胶囊","打開第 {n} 個膠囊","Abrir cápsula {n}","Ouvrir la capsule {n}","Kapsel {n} öffnen"],
+ result_openedCapsule: ["開封済みカプセル {n}","Opened capsule {n}","열린 캡슐 {n}","已打开第 {n} 个胶囊","已打開第 {n} 個膠囊","Cápsula {n} abierta","Capsule {n} ouverte","Geöffnete Kapsel {n}"],
+ result_tapCapsule: ["カプセルをタップして開けよう","Tap a capsule to open it","캡슐을 탭해서 열어요","点击胶囊打开","點擊膠囊打開","Toca una cápsula para abrirla","Touchez une capsule pour l’ouvrir","Tippe auf eine Kapsel zum Öffnen"],
+ result_opening: ["カプセルを開封中…","Opening capsule…","캡슐 여는 중…","正在打开胶囊…","正在打開膠囊…","Abriendo cápsula…","Ouverture de la capsule…","Kapsel wird geöffnet…"],
  result_individualLabel: ["カプセルを1個ずつ開ける","Open capsules individually","캡슐 하나씩 열기","逐个打开胶囊","逐個打開膠囊","Abrir cápsulas una a una","Ouvrir les capsules une à une","Kapseln einzeln öffnen"],
  result_individualProgress: ["{n} / 10 枚目","Card {n} / 10","{n} / 10장","第 {n} / 10 张","第 {n} / 10 張","Carta {n} / 10","Carte {n} / 10","Karte {n} / 10"],
  result_individualNext: ["次のカプセルを開ける","Open next capsule","다음 캡슐 열기","打开下一个胶囊","打開下一個膠囊","Abrir siguiente cápsula","Ouvrir la capsule suivante","Nächste Kapsel öffnen"],
@@ -340,6 +344,107 @@ body:not(.forceReduce):not(.mvGachaEco) #mv88Reveal[data-phase="3"]:not(.mvSpect
 #mv88Reveal:is([data-deluxe-complete],.mvSpectacleSuspended,.mvSpectacleHidden) .mvDeluxeBackdrop::before,
 #mv88Reveal:is([data-deluxe-complete],.mvSpectacleSuspended,.mvSpectacleHidden) .mvDeluxeBackdrop::after,
 #mv88Reveal.mvSpectacleSuspended :is(.mvDeluxePortal,.mvDeluxeGlyph,.mvDeluxeCapsuleGlow){animation-play-state:paused}
+
+/* Tap-to-open capsules. The two real hemisphere elements are separated in
+   the plane of the screen; the shell has specular reflections and a visible
+   translucent top, but its neutral contents never expose an unopened award. */
+#mv88Reveal[data-individual="true"]{align-items:flex-start;padding:12px;overflow:auto}
+#mv88Reveal[data-individual="true"] .mv88Inner{margin:auto;max-width:410px}
+#mv88Reveal[data-individual="true"] .mv88CapsuleScene{width:min(100%,320px)!important;min-height:0!important}
+#mv88Reveal .mv88CapsuleCell{border:1px solid transparent;background:none;padding:4px 1px;color:#fff;cursor:pointer;min-width:0;min-height:44px;border-radius:8px;touch-action:manipulation}
+#mv88Reveal .mv88CapsuleCell:disabled{cursor:default;opacity:1}
+#mv88Reveal .mv88CapsuleCell:not(:disabled){border-color:#f7d978;background:#fff7bc15;box-shadow:0 0 9px #f9e7a56b}
+#mv88Reveal .mv88CapsuleCell:focus-visible{outline:3px solid #fff6aa;outline-offset:1px}
+#mv88Reveal .mv88SingleCapsule{position:relative;grid-area:1/1;width:min(100%,240px);display:grid;place-items:center}
+#mv88Reveal .mv88SingleCapsule .mv88CapsuleCell{min-width:145px;min-height:125px;padding:10px}
+#mv88Reveal .mv88CapsuleOrb,#mv88Reveal .mv88ManualShell{
+ --shell:#aebbc1;--shellShade:#44545c;--shellGlow:#d4e0df66;
+ display:block;position:relative;isolation:isolate;overflow:visible;border:0;background:none;box-shadow:none;
+ clip-path:none!important;transform:none!important;filter:none!important;opacity:1!important
+}
+#mv88Reveal .mv88CapsuleOrb::before,#mv88Reveal .mv88CapsuleOrb::after{content:none!important}
+#mv88Reveal .mv88CapsuleOrb .mv88ShellTop,#mv88Reveal .mv88ManualShell .mv88ShellTop,
+#mv88Reveal .mv88CapsuleOrb .mv88ShellBottom,#mv88Reveal .mv88ManualShell .mv88ShellBottom{
+ position:absolute;left:0;width:100%;height:50%;box-sizing:border-box;border:1px solid #effffbe0;
+ transition:transform .7s cubic-bezier(.2,.7,.2,1),background .3s ease;pointer-events:none
+}
+#mv88Reveal .mv88ShellTop{
+ top:0;border-radius:50% 50% 9% 9% / 100% 100% 8% 8%;
+ background:radial-gradient(ellipse 34% 18% at 29% 40%,#ffffffdb 0%,#ffffff60 40%,transparent 100%),
+ linear-gradient(135deg,#ffffffc9 0%,#ebfff433 16%,transparent 30%,#defaff58 58%,#182b3a9c 99%),
+ radial-gradient(ellipse at 36% 30%,color-mix(in srgb,var(--shell) 78%,#fffe) 0%,color-mix(in srgb,var(--shell) 63%,transparent) 50%,var(--shellShade) 100%);
+ box-shadow:inset 2px 2px 4px #fff9,inset -3px -2px 7px #152734aa,0 2px 4px #102b27;
+}
+#mv88Reveal .mv88ShellBottom{
+ top:50%;border-radius:9% 9% 50% 50% / 8% 8% 100% 100%;
+ background:radial-gradient(ellipse at 32% 8%,#fff8,transparent 42%),
+ linear-gradient(130deg,var(--shell) 4%,var(--shellShade) 96%);
+ box-shadow:inset 1px 2px 4px #effff788,inset -5px -5px 8px #14252c9e,0 4px 7px #0008;
+}
+#mv88Reveal .mv88ShellTop::after,#mv88Reveal .mv88ShellBottom::before{
+ content:"";position:absolute;left:2%;right:2%;height:16%;border-radius:50%;
+ background:linear-gradient(180deg,#c1dee2,#486270 46%,#314353 65%,#d8e9ef);
+ box-shadow:0 0 2px #fff6;
+}
+#mv88Reveal .mv88ShellTop::after{bottom:-6%}
+#mv88Reveal .mv88ShellBottom::before{top:-6%}
+#mv88Reveal .mv88CapsuleCell:is([data-open-state="opening"],[data-open-state="opened"]) .mv88ShellTop,
+#mv88Reveal .mv88ManualShell[data-open-state="opening"] .mv88ShellTop{transform:translateY(-70%) rotate(-8deg)}
+#mv88Reveal .mv88CapsuleCell:is([data-open-state="opening"],[data-open-state="opened"]) .mv88ShellBottom,
+#mv88Reveal .mv88ManualShell[data-open-state="opening"] .mv88ShellBottom{transform:translateY(70%) rotate(8deg)}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid{gap:5px!important;padding:6px 1px!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid .mv88CapsuleCell{min-height:55px!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid .mv88CapsuleOrb{width:clamp(21px,7vw,34px)!important;height:auto!important;animation:none!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleGrid .mv88CapsuleCell:is([data-open-state="opening"],[data-open-state="opened"]) .mv88CapsuleOrb{clip-path:none!important;transform:none!important;filter:none!important;opacity:1!important}
+#mv88Reveal .mv88ManualShell{margin:42px auto;inline-size:min(42vw,19vh,118px);aspect-ratio:1;filter:drop-shadow(0 0 12px var(--shellGlow))!important}
+#mv88Reveal[data-individual="true"] .mv88CapsuleOrb{animation:none!important}
+#mv88Reveal .mv88ManualShell[data-open-state="opening"] .mv88ShellTop{animation:mvManualHalfTop 1.2s cubic-bezier(.24,.6,.25,1) both}
+#mv88Reveal .mv88ManualShell[data-open-state="opening"] .mv88ShellBottom{animation:mvManualHalfBottom 1.2s cubic-bezier(.24,.6,.25,1) both}
+@keyframes mvManualHalfTop{0%,20%{transform:none}100%{transform:translateY(-70%) rotate(-8deg)}}
+@keyframes mvManualHalfBottom{0%,20%{transform:none}100%{transform:translateY(70%) rotate(8deg)}}
+#mv88Reveal .mv88ManualShell[data-open-state="opening"]{animation:mvManualArrival .72s both}
+@keyframes mvManualArrival{0%{opacity:.8;transform:scale(.7)}100%{opacity:1;transform:scale(1)}}
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="N"]{--shell:#44bc83;--shellShade:#13553d;--shellGlow:#74efa8a6}
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="R"]{--shell:#429fea;--shellShade:#163e84;--shellGlow:#5fb8ffbd}
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="SR"]{--shell:#d6a7fc;--shellShade:#663091;--shellGlow:#da8dff}
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="SSR"]{--shell:#ffe180;--shellShade:#926115;--shellGlow:#ffda68}
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="LR"]{--shell:#fbfbff;--shellShade:#ada2cf;--shellGlow:#eecbff}
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="LR"] .mv88ShellTop,
+#mv88Reveal :is(.mv88CapsuleOrb,.mv88ManualShell)[data-capsule-tone="LR"] .mv88ShellBottom{
+ background:linear-gradient(125deg,#fff9 7%,#fbd8f7 19%,#dce8ff 35%,#a6f4f7 48%,#f8ebad 64%,#e8bfff 80%,#fff 93%);
+ border-color:#fff;box-shadow:inset 0 0 8px #fff,0 0 12px #f1e7ff;
+}
+#mv88Reveal .mv88RankBurst[data-tier="LR"]{--spark:#f8e5ff;--ring:#e9dcff;--reach:clamp(74px,29vw,142px)}
+#mv88Reveal .mv88RankBurst[data-tier="LR"] i:nth-child(3n){background:#f9e49a;box-shadow:0 0 10px #ffe5a1}
+#mv88Reveal .mv88RankBurst[data-tier="LR"] i:nth-child(3n+1){background:#c6f9ff;box-shadow:0 0 10px #a6f5ff}
+#mv88Reveal[data-opening-index][data-active-tier="SR"] .mv88Individual,
+#mv88Reveal[data-opening-index][data-active-tier="SSR"] .mv88Individual,
+#mv88Reveal[data-opening-index][data-active-tier="LR"] .mv88Individual{position:relative}
+#mv88Reveal[data-opening-index][data-active-tier="SR"] :is(.mv88Individual,.mv88SingleCapsule)::before,
+#mv88Reveal[data-opening-index][data-active-tier="SSR"] :is(.mv88Individual,.mv88SingleCapsule)::before,
+#mv88Reveal[data-opening-index][data-active-tier="LR"] :is(.mv88Individual,.mv88SingleCapsule)::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse,#f8cdff9e,transparent 72%);animation:mvCapsuleRadiance 1.25s ease-out both;
+}
+#mv88Reveal[data-opening-index][data-active-tier="SSR"] :is(.mv88Individual,.mv88SingleCapsule)::before{background:radial-gradient(ellipse,#ffec8ebd,transparent 72%)}
+#mv88Reveal[data-opening-index][data-active-tier="SSR"] :is(.mv88Individual,.mv88SingleCapsule)::after{
+ content:"";position:absolute;inset:6% 5%;pointer-events:none;z-index:2;
+ background:linear-gradient(145deg,transparent 10%,#ffdf70 11% 13%,#fff8bd 14%,transparent 15% 54%,#fff 56%,transparent 58%);
+ clip-path:polygon(11% 0,43% 38%,25% 42%,51% 75%,44% 43%,66% 39%,40% 0,50% 0,78% 43%,59% 49%,75% 100%,27% 40%,42% 37%,0 0);
+ animation:mvCapsuleLightning .8s ease-out both;filter:drop-shadow(0 0 8px #ffdf64)
+}
+#mv88Reveal[data-opening-index][data-active-tier="LR"] :is(.mv88Individual,.mv88SingleCapsule)::before{
+ background:conic-gradient(from 10deg,#ffb9ce7f,#ffe59a8c,#b5ffda7f,#9eeaff7f,#bbb3ff7f,#ffb9ce7f);
+ border-radius:50%;-webkit-mask-image:radial-gradient(ellipse,#000 0%,transparent 72%);mask-image:radial-gradient(ellipse,#000 0%,transparent 72%);animation:mvCapsuleRadiance 1.5s ease-out both
+}
+@keyframes mvCapsuleRadiance{0%{opacity:.2;transform:scale(.65)}35%{opacity:1;transform:scale(1.1)}100%{opacity:.35;transform:scale(1)}}
+@keyframes mvCapsuleLightning{0%{opacity:0}30%{opacity:.95}100%{opacity:.15}}
+#mv88Reveal[data-individual="true"] .mvDeluxeChapter,#mv88Reveal[data-individual="true"] .mvDeluxeSceneLabel{display:none!important}
+#mv88Reveal[data-individual="true"] .mv88IndividualCard{min-height:0}
+#mv88Reveal[data-individual="true"] .mv88IndividualCard:not([data-card-index]):empty{display:none}
+#mv88Reveal[data-individual="true"] .mv88IndividualArt{max-height:min(27vh,190px);width:auto;max-width:100%;object-fit:contain}
+#mv88Reveal[data-motion="still"] :is(.mv88ShellTop,.mv88ShellBottom){transition:none!important}
+#mv88Reveal[data-motion="still"] :is(.mv88Individual,.mv88SingleCapsule)::before,#mv88Reveal[data-motion="still"] :is(.mv88Individual,.mv88SingleCapsule)::after{display:none!important}
 `;
 function build(overlay){
  if(overlay.dataset.deluxeReady)return;

@@ -108,59 +108,109 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 else:expect(overlay.locator(".mv88DrawSummary")).not_to_be_visible()
             def close():
                 overlay.locator(".mv88Close").evaluate("e=>e.click()");expect(overlay).to_have_count(0)
+            cells=overlay.locator(".mv88CapsuleCell")
+            card=overlay.locator(".mv88IndividualCard")
+            def neutral_from(first,count):
+                assert tones()[first:]==["neutral"]*(count-first)
+                for i in range(first,count):
+                    assert cells.nth(i).locator(".mv88CapsuleLabel").inner_text()==str(i+1)
+                    assert cells.nth(i).get_attribute("aria-label").endswith("を開ける") if locale=="ja" else True
+                    assert cells.nth(i).locator(".mv88CapsuleLabel").get_attribute("data-tier") is None
+                assert overlay.locator(".mv88Card").count()==0
+            def ready(count):
+                expect(overlay).to_have_attribute("data-opened-count","0")
+                neutral_from(0,count)
+                expect(cells.first).to_be_enabled()
+                assert all(c.is_disabled() for c in cells.all()[1:])
+                page.clock.fast_forward(18000)
+                expect(overlay).to_have_attribute("data-opened-count","0")
+                expect(card.locator(".mv88IndividualArt")).to_have_count(0)
+                neutral_from(0,count)
+            def open_capsule(index,count,tier,shot=False):
+                expect(cells.nth(index-1)).to_be_enabled()
+                before_events=page.evaluate("qaGacha.events.filter(e=>['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card'].includes(e.type)).length")
+                # A tap on the actual capsule, followed by repeated JS click
+                # attempts on the same and next disabled capsule, cannot skip.
+                cells.nth(index-1).tap()
+                cells.nth(index-1).evaluate("e=>e.click()")
+                if index<count:cells.nth(index).evaluate("e=>e.click()")
+                expect(overlay).to_have_attribute("data-opening-index",str(index))
+                assert page.evaluate("qaGacha.events.filter(e=>['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card'].includes(e.type)).length")==before_events+1
+                assert all(c.is_disabled() for c in cells.all())
+                expect(card.locator(".mv88IndividualArt")).to_have_count(0)
+                neutral_from(index-1,count)
+                page.clock.run_for(820)
+                assert tones()[index-1]==tier
+                neutral_from(index,count)
+                if shot:
+                    page.clock.run_for(1450)
+                    # Finish CSS transitions/animations for a geometry
+                    # capture while the Javascript card timer remains pending.
+                    page.screenshot(path=str(OUT/f"split-{count}-{tier}.png"),animations="disabled")
+                    shell=overlay.locator(".mv88ManualShell") if count==10 else cells.nth(index-1).locator(".mv88CapsuleOrb")
+                    upper=shell.locator(".mv88ShellTop").bounding_box()
+                    lower=shell.locator(".mv88ShellBottom").bounding_box()
+                    assert upper and lower and upper["y"]+upper["height"]<lower["y"],(upper,lower)
+                    page.clock.run_for(729)
+                else:page.clock.run_for(2179)
+                expect(card.locator(".mv88IndividualArt")).to_have_count(0)
+                page.clock.run_for(1)
+                expect(card).to_have_attribute("data-card-index",str(index))
+                expect(card).to_have_attribute("data-tier",tier)
+                expect(card.locator(".mv88IndividualArt")).to_be_visible()
+                events=page.evaluate("qaGacha.events.filter(e=>['mushiverse:gacha-capsule-open','mushiverse:gacha-capsule-card'].includes(e.type))")
+                assert len(events)==before_events+2,events[-4:]
+                assert events[-2]["detail"]=={"index":index,"count":count}
+                assert events[-1]["detail"]=={"index":index,"count":count,"rarity":tier}
+                assert events[-1]["at"]-events[-2]["at"]==3000
+                # Old automatic advancing timers must no longer exist.
+                page.clock.fast_forward(12000)
+                expect(card).to_have_attribute("data-card-index",str(index))
+                assert not overlay.locator(".mv88Results").is_visible()
+                if index<count:expect(cells.nth(index)).to_be_enabled()
+                else:assert all(c.is_disabled() for c in cells.all())
+                # Only one result/skip control, including on the last capsule.
+                expect(overlay.locator(".mv88Close")).to_have_count(1)
+            def finish(count):
+                overlay.locator(".mv88Close").evaluate("e=>e.click()")
+                results(count)
             before=local()
             for count in (1,10):
-                show(count,"legacy");phase_one(count)
+                show(count,"legacy");phase_one(count);ready(count)
                 if width==428:page.screenshot(path=str(OUT/f"capsule-{count}.png"),animations="disabled")
-                page.clock.run_for(1400)
-                expect(overlay).to_have_attribute("data-phase","3")
-                assert tones()==["N"]*count
-                if count==10:
-                    assert overlay.locator(".mv88CapsuleLabel").all_text_contents()==["N"]*10
-                page.clock.run_for(1800)
-                if count==10:
-                    expect(overlay).to_have_attribute("data-opened-count","1")
-                    expect(overlay.locator(".mv88IndividualCard")).to_be_visible()
-                    page.clock.run_for(6500)
-                results(count)
+                for i in range(1,count+1):open_capsule(i,count,"N",shot=(width==428 and i==1))
+                finish(count)
                 if width==428:
                     overlay.evaluate("e=>e.scrollTop=0")
                     page.screenshot(path=str(OUT/f"results-{count}.png"),animations="disabled")
                 close()
             after=local();assert before["coins"]-after["coins"]==500 and len(after["cards"])-len(before["cards"])==11
-            # Confirmed server fixture: one true SSR + 9 Ns, never reveal the Ns early or turn all capsules gold.
+            # Authenticated settled SSR with nine N: every unopened shell is
+            # identical, and a role only appears after the matching tap.
             page.evaluate("qaGacha.rarity='SSR';qaGacha.setFunds(550,0)")
             for count in (1,10):
-                show(count,"shared");phase_one(count);page.clock.run_for(2600)
-                expect(overlay).to_have_attribute("data-phase","2")
+                show(count,"shared");phase_one(count);ready(count)
+                assert role.count()==0
+                cells.first.tap();page.clock.run_for(820)
                 expect(role).to_be_visible()
-                assert tones()==["SSR"]+["charge"]*(count-1)
-                page.clock.run_for(2700)
-                expect(overlay).to_have_attribute("data-phase","3")
-                assert tones()==["SSR"]+["N"]*(count-1)
-                if count==10:
-                    assert overlay.locator(".mv88CapsuleLabel").all_text_contents()==["SSR"]+["N"]*9
-                    expect(overlay.locator(".mv88CapsuleOrb[data-capsule-tone='SSR']")).to_have_count(1)
+                assert tones()==["SSR"]+["neutral"]*(count-1)
+                neutral_from(1,count)
                 if width==428:page.screenshot(path=str(OUT/f"ssr-{count}.png"),animations="disabled")
                 overlay.locator(".mv88Close").evaluate("e=>e.click()")
-                results(count);close()
+                results(count);page.clock.run_for(9000);close()
             assert local()==after and page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==500
             conf=page.evaluate("qaGacha.events.filter(e=>e.type==='mushiverse:gacha-confirmed-high-rarity').map(e=>e.detail)")
             assert conf==[{"rarity":"SSR","count":1},{"rarity":"SSR","count":10}],conf
-            # Accessible reduced-motion setting: all awarded capsules stay static.
+            # Reduced motion: static halves, same manual order and 3s guard.
             page.emulate_media(reduced_motion="reduce")
             page.evaluate("qaGacha.setFunds(0,0)")
-            show(10,"legacy");expect(overlay).to_have_attribute("data-phase","1")
-            assert tones()==["neutral"]*10 and orb.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
-            page.clock.run_for(1200)
-            card=overlay.locator(".mv88IndividualCard")
+            show(10,"legacy");ready(10)
+            assert orb.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
             for index in range(1,11):
-                expect(card).to_have_attribute("data-card-index",str(index))
+                open_capsule(index,10,"N")
                 expect(card).to_have_attribute("data-new","false")
-                assert tones()==["N"]*index+["neutral"]*(10-index)
                 assert card.locator(".mv88IndividualArt").evaluate("e=>getComputedStyle(e).animationName==='none'")
-                page.clock.run_for(550)
-            results(10);close()
+            finish(10);close()
             reduced=local()
             assert after["coins"]-reduced["coins"]==450 and len(reduced["cards"])-len(after["cards"])==10
             assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==500
@@ -168,57 +218,31 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 page.emulate_media(reduced_motion="no-preference")
                 page.evaluate("document.body.classList.add('mvGachaEco');qaGacha.sequence=['N','R','R','N','SR','SR','N','SSR','N','R'];qaGacha.setFunds(1000,0)")
                 b_before=page.evaluate("qaGacha.wallets['gacha-role-b']")
-                show(10,"shared")
-                expect(overlay).to_have_attribute("data-motion","still")
-                page.clock.run_for(1200)
-                card=overlay.locator(".mv88IndividualCard")
-                expect(card).to_have_attribute("data-card-index","1")
-                expect(card).to_have_attribute("data-new","false")
-                expect(overlay.locator(".mv88CapsuleCell")).to_have_count(10)
-                expect(overlay.locator(".mv88Close")).to_be_visible()
-                page.clock.run_for(550)
-                expect(card).to_have_attribute("data-card-index","2")
-                expect(card).to_have_attribute("data-tier","R")
-                expect(card).to_have_attribute("data-new","true")
-                expect(card.locator(".mv88New")).to_be_visible()
-                page.screenshot(path=str(OUT/"individual-new.png"),animations="disabled")
-                page.clock.run_for(1700)
-                expect(card).to_have_attribute("data-card-index","2")
-                page.clock.run_for(100)
-                expect(card).to_have_attribute("data-card-index","3")
-                expect(card).to_have_attribute("data-new","false")
-                page.screenshot(path=str(OUT/"individual-duplicate.png"),animations="disabled")
-                overlay.locator(".mv88IndividualNext").evaluate("e=>e.click()")
-                expect(card).to_have_attribute("data-card-index","4")
-                page.clock.run_for(550)
-                expect(card).to_have_attribute("data-card-index","5")
-                expect(card).to_have_attribute("data-tier","SR")
-                expect(card).to_have_attribute("data-new","true")
-                page.clock.run_for(1800)
-                expect(card).to_have_attribute("data-card-index","6")
-                expect(card).to_have_attribute("data-new","false")
-                page.clock.run_for(4000)
-                results(10)
+                show(10,"shared");expect(overlay).to_have_attribute("data-motion","still");ready(10)
+                sequence=["N","R","R","N","SR","SR","N","SSR","N","R"]
+                for idx,tier in enumerate(sequence,1):
+                    open_capsule(idx,10,tier)
+                    expect(card).to_have_attribute("data-new","true" if idx in (2,5) else "false")
+                    if idx==2:page.screenshot(path=str(OUT/"individual-new.png"),animations="disabled")
+                    if idx==3:page.screenshot(path=str(OUT/"individual-duplicate.png"),animations="disabled")
+                finish(10)
                 assert overlay.locator(".mv88Card .mv88New").count()==2
-                assert overlay.locator(".mv88Card > strong").all_text_contents()==["N","R","R","N","SR","SR","N","SSR","N","R"]
+                assert overlay.locator(".mv88Card > strong").all_text_contents()==sequence
                 assert page.evaluate("qaGacha.events.filter(e=>e.type==='mushiverse:gacha-new-card').map(e=>e.detail.index)")==[2,5]
                 close()
                 assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==950
                 page.evaluate("document.body.classList.remove('mvGachaEco')")
-                # A separate settled draw can be skipped mid-opening, without
-                # repeating NEW or committing any additional award.
-                show(10,"shared");page.clock.run_for(12255)
-                expect(card).to_have_attribute("data-card-index","1")
-                overlay.locator(".mv88Close").evaluate("e=>e.click()")
+                # Skip during first shell opening; no delayed animation can
+                # grant anything twice or reveal an old owner's result.
+                show(10,"shared");page.clock.run_for(1750);cells.first.tap()
+                page.clock.run_for(1000);overlay.locator(".mv88Close").evaluate("e=>e.click()")
                 results(10);page.clock.run_for(19000)
                 assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==1400
                 assert overlay.locator(".mv88Card .mv88New").count()==0
                 close()
                 assert local()==reduced and page.evaluate("qaGacha.wallets['gacha-role-b']")==b_before
-                # Account transition invalidates the presentation/timer.
                 page.evaluate("qaGacha.setFunds(550,0)")
-                show(10,"shared");page.clock.run_for(12255)
-                expect(card).to_have_attribute("data-card-index","1")
+                show(10,"shared");page.clock.run_for(1750);cells.first.tap()
                 b_local=page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-b')")
                 page.evaluate("qaGacha.switchOwner('gacha-role-b')")
                 expect(overlay).to_have_count(0)
@@ -228,7 +252,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==1850
             assert not errors,errors
             page.close()
-            print(f"Actual capture {width}x{height}: single vs 10 separated capsules, actual SSR-only highlight, result count, reduced motion, no external traffic and fixture wallet safety")
+            print(f"Actual capture {width}x{height}: neutral before tap, separated two-half shells, 3-second manual opening/no automatic progression, SSR-specific effect, reduced motion and fixture wallet safety")
         browser.close()
 for prefix in ("capsule","ssr","results","rollout","focus-entry"):
     left=Image.open(OUT/f"{prefix}-1.png").convert("RGB")

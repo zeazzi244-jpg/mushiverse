@@ -174,25 +174,30 @@ test('gacha machine presents an SSR preview without changing draw probabilities'
   assert.match(html, /#mv101Machine\{max-width:360px/, 'Compact machine layout missing');
 });
 
-test('gacha reveal uses longer three-stage variants without rerolling rewards', () => {
+test('gacha reveal uses a 3-second tap-to-open sequence without rerolling rewards', () => {
   const html = readFileSync('index.html', 'utf8');
+  const reveal=html.slice(html.indexOf('function showGachaReveal('),html.indexOf('function gachaCrankChoice('));
   assert.match(html, /id="mvGachaMultiStage"/, 'Multi-stage styles missing');
-  assert.match(html, /森の共鳴.*星屑の召喚.*古代遺跡の覚醒.*月光の羽化/, 'Four presentation variants missing');
-  assert.match(html, /\(top==='SSR'\|\|top==='LR'\)\?10500:top==='SR'\?8500/, 'Extended rare reveal duration missing');
-  assert.match(html, /const updatePhase=\(\)=>/, 'Three-stage reveal controller missing');
-  assert.match(html, /clearInterval\(phaseTimer\)/, 'Animation timer cleanup missing');
-});
+  assert.match(reveal, /森の共鳴.*星屑の召喚.*古代遺跡の覚醒.*月光の羽化/, 'Four presentation variants missing');
+  assert.match(reveal,/function openIndividual\(index\)/);
+  assert.match(reveal,/opening\|\|index!==opened\|\|index>=got\.length/, 'A duplicate or future capsule must not advance');
+  assert.match(reveal,/cell\.addEventListener\('click',\(\)=>openIndividual\(i\)\)/);
+  assert.match(reveal,/\},3000\);/, 'Each tapped capsule has three seconds to open');
+  assert.doesNotMatch(reveal,/setTimeout\(openIndividual|setInterval\(/, 'Automatic next result forbidden');
+  assert.match(reveal,/clearTimeout\(effectTimer\)/, 'Animation timer cleanup missing');
+ });
 
 test('gacha presentation supports skip, reduced motion and transparent rewards', () => {
   const html = readFileSync('index.html', 'utf8');
-  assert.match(html, /演出をスキップして結果を見る/, 'Skip control missing');
-  assert.match(html, /抽選時に確定済み/, 'Fixed-result disclosure missing');
-  assert.match(html, /let phaseIndex=reduced&&got.length!==10\?2:0/, 'Static single capsule shows its tier; ten stay neutral until opened');
-  assert.match(html, /if\(reduced\)\{[\s\S]*?timer=setTimeout\(got.length===10\?beginIndividual:reveal,1200\)/, 'Reduced-motion ten draws must open individually, not skip');
-  assert.match(html, /timer=setTimeout\(openIndividual,isNew\?1800:550\)/, 'Preserve individual NEW and owned card timings');
-  assert.match(html, /if\(!reduced\)phaseTimer=setInterval/, 'Reduced-motion must not start a phase interval');
+  const reveal=html.slice(html.indexOf('function showGachaReveal('),html.indexOf('function gachaCrankChoice('));
+  assert.match(reveal, /演出をスキップして結果を見る/, 'Skip control missing');
+  assert.match(reveal, /抽選時に確定済み/, 'Fixed-result disclosure missing');
+  assert.match(reveal,/if\(reduced\)beginIndividual\(\)/,'Reduced motion still awaits an individual tap');
+  assert.match(reveal,/c\.orb\.dataset\.capsuleTone='neutral'/,'All unopened capsules are neutral');
+  assert.match(reveal,/btn\.addEventListener\('click',\(\)=>revealed\?close\(\):reveal\(opened!==got\.length\)\)/,'One skip/result/back control');
+  assert.match(reveal,/opened===got\.length\)\{btn\.textContent=gachaResultText\('individualDone'/);
   assert.match(html, /id="mvGachaReviewSafety"/, 'Accessibility styles missing');
-  assert.doesNotMatch(html, /overlay\.addEventListener\('click',e=>\{if\(e\.target===overlay\)/, 'Accidental backdrop dismissal remains');
+  assert.doesNotMatch(reveal, /overlay\.addEventListener\('click',e=>\{if\(e\.target===overlay\)/, 'Accidental backdrop dismissal remains');
 });
 
 test('gacha avoids early rarity audio spoilers and cleans up replaced overlays', () => {
@@ -207,17 +212,17 @@ test('gacha avoids early rarity audio spoilers and cleans up replaced overlays',
   assert.doesNotMatch(reveal.split('const reveal=(skipped=false)=>')[0], /dispatchEvent\(new CustomEvent\('mushiverse:rarity-reveal'/, 'Rarity leaked before reveal');
 });
 
-test('SSR reverse awakening appears only for a genuinely awarded SSR', () => {
+test('SSR/LR confirmation requires a tapped genuinely awarded fresh high rarity', () => {
   const html = readFileSync('index.html', 'utf8');
-  assert.match(html, /class="mv88MachinePaint"/, 'Machine reveal missing');
-  assert.match(html, /const awakening=\(top==='SSR'\|\|top==='LR'\) && !reduced/, 'Awakening must require a genuinely awarded high rarity and motion permission');
-  assert.match(html, /const confirmed=highConfirmation&&phaseIndex>0&&!reduced/, 'SSR confirmation must be restricted to the awarded fresh result');
-  assert.match(html,/const highConfirmation=confirmEffects===true&&\(top==='SSR'\|\|top==='LR'\)/);
+  const reveal=html.slice(html.indexOf('function showGachaReveal('),html.indexOf('function gachaCrankChoice('));
+  assert.match(reveal, /class="mv88MachinePaint"/, 'Machine reveal missing');
+  assert.match(reveal, /if\(confirmEffects&&!reduced&&!confirmedEffect&&!document\.hidden&&\['SSR','LR'\]\.includes\(card\.rarity\)\)/, 'Confirmation requires tap, settled rank, and motion permission');
+  assert.match(reveal,/const card=got\[index\]/,'Use the actual settled receipt slot');
   const wallet=readFileSync('js/paid-gacha-wallet.js','utf8');
   assert.match(wallet,/mushiversePresentSettledGacha\?\.\(cards,\{confirmEffects:!retry&&receipt\.replayed===false\}\)/);
-  assert.match(wallet, /const hasLR=receipt\.results\.some\(card=>card\?\.rarity==='LR'\);[\s\S]*?if\(hasLR&&receipt\.results\.length===1\)\{[\s\S]*?mushiverseShowAlbaSeraph\?\.\(receipt,user\.id\)/, 'Server LR receipts must retain the separate legendary presentation');
-  assert.match(html, /phaseIndex===2/, 'Awakening should be the final phase');
-  assert.match(html, /capsule\.dataset\.capsuleTone=final\?top/, 'Final transformation should color the capsule only');
+  assert.match(wallet,/card\.card_id===101&&Number\.isInteger\(card\.edition\)&&card\.edition>=1&&card\.edition<=3/,'Validate legendary edition before display');
+  assert.match(wallet,/serials\.includes\(null\)\|\|new Set\(serials\)\.size!==serials\.length/,'Reject invalid or duplicate edition');
+  assert.match(reveal,/item\.orb\.dataset\.capsuleTone=card\.rarity/,'Only the tapped shell receives the awarded color');
   assert.match(html, /prefers-reduced-motion:reduce/, 'Reduced-motion support missing');
 });
 
@@ -232,9 +237,13 @@ test('gacha does not expose rarity via initial overlay CSS', () => {
   assert.match(html, /id="mvGachaSpoilerGuard"/, 'Spoiler protection CSS missing');
 });
 
-test('third gacha phase gets screen time before final result', () => {
+test('the tapped shell effect precedes card display and next opening always needs input', () => {
   const html = readFileSync('index.html', 'utf8');
-  assert.match(html, /phaseTimer=setInterval\(\(\)=>\{phaseIndex=Math\.min\(phaseIndex\+1,2\);updatePhase\(\);if\(phaseIndex===2\)clearInterval\(phaseTimer\)\},duration\/4\)/, 'Final phase must play before automatic reveal');
+  const reveal=html.slice(html.indexOf('function showGachaReveal('),html.indexOf('function gachaCrankChoice('));
+  assert.match(reveal,/effectTimer=setTimeout\(\(\)=>\{[\s\S]*?\},820\);/);
+  assert.match(reveal,/timer=setTimeout\(\(\)=>\{[\s\S]*?\},3000\);/);
+  assert.match(reveal,/tenCapsules\[opened\]\.cell\.disabled=false/);
+  assert.doesNotMatch(reveal,/setTimeout\(openIndividual|setInterval\(/);
 });
 
 test('startup recovery is non-destructive and supports all main tabs', () => {
