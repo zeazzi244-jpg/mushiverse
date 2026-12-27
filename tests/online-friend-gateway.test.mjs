@@ -107,3 +107,33 @@ test('a replacement connection resumes the committed turn and receives the same 
   action(replacement, 'friend.resume', {roomId});
   assert.deepEqual(replacement.sent.at(-1).result.hands, reveal.hands);
 });
+
+test('stale timeout from previous round cannot reveal a newer round', async () => {
+ let clock=100;
+ const callbacks=[];
+ const gateway=createFriendBattleGateway({
+  authenticate:async req=>req.userId,now:()=>clock,
+  schedule:fn=>{callbacks.push(fn);return {unref(){}};}
+ });
+ const host=new FakeSocket(),guest=new FakeSocket();
+ await gateway.attach(host,{userId:'host'});
+ await gateway.attach(guest,{userId:'guest'});
+ const send=async (socket,type,fields={})=>{
+  socket.emit('message',JSON.stringify({type,...fields}));
+  await flush();
+ };
+ await send(host,'friend.create',{passphrase:'甲虫'});
+ const roomId=host.sent.find(m=>m.type==='friend.created').roomId;
+ await send(guest,'friend.join',{roomId,passphrase:'甲虫'});
+ await send(host,'friend.start',{roomId});
+ await send(host,'friend.hand',{roomId,hand:'rock'});
+ await send(guest,'friend.hand',{roomId,hand:'scissors'});
+ clock=200;
+ await send(host,'friend.start',{roomId});
+ const revealsBefore=host.sent.filter(m=>m.type==='friend.reveal').length;
+ callbacks[0]();
+ assert.equal(host.sent.filter(m=>m.type==='friend.reveal').length,revealsBefore);
+ await send(host,'friend.hand',{roomId,hand:'paper'});
+ await send(guest,'friend.hand',{roomId,hand:'rock'});
+ assert.equal(host.sent.filter(m=>m.type==='friend.reveal').length,revealsBefore+1);
+});
