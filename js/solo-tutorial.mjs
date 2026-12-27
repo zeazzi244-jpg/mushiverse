@@ -1,0 +1,20 @@
+// Isolated, untimed walkthrough. This module has no inventory, wallet or XP access.
+import {compareHands} from './battle-modes-engine.mjs';
+export const tutorialStorageKey=owner=>'mushiverse-solo-tutorial-v1:'+(typeof owner==='string'&&owner?'user:'+owner:'guest');
+export function tutorialSeen(storage,owner){
+ try{return storage.getItem(tutorialStorageKey(owner))==='done';}catch{return false;}
+}
+export function markTutorialSeen(storage,owner){
+ try{storage.setItem(tutorialStorageKey(owner),'done');return true;}catch{return false;}
+}
+export function newTutorial(){return {step:'choose',sample:null,feedback:'',hp:100};}
+export function tutorialAction(state,action,value){
+ if(state.step==='choose'&&action==='choose'&&Number.isInteger(value)&&value>=0&&value<2)
+  return {...state,step:'hand',sample:value,feedback:'',hp:100};
+ if(state.step==='hand'&&action==='hand'&&['rock','scissors','paper'].includes(value)){
+  if(compareHands(value,'rock')===1)return {...state,step:'skill',feedback:'won',hp:80};
+  return {...state,feedback:value==='rock'?'tie':'lost'};
+ }
+ if(state.step==='skill'&&action==='skill')return {...state,step:'finish',feedback:'special',hp:50};
+ return state;
+}
