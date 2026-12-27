@@ -1,14 +1,43 @@
 import {markTutorialSeen} from './solo-tutorial.mjs';
 // The RPC returns one durable receipt per verified new account.
 export async function loadPartner(client, owner, action, currentOwner, catalogue){
- if(!owner||currentOwner()!==owner)return null;
+ if(!owner||currentOwner()!==owner||!client?.auth?.getSession||!client?.rpc)return null;
  const session=await client.auth.getSession();
  if(session.error||session.data?.session?.user?.id!==owner||currentOwner()!==owner)return null;
  const {data,error}=await client.rpc('first_partner_v1',{action});
  if(error)throw new Error('first_partner_unavailable');
  if(currentOwner()!==owner||!data||data.rarity!=='N'||!['battle','invite','home'].includes(data.stage))return null;
- const card=catalogue.find(entry=>entry.id===data.cardId&&entry.rarity==='N');
+ const card=Array.isArray(catalogue)?catalogue.find(entry=>entry.id===data.cardId&&entry.rarity==='N'):null;
  return card?{owner,stage:data.stage,card,status:data.stage==='battle'?'pending':'completed'}:null;
+}
+// Sequence-aware, account-bound cache; a late resume cannot undo a completed
+// stage, and A -> B -> A cannot reuse an earlier A request.
+const stages=Object.freeze({battle:0,invite:1,home:2});
+export function createPartnerReceiptState(){
+ let activeOwner=null,generation=0,receipt=null;
+ return {
+  reset(owner){if(owner!==activeOwner){activeOwner=owner;generation++;receipt=null;return true;}return false;},
+  token(owner){return owner===activeOwner?generation:null;},
+  snapshot(owner){return owner===activeOwner?receipt:null;},
+  apply(owner,token,next){
+   if(owner!==activeOwner||token!==generation)return null;
+   if(!next)return receipt;
+   if(next.owner!==owner||!Object.hasOwn(stages,next.stage))return receipt;
+   if(receipt&&(receipt.card.id!==next.card.id||stages[next.stage]<stages[receipt.stage]))return receipt;
+   receipt=next;return receipt;
+  }
+ };
+}
+// Add exactly one server partner to the displayed inventory. Do not collapse
+// genuine duplicate draws of that species; only remove prior synthetic rows.
+export function mergeStarterReceipt(entries,record){
+ const cards=Array.isArray(entries)?entries.filter(card=>card?.source!=='first-partner-receipt'):[];
+ return record?.card?[...cards,{id:record.card.id,name:record.card.name,rarity:record.card.rarity,source:'first-partner-receipt'}]:cards;
+}
+export async function withPartnerTimeout(work,ms=8000){
+ let timer;
+ try{return await Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('first_partner_timeout')),ms)})]);}
+ finally{clearTimeout(timer);}
 }
 const copy={
  ja:['はじめての相棒！','むしカードを1枚プレゼント','このカードはアカウントに保存されます。コインは使いません。','相棒とバトルをはじめる','チュートリアルをスキップ','あとでつづける','はじめてのバトルをつづける','もう一度お試しください。'],
@@ -25,14 +54,21 @@ function el(tag,text,className){const node=document.createElement(tag);if(text!=
 function button(label,run,className){const node=el('button',label,className);node.type='button';node.addEventListener('click',run);return node;}
 function mount(){
  if(window.mushiverseFirstPartnerMounted)return;window.mushiverseFirstPartnerMounted=true;
- let receipt=null;
+ const state=createPartnerReceiptState();
  async function refresh(owner,action){
-  const next=await loadPartner(window.db,owner,action,own,window.mushiverseClassicCards||[]);
   if(own()!==owner)return null;
-  receipt=next;
-  return next;
+  state.reset(owner);
+  const token=state.token(owner),before=state.snapshot(owner);
+  const next=await withPartnerTimeout(loadPartner(window.db,owner,action,()=>state.token(owner)===token?own():null,window.mushiverseClassicCards||[]));
+  if(own()!==owner||state.token(owner)!==token)return null;
+  const receipt=state.apply(owner,token,next);
+  if(receipt&&(!before||before.card.id!==receipt.card.id||before.stage!==receipt.stage)){
+   document.dispatchEvent(new Event('mushiverse:first-partner-changed'));
+  }
+  return receipt;
  }
- window.mushiverseFirstPartnerState=owner=>owner&&own()===owner&&receipt?.owner===owner?receipt:null;
+ window.mushiverseFirstPartnerState=owner=>owner&&own()===owner?state.snapshot(owner):null;
+ window.mushiverseMergeFirstPartnerCards=entries=>mergeStarterReceipt(entries,state.snapshot(own()));
  window.mushiverseStartFirstPartnerBattle=owner=>{
   const record=window.mushiverseFirstPartnerState(owner);
   if(record?.stage!=='battle'||!window.mushiverseBattle?.ratings)return false;
@@ -42,7 +78,7 @@ function mount(){
    stillOwned:name=>window.mushiverseFirstPartnerState(owner)?.card.name===name,
    firstPartner:{owner,name:record.card.name,finish:status=>finish(owner,status)}});
  };
- let activeOwner=null,declinedOwner=null,shownOwner=null,inFlight=false,pending=false,queued=false;
+ let activeOwner=null,declinedOwner=null,shownOwner=null,inFlight=false,pending=false,queued=false,paused=false;
  const dialog=el('dialog',undefined,'mvFirstPartnerDialog');dialog.id='mvFirstPartnerDialog';
  const panel=el('section',undefined,'mvFirstPartnerPanel');dialog.append(panel);document.body.append(dialog);
  const close=()=>{if(dialog.open)dialog.close();};
@@ -59,7 +95,7 @@ function mount(){
  function show(record,owner){
   if(dialog.open||!home()||own()!==owner||record?.status!=='pending'||
      document.querySelector('dialog[open]:not(#mvFirstPartnerDialog)'))return false;
-  const w=words();shownOwner=owner;dialog.lang=document.documentElement.lang;dialog.setAttribute('aria-label',w[0]);
+  const w=words();dialog.lang=document.documentElement.lang;dialog.setAttribute('aria-label',w[0]);
   panel.replaceChildren(el('h2',w[0]),el('p',w[1],'mvFirstPartnerLead'));
   const art=window.mushiverseCardArt?.(record.card.name,record.card.rarity,true);
   const card=el('div',undefined,'mvFirstPartnerCard');
@@ -77,9 +113,9 @@ function mount(){
   },'mvFirstPartnerPrimary');
   start.dataset.firstPartnerStart='true';
   const later=button(w[5],()=>{declinedOwner=owner;close();showResume(record,owner);},'mvFirstPartnerSecondary');
-  panel.append(card,notice,start,later);dialog.showModal();start.focus({preventScroll:true});return true;
+  panel.append(card,notice,start,later);dialog.showModal();shownOwner=owner;start.focus({preventScroll:true});return true;
  }
- dialog.addEventListener('cancel',event=>{event.preventDefault();declinedOwner=own();close();});
+ dialog.addEventListener('cancel',event=>{event.preventDefault();declinedOwner=own();close();showResume(state.snapshot(own()),own());});
  resume.addEventListener('click',()=>{
   const owner=own(),record=window.mushiverseFirstPartnerState?.(owner);
   if(owner&&record?.status==='pending')show(record,owner);
@@ -91,28 +127,47 @@ function mount(){
   try{
    const next=await refresh(owner,'finish_battle');
    if(!next||next.stage==='battle')return false;
-   markTutorialSeen(localStorage,owner);close();removeResume();
+   close();removeResume();
    setTimeout(()=>{if(own()===owner){
     document.querySelector('nav [data-tab="profile"]')?.click();schedule();
    }},0);
    return true;
   }catch{return false;}
  }
- window.mushiverseFinishInvite=async owner=>(await refresh(owner,'finish_invite'))?.stage==='home';
+ window.mushiverseFinishInvite=async owner=>{
+  if(own()!==owner)return false;
+  const next=await refresh(owner,'finish_invite');
+  if(own()!==owner||next?.stage!=='home')return false;
+  markTutorialSeen(localStorage,owner);return true;
+ };
  let invited=null;
  async function check(){
   queued=false;
+  if(paused)return;
   if(inFlight){pending=true;return;}
   inFlight=true;
   try{
    const owner=own();
-   if(!owner||!home()||document.hidden){removeResume();return;}
+   if(!owner||document.hidden){removeResume();return;}
    const record=await refresh(owner,'resume');
-   if(record?.stage==='invite'&&own()===owner&&home()&&invited!==owner){
-    invited=owner;
-    document.dispatchEvent(new CustomEvent('mushiverse:first-tutorial-complete',{detail:{owner}}));
+   if(own()!==owner||!home()||document.hidden||paused){removeResume();return;}
+   if(record?.stage==='invite'){
+    removeResume();
+    // Kids mode never exposes social rewards; treat this optional step as skipped.
+    const kids=document.body.classList.contains('mv128Kids');
+    if(kids){await window.mushiverseFinishInvite(owner);return;}
+    if(invited!==owner&&!document.querySelector('dialog[open]')){
+     const token=state.token(owner);
+     const opened=await window.mushiverseOfferFirstReferral?.(owner);
+     if(opened===true&&own()===owner&&state.token(owner)===token){
+      invited=owner;
+      document.dispatchEvent(new CustomEvent('mushiverse:first-tutorial-complete',{detail:{owner}}));
+     }
+    }
+    return;
    }
-   if(own()!==owner||!home()||record?.status!=='pending'){removeResume();return;}
+   if(record?.stage==='home'){markTutorialSeen(localStorage,owner);removeResume();return;}
+   if(record?.status!=='pending'){removeResume();return;}
    showResume(record,owner);
    if(shownOwner!==owner&&declinedOwner!==owner)show(record,owner);
   }catch{/* Failed reads are not proof of new ownership. */}
@@ -120,7 +175,7 @@ function mount(){
  }
  function schedule(){if(queued)return;queued=true;setTimeout(check,0);}
  document.addEventListener('mushiverse:profile-account',()=>{
-  const owner=own();if(owner!==activeOwner){activeOwner=owner;receipt=null;invited=null;shownOwner=null;declinedOwner=null;close();removeResume();}
+  const owner=own();if(owner!==activeOwner){activeOwner=owner;state.reset(owner);invited=null;shownOwner=null;declinedOwner=null;close();removeResume();document.dispatchEvent(new Event('mushiverse:first-partner-changed'));}
   schedule();
  });
  document.addEventListener('mushiverse:duel-inventory',schedule);
@@ -128,10 +183,12 @@ function mount(){
  window.addEventListener('mushiverse:duel-inventory',schedule);
  document.addEventListener('mushiverse:home-opened',schedule);
  document.addEventListener('mushiverse:battle-audio-close',schedule);
- window.addEventListener('online',()=>{invited=null;schedule();});
- window.addEventListener('pageshow',schedule);
+ // The invite/partner offer is not consumed while another modal is open.
+ document.addEventListener('close',event=>{if(event.target?.tagName==='DIALOG')schedule();},true);
+ window.addEventListener('online',schedule);
+ window.addEventListener('pageshow',()=>{paused=false;schedule();});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
- window.addEventListener('pagehide',close);
+ window.addEventListener('pagehide',()=>{paused=true;close();});
  schedule();
 }
 if(typeof document!=='undefined'){
