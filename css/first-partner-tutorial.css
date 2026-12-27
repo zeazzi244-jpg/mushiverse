@@ -28,4 +28,4 @@
 .mvTutorialCardDetails>small{font-size:11px;line-height:1.3}
 #profile:not(.mv86Expanded)>#mvDeveloperTutorialReplay,#profile>#mvDeveloperTutorialReplay[hidden]{display:none!important}
 html body[data-game-mode="gacha-battle"] #profile.mv86Expanded>#mvDeveloperTutorialReplay:not([hidden]),#profile.mv86Expanded>#mvDeveloperTutorialReplay:not([hidden]){display:block!important;visibility:visible!important}
-#mvDeveloperTutorialReplay button{width:100%;min-height:44px;border-radius:10px;font-weight:750}
+#mvDeveloperTutorialReplay #mvDeveloperTutorialReplayOpen{width:100%;min-height:48px!important;height:auto!important;border-radius:10px;font-weight:750;box-sizing:border-box;touch-action:manipulation}
