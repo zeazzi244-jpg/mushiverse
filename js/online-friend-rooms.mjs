@@ -44,7 +44,21 @@ export class FriendRooms {
   reveal({ roomId, actorId, now = Date.now() }) {
     const room = this.#participant(roomId, actorId);
     if (!room.round) throw new Error('round unavailable');
-    return revealRound(room.round, now);
+    room.lastReveal = revealRound(room.round, now);
+    return room.lastReveal;
+  }
+  resume({ roomId, actorId, now = Date.now() }) {
+    const room = this.#participant(roomId, actorId);
+    if (now >= room.expires) throw new Error('room unavailable');
+    const round = room.round;
+    return {
+      roomId,
+      role: actorId === room.hostId ? 'host' : 'guest',
+      phase: !room.guestId ? 'waiting' : !round ? 'ready' : round.resolved ? 'revealed' : 'choosing',
+      deadline: round?.deadline ?? null,
+      committed: !!round && Object.hasOwn(round.hands, actorId),
+      result: round?.resolved ? room.lastReveal : null
+    };
   }
   cancel({ roomId, actorId }) {
     this.#participant(roomId, actorId);
@@ -52,7 +66,7 @@ export class FriendRooms {
   }
   #participant(roomId, actorId) {
     const room = this.#rooms.get(roomId);
-    if (!room || (room.hostId !== actorId && room.guestId !== actorId)) throw new Error('room unavailable');
+    if (!actorId || !room || (room.hostId !== actorId && room.guestId !== actorId)) throw new Error('room unavailable');
     return room;
   }
 }

@@ -17,7 +17,7 @@ export class FriendBattleClient {
       let message;
       try { message=JSON.parse(event.data); } catch { return; }
       if (!message || typeof message.type !== 'string' || !message.type.startsWith('friend.')) return;
-      if (message.type==='friend.created' || message.type==='friend.joined') this.#roomId=message.roomId;
+      if (message.type==='friend.created' || message.type==='friend.joined' || message.type==='friend.resumed') this.#roomId=message.roomId;
       if (message.type==='friend.closed') this.#roomId=null;
       this.#onEvent(message);
     });
@@ -32,6 +32,7 @@ export class FriendBattleClient {
     if (typeof roomId!=='string' || !/^[a-zA-Z0-9_-]{24}$/.test(roomId)) throw new Error('部屋IDが正しくありません');
     this.#send({type:'friend.join',roomId,passphrase:normalizePassphrase(passphrase)});
   }
+  resume(roomId) { this.#send({type:'friend.resume',roomId}); }
   start() { if (!this.#roomId) throw new Error('部屋がありません'); this.#send({type:'friend.start',roomId:this.#roomId}); }
   choose(hand) { if (!this.#roomId) throw new Error('部屋がありません'); this.#send({type:'friend.hand',roomId:this.#roomId,hand:validateHand(hand)}); }
   cancel() { if (this.#roomId) this.#send({type:'friend.cancel',roomId:this.#roomId}); }

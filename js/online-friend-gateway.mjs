@@ -4,7 +4,7 @@
 // This module does not start a listener or expose a public endpoint.
 import { FriendRooms } from './online-friend-rooms.mjs';
 const MAX_MESSAGE_BYTES = 1024;
-const allowed = new Set(['friend.create','friend.join','friend.start','friend.hand','friend.cancel']);
+const allowed = new Set(['friend.create','friend.resume','friend.join','friend.start','friend.hand','friend.cancel']);
 export function createFriendBattleGateway({ authenticate, rooms = new FriendRooms(), now = Date.now, schedule = setTimeout } = {}) {
   if (typeof authenticate !== 'function') throw new TypeError('authenticate required');
   const peers = new Map();
@@ -60,6 +60,20 @@ export function createFriendBattleGateway({ authenticate, rooms = new FriendRoom
           peer.roomId = result.roomId;
           members.set(result.roomId,new Set([socket]));
           send(socket,{type:'friend.created',requestId,...result});
+        } else if (msg.type === 'friend.resume') {
+          if (roomId && roomId !== msg.roomId) throw new Error('already in room');
+          const snapshot = rooms.resume({roomId:msg.roomId, actorId:userId, now:now()});
+          const sockets = members.get(snapshot.roomId);
+          if (!sockets) throw new Error('room unavailable');
+          for (const previous of sockets) {
+            if (previous !== socket && peers.get(previous)?.userId === userId) {
+              peers.get(previous).roomId = null;
+              sockets.delete(previous);
+            }
+          }
+          sockets.add(socket);
+          peer.roomId = snapshot.roomId;
+          send(socket, {type:'friend.resumed', requestId, ...snapshot});
         } else if (msg.type === 'friend.join') {
           if (roomId) throw new Error('already in room');
           checkJoinLimit(userId);

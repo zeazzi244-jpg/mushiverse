@@ -82,3 +82,28 @@ test('friend room join attempts are throttled for each authenticated player',asy
  assert.equal(attacker.sent.at(-1).type,'friend.error');
  assert.equal(attacker.sent.some(m=>m.type==='friend.joined'),false);
 });
+
+test('a replacement connection resumes the committed turn and receives the same reveal', async () => {
+  const gateway = createFriendBattleGateway({authenticate: async id => id, now: () => 100});
+  const host = new FakeSocket(), guest = new FakeSocket(), replacement = new FakeSocket();
+  const action = (socket, type, fields = {}) => socket.emit('message', JSON.stringify({type, ...fields}));
+  await gateway.attach(host, 'host');
+  await gateway.attach(guest, 'guest');
+  action(host, 'friend.create', {passphrase:'甲虫の森'});
+  const {roomId} = host.sent.at(-1);
+  action(guest, 'friend.join', {roomId, passphrase:'甲虫の森'});
+  action(host, 'friend.start', {roomId});
+  action(host, 'friend.hand', {roomId, hand:'rock'});
+  host.emit('close');
+  await gateway.attach(replacement, 'host');
+  action(replacement, 'friend.resume', {roomId});
+  assert.equal(replacement.sent.at(-1).committed, true);
+  assert.equal(replacement.sent.at(-1).result, null);
+  action(replacement, 'friend.hand', {roomId, hand:'paper'});
+  assert.equal(replacement.sent.at(-1).type, 'friend.error');
+  action(guest, 'friend.hand', {roomId, hand:'scissors'});
+  const reveal = replacement.sent.at(-1);
+  assert.equal(reveal.type, 'friend.reveal');
+  action(replacement, 'friend.resume', {roomId});
+  assert.deepEqual(replacement.sent.at(-1).result.hands, reveal.hands);
+});
