@@ -644,7 +644,7 @@
         const roster = () => pool(species, readCards(), window.mushiverseHasDuelSeraph?.() === true);
         const owned = roster().filter(card => !card.loan);
         window.mushiverseOpenBattlePreview(owned, {
-          opponents: Array.from(species, ([name, rarity]) => ({name, rarity})),
+          opponents: Array.from(species, ([name, rarity]) => ({name, rarity, stats: ratings(name)})),
           stillOwned: name => roster().some(card => !card.loan && card.name === name)
         });
         return;
