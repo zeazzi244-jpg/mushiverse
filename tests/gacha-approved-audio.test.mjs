@@ -153,3 +153,12 @@ test('manual shell and card sounds begin after the actual index and never duplic
  assert.equal(a.oscillators.length,next);
  a.start();a.send('mushiverse:gacha-capsule-open',open);assert.ok(a.oscillators.length>next);
 });
+
+test('global BGM mute never silences the separate gacha effects master',async()=>{
+ const a=harness();
+ a.prefs.set('mushiverse-global-bgm-enabled-v1','false');a.prefs.set('mushiverse-screen-ambience','false');
+ a.start();a.confirm('SSR');await flush();const [sting]=a.confirmations();assert.ok(sting);
+ a.prefs.set('mushiverse-global-sfx-enabled-v1','false');a.send('mushiverse:global-sound-settings');
+ assert.equal(sting.stops.length,1);a.start();a.confirm('SSR');await flush();
+ assert.equal(a.confirmations().length,1);
+});

@@ -13,7 +13,7 @@ function level(kind){
  const n=raw===null?defaults[kind]:Number(raw);
  return Math.min(max[kind],Math.max(0,Number.isFinite(n)?n:defaults[kind]));
 }
-const changed=()=>document.dispatchEvent(new Event('mushiverse:global-sound-settings'));
+const changed=(gesture=false)=>document.dispatchEvent(new CustomEvent('mushiverse:global-sound-settings',{detail:{gesture:gesture===true}}));
 function mount(){
  const parent=document.getElementById('mv128Settings');
  if(!parent||document.getElementById('mvSoundSettings'))return;
@@ -26,14 +26,14 @@ function mount(){
   const tag=document.createElement('span');tag.textContent=title;
   button.type='button';button.id=kind==='bgm'?'mvSoundBgm':'mvSoundSfx';
   button.setAttribute('aria-label',title);
-  button.addEventListener('click',()=>{
+  button.addEventListener('click',event=>{
     const enabled=!on(kind);
     // Explicit global choices are independent. Mirror the older device keys
     // for compatibility; enabling intentionally clears an old combined mute.
     if(!write(K[kind],enabled))return;
     write(old[kind],enabled);
     if(enabled){write('mushiverse-gacha-mute',false);write('mushiverse-battle-mute',false);}
-    paint();changed();
+    paint();changed(event.isTrusted);
   });
   row.className='mvSoundToggleRow';row.append(tag,button);section.append(row);toggles[kind]=button;
  };
@@ -44,10 +44,10 @@ function mount(){
   input.type='range';input.min='0';input.max=String(Math.round(max[kind]*100));input.step='1';
   input.setAttribute('aria-label',label);
   value.setAttribute('for',input.id);row.className='mvSoundSliderRow';row.append(caption,value,input);
-  input.addEventListener('input',()=>{
+  input.addEventListener('input',event=>{
     const next=Math.min(max[kind],Math.max(0,Number(input.value)/100));
     if(!Number.isFinite(next)||!write(K[kind],next))return;
-    paint();changed();
+    paint();changed(event.isTrusted);
   });
   section.append(row);sliders[kind]={input,value};
  };

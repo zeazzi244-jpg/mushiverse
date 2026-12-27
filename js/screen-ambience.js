@@ -377,7 +377,7 @@
     document.addEventListener('mushiverse:battle-audio-close',() => { battle = false; sync(); });
     document.addEventListener('mushiverse:tutorial-audio-open',()=>{tutorial=true;sync();});
     document.addEventListener('mushiverse:tutorial-audio-close',()=>{tutorial=false;sync();});
-    document.addEventListener('mushiverse:global-sound-settings',()=>{enabled=saved();paint();if(enabled)foreground();else{silence();if(nativeRecord||nativeStopPending)nativeStop(true);}});
+    document.addEventListener('mushiverse:global-sound-settings',event=>{enabled=saved();paint();if(enabled){if(event?.detail?.gesture&&!exclusive()&&wanted())unlockFromGesture();else foreground();}else{silence();if(nativeRecord||nativeStopPending)nativeStop(true);}});
     document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
     document.addEventListener('visibilitychange',() => { if (document.hidden) {silence();if(nativeRecord||nativeStopPending)nativeStop(true);} else foreground(); });
