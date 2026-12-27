@@ -41,8 +41,8 @@
       return null;
     }
     async function forget(key) {
-      forgetLegacy(key);
       await bridge.forgetSession({ key });
+      forgetLegacy(key);
     }
     const storage = {
       getItem(key) { return run(key, () => read(key)); },

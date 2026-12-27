@@ -38,8 +38,8 @@ test('shared heading and web icons use the approved iOS icon', () => {
   const manifest = JSON.parse(readFileSync('www/app.webmanifest','utf8'));
   assert.equal(manifest.start_url,'./index.html');
   const expectedHashes = {
-    192: 'fcac50d88b3c60cf5d0d20a9c94ecd81c03b32961913f368fd3499e55081b678',
-    512: 'a0c10c914af98e3d1b5aa8590a23cf0a8813e61179f850d813fadc61c253b3b1',
+    192: 'df3edb5638905700ccb99324abf307a609488c10b7966bfb5f6e633526f864aa',
+    512: 'a99a2d5c5c48494e288520a0cd9acf796712a0fcb8413fb9e429facb958c51df',
   };
   assert.deepEqual(manifest.icons.map(icon=>icon.sizes),['192x192','512x512']);
   for (const icon of manifest.icons) {
