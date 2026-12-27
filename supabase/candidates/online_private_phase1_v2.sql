@@ -110,7 +110,7 @@ language sql stable security invoker set search_path='' as $$
  where u in(r.a,r.b)
 $$;
 -- Client RPC: input card is ID only, caller identity always derived from auth.uid().
--- Existing card ownership proof is read-only trusted earned/paid receipts; fail closed
+-- Existing card ownership proof is read-only trusted earned/paid and first-partner receipts; fail closed
 -- for any local-only/non-classic/LR card until authoritative all-400 ownership exists.
 create function public.battle_private_lobby_v2(p_action text,p_card int default null,p_code text default null)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
@@ -131,8 +131,7 @@ begin
   return jsonb_build_object('ok',true,'serverNow',t,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
    (select jsonb_build_object('card_id',(item->>'card_id')::integer,'copies',least(count(*),100),
       'rarity',(array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]) s
-    from (select results from public.gacha_earned_draws where user_id=u union all select results from public.gacha_paid_draws where user_id=u) receipts
-    cross join lateral jsonb_array_elements(receipts.results) item
+    from mushiverse_friend_duel.owned_receipt_items(u) item
     where item->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(item->'card_id')='number' and item->>'rarity' in ('N','R','SR','SSR')
     group by item->>'card_id') cards),'[]'::jsonb));
  end if;

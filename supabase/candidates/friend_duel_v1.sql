@@ -19,13 +19,30 @@ create index friend_duel_a on mushiverse_friend_duel.matches(a,created_at desc);
 create index friend_duel_b on mushiverse_friend_duel.matches(b,created_at desc);
 alter table mushiverse_friend_duel.matches enable row level security;
 revoke all on mushiverse_friend_duel.matches from public,anon,authenticated,service_role;
+-- One common, server-only ownership source. A first-partner receipt is a card,
+-- not a purchased/earned draw: never fabricate a zero-cost wallet transaction.
+-- The starter candidate may not be installed yet; existing installations behave
+-- exactly as before. The private helper is callable only by its owning server RPC.
+create function mushiverse_friend_duel.owned_receipt_items(p_uid uuid) returns setof jsonb
+language plpgsql stable security invoker set search_path='' as $$
+begin
+ return query select item
+ from (select results from public.gacha_earned_draws where user_id=p_uid union all
+       select results from public.gacha_paid_draws where user_id=p_uid) receipts
+ cross join lateral jsonb_array_elements(receipts.results) item;
+ if pg_catalog.to_regclass('mushiverse_onboarding.partners') is not null then
+  return query select jsonb_build_object('card_id',pg_catalog.substring(partner.card_id,12)::integer,'rarity','N')
+  from mushiverse_onboarding.partners partner
+  where partner.owner=p_uid and partner.card_id ~ '^mv-classic-(00[1-9]|0[1-3][0-9]|040)$';
+ end if;
+end;
+$$;
+revoke all on function mushiverse_friend_duel.owned_receipt_items(uuid) from public,anon,authenticated,service_role;
 create function mushiverse_friend_duel.owned(p_uid uuid,p_id integer) returns jsonb
 language sql stable security invoker set search_path='' as $$
  select case when count(*)>0 then jsonb_build_object('card_id',p_id,'copies',least(count(*),100),
   'rarity',(array_agg(c->>'rarity' order by array_position(array['N','R','SR','SSR'],c->>'rarity') desc))[1]) end
- from (select results from public.gacha_earned_draws where user_id=p_uid union all
-       select results from public.gacha_paid_draws where user_id=p_uid) receipts
- cross join lateral jsonb_array_elements(receipts.results) c
+ from mushiverse_friend_duel.owned_receipt_items(p_uid) c
  where p_id between 1 and 100 and c->'card_id'=to_jsonb(p_id) and c->>'rarity' in ('N','R','SR','SSR')
 $$;
 revoke all on function mushiverse_friend_duel.owned(uuid,integer) from public,anon,authenticated,service_role;
@@ -55,8 +72,7 @@ begin
   return jsonb_build_object('ok',true,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
    (select jsonb_build_object('card_id',(item->>'card_id')::integer,'copies',least(count(*),100),
       'rarity',(array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]) s
-    from (select results from public.gacha_earned_draws where user_id=p_uid union all select results from public.gacha_paid_draws where user_id=p_uid) receipts
-    cross join lateral jsonb_array_elements(receipts.results) item
+    from mushiverse_friend_duel.owned_receipt_items(p_uid) item
     where item->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(item->'card_id')='number' and item->>'rarity' in ('N','R','SR','SSR')
     group by item->>'card_id') cards),'[]'::jsonb),'server_now',clock_timestamp());
  elsif p_action='list' then

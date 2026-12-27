@@ -1,0 +1,79 @@
+name: First partner durable receipt (isolated)
+on:
+  push:
+    branches: ['dev/first-partner-persistence-20261228', 'dev/online-three-modes-20261227', 'dev/rikuto2-card-rarity-*']
+    paths:
+      - 'supabase/candidates/first_partner_v1.sql'
+      - 'supabase/candidates/friend_duel_v1.sql'
+      - 'supabase/candidates/online_private_phase1_v2.sql'
+      - 'tests/sql/first-partner-persistence.sql'
+      - '.github/workflows/first-partner-persistence-isolated.yml'
+  pull_request:
+    paths:
+      - 'supabase/candidates/first_partner_v1.sql'
+      - 'supabase/candidates/friend_duel_v1.sql'
+      - 'supabase/candidates/online_private_phase1_v2.sql'
+      - 'tests/sql/first-partner-persistence.sql'
+      - '.github/workflows/first-partner-persistence-isolated.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: fixture_only
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Actual isolated PostgreSQL authorization and inventory regression
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/first-partner-persistence.sql
+      - name: Two concurrent authenticated RPCs and reconnect
+        run: |
+          set -euo pipefail
+          owner=00000000-0000-4000-8000-000000000013
+          first=$(mktemp)
+          second=$(mktemp)
+          trap 'rm -f "$first" "$second"' EXIT
+          psql -v ON_ERROR_STOP=1 -qAt >"$first" <<SQL &
+          begin;
+          set role authenticated;
+          select set_config('request.jwt.claim.sub','$owner',false);
+          select public.first_partner_v1('resume');
+          select pg_sleep(1);
+          commit;
+          SQL
+          a=$!
+          psql -v ON_ERROR_STOP=1 -qAt >"$second" <<SQL &
+          set role authenticated;
+          select set_config('request.jwt.claim.sub','$owner',false);
+          select public.first_partner_v1('resume');
+          SQL
+          b=$!
+          wait "$a"
+          wait "$b"
+          receipt1=$(grep '^{' "$first")
+          receipt2=$(grep '^{' "$second")
+          test "$receipt1" = "$receipt2"
+          reconnect=$(psql -v ON_ERROR_STOP=1 -qAt -c "set role authenticated;" -c "select set_config('request.jwt.claim.sub','$owner',false);" -c "select public.first_partner_v1('resume');" | grep '^{')
+          test "$receipt1" = "$reconnect"
+          test "$(psql -v ON_ERROR_STOP=1 -qAt -c "select count(*) from mushiverse_onboarding.partners where owner='$owner';")" = 1
+          test "$(psql -v ON_ERROR_STOP=1 -qAt -c "select count(*) from public.gacha_paid_draws;")" = 1
+          test "$(psql -v ON_ERROR_STOP=1 -qAt -c "select count(*) from public.gacha_earned_draws;")" = 2
+          echo "Two concurrent first_partner_v1 resume calls + third-session reconnect: one durable card, no draw mutations."
