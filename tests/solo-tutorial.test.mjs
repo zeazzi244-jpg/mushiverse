@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen,tutorialStorageKey} from '../js/solo-tutorial.mjs';
+import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen,completeTutorial,tutorialStorageKey} from '../js/solo-tutorial.mjs';
 
 test('tutorial teaches a winning hand before special move and finish',()=>{
  let state=newTutorial();
@@ -70,4 +70,24 @@ test('referral submission waits for trusted server result and never creates clie
  assert.equal(state.step,'done');
  assert.equal(state.feedback,'verified');
  assert.equal(Object.hasOwn(state,'coins'),false);
+});
+
+test('cannot persist tutorial completion before the user finishes or skips invite',()=>{
+ const values=new Map();
+ const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ let state=newTutorial();
+ assert.equal(completeTutorial(storage,'player',state),false);
+ state=tutorialAction(state,'choose',0);
+ state=tutorialAction(state,'hand','paper');
+ state=tutorialAction(state,'skill');
+ assert.equal(completeTutorial(storage,'player',state),false);
+ state=tutorialAction(state,'continue');
+ assert.equal(completeTutorial(storage,'player',state),false);
+ state=tutorialAction(state,'submit','REF');
+ assert.equal(completeTutorial(storage,'player',state),false);
+ assert.equal(tutorialSeen(storage,'player'),false);
+ state=tutorialAction(state,'skip');
+ assert.equal(completeTutorial(storage,'player',state),true);
+ assert.equal(tutorialSeen(storage,'player'),true);
+ assert.equal(values.size,1);
 });
