@@ -126,7 +126,10 @@ async function openFirst(event){
  offeredInSession.add(id);
  const version=epoch,result=await request('status',null,id);
  if(owner()!==id||kids()||epoch!==version||dialog?.open){offeredInSession.delete(id);return;}
- show(id,'first',result)
+ // Another modal may still be closing after the first battle. Do not consume
+ // the one-time onboarding offer unless the invitation dialog actually opens.
+ show(id,'first',result);
+ if(!dialog?.open)offeredInSession.delete(id);
 }
 async function submit(event){
  event.preventDefault();const id=openOwner,version=epoch,value=normal(entry.value);
