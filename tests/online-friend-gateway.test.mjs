@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { createFriendBattleGateway } from '../js/online-friend-gateway.mjs';
+class FakeSocket extends EventEmitter {
+ readyState=1; sent=[]; closed=false;
+ send(s){this.sent.push(JSON.parse(s));}
+ close(){this.closed=true;}
+}
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('authenticated two-socket friend match does not reveal early',async()=>{
+ const gateway=createFriendBattleGateway({authenticate:async request=>request.userId,now:()=>100});
+ const host=new FakeSocket(), guest=new FakeSocket();
+ await gateway.attach(host,{userId:'host'});
+ await gateway.attach(guest,{userId:'guest'});
+ host.emit('message',JSON.stringify({type:'friend.create',passphrase:'むしバース'}));
+ await flush();
+ const roomId=host.sent.find(m=>m.type==='friend.created').roomId;
+ guest.emit('message',JSON.stringify({type:'friend.join',roomId,passphrase:'むしバース'}));
+ await flush();
+ host.emit('message',JSON.stringify({type:'friend.start',roomId}));
+ await flush();
+ host.emit('message',JSON.stringify({type:'friend.hand',roomId,hand:'rock'}));
+ await flush();
+ assert.equal(guest.sent.some(m=>m.type==='friend.reveal'),false);
+ guest.emit('message',JSON.stringify({type:'friend.hand',roomId,hand:'scissors'}));
+ await flush();
+ assert.equal(host.sent.find(m=>m.type==='friend.reveal').winner,1);
+ assert.equal(guest.sent.find(m=>m.type==='friend.reveal').winner,1);
+});
+test('unauthenticated socket denied and outsider cannot control room',async()=>{
+ const gateway=createFriendBattleGateway({authenticate:async req=>req.userId});
+ const denied=new FakeSocket();
+ assert.equal(await gateway.attach(denied,{}),false);
+ assert.equal(denied.closed,true);
+ const outsider=new FakeSocket();
+ await gateway.attach(outsider,{userId:'outsider'});
+ outsider.emit('message',JSON.stringify({type:'friend.start',roomId:'not-a-room'}));
+ await flush();
+ assert.equal(outsider.sent.at(-1).type,'friend.error');
+});
