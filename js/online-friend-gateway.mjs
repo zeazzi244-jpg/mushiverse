@@ -89,6 +89,8 @@ export function createFriendBattleGateway({ authenticate, rooms = new FriendRoom
             notify(roomId,{type:'friend.round',...result});
             clearDeadline(roomId);
             const handle = schedule(() => {
+              // A cancelled/replaced timer must never resolve a newer round.
+              if (deadlines.get(roomId) !== handle) return;
               deadlines.delete(roomId);
               try {
                 const outcome = rooms.reveal({roomId,actorId:userId,now:Math.max(now(),result.deadline)});
