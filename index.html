@@ -4267,7 +4267,7 @@ drawHint.textContent=needsCoins?(claimed?gachaResultText('need','ガチャ1回�
 el('mv77Draw').disabled=working||needsCoins;el('mv77Ten').disabled=working||state.coins<450;for(const id of ['mv77Draw','mv77Ten'])el(id).setAttribute('aria-busy',String(working));el('mv77Count').textContent='('+cards.length+'枚)';const pityLabel=el('mvGachaPityLabel');if(pityLabel)pityLabel.textContent='SR以上確定まであと '+(30-state.srPity)+' 回 · SSR確定まであと '+(100-state.ssrPity)+' 回';const ownedNames=new Set(cards.map(c=>c?.name));const collected=INSECTS.filter(([name])=>ownedNames.has(name)).length;const progress=el('mv79Progress');if(progress)progress.textContent='収集 '+collected+' / '+INSECTS.length+' 種類 · '+Math.floor(collected/INSECTS.length*100)+'%';const catalogue=el('mv81Catalogue');if(catalogue&&!catalogue.closest?.('.mvGachaRetiredGallery')){const owned=ownedNames;const page=window.mushiverseCataloguePage(el('mv81Page'),INSECTS.length);catalogue.replaceChildren(...INSECTS.slice(page.start,page.end).map(([name,rarity],i)=>{const tile=document.createElement('div');tile.className='mv81Tile mv123Tier-'+rarity+' '+(owned.has(name)?'mv81Owned':'mv81Locked');const num=document.createElement('small');num.textContent=String(page.start+i+1).padStart(3,'0');const symbol=window.mushiverseCardArt(name,rarity);const label=document.createElement('strong');label.textContent=name;const tier=document.createElement('small');tier.textContent=rarity+' · '+(owned.has(name)?'所持':'未所持');tile.append(num,symbol,label,tier);tile.setAttribute('role','button');tile.tabIndex=0;tile.addEventListener('click',()=>openCardDetail(name));tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCardDetail(name)}});return tile}))}if(!el('mv77Cards').closest?.('.mvGachaRetiredGallery')){const counts={};for(const card of cards){const name=String(card?.name||'');if(!name)continue;counts[name]=(counts[name]||0)+1}el('mv77Cards').replaceChildren(...Object.entries(counts).slice(-30).reverse().map(([name,n])=>{const item=document.createElement('div');item.className='mv77Card mv78Collectible';const sample=cards.find(c=>c?.name===name);const rarity=['N','R','SR','SSR','LR'].includes(sample?.rarity)?sample.rarity:'N';item.classList.add('mv123Tier-'+rarity);const emoji=name.includes('チョウ')?'🦋':name.includes('テントウ')?'🐞':'🪲';const art=window.mushiverseCardArt(name,rarity);const title=document.createElement('strong');title.textContent=name;const meta=document.createElement('span');meta.className='mv78Rarity mv78'+rarity;meta.textContent=rarity+' · '+n+'枚';item.classList.add('mv78Tier'+rarity);item.setAttribute('role','button');item.setAttribute('tabindex','0');item.setAttribute('aria-label',name+'の詳細を見る');item.addEventListener('click',()=>openCardDetail(name));item.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCardDetail(name)}});item.append(art,title,meta);return item}));if(!cards.length)el('mv77Cards').textContent='まだカードがありません。';}const history=el('mv78History');if(history&&!history.closest?.('.mvGachaRetiredGallery')){history.replaceChildren(...state.history.slice(-5).reverse().map(h=>{const row=document.createElement('div');row.className='mv78HistoryRow';const date=document.createElement('small');const d=new Date(h.at);date.textContent=Number.isNaN(d.getTime())?'ガチャ履歴':d.toLocaleString('ja-JP');const result=document.createElement('span');result.textContent=Array.isArray(h.results)?h.results.map(result=>typeof result==='string'?result.replace(/^((?:N|R|SR|SSR|LR):)(.+)$/u,(_,tier,name)=>tier+(window.mushiverseGachaDisplayName?.(name)??name)):result).join(' / '):'';row.append(date,result);return row}));if(!state.history.length)history.textContent='まだガチャ履歴はありません。'}return true;}
 function claim(){if(working)return;working=true;try{if(!render())return;const date=today();if(state.lastClaim>=date){message('今日はすでに受け取り済みです。');return}const before={...state};const day=state.bonusDay%BONUS_DAYS+1;const reward=bonusCoins(day);state.coins+=reward;state.bonusDay=day;state.streak=dayNumber(date)-dayNumber(state.lastClaim)===1?state.streak+1:1;state.lastClaim=date;if(!save()){state=before;return}document.dispatchEvent(new Event('mushiverse:coin-reward'));message('ログインボーナス '+day+'日目：'+reward+'コインを受け取りました。')}finally{working=false;render()}}
 function pick(){const roll=Math.floor(Math.random()*1000);let rarity=roll<1?'SSR':roll<20?'SR':roll<200?'R':'N';if(state.ssrPity>=99)rarity='SSR';else if(state.srPity>=29&&rarity!=='SSR')rarity='SR';const pool=pools[rarity];const [name,,,id]=pool[Math.floor(Math.random()*pool.length)];state.srPity=rarity==='SR'||rarity==='SSR'?0:state.srPity+1;state.ssrPity=rarity==='SSR'?0:state.ssrPity+1;return {name,rarity,...(id?{id}:{}),at:new Date().toISOString()}}
-function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{if(!render())return;const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||gachaResultText('insufficient','コインまたはチケットが足りません。');drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent=el('mv101Machine')?.dataset?.crankCount==='10'?'角のハンドルを回して10連引く':'角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(markNewCards(got,displayCards(before.cards)));message('')}finally{working=false;render()}}
+function draw(n){if(working||document.getElementById('mv88Reveal'))return;working=true;try{if(!render())return;const before=JSON.parse(JSON.stringify(state));const cost=n===10?450:COST;if(n===1&&state.tickets>0){state.tickets--}else if(state.coins>=cost){state.coins-=cost}else{const text=el('mv77DrawHint')?.textContent||gachaResultText('insufficient','コインまたはチケットが足りません。');drawStatus(text);return}if(el('mvWoodStatus'))el('mvWoodStatus').textContent=el('mv101Machine')?.dataset?.crankCount==='10'?'角のハンドルを回して10連引く':'角のハンドルを回して1回引く';const got=Array.from({length:n},pick);state.cards.push(...got);state.history.push({at:new Date().toISOString(),results:got.map(x=>x.rarity+':'+x.name)});state.history=state.history.slice(-50);if(!save()){state=before;render();return}render();document.dispatchEvent(new CustomEvent('mushiverse:gacha-drawn',{detail:{count:n}}));document.dispatchEvent(new Event('mushiverse:gacha-audio-start'));showGachaReveal(withLocalPresentationCopies(markNewCards(got,displayCards(before.cards)),displayCards(state.cards)));message('')}finally{working=false;render()}}
 function markNewCards(results, owned){
  const other=typeof window==='undefined'?null:window.mushiverseGachaOwnedSnapshot?.();
  const seen=new Set([...owned.map(card=>card?.name),...(other?.names??[])]);
@@ -4283,20 +4283,19 @@ function markNewCards(results, owned){
   return {...card,isNew};
  });
 }
+function withLocalPresentationCopies(cards,owned){
+ const counts=new Map(),walletCounts=window.user?.id?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
+ for(const entry of owned)if(typeof entry?.name==='string')counts.set(entry.name,(counts.get(entry.name)||0)+1);
+ return cards.map(card=>card.rarity==='LR'?card:{...card,displayCopies:(counts.get(card.name)||0)+(walletCounts.get(card.name)||0)});
+}
 function gachaResultText(key,fallback,count){return window.mushiverseGachaResultText?.(key,count)??fallback}
 function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  // The draw has already settled. Count existing owner-local cards, plus
  // verified receipt copies only, for presentation. Never add cards here.
- const ownerAtReveal=userKey();
- const localCounts=new Map();
- if(allowLegacyRepeat&&state&&lastUserKey===ownerAtReveal)for(const entry of displayCards(state.cards??[]))if(typeof entry?.name==='string')localCounts.set(entry.name,(localCounts.get(entry.name)||0)+1);
- const walletCounts=window.user?.id?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
+ const ownerAtReveal=window.user?.id??null;
  const resultCopies=card=>{
-  if(ownerAtReveal!==userKey())return null;
-  if(Object.hasOwn(card,'displayCopies'))return Number.isSafeInteger(card.displayCopies)&&card.displayCopies>0?card.displayCopies:null;
-  if(!allowLegacyRepeat)return null;
-  const n=(localCounts.get(card.name)||0)+(walletCounts.get(card.name)||0);
-  return n>0?n:null;
+  if(ownerAtReveal!==(window.user?.id??null))return null;
+  return Number.isSafeInteger(card.displayCopies)&&card.displayCopies>0?card.displayCopies:null;
  };
  const resultLevel=(card,node)=>{
   if(card.rarity==='LR')return;
@@ -4957,7 +4956,7 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 const zoomHint=document.createElement('span');zoomHint.className='mv90ZoomHint';zoomHint.setAttribute('aria-hidden','true');
 const setArtZoom=zoomed=>{
   art.setAttribute('aria-pressed',String(zoomed));
-  const face=art.closest('.mvCardFaceDetail');if(face)face.dataset.zoomed=String(zoomed);
+  const face=art.closest?.('.mvCardFaceDetail');if(face)face.dataset.zoomed=String(zoomed);
   const label=text(zoomed?'resetZoom':'zoom');
   art.setAttribute('aria-label',label);zoomHint.textContent=label;
 };
@@ -4979,11 +4978,11 @@ if(count>0&&!window.mushiverseCardStrength.assist({name,rarity})){
  const train=document.createElement('button');train.type='button';train.className='mv90TrainingAction';
  train.textContent=({ja:'カード強化を開く',en:'Open card training',ko:'카드 강화 열기','zh-CN':'打开卡牌强化','zh-TW':'開啟卡牌強化',es:'Abrir mejora de cartas',fr:'Ouvrir le renforcement',de:'Kartenverbesserung öffnen'})[lang]||'Open card training';
  train.onclick=()=>{
-  if(key!==favoritesKey()||(!readCards().some(card=>card?.name===name)&&!(window.user?.id&&window.mushiverseDuelCardCounts?.()?.has(name)))){d.close();return;}
+  if(key!==favoritesKey()||!readCards().some(card=>card?.name===name)){d.close();return;}
   const launcher=$('mvTrainingOpen');if(!launcher)return;
   d.close();launcher.click();
  };
- (front??art).before(train);
+ if(readCards().some(card=>card?.name===name))(front??art).before(train);
 }
 const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);if(!front){if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));}d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;

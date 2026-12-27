@@ -823,7 +823,7 @@
             if(!name||!['N','R','SR','SSR','LR'].includes(card.rarity))return null;
             const isNew=!retry&&receipt.replayed===false&&preceding.complete&&!preceding.names.has(name);
             preceding.names.add(name);recentConfirmedNames.add(name);
-            return {name,rarity:card.rarity,isNew,displayCopies:!isLR&&preceding.complete?(preceding.localCounts.get(name)||0)+(receiptCounts.get(name)||0):null,...(isLR?{edition:card.edition}:{})};
+            return {name,rarity:card.rarity,isNew,...(isLR?{edition:card.edition}:{displayCopies:preceding.complete?(preceding.localCounts.get(name)||0)+(receiptCounts.get(name)||0):null})};
           });
           if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards,{confirmEffects:!retry&&receipt.replayed===false});
         }
