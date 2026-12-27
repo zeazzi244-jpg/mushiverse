@@ -21,7 +21,13 @@ select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,
  case when i=11 then clock_timestamp()+interval '1 day' else null end,
  clock_timestamp(),
  case when i=10 then clock_timestamp() else null end
-from generate_series(7,14) i;
+from generate_series(7,15) i;
+-- Installed production may have no legacy starter schema. Verify the
+-- exact candidate grants safely before that optional table exists.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000015',false);
+do $$begin assert public.first_partner_v1('resume')->>'stage'='battle';end$$;
+reset role;
 -- The optional legacy starter schema on the owner-tested stable app. Keep
 -- its actual migration and API unchanged; isolate only its LR dependencies.
 create table public.albaseraph_inventory(singleton boolean primary key,issued smallint not null,distribution_enabled boolean not null);
@@ -122,7 +128,7 @@ reset role;
 do $$
 declare a uuid:='00000000-0000-4000-8000-000000000007'; c integer; result jsonb;
 begin
- assert (select count(*) from mushiverse_onboarding.partners)=2;
+ assert (select count(*) from mushiverse_onboarding.partners)=3;
  assert (select count(*) from mushiverse_onboarding.partners where owner=a)=1;
  assert (select count(*) from public.gacha_paid_draws)=1;
  assert (select count(*) from mushiverse_starter.receipts)=1;
