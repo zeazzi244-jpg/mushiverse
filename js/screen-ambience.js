@@ -4,12 +4,14 @@
   let Context;try{Context=window.AudioContext||window.webkitAudioContext;}catch{}
   if (document.getElementById('mvScreenAmbienceStyle')) return;
   const key = 'mushiverse-screen-ambience';
+  const bgmKey='mushiverse-global-bgm-enabled-v1',gachaBgmKey='mushiverse-gacha-bgm-volume',cardBgmKey='mushiverse-card-bgm-volume';
+  const exclusive=()=>battle||tutorial;
   const copy = {
     ja:'背景音', en:'Background audio', ko:'배경음', 'zh-Hans':'背景音', 'zh-Hant':'背景音',
     es:'Sonido ambiental', fr:'Ambiance sonore', de:'Hintergrundklang'
   };
   const buttons = [];
-  let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock, retryUnlock;
+  let enabled = saved(), context, current, buffer, draw = false, battle = false, tutorial = false, pageHidden = false, unlock, retryUnlock;
   const gachaTrack = 'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3';
   let gachaBuffer, gachaLoading, gachaFailure = 0;
   const cardTrack = 'assets/audio/mushiverse-shadow-archive.mp3';
@@ -32,18 +34,22 @@
   ];
 
   function saved() {
-    try { return localStorage.getItem(key) !== 'false'; } catch { return true; }
+    try { const explicit=localStorage.getItem(bgmKey);return (explicit??localStorage.getItem(key)) !== 'false'; } catch { return true; }
   }
 
   // Gacha volume/mute controls apply only to the approved gacha soundtrack.
   // Home and the dedicated card soundtrack share the master toggle, not these controls.
   function gachaLevel() {
     try {
-      if (localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
-      const raw=localStorage.getItem('mushiverse-gacha-volume');
-      const stored=raw == null ? .35 : Number(raw);
-      return Math.min(.6, Math.max(0,Number.isFinite(stored)?stored:.35));
-    } catch { return .35; }
+      if (localStorage.getItem(bgmKey)==null&&localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
+      const raw=localStorage.getItem(gachaBgmKey)??localStorage.getItem('mushiverse-gacha-volume');
+      const stored=raw == null ? .55 : Number(raw);
+      return Math.min(.6, Math.max(0,Number.isFinite(stored)?stored:.55));
+    } catch { return .55; }
+  }
+  function cardLevel(){
+    try{const raw=localStorage.getItem(cardBgmKey),stored=raw==null?.52:Number(raw);return Math.min(.65,Math.max(0,Number.isFinite(stored)?stored:.52));}
+    catch{return .52;}
   }
 
   function soundtrack() {
@@ -165,6 +171,7 @@
   function wanted() {
     return enabled && !pageHidden && !document.hidden &&
       (document.body.dataset.screen !== 'gacha' || gachaLevel() > 0) &&
+      (document.body.dataset.screen !== 'collection' || cardLevel() > 0) &&
       (!document.body.classList.contains('mv128Kids') || ['gacha','profile','collection','home'].includes(document.body.dataset.screen));
   }
 
@@ -194,7 +201,7 @@
   // The approved card collection loop has its own verified local asset/cache.
   // Late loads may cache the bytes, but sync only starts the currently visible route.
   function loadCardTrack() {
-    if (cardBuffer || cardLoading || cardFailure || battle ||
+    if (cardBuffer || cardLoading || cardFailure || exclusive() ||
         typeof window.fetch !== 'function' || typeof context?.decodeAudioData !== 'function') return;
     const owner = context;
     let request;
@@ -221,11 +228,11 @@
     if(desiredRoute!==mode){desiredRoute=mode;nativeFailureMode=undefined;}
     if(!wanted()){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
     // A modal battle owns its own exclusive soundtrack and effects.
-    if(battle&&(useGacha||useCard)){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
-    const level=battle||(!useGacha&&draw)?0:(useGacha ? .92*gachaLevel()*(draw ? .44 : 1) : .28);
+    if(exclusive()&&(useGacha||useCard)){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
+    const level=exclusive()||(!useGacha&&draw)?0:(useGacha ? .92*gachaLevel()*(draw ? .44 : 1) : useCard ? cardLevel() : .28);
     const plugin=mode!=='shared'&&nativeFailureMode!==mode?nativePlugin():null;
     if(nativeBlocked||nativeStopPending)return;
-    if(nativeRecord&&(!plugin||nativeRecord.mode!==mode)){nativeStop(battle);return;}
+    if(nativeRecord&&(!plugin||nativeRecord.mode!==mode)){nativeStop(exclusive());return;}
     if(plugin){
       if(current)retireWeb();
       // A scheduled WebAudio fade must finish before the native player starts.
@@ -236,7 +243,7 @@
     if(!context&&nativeFailureMode===mode){try{prepareContext();}catch{}}
     if(!context||context.state!=='running'){if(current||retiring.size)silence();return;}
     if(current&&current.trackName!==mode)retireWeb();
-    if(battle&&!current)return;
+    if(exclusive()&&!current)return;
     if(draw&&!useGacha&&!current)return;
     if(useGacha){loadGachaTrack();if(!gachaBuffer)return;}
     else if(useCard){loadCardTrack();if(!cardBuffer)return;}
@@ -283,7 +290,7 @@
     }catch{}
   }
   function startFromGesture(event){
-    if(!event.isTrusted||!wanted()||battle||event.target?.closest?.('.mvScreenAmbience'))return;
+    if(!event.isTrusted||!wanted()||exclusive()||event.target?.closest?.('.mvScreenAmbience'))return;
     unlockFromGesture();
   }
   function unlockFromGesture(){
@@ -348,7 +355,7 @@
         enabled = !enabled;
         try { localStorage.setItem(key,String(enabled)); } catch {}
         paint();
-        if (enabled && event.isTrusted && wanted() && !battle) unlockFromGesture();
+        if (enabled && event.isTrusted && wanted() && !exclusive()) unlockFromGesture();
         else if (!enabled) {silence();if(nativeRecord||nativeStopPending)nativeStop(true);}
         document.dispatchEvent?.(new Event('mushiverse:screen-audio-setting'));
       });
@@ -368,6 +375,9 @@
     document.addEventListener('mushiverse:language-changed',paint);
     document.addEventListener('mushiverse:battle-audio-open',() => { battle = true; sync(); });
     document.addEventListener('mushiverse:battle-audio-close',() => { battle = false; sync(); });
+    document.addEventListener('mushiverse:tutorial-audio-open',()=>{tutorial=true;sync();});
+    document.addEventListener('mushiverse:tutorial-audio-close',()=>{tutorial=false;sync();});
+    document.addEventListener('mushiverse:global-sound-settings',()=>{enabled=saved();paint();if(enabled)foreground();else{silence();if(nativeRecord||nativeStopPending)nativeStop(true);}});
     document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
     document.addEventListener('visibilitychange',() => { if (document.hidden) {silence();if(nativeRecord||nativeStopPending)nativeStop(true);} else foreground(); });
@@ -375,12 +385,12 @@
     window.addEventListener('pageshow',() => { pageHidden = false; foreground(); });
     function updateGachaVolume(event) {
       if(document.body.dataset.screen!=='gacha')return;
-      if(event.isTrusted&&wanted()&&!battle&&context?.state!=='running')unlockFromGesture();
+      if(event.isTrusted&&wanted()&&!exclusive()&&context?.state!=='running')unlockFromGesture();
       else sync();
     }
     window.addEventListener('storage',event => {
-      if (event.key === key || event.key === null) { enabled = saved(); paint(); sync(); return; }
-      if (event.key === 'mushiverse-gacha-mute' || event.key === 'mushiverse-gacha-volume') sync();
+      if (event.key === key || event.key === bgmKey || event.key === null) { enabled = saved(); paint(); sync(); return; }
+      if (event.key === 'mushiverse-gacha-mute' || event.key === 'mushiverse-gacha-volume'||event.key===gachaBgmKey||event.key===cardBgmKey) sync();
     });
     // Same-document controls do not dispatch a storage event.
     document.addEventListener('input',event=>{if(event.target?.matches?.('.mvWoodVolume'))updateGachaVolume(event);});

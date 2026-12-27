@@ -5119,7 +5119,8 @@ const KEY='mushiverse-tap-sounds-enabled';
 let enabled=true;try{enabled=localStorage.getItem(KEY)!=='false'}catch{}
 let ctx=null,lastPlayed=0;
 function play(){
- if(!enabled||document.hidden)return;
+ let sfx=enabled;try{const explicit=localStorage.getItem('mushiverse-global-sfx-enabled-v1');sfx=explicit===null?localStorage.getItem(KEY)!=='false':explicit!=='false'}catch{}
+ if(!sfx||document.hidden)return;
  const now=performance.now();if(now-lastPlayed<65)return;lastPlayed=now;
  try{
   const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;
@@ -5154,7 +5155,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 function init(){
  const mount=document.getElementById('mv86GachaMount');if(!mount||document.getElementById('mv101Machine'))return;
  const unit=document.createElement('section');unit.id='mv101Machine';unit.dataset.crankCount='1';unit.setAttribute('aria-label','ガシャポン筐体イラスト');
- unit.innerHTML='<div class="mvWoodHeader"><h2>✦ 幻想昆虫ガチャ</h2><time class="mvWoodClock" datetime="00:00"></time></div><p class="mvWoodBalance" aria-label="所持コイン"></p><div class="mvWoodMachine"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt="森の切り株に作られたガチャ筐体"><button type="button" class="mvWoodHandle" aria-label="ハンドルを回して1回引く" aria-describedby="mvWoodStatus"><span aria-hidden="true">↻</span></button></div><div class="mvCrankSelection" role="group" aria-label="ハンドルで引く回数"><small class="mvCrankCountLabel">ハンドル回数</small><button type="button" data-crank-count="1" aria-pressed="true">1回</button><button type="button" data-crank-count="10" aria-pressed="false">10連</button></div><button type="button" id="mvFocusDraw" disabled>ガチャをまわす</button><div class="mvWoodActions"></div><p id="mvWoodStatus" role="status">指でハンドルを弧を描くように回し、光ったら離すと1回引けます。</p><button type="button" class="mvWoodCollection" hidden>所持カード・図鑑を見る</button><details class="mvGachaOdds"><summary>全レア度の排出率（1回あたり）</summary><dl><div><dt>SSR</dt><dd>0.1%</dd></div><div><dt>SR</dt><dd>1.9%</dd></div><div><dt>R</dt><dd>18%</dd></div><div><dt>N</dt><dd>80%</dd></div><div><dt>LR</dt><dd>0%</dd></div></dl><p>無料ガチャにはLRは含まれません。</p></details><details class="mvWoodAudio"><summary>ガチャの音量と演出</summary><label><span class="mvWoodVolumeText">効果音</span> <input type="range" class="mvWoodVolume" min="0" max="60" value="35"></label><label><input type="checkbox" class="mvWoodMute"> <span class="mvWoodMuteText">消音</span></label><label><input type="checkbox" class="mvGachaEcoToggle"> <span class="mvGachaEcoText">ガチャの省電力モード</span></label></details><div class="mvGachaRarityHint" hidden inert aria-label="SSRの紹介"><span class="mvGachaMystery" aria-hidden="true">✦ ? ✦</span><span><strong>SSR · 幻の昆虫</strong><small>出現率 0.1% · 何が出るかはお楽しみ</small></span></div><p class="mvGachaPrice" hidden style="margin:10px 0 0;font-size:13px">1回50コイン · 10連450コイン</p>';
+ unit.innerHTML='<div class="mvWoodHeader"><h2>✦ 幻想昆虫ガチャ</h2><time class="mvWoodClock" datetime="00:00"></time></div><p class="mvWoodBalance" aria-label="所持コイン"></p><div class="mvWoodMachine"><img src="assets/gacha/forest-machine.webp" width="720" height="720" alt="森の切り株に作られたガチャ筐体"><button type="button" class="mvWoodHandle" aria-label="ハンドルを回して1回引く" aria-describedby="mvWoodStatus"><span aria-hidden="true">↻</span></button></div><div class="mvCrankSelection" role="group" aria-label="ハンドルで引く回数"><small class="mvCrankCountLabel">ハンドル回数</small><button type="button" data-crank-count="1" aria-pressed="true">1回</button><button type="button" data-crank-count="10" aria-pressed="false">10連</button></div><button type="button" id="mvFocusDraw" disabled>ガチャをまわす</button><div class="mvWoodActions"></div><p id="mvWoodStatus" role="status">指でハンドルを弧を描くように回し、光ったら離すと1回引けます。</p><button type="button" class="mvWoodCollection" hidden>所持カード・図鑑を見る</button><details class="mvGachaOdds"><summary>全レア度の排出率（1回あたり）</summary><dl><div><dt>SSR</dt><dd>0.1%</dd></div><div><dt>SR</dt><dd>1.9%</dd></div><div><dt>R</dt><dd>18%</dd></div><div><dt>N</dt><dd>80%</dd></div><div><dt>LR</dt><dd>0%</dd></div></dl><p>無料ガチャにはLRは含まれません。</p></details><details class="mvWoodAudio"><summary>ガチャの演出設定</summary><label><span class="mvWoodVolumeText">効果音</span> <input type="range" class="mvWoodVolume" min="0" max="60" value="35"></label><label><input type="checkbox" class="mvWoodMute"> <span class="mvWoodMuteText">消音</span></label><label><input type="checkbox" class="mvGachaEcoToggle"> <span class="mvGachaEcoText">ガチャの省電力モード</span></label></details><div class="mvGachaRarityHint" hidden inert aria-label="SSRの紹介"><span class="mvGachaMystery" aria-hidden="true">✦ ? ✦</span><span><strong>SSR · 幻の昆虫</strong><small>出現率 0.1% · 何が出るかはお楽しみ</small></span></div><p class="mvGachaPrice" hidden style="margin:10px 0 0;font-size:13px">1回50コイン · 10連450コイン</p>';
  const clock=unit.querySelector('.mvWoodClock');
  const updateClock=()=>{
   const now=new Date();
@@ -5343,6 +5344,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </style>
 <script src="js/forest-gacha-audio.js"></script>
 <script src="js/screen-ambience.js"></script>
+<script src="js/central-sound-settings.js" defer></script>
 <script src="js/coin-celebration.js"></script>
 <script src="js/gacha-haptics.js"></script>
 

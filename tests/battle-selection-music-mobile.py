@@ -76,7 +76,7 @@ def test_selection(page,url):
         expect(d.locator('.soloRosterRow')).to_have_count(1)
         state(1)
     def card_on():
-        page.wait_for_function("document.body.dataset.screen==='collection'&&qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='shadow'&&Math.abs(qaApprovedAudio.level('shadow')-.28)<.03")
+        page.wait_for_function("document.body.dataset.screen==='collection'&&qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='shadow'&&Math.abs(qaApprovedAudio.level('shadow')-.52)<.03")
         page.wait_for_function("qaApprovedAudio.verified('shadow')")
     def close(card_music=False):
         d.locator('.mvBattleV1Top button').last.tap()
@@ -160,26 +160,20 @@ def test_selection(page,url):
     assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1,'resume reuses original home buffer'
     page.locator('nav [data-tab=gacha]').tap()
     page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='fusion'&&qaApprovedAudio.level('fusion')>.1")
-    # The real master toggle is in the cabinet audio controls.
-    if not page.locator('#gacha .mvScreenAmbience').is_visible():
-        if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
-            page.locator('#mvGachaOptionsToggle').tap()
-        if not page.locator('#gacha .mvScreenAmbience').is_visible():
-            page.locator('#gacha .mvWoodAudio > summary').tap()
-    master=page.locator('#gacha .mvScreenAmbience')
+    # The shared master now lives in Home > Details instead of the cabinet.
+    page.locator('nav [data-tab=profile]').tap();lucky_on()
+    master=page.locator('#mvSoundBgm')
+    if not master.is_visible():page.locator('#mv86AdvancedToggle').tap()
     expect(master).to_be_visible();expect(master).to_have_attribute('aria-pressed','true')
     master.tap();expect(master).to_have_attribute('aria-pressed','false')
     page.wait_for_function("qaApprovedAudio.names().length===0&&qaApprovedAudio.lucky.size===0")
-    page.locator('nav [data-tab=profile]').tap()
     assert page.evaluate("qaApprovedAudio.lucky.size===0&&localStorage.getItem('mushiverse-screen-ambience')==='false'")
     page.locator('nav [data-tab=collection]').tap()
     assert page.evaluate("qaApprovedAudio.names().length===0"),'master mute must suppress card music'
-    page.locator('nav [data-tab=gacha]').tap()
-    if not master.is_visible():
-        if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
-            page.locator('#mvGachaOptionsToggle').tap()
-        if not master.is_visible():page.locator('#gacha .mvWoodAudio > summary').tap()
+    page.locator('nav [data-tab=profile]').tap()
+    if not master.is_visible():page.locator('#mv86AdvancedToggle').tap()
     master.tap();expect(master).to_have_attribute('aria-pressed','true')
+    page.locator('nav [data-tab=gacha]').tap()
     page.wait_for_function("qaApprovedAudio.names().join(',')==='fusion'&&qaApprovedAudio.level('fusion')>.1")
     page.locator('nav [data-tab=profile]').tap();lucky_on()
     open_prep()
@@ -206,7 +200,7 @@ def test_card_first_tap(page,url):
     page.wait_for_function("typeof window.mushiverseOpenBattlePreview==='function'")
     assert page.evaluate("qaApprovedAudio.loads.filter(x=>x.name==='shadow').length===0"),'card source loaded before its route'
     page.locator('nav [data-tab=collection]').tap()
-    page.wait_for_function("document.body.dataset.screen==='collection'&&qaApprovedAudio.names().join(',')==='shadow'&&qaApprovedAudio.verified('shadow')&&Math.abs(qaApprovedAudio.level('shadow')-.28)<.03")
+    page.wait_for_function("document.body.dataset.screen==='collection'&&qaApprovedAudio.names().join(',')==='shadow'&&qaApprovedAudio.verified('shadow')&&Math.abs(qaApprovedAudio.level('shadow')-.52)<.03")
     assert page.evaluate("qaApprovedAudio.count('shadow')===1&&qaApprovedAudio.lucky.size===0")
     page.locator('nav [data-tab=profile]').tap()
     page.wait_for_function("qaApprovedAudio.names().length===0&&qaApprovedAudio.lucky.size===1&&qaApprovedAudio.luckyVerified()")

@@ -59,14 +59,14 @@ with sync_playwright() as pw:
  assert page.locator('#mvFocusMute').count()==0, 'No duplicate mute button in fullscreen'
  page.locator('#mvImmersiveClose').tap()
  page.wait_for_selector('#mv101Machine.mvImmersive',state='detached')
- page.locator('#mvGachaOptionsToggle').tap()
- page.locator('#mvGachaAudioSettings summary').tap()
- page.locator('.mvWoodMute').check()
- assert page.evaluate("localStorage.getItem('mushiverse-gacha-mute')")=='true'
- page.locator('.mvWoodMute').uncheck()
- assert page.evaluate("localStorage.getItem('mushiverse-gacha-mute')")=='false'
- page.locator('#mvGachaAudioSettings summary').tap()
- page.locator('#mvGachaOptionsToggle').tap()
+ page.locator('nav [data-tab="profile"]').tap()
+ effects=page.locator('#mvSoundSfx')
+ if not effects.is_visible():page.locator('#mv86AdvancedToggle').tap()
+ effects.tap()
+ assert page.evaluate("localStorage.getItem('mushiverse-global-sfx-enabled-v1')")=='false'
+ effects.tap()
+ assert page.evaluate("localStorage.getItem('mushiverse-global-sfx-enabled-v1')")=='true'
+ page.locator('nav [data-tab="gacha"]').tap()
  single=page.locator('#mvPaidCoinSingle')
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='legacy'")
  handle=page.locator('#mv101Machine .mvWoodHandle')

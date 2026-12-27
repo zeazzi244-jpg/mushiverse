@@ -71,9 +71,30 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             ended(c["id"]);assert len(loops(57.6))==1
             page.evaluate("""()=>{window.qaHidden=false;document.dispatchEvent(new Event('visibilitychange'));}""")
             resumed=wait_loop(57.6,2)
-            toggle=page.locator("#collection .mvScreenAmbience");expect(toggle).to_be_visible()
-            toggle.tap();ended(resumed["id"]);assert len(loops(57.6))==2
-            toggle.tap();c3=wait_loop(57.6,3)
+            # The master and independent volumes live in Home > Details.
+            page.locator('nav [data-tab="profile"]').tap();ended(resumed["id"])
+            toggle=page.locator("#mvSoundBgm")
+            if not toggle.is_visible():page.locator("#mv86AdvancedToggle").tap()
+            expect(toggle).to_be_visible();expect(page.locator("#mvSoundSfx")).to_be_visible()
+            expect(page.locator("#mvSoundGachaBgm")).to_have_value("45")
+            expect(page.locator("#mvSoundCardBgm")).to_have_value("52")
+            assert page.locator("#collection .mvScreenAmbience").is_hidden()
+            toggle.tap();expect(toggle).to_have_attribute("aria-pressed","false")
+            page.locator('nav [data-tab="collection"]').tap()
+            assert len(loops(57.6))==2
+            page.locator('nav [data-tab="profile"]').tap()
+            if not toggle.is_visible():page.locator("#mv86AdvancedToggle").tap()
+            toggle.tap();expect(toggle).to_have_attribute("aria-pressed","true")
+            sfx=page.locator("#mvSoundSfx");sfx.tap();expect(sfx).to_have_attribute("aria-pressed","false")
+            assert page.evaluate("localStorage.getItem('mushiverse-global-bgm-enabled-v1')")== "true"
+            gacha_slider=page.locator("#mvSoundGachaBgm");gacha_slider.press("End")
+            for _ in range(2):gacha_slider.press("ArrowLeft")
+            card_slider=page.locator("#mvSoundCardBgm");card_slider.press("End")
+            for _ in range(4):card_slider.press("ArrowLeft")
+            assert page.evaluate("localStorage.getItem('mushiverse-gacha-bgm-volume')")=="0.58"
+            assert page.evaluate("localStorage.getItem('mushiverse-card-bgm-volume')")=="0.61"
+            sfx.tap();expect(sfx).to_have_attribute("aria-pressed","true")
+            page.locator('nav [data-tab="collection"]').tap();c3=wait_loop(57.6,3)
             page.locator('nav [data-tab="gacha"]').tap();g2=wait_loop(82.285708,2);ended(c3["id"])
             assert g2["startedAt"]+0.03>=loops(57.6)[-1]["stopAt"]
             assert page.evaluate("qaBgm.sources.filter(r=>r.loop&&r.startedAt!==null&&!r.ended).length===1")

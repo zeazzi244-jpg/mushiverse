@@ -175,12 +175,12 @@ test('approved Guitar × EDM Fusion V4 is gacha-only, replaces shared music with
  assert.equal(app.sources[0].stops.length,1);
  assert.equal(app.sources[1].buffer,app.decoded);
  assert.equal(app.sources[1].loop,true);
- assert.equal(app.levels.at(-1),.92*.35);
+ assert.equal(app.levels.at(-1),.92*.55);
  app.send('mushiverse:gacha-audio-start');
- assert.equal(app.levels.at(-1),.92*.35*.44,'BGM continues below effects');
+ assert.equal(app.levels.at(-1),.92*.55*.44,'BGM continues below effects');
  assert.equal(app.sources.length,2);
  app.send('mushiverse:gacha-audio-close');
- assert.equal(app.levels.at(-1),.92*.35);
+ assert.equal(app.levels.at(-1),.92*.55);
  app.go('profile');
  assert.equal(app.sources[1].stops.length,1);
  assert.equal(app.sources[2].buffer,app.buffers[0]);
@@ -235,7 +235,7 @@ test('gacha mute and volume update Fusion V4 only, ordinary screens retain their
  const app=harness({on:true,media:true,screen:'gacha'});
  app.send('click',{isTrusted:true});await new Promise(setImmediate);
  const loop=app.sources.at(-1);
- assert.equal(loop.buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.35);
+ assert.equal(loop.buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.55);
  app.store.set('mushiverse-gacha-volume','0.6');
  app.send('input',{isTrusted:true,target:{matches:()=>true}});
  assert.equal(app.levels.at(-1),.92*.6);assert.equal(app.sources.at(-1),loop);
@@ -258,7 +258,7 @@ test('approved SHADOW ARCHIVE is byte-identical and collection-only, with separa
  app.send('click',{isTrusted:false});assert.equal(app.created(),0);
  app.send('click',{isTrusted:true});await new Promise(setImmediate);
  assert.equal(app.requests.length,1);assert.equal(app.requests[0].url,path);assert.equal(app.sources.length,1);
- const initial=app.sources[0];assert.equal(initial.buffer,app.cardDecoded);assert.equal(initial.loop,true);assert.equal(app.levels.at(-1),.28);
+ const initial=app.sources[0];assert.equal(initial.buffer,app.cardDecoded);assert.equal(initial.loop,true);assert.equal(app.levels.at(-1),.52);
  app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
  app.store.set('mushiverse-gacha-mute','true');app.send('input',{isTrusted:true,target:{matches:()=>true}});assert.equal(initial.stops.length,0);
  app.go('profile');assert.equal(initial.stops.length,1);const home=app.sources.at(-1);assert.equal(home.buffer,app.buffers[0]);
@@ -304,10 +304,10 @@ const flush=()=>new Promise(setImmediate);
 test('native iOS gacha and card BGM work without a WebAudio context; one player, tap/duck, hidden/foreground, battle and mute',async()=>{
  const f=nativeFixture(),app=harness({native:true,nativeScreen:f.plugin,noWeb:true,screen:'gacha'});
  await flush();assert.equal(f.active(),'gacha');assert.equal(app.created(),0);
- assert.equal(f.calls.at(-1)[1].volume,.92*.35);
+ assert.equal(f.calls.at(-1)[1].volume,.92*.55);
  app.send('click',{isTrusted:true});await flush();assert.equal(f.calls.filter(([n])=>n==='play').length,1);
- app.send('mushiverse:gacha-audio-start');await flush();assert.equal(f.calls.at(-1)[1].volume,.92*.35*.44);assert.equal(f.active(),'gacha');
- app.send('mushiverse:gacha-audio-close');await flush();assert.equal(f.calls.at(-1)[1].volume,.92*.35);
+ app.send('mushiverse:gacha-audio-start');await flush();assert.equal(f.calls.at(-1)[1].volume,.92*.55*.44);assert.equal(f.active(),'gacha');
+ app.send('mushiverse:gacha-audio-close');await flush();assert.equal(f.calls.at(-1)[1].volume,.92*.55);
  app.go('collection');await flush();assert.equal(f.active(),'card');
  assert.equal(f.calls.at(-2)[0],'stop');assert.equal(f.calls.at(-2)[1].immediate,false);
  app.send('click',{isTrusted:true});await flush();assert.equal(f.active(),'card');
@@ -341,7 +341,7 @@ test('WebAudio transitions fade to zero and never schedule a new BGM before the 
  app.go('gacha');await flush();const gacha=app.sources[1];
  assert.ok(home.stops[0]>4,'fade out on route switch');
  assert.ok(gacha.startAt>=home.stops[0],'sequential start after previous scheduled stop');
- app.send('mushiverse:gacha-audio-start');assert.equal(app.levels.at(-1),.92*.35*.44);
+ app.send('mushiverse:gacha-audio-start');assert.equal(app.levels.at(-1),.92*.55*.44);
  app.document.hidden=true;app.send('visibilitychange');assert.ok(gacha.stops.length);assert.equal(app.sources.length,2);
 });
 
@@ -358,4 +358,35 @@ test('native screen player uses the two approved bundle files, loops, fades and 
  assert.match(screen,/didBecomeActiveNotification/);
  assert.match(screen,/MushiverseNativeMusicGate\.battleActive/);
  assert.match(swift,/MushiverseNativeMusicGate\.stopScreen\?\(\)/);
+});
+
+// The master and two route controls are independent, bounded, and immediately
+// update the existing loop rather than creating duplicate music.
+test('centralized sound stores independent bounded gacha and card BGM levels',async()=>{
+ const app=harness({on:true,media:true});
+ app.go('gacha');app.send('click',{isTrusted:true});await new Promise(setImmediate);
+ const loop=app.sources.at(-1);assert.equal(loop.buffer,app.decoded);
+ app.store.set('mushiverse-gacha-bgm-volume','0.29');app.send('mushiverse:global-sound-settings');
+ assert.equal(app.sources.at(-1),loop);assert.equal(app.levels.at(-1),.92*.29);
+ app.store.set('mushiverse-gacha-bgm-volume','9');app.send('mushiverse:global-sound-settings');
+ assert.equal(app.levels.at(-1),.92*.6);
+ app.go('collection');await new Promise(setImmediate);
+ const card=app.sources.at(-1);assert.equal(card.buffer,app.cardDecoded);assert.equal(app.levels.at(-1),.52);
+ app.store.set('mushiverse-card-bgm-volume','0.4');app.send('mushiverse:global-sound-settings');
+ assert.equal(app.sources.at(-1),card);assert.equal(app.levels.at(-1),.4);
+ app.store.set('mushiverse-global-sfx-enabled-v1','false');app.send('mushiverse:global-sound-settings');
+ assert.equal(app.sources.at(-1),card);assert.equal(app.levels.at(-1),.4);
+ app.store.set('mushiverse-global-bgm-enabled-v1','false');app.send('mushiverse:global-sound-settings');
+ assert.ok(card.stops.length);const count=app.sources.length;
+ app.go('gacha');assert.equal(app.sources.length,count);
+});
+
+test('tutorial intro owns the audio lane, restoring ambient only after the last modal closes',()=>{
+ const app=harness({on:true});
+ app.send('click',{isTrusted:true});assert.equal(app.sources.length,1);
+ app.send('mushiverse:tutorial-audio-open');assert.equal(app.levels.at(-1),0);
+ app.send('mushiverse:battle-audio-open');app.send('mushiverse:tutorial-audio-close');
+ assert.equal(app.levels.at(-1),0);assert.equal(app.sources.length,1);
+ app.send('mushiverse:battle-audio-close');assert.equal(app.levels.at(-1),.28);
+ assert.equal(app.sources.length,1);
 });

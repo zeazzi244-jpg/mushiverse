@@ -45,7 +45,7 @@ function startNativeMusic(plugin,mode,amplitude,options){
  const failed=()=>{
   if(nativeMusic!==record)return; // A newer route, mute or close wins.
   stopBattleMusic();
-  if(!document.hidden&&volume()>0)startWebBattleMusic(amplitude,options);
+  if(!document.hidden&&musicVolume()>0)startWebBattleMusic(amplitude,options);
  };
  try{
   void Promise.resolve(plugin.play({mode,volume:amplitude,command:record.command})).then(result=>{
@@ -65,8 +65,14 @@ function volume(){
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
  }catch{return .75} // Restricted iOS storage should not silently mute WebAudio.
 }
-// The battle switch is independent of the gacha/ambient sound settings.
-export function battleAudioEnabled(){return volume()>0;}
+// New explicit global preferences independently gate music and effects.
+// Legacy gacha/ambient settings remain isolated for old installations.
+const masterEnabled=kind=>{try{return window.localStorage?.getItem(kind==='music'?'mushiverse-global-bgm-enabled-v1':'mushiverse-global-sfx-enabled-v1')!=='false'}catch{return true}};
+const musicVolume=()=>masterEnabled('music')?volume():0;
+const effectsVolume=()=>masterEnabled('effects')?volume():0;
+export function battleMusicEnabled(){return musicVolume()>0;}
+export function battleEffectsEnabled(){return effectsVolume()>0;}
+export function battleAudioEnabled(){return battleMusicEnabled()||battleEffectsEnabled();}
 export function setBattleAudioEnabled(enabled){
  if(!enabled)stopBattleMusic();
  try{
@@ -133,6 +139,7 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);tensionVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
 export function battleSfx(kind,offset=0,level=1,rarity=null){
+  if(!battleEffectsEnabled())return;
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation,requestedTensionGeneration=tensionGeneration;
   const isTension=typeof kind==='string'&&kind.startsWith('tension-');
@@ -187,7 +194,7 @@ export function battleCountdownSfx(seconds){
  battleSfx('tension-clock-'+(seconds>3?'normal':seconds));
 }
 export function battleWindupSfx(special=false){
- if(!battleAudioEnabled()||document.hidden)return;
+ if(!battleEffectsEnabled()||document.hidden)return;
  cancelBattleTension();
  duckMusicFor(special?.46:.21,special?.17:.48);
  battleSfx(special?'tension-special-windup':'tension-windup');
@@ -197,7 +204,7 @@ export function battleContactSfx(kind,rarity){
  const special=typeof event==='string'&&(event==='special'||event.startsWith('special-'));
  if(!['hit-dealt','hit-received','special','special-thunder','special-slash','special-quake','special-cyclone','special-flare','special-starlight'].includes(event))return;
  cancelBattleTension();
- if(!battleAudioEnabled()||document.hidden)return;
+ if(!battleEffectsEnabled()||document.hidden)return;
  duckMusicFor(special?.35:.24,special?.32:.48);
  // Layer a short low-mid strike below the existing damage signature.
  // Body adds <=.144 at full volume; rarity sheen remains capped at .062
@@ -227,7 +234,7 @@ function rarityAccent(ctx,kind,rarity,offset,gain){
 }
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(ctx.state!=='running'||document.hidden)return;
-  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*effectsVolume()*2.1;if(!gain)return;
   const play=options=>tone(ctx,{...options,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
@@ -321,8 +328,8 @@ async function startApprovedLoop(ctx,mode,amplitude,token){
   if(current()){musicAbort=null;musicPending=false;loadPending=false;}
  }
 }
-export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false,crisis=false,retryPending=false}={}){
- if(!(requestedVolume>0)||document.hidden||!volume())return;
+export function startBattleMusic(requestedVolume=musicVolume(),{boss=false,selection=false,crisis=false,retryPending=false}={}){
+ if(!(requestedVolume>0)||document.hidden||!musicVolume())return;
  const options={boss,selection,crisis,retryPending};
  const plugin=nativeMusicPlugin();
  const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
@@ -351,7 +358,7 @@ function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=
    if(!musicPending&&!musicSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});
    return;
   }
-  if(document.hidden||!volume()||ctx.state!=='running'||musicSource||loadPending){if(!loadPending)musicPending=false;return;}
+  if(document.hidden||!musicVolume()||ctx.state!=='running'||musicSource||loadPending){if(!loadPending)musicPending=false;return;}
   musicPending=true;void startApprovedLoop(ctx,mode,amplitude,token);
  };
  if(ctx.state==='running'){start();return;}
@@ -377,6 +384,11 @@ export function stopBattleMusic(){
  try{source?.stop();}catch{}
  try{source?.disconnect();gain?.disconnect();}catch{}
  for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
+}
+export function stopBattleEffects(){
+ generation++;cancelBattleTension();
+ for(const osc of [...voices]){if(musicVoices.has(osc))continue;try{osc.stop()}catch{}voices.delete(osc);}
+ rarityVoices.clear();
 }
 export function stopBattleSfx({suspend=true,keepSelection=false}={}){
   generation++;cancelBattleTension();

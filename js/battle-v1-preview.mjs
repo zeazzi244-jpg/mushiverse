@@ -4,7 +4,7 @@ import {battleCopy} from './battle-rps-copy.js';
 import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js';
 import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
 import {playKoNarration,stopKoNarration} from './battle-ko-narration.mjs';
-import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled} from './battle-sfx.mjs';
+import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled,battleMusicEnabled,battleEffectsEnabled,stopBattleEffects} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
@@ -61,6 +61,7 @@ export function mountBattleV1Preview(){
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let koAnnounced=false,timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
+ let introAudio=false;
  let originScreen=null,audio=false,accountKey=null,search='',sort='power',rosterPage=0,demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
  const words=()=>battleCopy[lang()]||battleCopy.en;
@@ -72,6 +73,13 @@ export function mountBattleV1Preview(){
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
  function stopAudio(suspend=true,keepSelection=false){stopKoNarration();stopBattleSfx({suspend,keepSelection});}
+ // The first-card intro borrows the existing approved DARK METAL × EDM
+ // track. The actual READY explanation retains that tension track, then
+ // the normal/crisis/result battle lifecycle switches tracks and effects.
+ const startIntroAudio=()=>{if(introAudio&&!dialog.open&&!document.hidden&&battleMusicEnabled())startBattleMusic(undefined,{selection:true,retryPending:true});};
+ document.addEventListener('mushiverse:tutorial-audio-open',()=>{introAudio=true;startIntroAudio();});
+ document.addEventListener('mushiverse:tutorial-audio-close',()=>{introAudio=false;if(!dialog.open)stopAudio();});
+ document.addEventListener('pointerdown',event=>{if(event.isTrusted)startIntroAudio();},{capture:true,passive:true});
  // One battle music engine (native iOS or browser WebAudio) owns all
  // modes. First tap starts selection; READY→BATTLE switches once.
  function startCurrentMusic(retryPending=false){
@@ -97,11 +105,17 @@ export function mountBattleV1Preview(){
  if(typeof MutationObserver==='function')new MutationObserver(()=>{if(dialog.open&&document.body?.dataset?.screen!==originScreen)closeForRoute();}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();cleanup();});
  document.addEventListener('visibilitychange',()=>{
-  if(!dialog.open)return;
+  if(!dialog.open){if(introAudio){if(document.hidden)stopAudio();else startIntroAudio();}return;}
   if(document.hidden){if(deadline)remaining=Math.max(0,deadline-now());stopClock();stopAudio();stopBattleHaptics();}
   else if(valid()){startCurrentMusic();render();beginClock();}
  });
- window.addEventListener('focus',()=>{if(valid())startCurrentMusic(true);});
+ window.addEventListener('focus',()=>{if(valid())startCurrentMusic(true);else startIntroAudio();});
+ document.addEventListener('mushiverse:global-sound-settings',()=>{
+  if(!battleMusicEnabled())stopBattleMusic();
+  if(!battleEffectsEnabled()){stopKoNarration();stopBattleEffects();}
+  if(valid()){audio=config.music!==false&&battleAudioEnabled();startCurrentMusic(true);render();}
+  else startIntroAudio();
+ });
  document.addEventListener('mushiverse:language-changed',()=>{if(valid())render();});
  function enter(next,ms){stopClock();phase=next;remaining=ms;lastTickSeconds=null;render();beginClock();}
  // Visual pressure never changes the deadline, selected hand or combat rules.

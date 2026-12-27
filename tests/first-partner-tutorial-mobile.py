@@ -18,6 +18,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page=browser.new_page(viewport={"width":width,"height":height},is_mobile=True,has_touch=True,reduced_motion="reduce")
             page.route("**/*",lambda r:r.fulfill(body=fixture,content_type="application/javascript") if r.request.url.endswith("/assets/vendor/supabase/supabase.js") else r.continue_() if r.request.url.startswith(url+"/") else r.abort())
             page.add_init_script("""localStorage.setItem('mushiverse-language-v1','ja');if(!sessionStorage.getItem('qa-first-init')){sessionStorage.setItem('qa-first-init','yes');sessionStorage.setItem('qa-first-delay','yes');}""")
+            page.add_init_script(path='tests/fixtures/approved-battle-audio-spy.js')
             errors=[];page.on("pageerror",lambda e:errors.append(e.stack))
             page.goto(url,wait_until="domcontentloaded")
             welcome=page.locator("#mvFirstPartnerDialog");battle=page.locator(".mvBattleV1Dialog");invite=page.locator("#mvReferralDialog")
@@ -60,6 +61,9 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert_no_device_award(owner)
             page.evaluate("qaFirst.blockPartner=false;window.dispatchEvent(new Event('online'))")
             expect(welcome).to_be_visible(timeout=15000)
+            # Actual card-grant intro uses the exact locally bundled approved DARK METAL × EDM.
+            page.wait_for_function("qaApprovedAudio.names().join(',')==='selection'&&qaApprovedAudio.verified('selection')&&qaApprovedAudio.luckyLevel()<.005",timeout=15000)
+            assert page.evaluate("qaApprovedAudio.clean()")
             assert page.evaluate("qaFirst.grants(qaFirst.NEW)")==1
             assert_no_device_award(owner)
             assert page.evaluate("id=>!localStorage.getItem('mushiverse-first-partner-signup-v1:'+id)",owner)
