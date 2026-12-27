@@ -36,3 +36,19 @@ test('invalid card selection and invalid hand cannot advance the tutorial',()=>{
  assert.deepEqual(tutorialAction(hand,'hand','invalid'),hand);
  assert.deepEqual(tutorialAction(hand,'skill'),hand);
 });
+
+test('practice finish leads to optional invite and skipping never awards coins',()=>{
+ let state=newTutorial();
+ state=tutorialAction(state,'choose',0);
+ state=tutorialAction(state,'hand','paper');
+ state=tutorialAction(state,'skill');
+ assert.equal(state.step,'finish');
+ state=tutorialAction(state,'continue');
+ assert.equal(state.step,'invite');
+ assert.deepEqual(tutorialAction(state,'submit','arbitrary-code'),state);
+ state=tutorialAction(state,'skip');
+ assert.equal(state.step,'done');
+ assert.equal(state.feedback,'skipped');
+ assert.equal(Object.hasOwn(state,'coins'),false);
+ assert.deepEqual(tutorialAction(state,'skip'),state);
+});
