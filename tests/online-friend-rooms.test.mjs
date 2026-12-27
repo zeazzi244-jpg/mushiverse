@@ -22,3 +22,25 @@ test('room IDs distinguish same phrase and expire', () => {
  assert.throws(()=>rooms.join({roomId:a.roomId,guestId:'c',passphrase:'1234',now:900000}),/unavailable/);
  assert.throws(()=>rooms.startRound({roomId:b.roomId,actorId:'stranger',now:1}),/unavailable/);
 });
+
+test('both players can read the same resolved result without resolving twice', () => {
+ const rooms = new FriendRooms();
+ const {roomId} = rooms.create({hostId:'host',passphrase:'自由な合言葉',now:0});
+ rooms.join({roomId,guestId:'guest',passphrase:'自由な合言葉',now:1});
+ rooms.startRound({roomId,actorId:'host',now:2});
+ rooms.commit({roomId,actorId:'host',hand:'paper',now:3});
+ rooms.commit({roomId,actorId:'guest',hand:'rock',now:4});
+ const first = rooms.reveal({roomId,actorId:'host',now:4});
+ assert.equal(first.winner,1);
+ assert.deepEqual(rooms.reveal({roomId,actorId:'guest',now:5}),first);
+ assert.deepEqual(rooms.resume({roomId,actorId:'guest',now:6}).result,first);
+});
+test('expired room rejects new round and hand commits', () => {
+ const rooms = new FriendRooms();
+ const {roomId} = rooms.create({hostId:'host',passphrase:'test',now:0});
+ rooms.join({roomId,guestId:'guest',passphrase:'test',now:1});
+ assert.throws(()=>rooms.startRound({roomId,actorId:'host',now:900000}),/unavailable/);
+ rooms.startRound({roomId,actorId:'host',now:2});
+ assert.throws(()=>rooms.commit({roomId,actorId:'host',hand:'rock',now:900000}),/unavailable/);
+ assert.throws(()=>rooms.reveal({roomId,actorId:'guest',now:900000}),/unavailable/);
+});
