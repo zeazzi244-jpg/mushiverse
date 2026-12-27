@@ -656,7 +656,7 @@ export function mountBattleV1Preview(){
   audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();
   if(options.firstPartner){
    const record=window.mushiverseFirstPartnerState?.(tutorialOwner);
-   if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||record.card.name!==options.firstPartner.name)return false;
+   if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||!record.card||record.card.name!==options.firstPartner.name)return false;
    selected=roster.find(card=>card.name===record.card.name);
    if(!selected||!config.stillOwned?.(selected.name))return false;
    // Real one-insect battle, real timer and damage rules. This guided match
