@@ -206,11 +206,6 @@ html body[data-screen="gacha"][data-game-mode="gacha-battle"] main > #gacha{
  margin:0;padding:5px 7px;min-width:44px;min-height:44px;font-size:.7rem;max-width:7rem;
  border-radius:10px;line-height:1.25;
 }
-#gacha #mv101Machine #mvFocusMute{
- flex:none;min-width:44px;min-height:44px;margin:0;padding:5px 8px;
- background:#18291e;border:1px solid #526958;border-radius:10px;color:#f2deb0;font-size:15px;
-}
-#gacha #mv101Machine #mvFocusMute[aria-pressed="true"]{opacity:.74}
 #gacha #mv101Machine.mvImmersive{
  padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px)!important;
  background:radial-gradient(ellipse at 50% 35%,#173629,#081610 72%)!important;
@@ -323,18 +318,7 @@ function init(){
  const settings=unit.querySelector('.mvWoodAudio');
  const header=unit.querySelector('.mvWoodHeader');
  if(header)header.append(open);else if(settings)settings.append(open);else machine.before(open);
- const muteInput=unit.querySelector('.mvWoodMute');
- const soundButton=document.createElement('button');soundButton.type='button';soundButton.id='mvFocusMute';
- function paintSound(){
-  if(!muteInput)return;
-  const muted=!!muteInput.checked,copy=crankModeWords[stageLanguage()]||crankModeWords.en;
-  soundButton.textContent=muted?'♪ ×':'♪';soundButton.setAttribute('aria-pressed',String(muted));
-  soundButton.setAttribute('aria-label',muted?copy[6]:copy[5]);
- }
- if(header&&muteInput){
-  header.append(soundButton);soundButton.addEventListener('click',()=>muteInput.click());
-  muteInput.addEventListener('change',paintSound);paintSound();
- }
+ // Audio remains enabled by default; explicit mute stays in the audio settings.
  const close=document.createElement('button');close.type='button';close.id='mvImmersiveClose';close.hidden=true;
  const instruction=document.createElement('p');instruction.id='mvImmersiveInstruction';instruction.hidden=true;
  machine.before(instruction);unit.prepend(close);
@@ -364,7 +348,6 @@ function init(){
   const one=unit.querySelector('[data-crank-count="1"]'),ten=unit.querySelector('[data-crank-count="10"]');
   if(one)one.textContent=crank[1];if(ten)ten.textContent=crank[2];
   unit.querySelector('.mvWoodHandle')?.setAttribute('aria-label',unit.dataset.crankCount==='10'?crank[4]:crank[3]);
-  paintSound();
   machine.querySelector('img')?.setAttribute('alt',tr('森の切り株に作られたガチャ筐体','Gacha machine carved into a forest tree stump'));
  }
  document.addEventListener('mushiverse:language-changed',localize);

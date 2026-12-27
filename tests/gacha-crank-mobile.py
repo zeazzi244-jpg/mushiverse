@@ -48,6 +48,22 @@ with sync_playwright() as pw:
 
 
  page.locator('nav [data-tab="gacha"]').tap()
+ page.wait_for_selector('#mvImmersiveOpen',state='visible')
+ assert page.locator('#mvFocusMute').count()==0, 'No duplicate mute button in the normal cabinet'
+ assert not page.locator('.mvWoodMute').is_checked(), 'Audio defaults to enabled'
+ page.locator('#mvImmersiveOpen').tap()
+ page.wait_for_selector('#mv101Machine.mvImmersive')
+ assert page.locator('#mvFocusMute').count()==0, 'No duplicate mute button in fullscreen'
+ page.locator('#mvImmersiveClose').tap()
+ page.wait_for_selector('#mv101Machine.mvImmersive',state='detached')
+ page.locator('#mvGachaOptionsToggle').tap()
+ page.locator('#mvGachaAudioSettings summary').tap()
+ page.locator('.mvWoodMute').check()
+ assert page.evaluate("localStorage.getItem('mushiverse-gacha-mute')")=='true'
+ page.locator('.mvWoodMute').uncheck()
+ assert page.evaluate("localStorage.getItem('mushiverse-gacha-mute')")=='false'
+ page.locator('#mvGachaAudioSettings summary').tap()
+ page.locator('#mvGachaOptionsToggle').tap()
  single=page.locator('#mvPaidCoinSingle')
  page.wait_for_function("document.querySelector('#mvPaidCoinSingle')?.dataset.drawSource==='legacy'")
  handle=page.locator('#mv101Machine .mvWoodHandle')

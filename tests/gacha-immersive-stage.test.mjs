@@ -18,6 +18,7 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
     };
   }
   const machine = {before(node) { elements.set(node.id, node); }, querySelector() {}};
+  const header = {...element(), append(node) { elements.set(node.id, node); }};
   const effects = element();
   const mute = element();
   const eco = element();
@@ -27,7 +28,7 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   const unit = {
     ...element(), dataset: {},
     querySelector(selector) {
-      return ({'.mvWoodMachine':machine, '.mvWoodVolumeText':effects, '.mvWoodMuteText':mute, '.mvGachaEcoToggle':eco, '.mvGachaEcoText':ecoLabel})[selector] ?? null;
+      return ({'.mvWoodHeader':header, '.mvWoodMachine':machine, '.mvWoodVolumeText':effects, '.mvWoodMuteText':mute, '.mvGachaEcoToggle':eco, '.mvGachaEcoText':ecoLabel})[selector] ?? null;
     },
     prepend(node) { elements.set(node.id, node); },
     classList: {
@@ -55,6 +56,7 @@ test('the fullscreen gacha restores scroll and resumes localization after page c
   const open = elements.get('mvImmersiveOpen');
   const close = elements.get('mvImmersiveClose');
   assert.match(open.textContent, /大画面/);
+  assert.equal(elements.has('mvFocusMute'), false, 'Cabinet header has no duplicate mute shortcut');
   assert.equal(eco.checked,true);
   assert.equal(bodyClasses.has('mvGachaEco'),true);
   eco.checked=false;
