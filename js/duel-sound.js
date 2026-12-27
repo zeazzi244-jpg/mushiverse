@@ -15,9 +15,11 @@
   function volume(kind='sfx') {
     try {
       if(localStorage.getItem('mushiverse-display-mode-v1')==='kids') return 0;
-      const master=localStorage.getItem(kind==='bgm'?'mushiverse-global-bgm-enabled-v1':'mushiverse-global-sfx-enabled-v1');
+      const bgm=localStorage.getItem('mushiverse-global-bgm-enabled-v1'),sfx=localStorage.getItem('mushiverse-global-sfx-enabled-v1');
+      const master=kind==='bgm'?bgm:sfx;
       if(master==='false')return 0;
-      if(master==null&&(localStorage.getItem('mushiverse-tap-sounds-enabled')==='false'||localStorage.getItem('mushiverse-gacha-mute')==='true')) return 0;
+      if(master==null&&(kind!=='bgm'||sfx==null)&&(localStorage.getItem('mushiverse-tap-sounds-enabled')==='false'||localStorage.getItem('mushiverse-gacha-mute')==='true')) return 0;
+      if(kind==='bgm'&&(bgm!=null||sfx!=null))return .5;
       const stored=localStorage.getItem('mushiverse-gacha-volume');
       return stored===null?0.5:Math.min(1,Math.max(0,Number(stored)||0));
     } catch {return 0;}
