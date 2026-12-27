@@ -119,6 +119,13 @@ try:
             assert ctl('force-reconnect')['ok']
             expect(da.locator('#mvOnlineRoomReconnect')).to_contain_text('復帰')
             assert ctl('online',owner=B)['ok']
+            # Replace the application server process while retaining the fixture DB.
+            bridge.terminate()
+            bridge.wait(timeout=10)
+            bridge=Popen(['node','tests/online-room-mobile-server.mjs'],stdout=PIPE,text=True)
+            ready=bridge.stdout.readline().strip()
+            assert ready.startswith('READY '),ready
+            backend='http://127.0.0.1:'+ready.split()[1]
             configure(pb,B);pb.wait_for_function("window.onlineRoomAvailable===true")
             db=enter(pb);expect(db.locator('#mvOnlineRoomStage')).to_be_visible()
             expect(da.locator('[data-online-hand="rock"]')).to_be_enabled()
