@@ -10,6 +10,19 @@ export function createFriendBattleGateway({ authenticate, rooms = new FriendRoom
   const peers = new Map();
   const members = new Map();
   const deadlines = new Map();
+  const joinAttempts = new Map();
+  const JOIN_WINDOW_MS = 60_000;
+  const MAX_JOIN_ATTEMPTS = 5;
+  function checkJoinLimit(userId) {
+    const current = now();
+    const record = joinAttempts.get(userId);
+    if (!record || current - record.startedAt >= JOIN_WINDOW_MS) {
+      joinAttempts.set(userId, {startedAt:current,count:1});
+      return;
+    }
+    if (record.count >= MAX_JOIN_ATTEMPTS) throw new Error('join rate limited');
+    record.count++;
+  }
   function clearDeadline(roomId) {
     const handle = deadlines.get(roomId);
     if (handle !== undefined) clearTimeout(handle);
@@ -49,6 +62,7 @@ export function createFriendBattleGateway({ authenticate, rooms = new FriendRoom
           send(socket,{type:'friend.created',requestId,...result});
         } else if (msg.type === 'friend.join') {
           if (roomId) throw new Error('already in room');
+          checkJoinLimit(userId);
           const result = rooms.join({roomId:msg.roomId,guestId:userId,passphrase:msg.passphrase,now:now()});
           peer.roomId = result.roomId;
           members.get(result.roomId)?.add(socket);
