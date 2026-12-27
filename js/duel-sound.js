@@ -12,21 +12,23 @@
       document.dispatchEvent(new CustomEvent('mushiverse:duel-sound',{detail:false}));
     }
   }
-  function volume() {
+  function volume(kind='sfx') {
     try {
       if(localStorage.getItem('mushiverse-display-mode-v1')==='kids') return 0;
-      if(localStorage.getItem('mushiverse-tap-sounds-enabled')==='false'||localStorage.getItem('mushiverse-gacha-mute')==='true') return 0;
+      const master=localStorage.getItem(kind==='bgm'?'mushiverse-global-bgm-enabled-v1':'mushiverse-global-sfx-enabled-v1');
+      if(master==='false')return 0;
+      if(master==null&&(localStorage.getItem('mushiverse-tap-sounds-enabled')==='false'||localStorage.getItem('mushiverse-gacha-mute')==='true')) return 0;
       const stored=localStorage.getItem('mushiverse-gacha-volume');
       return stored===null?0.5:Math.min(1,Math.max(0,Number(stored)||0));
     } catch {return 0;}
   }
-  function note(hz,length,delay=0,loudness=0.045) {
-    if(!context||document.hidden||!volume()) return;
+  function note(hz,length,delay=0,loudness=0.045,kind='sfx') {
+    if(!context||document.hidden||!volume(kind)) return;
     const t=context.currentTime+delay;
     const osc=context.createOscillator(), gain=context.createGain();
     osc.type='triangle'; osc.frequency.value=hz;
     gain.gain.setValueAtTime(0.0001,t);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,loudness*volume()),t+0.015);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,loudness*volume(kind)),t+0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001,t+length);
     osc.connect(gain);gain.connect(context.destination);
     osc.onended=()=>{osc.disconnect();gain.disconnect()};
@@ -34,7 +36,7 @@
   }
   function start() {
     if(endTimer) {stop();endTimer=null;}
-    if(context||document.hidden||!volume())return;
+    if(context||document.hidden||(!volume('bgm')&&!volume()))return;
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)return;
     try {
@@ -43,7 +45,7 @@
       document.dispatchEvent(new CustomEvent('mushiverse:duel-sound',{detail:true}));
       active.resume().catch(()=>{if(context===active)stop()});
       step=0;
-      const beat=()=>{if(document.hidden||!volume())return stop();const i=step++;note(melody[i%melody.length],.22,0,.055);if(i%2===0)note(melody[i%melody.length]/2,.24,0,.028);if(i%4===2)note(98,.09,0,.025);};
+      const beat=()=>{if(document.hidden||(!volume('bgm')&&!volume()))return stop();const i=step++;note(melody[i%melody.length],.22,0,.055,'bgm');if(i%2===0)note(melody[i%melody.length]/2,.24,0,.028,'bgm');if(i%4===2)note(98,.09,0,.025,'bgm');};
       beat();timer=setInterval(beat,300);
     } catch {stop();}
   }

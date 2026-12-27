@@ -10,6 +10,7 @@ let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPend
 let nativeMusic=null,nativeCommand=0;
 // Every mode points to the exact approved asset, not a procedural substitute.
 const TRACKS=Object.freeze({
+ intro:{url:new URL('../assets/audio/mushiverse-iron-vault.mp3',import.meta.url),bytes:1281546,duration:53.333333,level:.34},
  selection:{url:new URL('../assets/audio/mushiverse_dark_metal_edm_preview.wav',import.meta.url),bytes:1209644,duration:27.428571,level:.46},
  normal:{url:new URL('../assets/audio/mushiverse_battle_dark_metal_edm_v1.wav',import.meta.url),bytes:1323044,duration:30,level:.46},
  crisis:{url:new URL('../assets/audio/mushiverse_last_stand_metal_edm_preview.wav',import.meta.url),bytes:996184,duration:22.588209,level:.46},
@@ -45,7 +46,7 @@ function startNativeMusic(plugin,mode,amplitude,options){
  const failed=()=>{
   if(nativeMusic!==record)return; // A newer route, mute or close wins.
   stopBattleMusic();
-  if(!document.hidden&&volume()>0)startWebBattleMusic(amplitude,options);
+  if(!document.hidden&&musicVolume()>0)startWebBattleMusic(amplitude,options);
  };
  try{
   void Promise.resolve(plugin.play({mode,volume:amplitude,command:record.command})).then(result=>{
@@ -65,8 +66,14 @@ function volume(){
   return raw===null?.75:Math.min(1,Math.max(0,Number(raw)||0));
  }catch{return .75} // Restricted iOS storage should not silently mute WebAudio.
 }
-// The battle switch is independent of the gacha/ambient sound settings.
-export function battleAudioEnabled(){return volume()>0;}
+// New explicit global preferences independently gate music and effects.
+// Legacy gacha/ambient settings remain isolated for old installations.
+const masterEnabled=kind=>{try{return window.localStorage?.getItem(kind==='music'?'mushiverse-global-bgm-enabled-v1':'mushiverse-global-sfx-enabled-v1')!=='false'}catch{return true}};
+const musicVolume=()=>masterEnabled('music')?volume():0;
+const effectsVolume=()=>masterEnabled('effects')?volume():0;
+export function battleMusicEnabled(){return musicVolume()>0;}
+export function battleEffectsEnabled(){return effectsVolume()>0;}
+export function battleAudioEnabled(){return battleMusicEnabled()||battleEffectsEnabled();}
 export function setBattleAudioEnabled(enabled){
  if(!enabled)stopBattleMusic();
  try{
@@ -133,6 +140,7 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);tensionVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
 export function battleSfx(kind,offset=0,level=1,rarity=null){
+  if(!battleEffectsEnabled())return;
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation,requestedTensionGeneration=tensionGeneration;
   const isTension=typeof kind==='string'&&kind.startsWith('tension-');
@@ -187,7 +195,7 @@ export function battleCountdownSfx(seconds){
  battleSfx('tension-clock-'+(seconds>3?'normal':seconds));
 }
 export function battleWindupSfx(special=false){
- if(!battleAudioEnabled()||document.hidden)return;
+ if(!battleEffectsEnabled()||document.hidden)return;
  cancelBattleTension();
  duckMusicFor(special?.46:.21,special?.17:.48);
  battleSfx(special?'tension-special-windup':'tension-windup');
@@ -197,7 +205,7 @@ export function battleContactSfx(kind,rarity){
  const special=typeof event==='string'&&(event==='special'||event.startsWith('special-'));
  if(!['hit-dealt','hit-received','special','special-thunder','special-slash','special-quake','special-cyclone','special-flare','special-starlight'].includes(event))return;
  cancelBattleTension();
- if(!battleAudioEnabled()||document.hidden)return;
+ if(!battleEffectsEnabled()||document.hidden)return;
  duckMusicFor(special?.35:.24,special?.32:.48);
  // Layer a short low-mid strike below the existing damage signature.
  // Body adds <=.144 at full volume; rarity sheen remains capped at .062
@@ -226,7 +234,7 @@ function rarityAccent(ctx,kind,rarity,offset,gain){
  }
 }
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
-  if(ctx.state!=='running'||document.hidden)return;
+  if(ctx.state!=='running'||document.hidden||!battleEffectsEnabled())return;
   const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
   const play=options=>tone(ctx,{...options,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
@@ -292,7 +300,7 @@ async function startApprovedLoop(ctx,mode,amplitude,token){
  musicAbort=controller;loadPending=true;
  let source=null,gain=null;
  const current=()=>token===musicGeneration&&musicMode===mode&&musicOwnerContext===ctx;
- const canPlay=()=>current()&&!document.hidden&&volume()>0&&ctx.state==='running';
+ const canPlay=()=>current()&&!document.hidden&&musicVolume()>0&&ctx.state==='running';
  try{
   if(typeof ctx.decodeAudioData!=='function'||typeof ctx.createBufferSource!=='function'||typeof fetch!=='function')throw Error('Local audio unsupported');
   const response=await fetch(track.url,controller?{signal:controller.signal,cache:'force-cache'}:{cache:'force-cache'});
@@ -321,21 +329,21 @@ async function startApprovedLoop(ctx,mode,amplitude,token){
   if(current()){musicAbort=null;musicPending=false;loadPending=false;}
  }
 }
-export function startBattleMusic(requestedVolume=volume(),{boss=false,selection=false,crisis=false,retryPending=false}={}){
- if(!(requestedVolume>0)||document.hidden||!volume())return;
- const options={boss,selection,crisis,retryPending};
+export function startBattleMusic(requestedVolume=musicVolume(),{boss=false,selection=false,crisis=false,intro=false,retryPending=false}={}){
+ if(!(requestedVolume>0)||document.hidden||!musicVolume())return;
+ const options={boss,selection,crisis,intro,retryPending};
  const plugin=nativeMusicPlugin();
- const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
+ const mode=intro===true?'intro':selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
  const amplitude=Math.min(1,Math.max(0,requestedVolume));
  if(plugin){startNativeMusic(plugin,mode,amplitude,options);return;}
  if(nativeMusic)stopBattleMusic();
  startWebBattleMusic(amplitude,options);
 }
-function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=false,retryPending=false}={}){
+function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=false,intro=false,retryPending=false}={}){
  if(!(requestedVolume>0)||document.hidden)return;
  const ctx=getContext();if(!ctx)return;
  // Boss's dedicated theme wins over the ordinary crisis theme.
- const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
+ const mode=intro===true?'intro':selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
  if(musicMode!==null&&(musicMode!==mode||musicOwnerContext!==ctx))stopBattleMusic();
  const amplitude=Math.min(1,Math.max(0,requestedVolume));
  if(musicSource){
@@ -351,7 +359,7 @@ function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=
    if(!musicPending&&!musicSource&&!voices.size&&ctx.state==='running')ctx.suspend().catch(()=>{});
    return;
   }
-  if(document.hidden||!volume()||ctx.state!=='running'||musicSource||loadPending){if(!loadPending)musicPending=false;return;}
+  if(document.hidden||!musicVolume()||ctx.state!=='running'||musicSource||loadPending){if(!loadPending)musicPending=false;return;}
   musicPending=true;void startApprovedLoop(ctx,mode,amplitude,token);
  };
  if(ctx.state==='running'){start();return;}
@@ -377,6 +385,11 @@ export function stopBattleMusic(){
  try{source?.stop();}catch{}
  try{source?.disconnect();gain?.disconnect();}catch{}
  for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
+}
+export function stopBattleEffects(){
+ generation++;cancelBattleTension();
+ for(const osc of [...voices]){if(musicVoices.has(osc))continue;try{osc.stop()}catch{}voices.delete(osc);}
+ rarityVoices.clear();
 }
 export function stopBattleSfx({suspend=true,keepSelection=false}={}){
   generation++;cancelBattleTension();

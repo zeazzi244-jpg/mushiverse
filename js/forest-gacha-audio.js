@@ -22,9 +22,12 @@
 
   function volume() {
     try {
-      if (localStorage.getItem('mushiverse-tap-sounds-enabled') === 'false') return 0;
-      if (localStorage.getItem('mushiverse-screen-ambience') === 'false') return 0;
-      if (localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
+      const explicit=localStorage.getItem('mushiverse-global-sfx-enabled-v1');
+      if ((explicit??localStorage.getItem('mushiverse-tap-sounds-enabled')) === 'false') return 0;
+      // Preserve older device preferences until the new masters are used.
+      // The explicit BGM master must never mute independent effects.
+      if (explicit==null&&localStorage.getItem('mushiverse-global-bgm-enabled-v1')==null&&localStorage.getItem('mushiverse-screen-ambience') === 'false') return 0;
+      if (explicit==null&&localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
       const stored = localStorage.getItem('mushiverse-gacha-volume');
       const level = stored === null ? 0.35 : Number(stored);
       return Math.min(0.6, Math.max(0, Number.isFinite(level) ? level : 0.35));
@@ -409,7 +412,7 @@
   // immediately instead of waiting for the next cue to read the new volume.
   function updateVolume(event) {
     // Storage.clear() emits a null key and can reset all audio preferences.
-    if (event.type === 'storage' && event.key !== null && !['mushiverse-gacha-mute', 'mushiverse-gacha-volume', 'mushiverse-tap-sounds-enabled','mushiverse-screen-ambience'].includes(event.key)) return;
+    if (event.type === 'storage' && event.key !== null && !['mushiverse-gacha-mute', 'mushiverse-gacha-volume', 'mushiverse-tap-sounds-enabled','mushiverse-screen-ambience','mushiverse-global-sfx-enabled-v1','mushiverse-global-bgm-enabled-v1'].includes(event.key)) return;
     // A volume change in another tab must affect sounds already playing, not
     // only the next cue. In particular, lowering the volume must not leave a
     // previously queued SSR fanfare playing at its old level.
@@ -428,6 +431,7 @@
   }
   window.addEventListener('storage', updateVolume);
   document.addEventListener('mushiverse:screen-audio-setting',updateVolume);
+  document.addEventListener('mushiverse:global-sound-settings',updateVolume);
   // Storage events do not fire in the document that writes localStorage.
   // Listen after the controls' own input/change/click handlers persist values.
   document.addEventListener('input', event => {

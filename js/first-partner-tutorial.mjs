@@ -168,8 +168,9 @@ function mount(){
    const skip=button(w[4],async()=>{if(own()===owner&&!await finish(owner,'skipped'))notice.textContent=w[7];},'mvFirstPartnerSecondary');
    skip.dataset.firstPartnerSkip='true';panel.append(skip);
   }
-  panel.append(later);dialog.showModal();shownOwner=owner;start.focus({preventScroll:true});return true;
+  panel.append(later);dialog.showModal();document.dispatchEvent(new Event('mushiverse:tutorial-audio-open'));shownOwner=owner;start.focus({preventScroll:true});return true;
  }
+ dialog.addEventListener('close',()=>document.dispatchEvent(new Event('mushiverse:tutorial-audio-close')));
  dialog.addEventListener('cancel',event=>{event.preventDefault();declinedOwner=own();close();showResume(window.mushiverseFirstPartnerState?.(own()),own());});
  resume.addEventListener('click',()=>{
   const owner=own(),record=window.mushiverseFirstPartnerState?.(owner);

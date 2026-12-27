@@ -14,6 +14,7 @@ export function stopKoNarration(){
 
 export function playKoNarration({boss=false,enabled=true}={}){
  if(!enabled)return false;
+ try{if(globalThis.localStorage?.getItem('mushiverse-global-sfx-enabled-v1')==='false')return false;}catch{}
  stopKoNarration();
  if(typeof globalThis.Audio!=='function')return false;
  const token=generation;
