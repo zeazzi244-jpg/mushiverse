@@ -1,9 +1,16 @@
 -- STAGED CANDIDATE ONLY: not in the automatic migrations directory.
 -- Requires HMAC secret, privacy/retention approval and deployment review.
+-- Newly installed candidate is disabled; activation requires deliberate DB-owner
+-- approval AND the explicit Edge deployment flag (never part of this migration).
 begin;
 create schema mushiverse_referral;
 revoke all on schema mushiverse_referral from public,anon,authenticated,service_role;
 grant usage on schema mushiverse_referral to service_role;
+create table mushiverse_referral.rollout(
+ singleton boolean primary key check(singleton),
+ enabled boolean not null default false
+);
+insert into mushiverse_referral.rollout(singleton) values(true);
 -- Pseudonymous HMAC of verified email; no raw email or public identity data.
 -- Keep subject on deletion for anti-abuse, remove account UUID. A separate
 -- approved retention policy is required before rollout.
@@ -45,6 +52,7 @@ create table mushiverse_referral.attempts(
  attempts integer not null check(attempts between 1 and 8),
  primary key(subject_hash,hour_bucket)
 );
+alter table mushiverse_referral.rollout enable row level security;
 alter table mushiverse_referral.identities enable row level security;
 alter table mushiverse_referral.codes enable row level security;
 alter table mushiverse_referral.claims enable row level security;
@@ -75,7 +83,8 @@ begin
     (p_action='claim' and (p_code is null or p_code !~ '^MV-[0-9A-F]{20}$')) then
   return pg_catalog.jsonb_build_object('ok',false,'reason','invalid_request');
  end if;
- if p_open_at is null or p_open_at>pg_catalog.now() then
+ if not exists(select 1 from mushiverse_referral.rollout where singleton and enabled) or
+    p_open_at is null or p_open_at>pg_catalog.now() then
   return pg_catalog.jsonb_build_object('ok',false,'reason','unavailable');
  end if;
  select created_at into v_created from auth.users

@@ -26,9 +26,10 @@ Deno.serve(async(request:Request)=>{
  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  const openAt=Deno.env.get("MUSHIVERSE_REFERRAL_OPEN_AT"),secret=Deno.env.get("MUSHIVERSE_REFERRAL_IDENTITY_KEY");
  const opens=Date.parse(openAt??"");
+ const enabled=Deno.env.get("MUSHIVERSE_REFERRAL_REWARDS_ENABLED")==="true";
  // Fail closed until explicit production rollout, a stable dedicated HMAC secret,
  // approved retention/abuse policy, and deployed private RPC are all ready.
- if(!url||!anon||!service||!Number.isFinite(opens)||Date.now()<opens||!secret||! /^[0-9a-f]{64}$/i.test(secret))
+ if(!enabled||!url||!anon||!service||!Number.isFinite(opens)||Date.now()<opens||!secret||! /^[0-9a-f]{64}$/i.test(secret))
    return respond({ok:false,reason:"unavailable"},503);
  try{
   const client=createClient(url,anon,{global:{headers:{Authorization:token}}});

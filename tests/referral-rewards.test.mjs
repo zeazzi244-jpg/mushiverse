@@ -39,3 +39,19 @@ test('client preserves assets, sends only code/action, refreshes server wallet a
  assert.match(ui,/mushiverse:shop-closed/);
  assert.match(read('www/index.html'),/js\/referral-rewards\.js/);
 });
+
+test('referral rollout requires independent explicit Edge and private database opt-in',()=>{
+ assert.match(edge,/MUSHIVERSE_REFERRAL_REWARDS_ENABLED.*==="true"/);
+ assert.match(edge,/if\(!enabled\|\|/);
+ assert.match(sql,/enabled boolean not null default false/);
+ assert.match(sql,/insert into mushiverse_referral\.rollout\(singleton\) values\(true\)/);
+ assert.match(sql,/if not exists\(select 1 from mushiverse_referral\.rollout where singleton and enabled\)/);
+});
+test('first invitation acknowledges only an opened modal and failed server completion does not close',()=>{
+ assert.match(ui,/window\.mushiverseOfferFirstReferral=offerFirst/);
+ assert.match(ui,/querySelector\('dialog\[open\]:not\(#mvReferralDialog\)'\)/);
+ assert.match(ui,/if\(!dialog\.open\)\{openOwner=null;return false;\}/);
+ assert.match(ui,/window\.mushiverseFinishInvite\?\.\(id\)!==true/);
+ assert.match(ui,/skip\.disabled=closing/);
+ assert.doesNotMatch(ui,/offeredInSession\.add/);
+});
