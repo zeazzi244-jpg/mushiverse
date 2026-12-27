@@ -5,10 +5,16 @@
 import { FriendRooms } from './online-friend-rooms.mjs';
 const MAX_MESSAGE_BYTES = 1024;
 const allowed = new Set(['friend.create','friend.join','friend.start','friend.hand','friend.cancel']);
-export function createFriendBattleGateway({ authenticate, rooms = new FriendRooms(), now = Date.now } = {}) {
+export function createFriendBattleGateway({ authenticate, rooms = new FriendRooms(), now = Date.now, schedule = setTimeout } = {}) {
   if (typeof authenticate !== 'function') throw new TypeError('authenticate required');
   const peers = new Map();
   const members = new Map();
+  const deadlines = new Map();
+  function clearDeadline(roomId) {
+    const handle = deadlines.get(roomId);
+    if (handle !== undefined) clearTimeout(handle);
+    deadlines.delete(roomId);
+  }
   function send(socket, payload) {
     if (socket.readyState === 1) socket.send(JSON.stringify(payload));
   }
@@ -53,15 +59,26 @@ export function createFriendBattleGateway({ authenticate, rooms = new FriendRoom
           if (msg.type === 'friend.start') {
             const result=rooms.startRound({roomId,actorId:userId,now:now()});
             notify(roomId,{type:'friend.round',...result});
+            clearDeadline(roomId);
+            const handle = schedule(() => {
+              deadlines.delete(roomId);
+              try {
+                const outcome = rooms.reveal({roomId,actorId:userId,now:Math.max(now(),result.deadline)});
+                notify(roomId,{type:'friend.reveal',...outcome});
+              } catch { /* Round was already resolved or room was cancelled. */ }
+            }, Math.max(0,result.deadline-now()));
+            deadlines.set(roomId,handle);
           } else if (msg.type === 'friend.hand') {
             const result=rooms.commit({roomId,actorId:userId,hand:msg.hand,now:now()});
             send(socket,{type:'friend.committed',requestId,deadline:result.deadline});
             if (result.ready) {
               const outcome=rooms.reveal({roomId,actorId:userId,now:now()});
+              clearDeadline(roomId);
               notify(roomId,{type:'friend.reveal',...outcome});
             }
           } else if (msg.type === 'friend.cancel') {
             rooms.cancel({roomId,actorId:userId});
+            clearDeadline(roomId);
             notify(roomId,{type:'friend.closed'});
             for (const member of members.get(roomId) ?? []) {
               const state=peers.get(member); if(state) state.roomId=null;
