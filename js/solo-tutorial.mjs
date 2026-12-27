@@ -19,5 +19,13 @@ export function tutorialAction(state,action,value){
  // Invitation is optional. This state machine never grants currency or trusts a client-side claim.
  if(state.step==='finish'&&action==='continue')return {...state,step:'invite',feedback:''};
  if(state.step==='invite'&&action==='skip')return {...state,step:'done',feedback:'skipped'};
+ // The server owns referral validation and rewards. Never mark success from typed input.
+ if(state.step==='invite'&&action==='submit'&&typeof value==='string'&&value.trim())
+  return {...state,step:'invite-pending',feedback:'checking'};
+ if(state.step==='invite-pending'&&action==='verified'&&value===true)
+  return {...state,step:'done',feedback:'verified'};
+ if(state.step==='invite-pending'&&action==='rejected')
+  return {...state,step:'invite',feedback:'rejected'};
+ if(state.step==='invite-pending'&&action==='skip')return {...state,step:'done',feedback:'skipped'};
  return state;
 }
