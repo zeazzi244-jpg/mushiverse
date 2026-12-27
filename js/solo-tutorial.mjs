@@ -35,3 +35,20 @@ export function tutorialAction(state,action,value){
  if(state.step==='invite-pending'&&action==='skip')return {...state,step:'done',feedback:'skipped'};
  return state;
 }
+
+// Developer preview is a fresh, reward-free walkthrough. Never call the
+// first_partner_v1 RPC, mark the real tutorial complete, or grant assets.
+export function createTutorialPreview(){
+ let state=newTutorial();
+ return {
+  snapshot:()=>({...state}),
+  dispatch:(action,value)=>{
+   state=tutorialAction(state,action,value);
+   return {...state};
+  },
+  restart:()=>{
+   state=newTutorial();
+   return {...state};
+  }
+ };
+}
