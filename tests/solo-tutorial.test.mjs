@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen,tutorialStorageKey} from '../js/solo-tutorial.mjs';
+
+test('tutorial teaches a winning hand before special move and finish',()=>{
+ let state=newTutorial();
+ assert.equal(state.step,'choose');
+ state=tutorialAction(state,'choose',0);
+ assert.equal(state.step,'hand');
+ state=tutorialAction(state,'hand','rock');
+ assert.equal(state.feedback,'tie');
+ assert.equal(state.step,'hand');
+ state=tutorialAction(state,'hand','scissors');
+ assert.equal(state.feedback,'lost');
+ assert.equal(state.step,'hand');
+ state=tutorialAction(state,'hand','paper');
+ assert.equal(state.step,'skill');
+ state=tutorialAction(state,'skill');
+ assert.equal(state.step,'finish');
+});
+test('tutorial completion marker is scoped per account and never writes coins',()=>{
+ const values=new Map();
+ const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ assert.equal(tutorialSeen(storage,'player-a'),false);
+ assert.equal(markTutorialSeen(storage,'player-a'),true);
+ assert.equal(tutorialSeen(storage,'player-a'),true);
+ assert.equal(tutorialSeen(storage,'player-b'),false);
+ assert.notEqual(tutorialStorageKey('player-a'),tutorialStorageKey('player-b'));
+ assert.equal(values.size,1);
+});
+test('invalid card selection and invalid hand cannot advance the tutorial',()=>{
+ const initial=newTutorial();
+ assert.deepEqual(tutorialAction(initial,'choose',-1),initial);
+ assert.deepEqual(tutorialAction(initial,'choose',2),initial);
+ const hand=tutorialAction(initial,'choose',1);
+ assert.deepEqual(tutorialAction(hand,'hand','invalid'),hand);
+ assert.deepEqual(tutorialAction(hand,'skill'),hand);
+});
