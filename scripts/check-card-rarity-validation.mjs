@@ -8,7 +8,9 @@ const REQUIRED={
  'Actual owner-safe card battle and contact integrity','Approved boss soundtrack decode and lifecycle',
  'Actual close duel recording with real 3-second pressure','Existing battle mobile smoke (320,390,428)',
  'Existing wallet isolation and balances','Actual gacha role on local and server confirmed results',
- 'Existing gacha mobile and mechanical control regressions','Actual SSR and LR role with approved gacha audio recording']
+ 'Existing gacha mobile and mechanical control regressions','Actual SSR and LR role with approved gacha audio recording',
+ 'Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions'],
+ 'card-front':['All 400 approved card faces, exact artwork, mobile zoom and settled duplicates']
 };
 const exactMode=env=>env.TESTFLIGHT_INTERNAL==='true'&&env.REVIEW_CANDIDATE==='false'&&
  env.NET_RECEIPT_INTERNAL==='false'&&env.SANDBOX_REFUND_INTERNAL==='false'&&env.REQUESTED_CANDIDATE_VERSION==='';

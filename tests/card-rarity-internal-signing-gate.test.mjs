@@ -15,7 +15,9 @@ const names={
  browser:['Build offline iPhone web bundle','Rarity art in real battle screen and LR assist','Actual owner-safe card battle and contact integrity',
  'Approved boss soundtrack decode and lifecycle','Actual close duel recording with real 3-second pressure','Existing battle mobile smoke (320,390,428)',
  'Existing wallet isolation and balances','Actual gacha role on local and server confirmed results',
- 'Existing gacha mobile and mechanical control regressions','Actual SSR and LR role with approved gacha audio recording']
+ 'Existing gacha mobile and mechanical control regressions','Actual SSR and LR role with approved gacha audio recording',
+ 'Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions'],
+ 'card-front':['All 400 approved card faces, exact artwork, mobile zoom and settled duplicates']
 };
 const baseJobs=()=>Object.entries(names).map(([name,steps])=>({name,run_id:run.id,run_attempt:run.run_attempt,head_sha:sha,status:'completed',conclusion:'success',
  steps:steps.map(name=>({name,status:'completed',conclusion:'success'}))}));
@@ -38,7 +40,7 @@ test('dedicated lane permits only manual battle-internal owner workflow, not oth
  assert.equal(signingRefAllowed({...env,GITHUB_REF:'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225'}),true);
  assert.equal(signingRefAllowed({...env,GITHUB_REF:'refs/heads/dev/rikuto2-wallet-emergency-internal-20261225',GITHUB_EVENT_NAME:'push'}),false);
 });
-test('requires exact branch, checkout SHA, latest successful validation run and both real jobs',async()=>{
+test('requires exact branch, checkout SHA, latest successful validation run and all three real jobs',async()=>{
  const f=fixture();assert.deepEqual(await f.verify(),{runId:42,sha});
  assert.deepEqual(f.calls[0],{...context.repo,workflow_id:workflow,branch,head_sha:sha,per_page:100});
  assert.deepEqual(f.calls[1],{...context.repo,run_id:42,filter:'latest',per_page:100});
@@ -50,7 +52,8 @@ test('requires exact branch, checkout SHA, latest successful validation run and 
  {runs:[{...run,path:'.github/workflows/other.yml'}]},{runs:[{...run,name:'Other'}]},
  {runs:[{...run,status:'in_progress',conclusion:null}]},{runs:[{...run,conclusion:'failure'}]},
  {runs:[run,{...run,id:43,created_at:'2026-12-25T01:00:00Z',status:'queued',conclusion:null}]},
- {jobs:[]},{totalJobs:3},{jobs:baseJobs().slice(0,1)},
+ {jobs:[]},{totalJobs:4},{jobs:baseJobs().slice(0,1)},{jobs:baseJobs().filter(j=>j.name!=='card-front')},
+ {jobs:baseJobs().map(j=>({...j,steps:j.steps.filter(s=>s.name!=='Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions')}))},
  {jobs:baseJobs().map(j=>({...j,head_sha:other}))},{jobs:baseJobs().map(j=>({...j,run_attempt:2}))},
  {jobs:baseJobs().map(j=>({...j,run_id:43}))},{jobs:baseJobs().map(j=>({...j,conclusion:'failure'}))},
  {jobs:baseJobs().map(j=>({...j,steps:j.steps.map(s=>({...s,conclusion:'skipped'}))}))},
