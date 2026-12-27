@@ -31,19 +31,20 @@ export class FriendRooms {
   }
   startRound({ roomId, actorId, now = Date.now() }) {
     const room = this.#participant(roomId, actorId);
-    if (!room.guestId || (room.round && !room.round.resolved)) throw new Error('round unavailable');
+    if (now >= room.expires || !room.guestId || (room.round && !room.round.resolved)) throw new Error('round unavailable');
     room.round = createRound({ playerIds: [room.hostId, room.guestId], now });
     return { deadline: room.round.deadline };
   }
   commit({ roomId, actorId, hand, now = Date.now() }) {
     const room = this.#participant(roomId, actorId);
-    if (!room.round) throw new Error('round unavailable');
+    if (now >= room.expires || !room.round) throw new Error('round unavailable');
     const ready = submitHand(room.round, actorId, hand, now);
     return { ready, deadline: room.round.deadline }; // NEVER send opponent hand here
   }
   reveal({ roomId, actorId, now = Date.now() }) {
     const room = this.#participant(roomId, actorId);
-    if (!room.round) throw new Error('round unavailable');
+    if (now >= room.expires || !room.round) throw new Error('round unavailable');
+    if (room.round.resolved) return room.lastReveal;
     room.lastReveal = revealRound(room.round, now);
     return room.lastReveal;
   }
