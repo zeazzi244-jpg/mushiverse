@@ -1,5 +1,6 @@
 // MUSHIVERSE: Gemini gacha presentation proposal, adapted to the settled-card
 // manual opener. No queue ownership, settlement, wallet, RNG, or card rendering.
+import {createSettledCinematicPlayer} from './gacha-cinematic-cues.mjs';
 const HIGH_RARITIES = new Set(['SSR', 'UR', 'LR']);
 const RARITIES = new Set(['N','R','SR','SSR','UR','LR']);
 const labels = {
@@ -56,15 +57,37 @@ if(typeof window!=='undefined'){
   omen.className='mvPachinkoOmen';omen.hidden=true;omen.setAttribute('aria-hidden','true');
   stage.append(omen);
   const media=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const film=document.createElement('div');
+  film.className='mvGachaCinematic';film.hidden=true;film.setAttribute('aria-hidden','true');
+  const beam=document.createElement('div');beam.className='mvCineBeam';
+  const bolt=document.createElement('div');bolt.className='mvCineBolt';
+  const smoke=document.createElement('div');smoke.className='mvCineSmoke';
+  const banner=document.createElement('div');banner.className='mvCineBanner';
+  const particles=document.createElement('div');particles.className='mvCineParticles';
+  for(let i=0;i<6;i++){const spark=document.createElement('i');spark.style.setProperty('--i',String(i));particles.append(spark);}
+  film.append(beam,bolt,smoke,particles,banner);stage.append(film);
+  const active=()=>allowed()&&overlay.isConnected&&!document.hidden&&document.body.dataset.screen==='gacha';
+  const reduced=()=>media?.matches===true||document.body.classList.contains('forceReduce')||document.body.classList.contains('mvGachaEco')||overlay.dataset.motion==='still';
+  let current={isNew:false,name:''};
+  const cinematic=createSettledCinematicPlayer({
+   active,reduced,
+   paint:plan=>{
+    film.dataset.effect=plan.effect;film.dataset.high=String(plan.blackout);
+    film.dataset.lightning=String(plan.lightning);film.dataset.new=String(plan.isNew);
+    film.dataset.exclusive=String(plan.exclusiveCutIn);
+    film.style.setProperty('--cine-duration',plan.duration+'ms');
+    banner.textContent=plan.banner;film.hidden=false;
+   },
+   clear:()=>{film.hidden=true;for(const key of ['effect','high','lightning','new','exclusive'])delete film.dataset[key];banner.textContent='';}
+  });
   const controller=createPachinkoGachaController({
    paint:({phase,text,tier})=>{omen.textContent=text;omen.dataset.phase=phase;omen.dataset.tier=tier;omen.hidden=false;},
    clear:()=>{omen.hidden=true;omen.textContent='';delete omen.dataset.phase;delete omen.dataset.tier;},
    cue:detail=>document.dispatchEvent(new CustomEvent('mushiverse:gacha-pachinko-cue',{detail})),
-   active:()=>allowed()&&overlay.isConnected&&!document.hidden&&document.body.dataset.screen==='gacha',
-   reduced:()=>media?.matches===true||document.body.classList.contains('forceReduce')||document.body.classList.contains('mvGachaEco')||overlay.dataset.motion==='still',
+   active,reduced,
    locale
   });
-  const cancel=()=>controller.close();
+  const cancel=()=>{controller.close();cinematic.close();};
   const visibility=()=>{if(document.hidden)cancel();};
   const motion=()=>{if(media?.matches)cancel();};
   const watcher=new MutationObserver(()=>{if(document.body.dataset.screen!=='gacha'||document.body.classList.contains('forceReduce')||document.body.classList.contains('mvGachaEco'))cancel();});
@@ -74,9 +97,10 @@ if(typeof window!=='undefined'){
   document.addEventListener('mushiverse:battle-audio-open',cancel);
   media?.addEventListener?.('change',motion);
   return {
-   play:controller.play,
+   setCurrent:({isNew=false,name=''}={})=>{current={isNew:isNew===true,name:typeof name==='string'?name:''};},
+   play:detail=>{const result=controller.play(detail);if(result)cinematic.play({rarity:detail.rarity,...current});else cinematic.close();current={isNew:false,name:''};return result;},
    close:cancel,
-   dispose(){cancel();watcher.disconnect();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('mushiverse:profile-account',cancel);document.removeEventListener('mushiverse:battle-audio-open',cancel);media?.removeEventListener?.('change',motion);omen.remove();}
+   dispose(){cancel();watcher.disconnect();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('mushiverse:profile-account',cancel);document.removeEventListener('mushiverse:battle-audio-open',cancel);media?.removeEventListener?.('change',motion);omen.remove();film.remove();}
   };
  };
 }

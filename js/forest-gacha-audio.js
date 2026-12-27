@@ -338,6 +338,9 @@
     const levels={N:1,R:2,SR:3,SSR:4,LR:5};
     const rise=levels[detail?.rarity];if(!rise)return;
     manualCue(detail,cardCues,time=>{
+      // Rarity-weighted short bass impact belongs to the confirmed card only.
+      const bass=[0,145,112,88,62,44][rise];
+      tone(time,bass,.16+rise*.025,.045+rise*.014,'sine',bass*.76);
       noise(time,1600+rise*370,.16,.15+rise*.02);
       bell(time,620+rise*117,.29+rise*.05,.10+rise*.012);
       if(rise>=3){noise(time+.10,2700,.16,.11);bell(time+.11,1110+rise*95,.36,.11);}

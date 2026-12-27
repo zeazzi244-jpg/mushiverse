@@ -1,0 +1,32 @@
+/* Existing wooden cabinet, settled-card effects. One layer, six finite particles,
+   no repeated strobe, no input interception, no persistent compositor loop. */
+#gacha #mv101Machine .mvWoodMachine{box-shadow:inset 0 0 16px #1e1308,0 5px 15px #0008}
+#gacha #mv101Machine .mvWoodHandle.is-turned{border-color:#ffe4a0;box-shadow:0 0 0 3px #b37e3c66,0 0 18px #edbc66aa}
+#mv88Reveal .mvWoodPrelude{box-shadow:0 0 0 2px #c29154aa,0 6px 17px #000a}
+#mv88Reveal .mvGachaCinematic{--cine:#97aa9e;--cine-hi:#e3f7e9;position:absolute;inset:0;z-index:5;overflow:hidden;isolation:isolate;pointer-events:none;border-radius:12px;color:var(--cine-hi);contain:paint}
+#mv88Reveal .mvGachaCinematic[hidden]{display:none!important}
+#mv88Reveal .mvGachaCinematic[data-effect="blue"]{--cine:#6ca5e9;--cine-hi:#d2edff}
+#mv88Reveal .mvGachaCinematic[data-effect="purple"]{--cine:#b17bea;--cine-hi:#ecdcff}
+#mv88Reveal .mvGachaCinematic[data-effect="gold"]{--cine:#e8b34a;--cine-hi:#fff3b7}
+#mv88Reveal .mvGachaCinematic[data-effect="rainbow"]{--cine:#94b5fb;--cine-hi:#fff}
+#mv88Reveal .mvGachaCinematic[data-effect="legendary"]{--cine:#d9e6ff;--cine-hi:#fff}
+#mv88Reveal .mvCineBeam{position:absolute;inset:0;border:3px solid var(--cine);background:radial-gradient(ellipse at center,transparent 46%,color-mix(in srgb,var(--cine) 56%,transparent));animation:mvCineRim var(--cine-duration,900ms) ease-out both}
+#mv88Reveal .mvGachaCinematic[data-high="true"] .mvCineBeam{background:linear-gradient(112deg,#140e12a6 0%,transparent 35%,transparent 65%,#b21b2740 100%),radial-gradient(ellipse at center,transparent 48%,color-mix(in srgb,var(--cine) 65%,transparent));animation:mvCineDarkRim var(--cine-duration,900ms) ease-out both}
+#mv88Reveal .mvCineSmoke{position:absolute;inset:auto 0 0;height:36%;background:radial-gradient(ellipse at 24% 100%,#adbbb33d,transparent 65%),radial-gradient(ellipse at 75% 95%,#ced8cc37,transparent 60%);animation:mvCineSmoke var(--cine-duration,900ms) ease-out both}
+#mv88Reveal .mvCineBanner{position:absolute;left:8%;right:8%;top:40%;padding:5px 8px;border:1px solid var(--cine);border-radius:5px;background:linear-gradient(110deg,#060a08b8,#202a23e8,#060a08b8);color:var(--cine-hi);font-weight:950;text-align:center;font-size:clamp(18px,5vw,29px);text-shadow:0 2px 7px #000;animation:mvCineCutIn var(--cine-duration,900ms) cubic-bezier(.19,1,.3,1) both}
+#mv88Reveal .mvGachaCinematic[data-high="false"] .mvCineBanner{top:auto;bottom:10px;font-size:13px;opacity:.85}
+#mv88Reveal .mvGachaCinematic[data-effect="gold"] .mvCineBanner{border:2px solid #ffe7a7;background:linear-gradient(110deg,#3e2506,#9e6828,#302006)}
+#mv88Reveal .mvGachaCinematic[data-effect="rainbow"] .mvCineBanner{border:2px solid #e9ebff;background:linear-gradient(110deg,#50274a,#375571,#2c654b,#624c22)}
+#mv88Reveal .mvGachaCinematic[data-exclusive="true"] .mvCineBanner{border:2px solid #fff3c4;background:linear-gradient(100deg,#17182b,#594477,#606777,#332840);box-shadow:0 0 18px #e2d6ff99}
+#mv88Reveal .mvCineBolt{display:none}
+#mv88Reveal .mvGachaCinematic[data-lightning="true"] .mvCineBolt{display:block;position:absolute;left:7%;top:7%;height:60%;width:24%;background:linear-gradient(var(--cine-hi),var(--cine));clip-path:polygon(70% 0,30% 46%,62% 47%,13% 100%,95% 34%,56% 34%);opacity:.6;animation:mvCineBolt 420ms ease-out both}
+#mv88Reveal .mvCineParticles{position:absolute;inset:0}
+#mv88Reveal .mvCineParticles i{position:absolute;left:calc(9% + var(--i)*16%);top:calc(15% + var(--i)*9%);width:5px;height:5px;transform:rotate(45deg);background:var(--cine-hi);box-shadow:0 0 6px var(--cine);animation:mvCineSpark var(--cine-duration,900ms) ease-out both}
+#mv88Reveal .mvGachaCinematic[data-new="true"] .mvCineParticles i{width:7px;height:7px}
+@keyframes mvCineRim{0%{opacity:0}15%{opacity:.76}80%{opacity:.33}100%{opacity:0}}
+@keyframes mvCineDarkRim{0%{opacity:0;transform:translateX(-2px)}10%{opacity:.64;transform:translateX(2px)}24%{opacity:.4;transform:none}80%{opacity:.3}100%{opacity:0}}
+@keyframes mvCineCutIn{0%{opacity:0;transform:translateX(-14%) scale(.96)}15%{opacity:1;transform:none}78%{opacity:.85}100%{opacity:0}}
+@keyframes mvCineSmoke{0%{opacity:0;transform:translateY(12%)}25%{opacity:.7}100%{opacity:0;transform:translateY(-12%)}}
+@keyframes mvCineBolt{0%{opacity:0}25%{opacity:.65}100%{opacity:0}}
+@keyframes mvCineSpark{0%{opacity:0;transform:translateY(8px) rotate(45deg)}20%{opacity:.85}100%{opacity:0;transform:translateY(-24px) rotate(90deg)}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mvGachaCinematic{display:none!important}#mv88Reveal .mvGachaCinematic *{animation:none!important}}

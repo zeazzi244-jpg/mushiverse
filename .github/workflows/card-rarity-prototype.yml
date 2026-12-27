@@ -101,6 +101,9 @@ jobs:
       - name: Actual settled capsule cinematic effect and motion fallback
         if: always()
         run: python3 tests/gacha-pachinko-mobile.py
+      - name: Actual current-card cinematic gold and legendary effect
+        if: always()
+        run: python3 tests/gacha-cinematic-mobile.py
       - name: Actual gacha role on local and server confirmed results
         if: always()
         run: python3 tests/gacha-confirm-role-mobile.py
