@@ -1,5 +1,5 @@
-#mvFirstPartnerDialog{width:min(calc(100% - 24px),420px);max-height:calc(100dvh - 40px);padding:0;border:1px solid #c7b16e;border-radius:18px;background:#101e18;color:#f5f0df;box-shadow:0 16px 60px #000b;overflow:auto}
-#mvFirstPartnerDialog::backdrop{background:#041009de}
+:is(#mvFirstPartnerDialog,#mvDeveloperTutorialReplayDialog){width:min(calc(100% - 24px),420px);max-height:calc(100dvh - 40px);padding:0;border:1px solid #c7b16e;border-radius:18px;background:#101e18;color:#f5f0df;box-shadow:0 16px 60px #000b;overflow:auto}
+:is(#mvFirstPartnerDialog,#mvDeveloperTutorialReplayDialog)::backdrop{background:#041009de}
 .mvFirstPartnerPanel{display:grid;gap:9px;padding:18px 15px 14px;text-align:center}
 .mvFirstPartnerPanel h2{margin:0;color:#f1d38c;font-size:clamp(20px,6vw,27px)}
 .mvFirstPartnerLead{margin:0;font-weight:750}
@@ -9,11 +9,23 @@
 .mvFirstPartnerCard .mvSharedCardArt{width:min(50vw,165px,26dvh)!important;max-width:165px!important;margin:0!important}
 .mvFirstPartnerCard img{max-width:100%;height:auto;object-fit:contain}
 .mvFirstPartnerNotice{margin:0;font-size:12px;color:#c6dbc9}
-#mvFirstPartnerDialog button,#mvFirstPartnerResume{min-height:44px;border-radius:10px;font-weight:750;touch-action:manipulation;padding:8px}
+:is(#mvFirstPartnerDialog,#mvDeveloperTutorialReplayDialog) button,#mvFirstPartnerResume{min-height:44px;border-radius:10px;font-weight:750;touch-action:manipulation;padding:8px}
 .mvFirstPartnerPrimary{background:#e5c981;color:#14231b;border:1px solid #f5e5b0}
 .mvFirstPartnerSecondary,#mvFirstPartnerResume{background:#213e30;color:#f1f7ef;border:1px solid #648877}
 #mvFirstPartnerResume{width:100%;margin:8px 0}
-#mvBattleV1Dialog .soloFirstPartnerTip{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px;margin:4px 0;background:#263c31;border:1px solid #c7b16e;border-radius:9px;color:#fff3cd;font-size:clamp(11px,3.1vw,14px);font-weight:650}
-#mvBattleV1Dialog .soloFirstPartnerTip p{margin:0;line-height:1.35}
-#mvBattleV1Dialog .soloFirstPartnerTip button{min-height:44px;flex:none;font-size:11px;padding:4px 5px;background:#152a21;color:#f6e6b4;border:1px solid #8e8964;border-radius:7px}
+:is(#mvBattleV1Dialog,.mvBattleV1Dialog) .soloFirstPartnerTip{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:6px 8px;margin:4px 0;background:#263c31;border:1px solid #c7b16e;border-radius:9px;color:#fff3cd;font-size:clamp(11px,3.1vw,14px);font-weight:650}
+:is(#mvBattleV1Dialog,.mvBattleV1Dialog) .soloFirstPartnerTip p{margin:0;line-height:1.35}
+:is(#mvBattleV1Dialog,.mvBattleV1Dialog) .soloFirstPartnerTip button{min-height:44px;flex:none;font-size:11px;padding:4px 5px;background:#152a21;color:#f6e6b4;border:1px solid #8e8964;border-radius:7px}
 @media(max-height:650px){.mvFirstPartnerPanel{padding:10px;gap:6px}.mvFirstPartnerCard .mvSharedCardArt{width:min(40vw,130px,21dvh)!important}}
+
+.mvTutorialCardDetails{width:100%;display:grid;gap:5px;color:#f5f0df}
+.mvTutorialPreferredHand{font-size:clamp(13px,4vw,18px);color:#ffdf8a!important;line-height:1.35!important}
+.mvTutorialStatGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0}
+.mvTutorialStatGrid>div{background:#12271b;border:1px solid #7b9c82;border-radius:6px;padding:3px 2px}
+.mvTutorialStatGrid dt{font-size:11px;line-height:1.25}
+.mvTutorialStatGrid dd{margin:0;font-weight:800;font-size:15px}
+.mvTutorialMove{font-size:12px;line-height:1.3;overflow-wrap:anywhere;margin:0;color:#f1d38c}
+.mvTutorialCardDetails>small{font-size:11px;line-height:1.3}
+#profile:not(.mv86Expanded)>#mvDeveloperTutorialReplay,#profile>#mvDeveloperTutorialReplay[hidden]{display:none!important}
+html body[data-game-mode="gacha-battle"] #profile.mv86Expanded>#mvDeveloperTutorialReplay:not([hidden]),#profile.mv86Expanded>#mvDeveloperTutorialReplay:not([hidden]){display:block!important}
+#mvDeveloperTutorialReplay button{width:100%;min-height:44px;border-radius:10px;font-weight:750}

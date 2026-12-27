@@ -1,0 +1,41 @@
+name: Developer tutorial replay isolated mobile QA
+on:
+  push:
+    branches:
+      - 'dev/rikuto2-tutorial-owner-replay-20261228'
+      - 'dev/rikuto2-card-rarity-*'
+      - 'dev/online-three-modes-20261227'
+    paths:
+      - 'js/developer-tutorial-replay.mjs'
+      - 'js/first-partner-tutorial.mjs'
+      - 'js/battle-v1-preview.mjs'
+      - 'tests/developer-tutorial-replay.test.mjs'
+      - 'tests/developer-tutorial-replay-mobile.py'
+      - '.github/workflows/developer-tutorial-replay.yml'
+  pull_request:
+    paths:
+      - 'js/developer-tutorial-replay.mjs'
+      - 'tests/developer-tutorial-replay.test.mjs'
+      - 'tests/developer-tutorial-replay-mobile.py'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CHROMIUM: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Trusted owner authorization and existing card data
+        run: node --test tests/developer-tutorial-replay.test.mjs
+      - run: npm run build:web
+      - name: Browser harness
+        run: python3 -m pip install --disable-pip-version-check playwright==1.62.0
+      - name: Actual owner settings, double replay, role revocation and asset protection
+        run: python3 tests/developer-tutorial-replay-mobile.py

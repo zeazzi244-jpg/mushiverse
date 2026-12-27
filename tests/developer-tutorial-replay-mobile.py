@@ -1,0 +1,109 @@
+"""Real app replay via advanced settings, isolated authenticated server mock only."""
+from datetime import datetime,timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from os import environ
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright,expect
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+fixture_path=Path("tests/fixtures/first-partner-auth.js")
+if not fixture_path.exists():fixture_path=Path("tests/fixtures/first-partner-server-auth.js")
+fixture=fixture_path.read_text()
+with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as server:
+    Thread(target=server.serve_forever,daemon=True).start()
+    url=f"http://127.0.0.1:{server.server_port}"
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=environ.get("CHROMIUM","/usr/bin/chromium"),args=["--no-sandbox"])
+        for width,height in ((428,926),(320,568)):
+            page=browser.new_page(viewport={"width":width,"height":height},is_mobile=True,has_touch=True,reduced_motion="reduce")
+            page.route("**/*",lambda r:r.fulfill(body=fixture,content_type="application/javascript") if r.request.url.endswith("/assets/vendor/supabase/supabase.js") else r.continue_() if r.request.url.startswith(url+"/") else r.abort())
+            page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('developer','true')")
+            errors=[];page.on("pageerror",lambda e:errors.append(e.stack))
+            page.goto(url+"?creator=1",wait_until="domcontentloaded")
+            entry=page.locator("#mvDeveloperTutorialReplayOpen")
+            intro=page.locator("#mvDeveloperTutorialReplayDialog")
+            battle=page.locator(".mvBattleV1Dialog")
+            page.wait_for_function("!!window.qaFirst&&typeof window.mushiverseOpenBattlePreview==='function'&&!!document.querySelector('#mvDeveloperTutorialReplayDialog')")
+            assert not entry.is_visible()
+            def open_settings():
+                page.locator('nav [data-tab="profile"]').tap()
+                if not page.locator("#profile").evaluate("e=>e.classList.contains('mv86Expanded')"):
+                    page.locator("#mv86AdvancedToggle").tap()
+            open_settings()
+            page.locator("#authEmail").fill("old@example.test")
+            page.locator("#authPassword").fill("fixture-pass-123")
+            page.locator("#signIn").tap()
+            page.wait_for_function("window.user?.id===qaFirst.OLD")
+            # Only this mock auth.getUser network response has the protected role.
+            page.evaluate("""() => {
+               const get=window.db.auth.getUser.bind(window.db.auth);
+               window.qaRole=false;window.qaAuthCalls=0;
+               window.db.auth.getUser=async()=>{
+                 window.qaAuthCalls++;
+                 const res=await get(),u=res.data?.user;
+                 return u?{data:{user:{...u,email_confirmed_at:'2026-01-01T00:00:00Z',
+                   app_metadata:{mushiverse_developer_tutorial_replay:window.qaRole===true&&u.id===qaFirst.OLD}}},error:null}:res;
+               };
+               window.user.app_metadata={mushiverse_developer_tutorial_replay:true};
+               window.user.user_metadata={mushiverse_developer_tutorial_replay:true};
+               document.dispatchEvent(new Event('mushiverse:home-opened'));
+            }""")
+            page.wait_for_function("qaAuthCalls>0")
+            assert not entry.is_visible(), "untrusted local flags/email/query must not expose developer tools"
+            page.evaluate("qaRole=true;document.dispatchEvent(new Event('mushiverse:home-opened'))")
+            if not page.locator("#profile").evaluate("e=>e.classList.contains('mv86Expanded')"):
+                page.locator("#mv86AdvancedToggle").tap()
+            expect(entry).to_be_visible(timeout=12000)
+            assert entry.bounding_box()["height"]>=44
+            # Snapshot protected data and baseline server calls before replay.
+            page.wait_for_timeout(400)
+            assets="""() => Object.fromEntries(Object.keys(localStorage).filter(k=>/mushiverse-(v77-game|solo-growth|solo-tutorial|first-partner|story|referral)/.test(k)).sort().map(k=>[k,localStorage.getItem(k)]))"""
+            before=page.evaluate(assets)
+            initial_claims=page.evaluate("qaFirst.grants(qaFirst.OLD)")
+            before_receipt=page.evaluate("qaFirst.partner(qaFirst.OLD)")
+            rpc_before=page.evaluate("qaFirst.actions.length")
+            for cycle in range(2):
+                page.evaluate("Math.random=()=>0")
+                entry.tap()
+                expect(intro).to_be_visible(timeout=12000)
+                assert intro.locator("[data-preferred-hand]").count()==1
+                assert intro.locator("[data-tutorial-stat]").count()==4
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                if cycle==0:page.clock.install()
+                page.clock.pause_at(datetime.fromtimestamp((page.evaluate("Date.now()")+1000)/1000,timezone.utc))
+                intro.locator("[data-developer-replay-start]").tap()
+                expect(battle).to_be_visible(timeout=12000)
+                page.clock.run_for(3000)
+                expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+                expect(battle.locator(".soloFirstPartnerTip")).to_be_visible()
+                hands=["paper"]*35
+                seen_special=False
+                for hand in hands:
+                    if battle.locator(".rpsResult").is_visible():break
+                    control=battle.locator("[data-hand="+hand+"]")
+                    expect(control).to_be_enabled()
+                    if battle.locator(".rpsSkill").is_enabled():
+                        battle.locator(".rpsSkill").evaluate("e=>e.click()");seen_special=True
+                    control.evaluate("e=>e.click()")
+                    page.clock.run_for(2400)
+                expect(battle.locator(".rpsResult")).to_be_visible()
+                expect(battle.locator(".rpsResult")).to_contain_text("初回記録には変更ありません")
+                assert not battle.locator("[data-first-partner-done]").count()
+                battle.locator("[data-developer-replay-done]").evaluate("e=>e.click()")
+                page.clock.run_for(200)
+                page.clock.resume()
+                expect(battle).not_to_be_visible(timeout=12000)
+                assert not intro.is_visible()
+                assert not page.locator("#mvReferralDialog").is_visible()
+                assert page.evaluate(assets)==before
+                assert page.evaluate("qaFirst.grants(qaFirst.OLD)")==initial_claims
+                assert page.evaluate("qaFirst.partner(qaFirst.OLD)")==before_receipt
+            assert page.evaluate("(n)=>!qaFirst.actions.slice(n).some(a=>a[1]==='finish_battle'||a[1]==='finish_invite'||a[1]==='claim'||a[1]==='draw')",arg=rpc_before)
+            assert not errors,errors
+            page.evaluate("qaRole=false;document.dispatchEvent(new Event('mushiverse:home-opened'))")
+            expect(entry).not_to_be_visible(timeout=12000)
+            page.close()
+        browser.close()
+print("Two iPhone sizes: untrusted flags denied; server-owner-only setting; two full rewardless real KO replays; protected data and proof unchanged; revocation removes replay.")
