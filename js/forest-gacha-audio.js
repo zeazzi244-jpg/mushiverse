@@ -23,6 +23,7 @@
   function volume() {
     try {
       if (localStorage.getItem('mushiverse-tap-sounds-enabled') === 'false') return 0;
+      if (localStorage.getItem('mushiverse-screen-ambience') === 'false') return 0;
       if (localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
       const stored = localStorage.getItem('mushiverse-gacha-volume');
       const level = stored === null ? 0.35 : Number(stored);
@@ -216,9 +217,9 @@
     }
   }
 
-  const newCardCues=new Set(),openedCues=new Set(),cardCues=new Set();
+  const newCardCues=new Set(),openedCues=new Set(),cardCues=new Set(),pachinkoPulse=new Set(),pachinkoUpgrade=new Set();
   document.addEventListener('mushiverse:gacha-audio-start', () => {
-    newCardCues.clear();openedCues.clear();cardCues.clear();
+    newCardCues.clear();openedCues.clear();cardCues.clear();pachinkoPulse.clear();pachinkoUpgrade.clear();
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
     drawOpen = true;
@@ -321,6 +322,18 @@
     noise(time+.19,2400,.10,.19);tone(time+.2,390,.14,.13,'triangle',160);
     noise(time+.39,1250,.13,.14);
   }));
+  document.addEventListener('mushiverse:gacha-pachinko-cue',({detail})=>{
+    if(!openedCues.has(detail?.index)||cardCues.has(detail?.index))return;
+    // Short original synth effects composed from the supplied Gemini proposal.
+    // Single shared graph: existing settings, mute, visibility and draw lifetime.
+    if(detail.phase==='heartbeat')manualCue(detail,pachinkoPulse,time=>{
+      tone(time,68,.18,.18,'sine');tone(time+.14,54,.22,.15,'sine');
+    });
+    else if(detail.phase==='goldHit'||detail.phase==='revival')manualCue(detail,pachinkoUpgrade,time=>{
+      if(detail.phase==='goldHit'){tone(time,587.33,.14,.11,'triangle');tone(time+.07,880,.28,.11,'sine');}
+      else{tone(time,440,.1,.09,'sawtooth');tone(time+.08,659.25,.12,.10,'sawtooth');tone(time+.16,1046.5,.45,.12,'triangle');}
+    });
+  });
   document.addEventListener('mushiverse:gacha-capsule-card',({detail})=>{
     const levels={N:1,R:2,SR:3,SSR:4,LR:5};
     const rise=levels[detail?.rarity];if(!rise)return;
@@ -393,7 +406,7 @@
   // immediately instead of waiting for the next cue to read the new volume.
   function updateVolume(event) {
     // Storage.clear() emits a null key and can reset all audio preferences.
-    if (event.type === 'storage' && event.key !== null && !['mushiverse-gacha-mute', 'mushiverse-gacha-volume', 'mushiverse-tap-sounds-enabled'].includes(event.key)) return;
+    if (event.type === 'storage' && event.key !== null && !['mushiverse-gacha-mute', 'mushiverse-gacha-volume', 'mushiverse-tap-sounds-enabled','mushiverse-screen-ambience'].includes(event.key)) return;
     // A volume change in another tab must affect sounds already playing, not
     // only the next cue. In particular, lowering the volume must not leave a
     // previously queued SSR fanfare playing at its old level.
@@ -420,7 +433,7 @@
     if (event.target?.matches?.('.mvWoodMute, .mvWoodVolume')) updateVolume(event);
   });
   document.addEventListener('click', event => {
-    if (event.target?.closest?.('#mv100AudioToggle')) updateVolume(event);
+    if (event.target?.closest?.('#mv100AudioToggle, .mvScreenAmbience')) updateVolume(event);
   });
 })();
 

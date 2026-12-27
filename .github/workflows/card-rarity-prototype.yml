@@ -98,6 +98,9 @@ jobs:
       - name: Actual distinct single and ten capsule presentation
         if: always()
         run: python3 tests/gacha-ten-capsules-mobile.py
+      - name: Actual settled capsule cinematic effect and motion fallback
+        if: always()
+        run: python3 tests/gacha-pachinko-mobile.py
       - name: Actual gacha role on local and server confirmed results
         if: always()
         run: python3 tests/gacha-confirm-role-mobile.py
