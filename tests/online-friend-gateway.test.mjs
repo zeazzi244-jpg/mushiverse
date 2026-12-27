@@ -64,3 +64,21 @@ test('ten-second deadline reveals timeout even if guest never chooses',async()=>
  assert.equal(host.sent.find(m=>m.type==='friend.reveal').timedOut,true);
  assert.equal(guest.sent.find(m=>m.type==='friend.reveal').timedOut,true);
 });
+
+test('friend room join attempts are throttled for each authenticated player',async()=>{
+ const gateway=createFriendBattleGateway({authenticate:async request=>request.userId,now:()=>100});
+ const host=new FakeSocket(),attacker=new FakeSocket();
+ await gateway.attach(host,{userId:'host'});
+ await gateway.attach(attacker,{userId:'attacker'});
+ host.emit('message',JSON.stringify({type:'friend.create',passphrase:'private'}));
+ await flush();
+ const roomId=host.sent.find(m=>m.type==='friend.created').roomId;
+ for(let i=0;i<5;i++){
+  attacker.emit('message',JSON.stringify({type:'friend.join',roomId,passphrase:'wrong'}));
+  await flush();
+ }
+ attacker.emit('message',JSON.stringify({type:'friend.join',roomId,passphrase:'private'}));
+ await flush();
+ assert.equal(attacker.sent.at(-1).type,'friend.error');
+ assert.equal(attacker.sent.some(m=>m.type==='friend.joined'),false);
+});
