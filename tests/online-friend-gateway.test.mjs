@@ -39,3 +39,28 @@ test('unauthenticated socket denied and outsider cannot control room',async()=>{
  await flush();
  assert.equal(outsider.sent.at(-1).type,'friend.error');
 });
+
+test('ten-second deadline reveals timeout even if guest never chooses',async()=>{
+ let scheduled;
+ const gateway=createFriendBattleGateway({
+  authenticate:async request=>request.userId,
+  now:()=>100,
+  schedule:(fn,delay)=>{assert.equal(delay,10000);scheduled=fn;return {unref(){}};}
+ });
+ const host=new FakeSocket(),guest=new FakeSocket();
+ await gateway.attach(host,{userId:'host'});
+ await gateway.attach(guest,{userId:'guest'});
+ host.emit('message',JSON.stringify({type:'friend.create',passphrase:'test'}));
+ await flush();
+ const roomId=host.sent.find(m=>m.type==='friend.created').roomId;
+ guest.emit('message',JSON.stringify({type:'friend.join',roomId,passphrase:'test'}));
+ await flush();
+ host.emit('message',JSON.stringify({type:'friend.start',roomId}));
+ await flush();
+ host.emit('message',JSON.stringify({type:'friend.hand',roomId,hand:'rock'}));
+ await flush();
+ assert.equal(host.sent.some(m=>m.type==='friend.reveal'),false);
+ scheduled();
+ assert.equal(host.sent.find(m=>m.type==='friend.reveal').timedOut,true);
+ assert.equal(guest.sent.find(m=>m.type==='friend.reveal').timedOut,true);
+});
