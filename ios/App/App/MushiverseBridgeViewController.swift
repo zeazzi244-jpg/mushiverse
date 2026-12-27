@@ -579,6 +579,40 @@ final class MushiverseScreenMusicPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+// BEGIN AUTH_INSTALL_CONTINUITY (also compiled by the real filesystem regression)
+// Neither installation proof stores an account ID, password or token.
+// The original proof is preserved across versions. A missing file is distinct
+// from a corrupt or inaccessible protected file. No backups are restored.
+enum MushiverseAuthInstallContinuity {
+    private enum MarkerError: Error { case invalid }
+    private static func markerExists(_ marker: URL) throws -> Bool {
+        do {
+            guard try Data(contentsOf: marker) == Data([1]) else { throw MarkerError.invalid }
+            return true
+        } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
+            error.code == NSFileReadNoSuchFileError {
+            return false
+        }
+    }
+    private static func maintain(_ location: URL, exists: Bool) throws {
+        if !exists {
+            try Data([1]).write(to: location, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+        var marker = location
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        try marker.setResourceValues(resourceValues)
+    }
+    static func prepare(marker: URL, continuity: URL, clearRemnants: () throws -> Void) throws {
+        let originalExists = try markerExists(marker)
+        let continuityExists = try markerExists(continuity)
+        if !originalExists && !continuityExists { try clearRemnants() }
+        try maintain(marker, exists: originalExists)
+        try maintain(continuity, exists: continuityExists)
+    }
+}
+// END AUTH_INSTALL_CONTINUITY
+
 // Dedicated app-local Keychain service. Never saves passwords or logs auth payloads.
 @objc(MushiverseAuthStoragePlugin)
 final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
@@ -616,22 +650,16 @@ final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
     }
     private func prepareInstall() throws {
         guard !prepared else { return }
-        // Keychain can survive uninstall. An app-container marker distinguishes a
-        // fresh installation from an update and prevents old accounts resurfacing.
         let directory = try FileManager.default.url(for: .applicationSupportDirectory,
             in: .userDomainMask, appropriateFor: nil, create: true)
         let marker = directory.appendingPathComponent("mushiverse-auth-install-v1")
-        do {
-            let existing = try Data(contentsOf: marker)
-            guard existing == Data([1]) else { throw StorageError.invalid }
-        } catch let error as NSError where error.domain == NSCocoaErrorDomain &&
-            error.code == NSFileReadNoSuchFileError {
-            // Missing is not the same as inaccessible on a locked device.
-            // Only a genuine absent marker (fresh installation) clears remnants.
+        let library = try FileManager.default.url(for: .libraryDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+        let continuity = library.appendingPathComponent("mushiverse-auth-install-continuity-v1")
+        try MushiverseAuthInstallContinuity.prepare(marker: marker, continuity: continuity) {
             let status = SecItemDelete([kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: service, kSecAttrSynchronizable as String: false] as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else { throw StorageError.keychain }
-            try Data([1]).write(to: marker, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
         prepared = true
     }

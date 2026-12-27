@@ -45,7 +45,7 @@ function fixture() {
     }
   };
   const legacyStorage = {getItem:key=>legacy.get(key)??null, removeItem:key=>legacy.delete(key)};
-  const reopen = async () => {
+  const reopen = async (fullClient=false) => {
     // Each reopen is a distinct JavaScript process. Only app-local Keychain
     // and same-origin legacy storage survive, as in binary replacement.
     const c={window:{},console:{log(){},warn(){},error(){}},
@@ -80,7 +80,9 @@ function fixture() {
       Plugins:{MushiverseAuthStorage:bridge}
     },localStorage:legacyStorage});
     assert.equal(opts.persistSession,true);assert.equal(opts.autoRefreshToken,true);
-    const auth = new c.supabase.GoTrueClient({...opts,url:endpoint+'/auth/v1',
+    const auth = fullClient ? c.supabase.createClient(endpoint,'synthetic-public-key',{
+      auth:{...opts,detectSessionInUrl:false},global:{fetch:c.backendFetch},realtime:{transport:class FixtureSocket {}}
+    }).auth : new c.supabase.GoTrueClient({...opts,url:endpoint+'/auth/v1',
       headers:{},fetch:c.backendFetch,detectSessionInUrl:false});
     tracked.push(auth);
     await auth.initialize();
@@ -212,4 +214,22 @@ test('iOS binary update keeps prior storage origin, bundle, keychain service and
   assert.doesNotMatch(swift,/fileExists\(atPath: marker\.path\)/);
   assert.match(swift,/-flows-code-verifier/);
   assert.match(html,/let authRestorePending=true,authRestoreError=!db/);
+});
+
+// Unlike the previous isolated GoTrueClient tests, this uses the real exported
+// Supabase createClient wrapper used by the application and a new JS process.
+test('full Supabase createClient: login to iOS Keychain survives update with empty WebKit storage',async()=>{
+  const f=fixture();
+  try{
+    let {auth}=await f.reopen(true);
+    const login=await auth.signInWithPassword({email:'fixture@example.invalid',password:'synthetic-not-real'});
+    assert.equal(login.error,null);
+    assert.equal(login.data.session.user.id,B);
+    assert.equal(JSON.parse(f.keychain.get(KEY)).user.id,B);
+    await auth.dispose();
+    f.legacy.clear();f.flags.online=false;
+    ({auth}=await f.reopen(true));
+    assert.equal((await auth.getSession()).data.session.user.id,B);
+    assert.equal(f.calls(),1);
+  }finally{await f.dispose();}
 });

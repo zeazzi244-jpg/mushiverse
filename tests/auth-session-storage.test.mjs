@@ -128,3 +128,49 @@ test('clear is one serialized operation; a queued new login is never erased by a
   await assert.rejects(s.clear(null),/owner changed/);
   assert.equal(await s.getItem(KEY),b);
 });
+
+test('capacitor origin waits for the real native bridge instead of permanently falling back to web storage', async()=>{
+  const f=fixture(); const runtime={location:{protocol:'capacitor:',hostname:'localhost'},localStorage:f.local};
+  assert.throws(()=>authOptions(runtime),/bridge not ready/);
+  assert.equal(context.window.mushiverseAuthSession.getDiagnostic(),'AUTH-BRIDGE-WAIT');
+  runtime.Capacitor={getPlatform:()=> 'web',isNativePlatform:()=>false};
+  assert.throws(()=>authOptions(runtime),/bridge not ready/);
+  runtime.Capacitor={getPlatform:()=> 'ios',isNativePlatform:()=>true,Plugins:{MushiverseAuthStorage:f.bridge}};
+  const storage=authOptions(runtime).storage;
+  await storage.setItem(KEY,'synthetic-session');
+  assert.equal(await storage.getItem(KEY),'synthetic-session');
+  assert.equal(f.old.size,0);
+});
+test('native write acknowledgment without durable read-back never deletes the legacy session', async()=>{
+  const f=fixture();f.old.set(KEY,'synthetic-original');f.bridge.storeSession=async()=>{};
+  await assert.rejects(f.reopen().getItem(KEY),/write not verified/);
+  assert.equal(f.old.get(KEY),'synthetic-original');
+  assert.equal(context.window.mushiverseAuthSession.getDiagnostic(),'AUTH-STORAGE-RETRY');
+  f.bridge.storeSession=async({key,value})=>f.native.set(key,value);
+  assert.equal(await f.reopen().getItem(KEY),'synthetic-original');assert.equal(f.old.has(KEY),false);
+});
+test('failed native tombstone is not treated as a completed logout', async()=>{
+  const f=fixture();f.native.set(KEY,'synthetic-saved');f.old.set(KEY,'synthetic-legacy');
+  f.bridge.forgetSession=async()=>{};
+  await assert.rejects(f.reopen().removeItem(KEY),/removal not verified/);
+  assert.equal(f.old.get(KEY),'synthetic-legacy');
+  f.bridge.forgetSession=async({key})=>f.native.set(key,null);
+  await f.reopen().removeItem(KEY);assert.equal(f.old.has(KEY),false);
+  assert.equal(await f.reopen().getItem(KEY),null);
+  assert.equal(context.window.mushiverseAuthSession.getDiagnostic(),'AUTH-FORGOTTEN');
+});
+test('auth diagnostics never reveal token, email or owner data', async()=>{
+  const f=fixture(); const marker='PRIVATE-synthetic-value';
+  assert.equal(await f.reopen().getItem(KEY),null);
+  assert.equal(context.window.mushiverseAuthSession.getDiagnostic(),'AUTH-NOT-FOUND');
+  await f.reopen().setItem(KEY,marker);assert.equal(context.window.mushiverseAuthSession.getDiagnostic(),'AUTH-SAVED');
+  assert.equal(await f.reopen().getItem(KEY),marker);assert.equal(context.window.mushiverseAuthSession.getDiagnostic(),'AUTH-RESTORED');
+});
+test('diagnostics classify only refresh status codes, never store response bodies', async()=>{
+  const f=fixture(),s=f.reopen(); const api=context.window.mushiverseAuthSession;
+  await s.setItem(KEY,'synthetic-credential');api.recordRefreshStatus(429);
+  assert.equal(api.getDiagnostic(),'AUTH-REFRESH-WAIT');
+  api.recordRefreshStatus(400);await s.removeItem(KEY);
+  assert.equal(api.getDiagnostic(),'AUTH-REFRESH-REJECTED');
+  await s.setItem(KEY,'synthetic-new');assert.equal(api.getDiagnostic(),'AUTH-SAVED');
+});

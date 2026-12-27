@@ -748,6 +748,7 @@ async function backendFetch(input,options={}){
   const timeout=setTimeout(abort,passwordSignIn?45000:12000);
   try{
     const response=await fetch(input,{...options,signal:controller.signal});
+    if(refreshRequest&&typeof window!=='undefined')window.mushiverseAuthSession?.recordRefreshStatus?.(response.status);
     if(refreshRequest&&[408,425,429].includes(response.status)){
       const raw=response.headers.get('Retry-After')||'';
       const now=Date.now();
@@ -815,6 +816,14 @@ $('photo').nextElementSibling.textContent='写真は縮小して公開ストレ�
 $('post').querySelector('.hint').textContent='ログインすると写真と昆虫名・発見日・都道府県を公開できます。おすすめ候補から地域や最近の虫をすばやく入力できます。';
 $('collection').querySelector('.hint').textContent='みんなの投稿から発見した昆虫を種類ごとに表示し、分類傾向やレア度も見られます。';
 $('home').querySelector('.hint').textContent='みんなの採集記録を検索・並び替えしながら、季節のおすすめや人気地域も見られます。';
+// Keep a harmless troubleshooting code on the actual login screen. It
+// contains no credential, email, owner ID, token or device identifier.
+function appendAuthDiagnostic(){
+ const code=window.mushiverseAuthSession?.getDiagnostic?.();
+ if(typeof code!=='string'||!/^AUTH-[A-Z-]{3,30}$/.test(code)||code==='AUTH-WEB')return;
+ const info=document.createElement('p');info.className='fineprint';info.id='mvAuthDiagnostic';
+ info.textContent='認証診断: '+code; $('authArea').append(info);
+}
 function authUI(){
  if(authRestorePending&&!user){
    // A temporary Keychain/network/refresh failure is not a logout.
@@ -822,6 +831,7 @@ function authUI(){
    // actually resolves the session (including a definitive null).
    const status=authRestoreError?authText('ログイン状態を確認できませんでした。通信を確認して再試行してください。','Could not restore your session. Check your connection and retry.'):authText('ログイン状態を確認しています…','Restoring your session…');
    $('authArea').innerHTML='<p role="status" aria-live="polite">'+status+'</p>'+(authRestoreError?'<button type="button" class="btn outline" id="authRestoreRetry">'+authText('再試行','Retry')+'</button>':'');
+   if(authRestoreError)appendAuthDiagnostic();
    const retry=$('authRestoreRetry');
    if(retry)retry.onclick=()=>{if(!authRestorePending)return;authRestoreError=false;authUI();void syncStartupBackend();};
    $('mvPostSignIn').hidden=true;
@@ -829,6 +839,7 @@ function authUI(){
    return;
  }
  $('authArea').innerHTML=user?`<h2 data-en="👤 Signed in">👤 ログイン中</h2><p class="fineprint">${esc(user.email||'ユーザー')}</p><button class="btn outline" id="signOut" data-en="Sign out">ログアウト</button>`:`<h2 data-en="👤 Create an account or sign in">👤 会員登録・ログイン</h2><label class="field"><span data-en="Email address">メールアドレス</span><input type="email" id="authEmail" autocomplete="email" placeholder="メールアドレス" data-en-placeholder="Email address"></label><label class="field"><span data-en="Password (at least 6 characters)">パスワード（6文字以上）</span><input type="password" id="authPassword" autocomplete="current-password" placeholder="パスワード" data-en-placeholder="Password"></label><div class="authrow"><button class="btn" id="signUp" data-en="Create account">新規登録</button><button class="btn outline" id="signIn" data-en="Sign in">ログイン</button></div><p id="authFeedback" role="status" aria-live="polite"></p><p class="fineprint" data-en="After registering, open the confirmation link in your email before signing in.">新規登録後、届いた確認メールのリンクを開いてからログインしてください。</p>`;
+ if(!user)appendAuthDiagnostic();
  applyInlineTranslations();translateGlobalAuth();
  $('mvPostSignIn').hidden=Boolean(user);
  $('recordForm').querySelector('button[type="submit"]').disabled=!user;
@@ -2268,7 +2279,8 @@ function init(){
   window.addEventListener('pageshow',event=>{if(event.persisted)void syncStartupBackend()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncStartupBackend()});
   setInterval(()=>{if(!document.hidden)void syncStartupBackend()},60000);
-  if(db)void syncStartupBackend();
+  void syncStartupBackend();
+  for(const delay of [350,1200,3000])setTimeout(()=>{if(authRestorePending&&authRestoreError)void syncStartupBackend()},delay);
 }
 document.addEventListener('DOMContentLoaded',()=>{
   init();
