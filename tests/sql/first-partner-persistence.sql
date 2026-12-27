@@ -22,6 +22,17 @@ select ('00000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,
  clock_timestamp(),
  case when i=10 then clock_timestamp() else null end
 from generate_series(7,15) i;
+-- Installing SQL is not activation; all new grants are initially disabled.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000015',false);
+do $$begin assert public.first_partner_v1('resume') is null;end$$;
+reset role;
+do $$begin
+ assert (select enabled is false from mushiverse_onboarding.rollout);
+ assert (select count(*) from mushiverse_onboarding.partners)=0;
+end$$;
+-- Enable only this disposable fixture.
+update mushiverse_onboarding.rollout set enabled=true;
 -- Installed production may have no legacy starter schema. Verify the
 -- exact candidate grants safely before that optional table exists.
 set role authenticated;
@@ -169,11 +180,11 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000007'
 do $$ begin assert public.first_partner_v1('resume')->>'stage'='home'; end$$;
 reset role;
 -- Rollout policy protects existing users but must not erase a past grant.
-update mushiverse_onboarding.rollout set starts_at=clock_timestamp()+interval '1 day';
+update mushiverse_onboarding.rollout set enabled=false,starts_at=clock_timestamp()+interval '1 day';
 set role authenticated;
 do $$ begin assert public.first_partner_v1('resume')->>'stage'='home'; end$$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',false);
 do $$ begin assert public.first_partner_v1('resume') is null; end$$;
 reset role;
-update mushiverse_onboarding.rollout set starts_at=clock_timestamp()-interval '1 day';
-select 'starter SQL: verified grants, resume, stages, ACLs/RLS, legacy starter + wallet isolation, online inventory PASS';
+update mushiverse_onboarding.rollout set enabled=true,starts_at=clock_timestamp()-interval '1 day';
+select 'starter SQL: default-off verified grants, resume, stages, ACLs/RLS, legacy starter + wallet isolation, online inventory PASS';

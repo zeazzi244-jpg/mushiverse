@@ -7,9 +7,12 @@ create schema mushiverse_onboarding;
 revoke all on schema mushiverse_onboarding from public, anon, authenticated, service_role;
 create table mushiverse_onboarding.rollout (
   singleton boolean primary key check (singleton),
-  starts_at timestamptz not null
+  starts_at timestamptz not null,
+  enabled boolean not null default false
 );
-insert into mushiverse_onboarding.rollout values (true, clock_timestamp());
+-- A schema install is not activation. Approved rollout must explicitly set
+-- enabled=true and starts_at to the intended release time in one transaction.
+insert into mushiverse_onboarding.rollout(singleton,starts_at) values (true, clock_timestamp());
 create table mushiverse_onboarding.partners (
   owner uuid primary key references auth.users(id) on delete cascade,
   -- Classic IDs 001..040 are all N in the existing catalogue.
@@ -45,7 +48,7 @@ begin
   -- INSERT checks the account creation time. No update or replay draws again.
   if action = 'resume' and exists (
     select 1 from auth.users u cross join mushiverse_onboarding.rollout r
-    where u.id = account and u.created_at >= r.starts_at
+    where u.id = account and r.enabled is true and u.created_at >= r.starts_at
   ) then
     -- Stable iOS already has an optional legacy three-card server grant.
     -- Serialize against its exact per-account lock, and grandfather owners
