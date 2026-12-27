@@ -16,5 +16,8 @@ export function tutorialAction(state,action,value){
   return {...state,feedback:value==='rock'?'tie':'lost'};
  }
  if(state.step==='skill'&&action==='skill')return {...state,step:'finish',feedback:'special',hp:50};
+ // Invitation is optional. This state machine never grants currency or trusts a client-side claim.
+ if(state.step==='finish'&&action==='continue')return {...state,step:'invite',feedback:''};
+ if(state.step==='invite'&&action==='skip')return {...state,step:'done',feedback:'skipped'};
  return state;
 }
