@@ -12,10 +12,11 @@ test('release bundle contains no private files, source maps or symlinks', () => 
   assert.ok(!existsSync('www/js/battle-insect-mesh.mjs'),'archived mesh geometry must not ship in approved 2D release');
   assert.ok(existsSync('www/js/battle-insect-species.mjs'),'formal battle still uses the same catalogue identity');
   assert.ok(existsSync('www/js/battle-special-signatures.mjs'),'formal battle runtime requires special signatures');
+  assert.ok(existsSync('www/js/gacha-pachinko.mjs'),'settled capsule presentation requires its explicit offline module');
   const allowed = new Set(['.html','.js','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
   const browserModules = new Set([
     'js/battle-v1-preview.mjs','js/battle-modes-adapter.mjs','js/battle-modes-engine.mjs','js/battle-insect-species.mjs',
-    'js/battle-rps-round.mjs','js/battle-haptics.mjs','js/battle-sfx.mjs','js/battle-ko-narration.mjs','js/battle-special-moves.mjs','js/battle-special-signatures.mjs','js/solo-battle.mjs','js/solo-progress.mjs','js/solo-tutorial.mjs','js/first-partner-tutorial.mjs','js/story-home.mjs','js/story-mode.mjs'
+    'js/battle-rps-round.mjs','js/battle-haptics.mjs','js/battle-sfx.mjs','js/battle-ko-narration.mjs','js/battle-special-moves.mjs','js/battle-special-signatures.mjs','js/solo-battle.mjs','js/solo-progress.mjs','js/solo-tutorial.mjs','js/first-partner-tutorial.mjs','js/story-home.mjs','js/story-mode.mjs','js/gacha-pachinko.mjs'
   ]);
   const privateName = /(?:^|[._-])(secret|private|backup|credential|credentials)(?:[._-]|$)/i;
   let scanned = 0;
