@@ -213,7 +213,8 @@ export function mountBattleV1Preview(){
  function openTutorial(){if(!valid()||game)return;tutorial=newTutorial();phase='tutorial';startCurrentMusic(true);render();}
  function closeTutorial(){
   if(!valid())return;
-  markTutorialSeen(localStorage,tutorialOwner);tutorial=null;phase='prep';startCurrentMusic(true);render();
+  if(!config.tutorialReplay)markTutorialSeen(localStorage,tutorialOwner);
+  tutorial=null;phase='prep';startCurrentMusic(true);render();
  }
  function tutorialScreen(w){
   const state=tutorial||newTutorial(),step=['choose','hand','skill','finish'].indexOf(state.step);
@@ -686,6 +687,7 @@ export function mountBattleV1Preview(){
  window.mushiverseReplayBattleLesson=()=>{
   if(!valid()||config.firstPartner||game)return false;
   tutorial=newTutorial();
+  config={...config,tutorialReplay:true};
   phase='tutorial';
   startCurrentMusic(true);
   render();
