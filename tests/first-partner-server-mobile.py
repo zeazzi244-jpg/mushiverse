@@ -18,7 +18,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page=browser.new_page(viewport={"width":width,"height":height},is_mobile=True,has_touch=True,reduced_motion="reduce")
             page.route("**/*",lambda r:r.fulfill(body=fixture,content_type="application/javascript") if r.request.url.endswith("/assets/vendor/supabase/supabase.js") else r.continue_() if r.request.url.startswith(url+"/") else r.abort())
             page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja')")
-            errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+            errors=[];page.on("pageerror",lambda e:errors.append(e.stack))
             page.goto(url,wait_until="domcontentloaded")
             welcome=page.locator("#mvFirstPartnerDialog");battle=page.locator(".mvBattleV1Dialog");invite=page.locator("#mvReferralDialog")
             page.wait_for_function("typeof window.mushiverseStartFirstPartnerBattle==='function'&&!!window.qaFirst&&typeof window.mushiverseOfferFirstReferral==='function'")

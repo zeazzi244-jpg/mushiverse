@@ -431,7 +431,7 @@ export function mountBattleV1Preview(){
  let firstPartnerFinishing=false;
  async function finishFirstPartner(status){
   if(firstPartnerFinishing||!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
-     (status==='completed'&&(phase!=='result'||!game?.winner||!played)))return;
+     status!=='completed'||phase!=='result'||!game?.winner||!played)return;
   const partner=config.firstPartner;
   firstPartnerFinishing=true;
   try{
@@ -459,7 +459,7 @@ export function mountBattleV1Preview(){
   else if(phase==='impact'&&impact)message=impact.outcome===0?tr('あいこ！ダメージは0。必殺技ゲージがたまるよ。','Tie! No damage. Special gauge increases.'):tr('ダメージ '+impact.damage+'！ HPが減るよ。HPが0になるとKO。','Damage '+impact.damage+'! HP goes down. HP 0 means KO.');
   else if(game.player[0].gauge>=100)message=tr('必殺技OK！先に必殺技を押して、じゃんけんに勝とう。','Special ready! Arm it first, then win rock-paper-scissors.');
   else message=tr('HPは体力。じゃんけんで勝つとダメージ。必殺技ゲージ100%でわざが使えるよ。','HP is health. Win a hand to deal damage. At 100% gauge you can use your special.');
-  tip.append(make('p',message),button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')));
+  tip.append(make('p',message),button(tr('あとでつづける','Continue later'),closeForRoute));
   const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');tip.append(error);return tip;
  }
  function render(){
@@ -562,7 +562,7 @@ export function mountBattleV1Preview(){
     box.append(make('p',tr('必殺技はゲージ100%でセットし、勝った手で発動するよ。','At 100% gauge, arm your special and win the hand to use it.')));
     if(played){const done=button(tr('チュートリアル完了・次へ','Finish tutorial and continue'),()=>finishFirstPartner('completed'),'rpsPrimary');done.dataset.firstPartnerDone='true';box.append(done);}
     else box.append(button(tr('もう一度れんしゅうする','Practice again'),start,'rpsPrimary'));
-    box.append(button(tr('チュートリアルをスキップ','Skip tutorial'),()=>finishFirstPartner('skipped')));
+    box.append(button(tr('あとでつづける','Continue later'),closeForRoute));
     const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');box.append(error);
    }else box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));
    if(storyStage){

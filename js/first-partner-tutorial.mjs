@@ -120,10 +120,10 @@ function mount(){
   const owner=own(),record=window.mushiverseFirstPartnerState?.(owner);
   if(owner&&record?.status==='pending')show(record,owner);
  });
- // Only a real, settled HP0 result may use this callback. The battle closes
+ // Only a real, settled HP0 result may advance the tutorial. The battle closes
  // before the separate invite UI opens. Persist first, emit exactly once.
  async function finish(owner,status){
-  if(own()!==owner||!['completed','skipped'].includes(status))return false;
+  if(own()!==owner||status!=='completed')return false;
   try{
    const next=await refresh(owner,'finish_battle');
    if(!next||next.stage==='battle')return false;
