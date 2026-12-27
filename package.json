@@ -11,11 +11,15 @@
     "ios:check": "node scripts/check-ios-release.mjs",
     "ios:icon": "node scripts/apply-ios-icon.mjs",
     "ios:prepare": "node scripts/prepare-ios.mjs",
+    "android:add": "npm run build:web && npx cap add android",
+    "android:sync": "npm run build:web && npx cap sync android",
+    "android:open": "npx cap open android",
     "test:release": "npm run build:web && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "8.5.3",
-    "@capacitor/ios": "8.5.3"
+    "@capacitor/ios": "8.5.3",
+    "@capacitor/android": "8.5.3"
   },
   "devDependencies": {
     "@capacitor/cli": "8.5.3"
