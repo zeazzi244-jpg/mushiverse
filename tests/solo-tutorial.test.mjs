@@ -45,10 +45,29 @@ test('practice finish leads to optional invite and skipping never awards coins',
  assert.equal(state.step,'finish');
  state=tutorialAction(state,'continue');
  assert.equal(state.step,'invite');
- assert.deepEqual(tutorialAction(state,'submit','arbitrary-code'),state);
+ assert.deepEqual(tutorialAction(state,'submit','   '),state);
  state=tutorialAction(state,'skip');
  assert.equal(state.step,'done');
  assert.equal(state.feedback,'skipped');
  assert.equal(Object.hasOwn(state,'coins'),false);
  assert.deepEqual(tutorialAction(state,'skip'),state);
+});
+
+test('referral submission waits for trusted server result and never creates client rewards',()=>{
+ let state=newTutorial();
+ state=tutorialAction(state,'choose',1);
+ state=tutorialAction(state,'hand','paper');
+ state=tutorialAction(state,'skill');
+ state=tutorialAction(state,'continue');
+ state=tutorialAction(state,'submit','FRIEND-2026');
+ assert.equal(state.step,'invite-pending');
+ assert.deepEqual(tutorialAction(state,'verified',false),state);
+ assert.deepEqual(tutorialAction(state,'verified','true'),state);
+ state=tutorialAction(state,'rejected');
+ assert.equal(state.step,'invite');
+ state=tutorialAction(state,'submit','FRIEND-2026');
+ state=tutorialAction(state,'verified',true);
+ assert.equal(state.step,'done');
+ assert.equal(state.feedback,'verified');
+ assert.equal(Object.hasOwn(state,'coins'),false);
 });
