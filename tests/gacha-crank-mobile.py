@@ -51,7 +51,10 @@ with sync_playwright() as pw:
  page.wait_for_selector('#mvImmersiveOpen',state='visible')
  assert page.locator('#mvFocusMute').count()==0, 'No duplicate mute button in the normal cabinet'
  assert not page.locator('.mvWoodMute').is_checked(), 'Audio defaults to enabled'
- page.locator('#mvImmersiveOpen').tap()
+ # The offline fixture may show a genuine startup network toast for 4.5s.
+ # Wait for it to dismiss normally rather than bypassing actual touch hit-testing.
+ page.locator('#toast').wait_for(state='hidden',timeout=12000)
+ page.locator('#mvImmersiveOpen').tap(timeout=12000)
  page.wait_for_selector('#mv101Machine.mvImmersive')
  assert page.locator('#mvFocusMute').count()==0, 'No duplicate mute button in fullscreen'
  page.locator('#mvImmersiveClose').tap()
