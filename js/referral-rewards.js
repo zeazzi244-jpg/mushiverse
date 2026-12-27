@@ -14,6 +14,7 @@ const button=(id,label,fn)=>{const e=make('button',id,label);e.type='button';e.a
 const normal=raw=>{let value=String(raw??'').trim().toUpperCase();if(/^[0-9A-F]{20}$/.test(value))value='MV-'+value;return CODE.test(value)?value:null};
 const reasonText=reason=>({
  unavailable:t('招待機能は現在利用できません。あとで再確認できます。','Referrals are not available currently. Try again later.'),
+ social_v2_active:t('招待コードはホームの招待メニューで入力できます。','Enter your invitation code from the Home invite menu.'),
  verification_required:t('ログインとメール確認が必要です。','Sign in and verify your email first.'),
  verification_changed:t('メールが変更されたため招待機能を確認できません。','Referral identity needs review after an email change.'),
  already_used_identity:t('この確認済みメールではすでに登録されています。','This verified email is already registered.'),
@@ -29,6 +30,10 @@ function unavailable(reason='unavailable'){return {ok:false,reason}}
 function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
 async function request(action,code,id){
  if(!id||owner()!==id||kids())return unavailable('verification_required');
+ // Keep the existing mutually exclusive Social V2 / legacy reward route.
+ // Never call the legacy reward endpoint when V2 owns this account.
+ try{if(await window.mushiverseSocialV2?.activeFor(id))return unavailable('social_v2_active');}catch{return unavailable();}
+ if(owner()!==id||kids())return unavailable('verification_required');
  const client=window.db;
  if(!client?.auth?.getSession||!client?.functions?.invoke)return unavailable();
  let timer;
@@ -118,7 +123,7 @@ async function checkHome(){
  if(!id||kids())return null;
  const result=await request('status',null,id);
  if(version!==homeEpoch||owner()!==id||kids())return null;
- homeCard.hidden=!usable(result)&&!deferred();
+ homeCard.hidden=result.reason==='social_v2_active'||(!usable(result)&&!deferred());
  return usable(result)?result:null
 }
 function openHome(){
