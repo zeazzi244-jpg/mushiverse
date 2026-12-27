@@ -390,3 +390,11 @@ test('tutorial intro owns the audio lane, restoring ambient only after the last 
  app.send('mushiverse:battle-audio-close');assert.equal(app.levels.at(-1),.28);
  assert.equal(app.sources.length,1);
 });
+
+test('turning on master from a real Home settings gesture unlocks a previously unused context',()=>{
+ const app=harness({on:false});
+ assert.equal(app.created(),0);
+ app.store.set('mushiverse-global-bgm-enabled-v1','true');
+ app.send('mushiverse:global-sound-settings',{detail:{gesture:true}});
+ assert.equal(app.created(),1);assert.equal(app.sources.length,1);
+});
