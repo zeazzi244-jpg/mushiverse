@@ -686,4 +686,49 @@ if(typeof window!=='undefined'){
   panel.append(numeric,power,make('small',ja?profile.ja:profile.en,'soloCollectionMove'),make('small',(ja?'必殺技：':'Special: ')+(ja?move.name:move.en),'soloCollectionMove'),make('small',ja?move.effect.ja+' · '+move.effect.jaDetail:move.effect.en+' · '+move.effect.enDetail,'soloCollectionMove'));
   return panel;
  };
+ // Card-face presentation only. Use the existing solo combat calculations
+ // and shared artwork supplied by the caller; no inventory or rules change.
+ window.mushiverseCardFront=(card,locale,{art,title,numberLabel,tier,compact=false}={})=>{
+  if(!art||!title||!tier)return null;
+  const ja=locale==='ja',stats=soloCardStats(card),move=soloMove(card),assist=isAssist(card);
+  const face=make(compact?'span':'article',undefined,'mvCardFace'+(compact?' mvCardFaceCompact':' mvCardFaceDetail'));
+  face.dataset.cardRarity=['N','R','SR','SSR','LR'].includes(card.rarity)?card.rarity:'N';
+  face.dataset.cardName=card.name;face.dataset.level=String(stats.level);face.dataset.copies=String(Math.max(0,Number.isSafeInteger(card.copies)?card.copies:0));
+  const head=make('span',undefined,'mvCardFaceHead'),heading=make('span',undefined,'mvCardFaceHeading');
+  const brand=make('span',undefined,'mvCardFaceBrand');brand.append(make('b','MUSHIVERSE'));
+  if(numberLabel)brand.append(numberLabel);
+  heading.append(brand,title);tier.classList.add('mvCardFaceTier');head.append(heading,tier);face.append(head);
+  const panel=make('span',undefined,'soloCollectionPanel mvCardFacePanel');
+  const visual=make('span',undefined,'mvCardFaceArt');visual.append(art);
+  const hand=HANDS[move.key];
+  if(!assist&&hand){
+   const badge=make('span',undefined,'mvCardFaceHand');badge.dataset.preferredHand=hand;
+   const labels={rock:ja?'グー':'Rock',scissors:ja?'チョキ':'Scissors',paper:ja?'パー':'Paper'};
+   const caption=make('span',undefined,'mvCardFaceHandCaption');
+   caption.append(make('small',ja?'得意な手':'Preferred hand'),make('b',labels[hand]));
+   badge.append(battleHandArt(hand),caption);visual.append(badge);
+  }
+  if(!assist){
+   const power=make('strong',undefined,'soloCollectionPower mvCardFacePower');
+   power.append(make('small',ja?'つよさ':'Power'),make('b',String(stats.power)));visual.append(power);
+  }
+  panel.append(visual);
+  if(assist){
+   panel.append(make('strong',ja?'助っ人専用':'Assist only','mvCardFaceAssist'),make('small',ja?'攻撃×2・防御×3':'Attack ×2 · Defense ×3','mvCardFaceAssist'));
+  }else{
+   const numeric=make('span',undefined,'soloCollectionStats mvCardFaceStats');
+   for(const [label,value] of [['HP',stats.hp],[ja?'攻撃':'ATK',stats.attack],[ja?'防御':'DEF',stats.defense]]){
+    const item=make('span',undefined,'mvCardFaceStat');item.append(make('small',label+' '),make('b',String(value)));numeric.append(item);
+   }
+   const special=make('span',undefined,'mvCardFaceSpecial');
+   special.append(make('small',ja?'◆ 必殺技':'◆ Special'),make('strong',ja?move.name:move.en));
+   panel.append(numeric,special);
+   if(!compact)panel.append(make('small',ja?move.effect.ja+' · '+move.effect.jaDetail:move.effect.en+' · '+move.effect.enDetail,'mvCardFaceEffect'));
+  }
+  const foot=make('span',undefined,'mvCardFaceFoot');
+  foot.append(make('span',ja?'昆虫カード':'INSECT CARD'),make('span','Lv.'+stats.level));
+  panel.append(foot);face.append(panel);
+  return face;
+ };
+
 }

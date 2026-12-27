@@ -179,7 +179,7 @@
   window.mushiverseGachaOwnedSnapshot=ownedReceiptSnapshot;
   function ownedBeforeShared(owner){
     const snapshot=ownedReceiptSnapshot();
-    const names=new Set(snapshot.names);
+    const names=new Set(snapshot.names),localCounts=new Map();
     if(catalogueCertificates(duelHistory()).length)names.add('創世の白蝶・アルバセラフ');
     let complete=snapshot.complete;
     try{
@@ -187,10 +187,10 @@
       if(raw!==null){
         const parsed=JSON.parse(raw);
         if(!Array.isArray(parsed.cards))complete=false;
-        else for(const card of (window.mushiverseDisplayGachaCards?.(parsed.cards)??parsed.cards))if(typeof card?.name==='string')names.add(card.name);
+        else for(const card of (window.mushiverseDisplayGachaCards?.(parsed.cards)??parsed.cards))if(typeof card?.name==='string'){names.add(card.name);localCounts.set(card.name,(localCounts.get(card.name)||0)+1);}
       }
     }catch{complete=false}
-    return {names,complete};
+    return {names,complete,localCounts};
   }
   window.mushiverseHasDuelSeraph=()=>catalogueCertificates(duelHistory()).length>0;
   window.mushiverseDuelCards=()=>{
@@ -805,6 +805,17 @@
         {
           const serials=receipt.results.filter(card=>card?.rarity==='LR').map(card=>card.card_id===101&&Number.isInteger(card.edition)&&card.edition>=1&&card.edition<=3?card.edition:null);
           if(serials.includes(null)||new Set(serials).size!==serials.length)throw Error('Invalid LR receipt edition');
+          // Presentation only: count verified historical copies once, and add
+          // this receipt only if its ID was not already included. Unknown/
+          // incomplete history must never be represented as level one.
+          const receiptCounts=window.mushiverseDuelCardCounts();
+          const existingReceipt=duelHistory().some(row=>typeof row?.draw_id==='string'&&row.draw_id.toLowerCase()===receipt.draw_id.toLowerCase());
+          if(!existingReceipt)for(const result of receipt.results){
+            const id=result?.card_id;
+            if(!Number.isInteger(id)||id<1||id>100||!['N','R','SR','SSR'].includes(result.rarity))continue;
+            const name=window.mushiverseClassicCards?.[id-1]?.name;
+            if(name)receiptCounts.set(name,(receiptCounts.get(name)||0)+1);
+          }
           const cards=receipt.results.map(card=>{
             const id=card?.card_id,isLR=card?.rarity==='LR';
             const name=isLR?'創世の白蝶・アルバセラフ':Number.isInteger(id)&&id>=1&&id<=100
@@ -812,7 +823,7 @@
             if(!name||!['N','R','SR','SSR','LR'].includes(card.rarity))return null;
             const isNew=!retry&&receipt.replayed===false&&preceding.complete&&!preceding.names.has(name);
             preceding.names.add(name);recentConfirmedNames.add(name);
-            return {name,rarity:card.rarity,isNew,...(isLR?{edition:card.edition}:{})};
+            return {name,rarity:card.rarity,isNew,displayCopies:!isLR&&preceding.complete?(preceding.localCounts.get(name)||0)+(receiptCounts.get(name)||0):null,...(isLR?{edition:card.edition}:{})};
           });
           if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards,{confirmEffects:!retry&&receipt.replayed===false});
         }

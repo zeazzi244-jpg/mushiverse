@@ -4285,6 +4285,30 @@ function markNewCards(results, owned){
 }
 function gachaResultText(key,fallback,count){return window.mushiverseGachaResultText?.(key,count)??fallback}
 function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
+ // The draw has already settled. Count existing owner-local cards, plus
+ // verified receipt copies only, for presentation. Never add cards here.
+ const ownerAtReveal=userKey();
+ const localCounts=new Map();
+ if(allowLegacyRepeat&&state&&lastUserKey===ownerAtReveal)for(const entry of displayCards(state.cards??[]))if(typeof entry?.name==='string')localCounts.set(entry.name,(localCounts.get(entry.name)||0)+1);
+ const walletCounts=window.user?.id?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
+ const resultCopies=card=>{
+  if(ownerAtReveal!==userKey())return null;
+  if(Object.hasOwn(card,'displayCopies'))return Number.isSafeInteger(card.displayCopies)&&card.displayCopies>0?card.displayCopies:null;
+  if(!allowLegacyRepeat)return null;
+  const n=(localCounts.get(card.name)||0)+(walletCounts.get(card.name)||0);
+  return n>0?n:null;
+ };
+ const resultLevel=(card,node)=>{
+  if(card.rarity==='LR')return;
+  const copies=resultCopies(card),lang=typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja';
+  const label=document.createElement('small');label.className='mvCardResultLevel';
+  if(copies===null){label.textContent=lang==='ja'?'能力値を同期中':'Stats syncing';node.append(label);return;}
+  const values=window.mushiverseSoloStats?.({...card,copies});
+  if(!values)return;
+  node.dataset.cardCopies=String(copies);node.dataset.cardLevel=String(values.level);
+  label.textContent='Lv.'+values.level+' · '+(lang==='ja'?'所持':'Owned')+' ×'+copies;
+  node.append(label);
+ };
  const rank={N:0,R:1,SR:2,SSR:3,LR:4};const top=got.reduce((a,c)=>rank[c.rarity]>rank[a]?c.rarity:a,'N');
  if(typeof window.mvCloseGachaReveal==='function')window.mvCloseGachaReveal();else document.getElementById('mv88Reveal')?.remove();
  const overlay=document.createElement('div');overlay.dataset.count=String(got.length);overlay.dataset.presentationMode=confirmEffects?'fresh':'recovered';overlay.id='mv88Reveal';overlay.className='mv88Reveal';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',gachaResultText('dialog','ガチャ結果'));
@@ -4364,7 +4388,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  inner.append(title,phase,stage,summary,result,note,next,btn);overlay.append(inner);document.body.append(overlay);
  let revealed=false,closed=false;let opened=0,individualActive=false,opening=false;let timer;let effectTimer;let preludeTimer;const previous=document.activeElement;
  let pachinko;try{pachinko=window.mushiverseCreatePachinkoGachaController?.({stage,overlay,allowed:()=>validPresentation()&&opening&&confirmEffects===true,locale:()=>typeof globalPreferredLanguage==='function'?globalPreferredLanguage():document.documentElement.lang});}catch{/* optional presentation only */}
- const reveal=(skipped=false)=>{if(closed||revealed||document.getElementById('mv88Reveal')!==overlay)return;revealed=true;overlay.classList.add('mv88-'+top);pachinko?.dispose();pachinko=null;individualActive=false;individual.hidden=true;clearTimeout(preludeTimer);prelude.hidden=true;if(confirmationMechanism)confirmationMechanism.hidden=true;if(confirmEffects)document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length,confirmedEffect,skipped:skipped===true,manualComplete:opened===got.length&&!skipped}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearTimeout(effectTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;name.className='mv90CardName soloCollectionTitle';card.append(tier,name,emblem);const serial=serialBadge(c);if(serial)card.append(serial);if(c.rarity!=='LR'){const soloPanel=window.mushiverseSoloCardPanel?.({...c,copies:1,stats:window.mushiverseBattle?.ratings(c.name)},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja');if(soloPanel)card.append(soloPanel);else if(window.mushiversePowerPanel)card.append(window.mushiversePowerPanel({...c,copies:1},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja',true));}if(c.isNew&&confirmEffects){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.hidden=ten.hidden=!allowLegacyRepeat;again.disabled=!allowLegacyRepeat||(state.coins<COST&&state.tickets<1);ten.disabled=!allowLegacyRepeat||state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
+ const reveal=(skipped=false)=>{if(closed||revealed||document.getElementById('mv88Reveal')!==overlay)return;revealed=true;overlay.classList.add('mv88-'+top);pachinko?.dispose();pachinko=null;individualActive=false;individual.hidden=true;clearTimeout(preludeTimer);prelude.hidden=true;if(confirmationMechanism)confirmationMechanism.hidden=true;if(confirmEffects)document.dispatchEvent(new CustomEvent('mushiverse:rarity-reveal',{detail:{rarity:top,count:got.length,confirmedEffect,skipped:skipped===true,manualComplete:opened===got.length&&!skipped}}));if(top==='SR'||top==='SSR')overlay.classList.add('mv103Rare');clearTimeout(timer);clearTimeout(effectTimer);phase.hidden=true;stage.hidden=true;summarizeDraw();result.hidden=false;result.replaceChildren(...got.map((c,index)=>{const card=document.createElement('div');card.className='mv88Card mv88Card-'+c.rarity;card.style.setProperty('--position',index);const emblem=window.mushiverseCardArt(c.name,c.rarity,true);const tier=document.createElement('strong');tier.textContent=c.rarity;const name=document.createElement('span');name.textContent=c.name;name.className='mv90CardName soloCollectionTitle';card.append(tier,name,emblem);const serial=serialBadge(c);if(serial)card.append(serial);if(c.rarity!=='LR'){const copies=resultCopies(c);resultLevel(c,card);if(copies!==null){const soloPanel=window.mushiverseSoloCardPanel?.({...c,copies,stats:window.mushiverseBattle?.ratings(c.name)},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja');if(soloPanel)card.append(soloPanel);else if(window.mushiversePowerPanel)card.append(window.mushiversePowerPanel({...c,copies},typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja',true));}}if(c.isNew&&confirmEffects){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';card.append(badge)}return card}));next.hidden=false;again.hidden=ten.hidden=!allowLegacyRepeat;again.disabled=!allowLegacyRepeat||(state.coins<COST&&state.tickets<1);ten.disabled=!allowLegacyRepeat||state.coins<450;btn.textContent=gachaResultText('back','ガチャに戻る');btn.setAttribute('aria-label',btn.textContent);if(!reduced&&top==='SSR')overlay.classList.add('mv88Burst');if(!reduced&&(top==='SSR'||top==='SR'||got.length===10))window.mushiverseGachaHaptic?.(top==='SSR'?'heavy':'medium')};
  function validPresentation(){return !closed&&!revealed&&document.getElementById('mv88Reveal')===overlay}
  function openIndividual(index){
   if(!validPresentation()||!individualActive||opening||index!==opened||index>=got.length)return;
@@ -4374,7 +4398,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   for(const c of tenCapsules)c.cell.disabled=true;
   overlay.dataset.openingIndex=String(index+1);delete overlay.dataset.activeTier;overlay.classList.toggle('mv88GoldScene',false);overlay.dataset.phase='2';
   individualCard.replaceChildren();
-  delete individualCard.dataset.cardIndex;delete individualCard.dataset.tier;delete individualCard.dataset.new;
+  delete individualCard.dataset.cardIndex;delete individualCard.dataset.tier;delete individualCard.dataset.new;delete individualCard.dataset.cardCopies;delete individualCard.dataset.cardLevel;
   const demonstrator=got.length===10?shell('mv88ManualShell'):item.orb;
   if(got.length===10){demonstrator.dataset.openState='opening';individualCard.append(demonstrator)}
   phase.textContent=gachaResultText('opening','カプセルを開封中…');
@@ -4416,6 +4440,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
    const rarity=document.createElement('b');rarity.className='mv88IndividualTier';rarity.textContent=card.rarity;
    const art=window.mushiverseCardArt(card.name,card.rarity,true);art.classList.add('mv88IndividualArt');
    individualCard.replaceChildren(rarity,name,art);
+   delete individualCard.dataset.cardCopies;delete individualCard.dataset.cardLevel;resultLevel(card,individualCard);
    const serial=serialBadge(card);if(serial)individualCard.append(serial);
    if(isNew){const badge=document.createElement('span');badge.className='mv88New';badge.textContent='NEW';badge.lang='en';individualCard.append(badge)}
    phase.textContent=got.length===1?card.rarity:gachaResultText('individualProgress',opened+' / '+got.length+' 枚目',opened);
@@ -4932,6 +4957,7 @@ const art=document.createElement('button');art.type='button';art.className='mv90
 const zoomHint=document.createElement('span');zoomHint.className='mv90ZoomHint';zoomHint.setAttribute('aria-hidden','true');
 const setArtZoom=zoomed=>{
   art.setAttribute('aria-pressed',String(zoomed));
+  const face=art.closest('.mvCardFaceDetail');if(face)face.dataset.zoomed=String(zoomed);
   const label=text(zoomed?'resetZoom':'zoom');
   art.setAttribute('aria-label',label);zoomHint.textContent=label;
 };
@@ -4943,20 +4969,23 @@ art.onclick=()=>{
   // scrollable dialog. Restore the tap target to the visible area immediately.
   art.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'auto'});
 };
-d.append(close,h,p,art);
+const frontNumber=document.createElement('span');frontNumber.textContent='No.'+String(number).padStart(3,'0');
+const frontTier=document.createElement('span');frontTier.textContent=rarity;
+const front=window.mushiverseCardFront?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang,{art,title:h,numberLabel:frontNumber,tier:frontTier});
+if(front){front.dataset.zoomed='false';p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;d.append(close,front,p);}else d.append(close,h,p,art);
 // The catalogue no longer shows a duplicate full-width training launcher.
 // Use the existing owner-isolated training selection only from owned combat cards.
 if(count>0&&!window.mushiverseCardStrength.assist({name,rarity})){
  const train=document.createElement('button');train.type='button';train.className='mv90TrainingAction';
  train.textContent=({ja:'カード強化を開く',en:'Open card training',ko:'카드 강화 열기','zh-CN':'打开卡牌强化','zh-TW':'開啟卡牌強化',es:'Abrir mejora de cartas',fr:'Ouvrir le renforcement',de:'Kartenverbesserung öffnen'})[lang]||'Open card training';
  train.onclick=()=>{
-  if(key!==favoritesKey()||!readCards().some(card=>card?.name===name)){d.close();return;}
+  if(key!==favoritesKey()||(!readCards().some(card=>card?.name===name)&&!(window.user?.id&&window.mushiverseDuelCardCounts?.()?.has(name)))){d.close();return;}
   const launcher=$('mvTrainingOpen');if(!launcher)return;
   d.close();launcher.click();
  };
- art.before(train);
+ (front??art).before(train);
 }
-const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
+const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);if(!front){if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));}d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -4980,12 +5009,17 @@ function render(){
   entry.count++;
   counts.set(card.name,entry);
  }
+ // Same owner-scoped, deduplicated server receipt counts used by the solo
+ // battle roster. Local cards are not modified and no claims are generated.
+ const walletCounts=window.user?.id?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
+ for(const [name,n] of walletCounts){if(typeof name!=='string'||!Number.isSafeInteger(n)||n<1||!speciesNumbers.has(name))continue;const entry=counts.get(name)||{count:0,rarity:species[speciesNumbers.get(name)-1]?.[1]??'N'};entry.count+=n;counts.set(name,entry);}
+ const displayTotal=[...counts.values()].reduce((sum,entry)=>sum+entry.count,0);
  const favorites=tools.readFavorites(localStorage,favoritesKey());
  const sort=$('mv90Sort').value;
  const owned=species.filter(([name])=>counts.has(name)).length;
  const stats=$('mv90Stats');
  stats.lang=lang;
- stats.textContent=`${text('totalOwned')}: ${format(cards.length)} · ${text('collected')}: ${format(owned)} / ${format(species.length)} (${format(Math.floor(owned*100/(species.length||1)))}%)`;
+ stats.textContent=`${text('totalOwned')}: ${format(displayTotal)} · ${text('collected')}: ${format(owned)} / ${format(species.length)} (${format(Math.floor(owned*100/(species.length||1)))}%)`;
  if(species.length){
   const rank=document.createElement('span');
   rank.className='mv90Milestone';
@@ -5034,7 +5068,13 @@ function render(){
   const title=document.createElement('strong');title.textContent=name;title.lang='ja';
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
-  title.className='mv90CardName soloCollectionTitle';tile.append(num,title,art,tier);
+  title.className='mv90CardName soloCollectionTitle';
+  const copies=count;
+  const badge=document.createElement('span');badge.className='mv90Tier';badge.textContent=rarity;
+  const front=window.mushiverseCardFront?.({name,rarity,copies,stats:window.mushiverseBattle?.ratings(name)},lang,{art,title,numberLabel:num,tier:badge,compact:true});
+  if(front){tile.classList.add('mvCardFaceTile');tile.append(front);const ownership=document.createElement('span');ownership.className='mvCardFaceOwnership';ownership.textContent=count?format(count):text('unowned');tile.append(ownership);}
+  else{
+  tile.append(num,title,art,tier);
   const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);
   if(soloPanel)tile.append(soloPanel);
   else if(window.mushiversePowerPanel)tile.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));
@@ -5042,7 +5082,7 @@ function render(){
    const strength=document.createElement('small');
    strength.textContent=window.mushiverseBattle.strongestStat(name,lang);
    tile.append(strength);
-  }
+  }}
   tile.dataset.cardName=name;tile.addEventListener('click',()=>detail(name,rarity,count,number,tile));frag.append(tile);
  }
  mount.append(frag);
@@ -5056,7 +5096,7 @@ function init(){if(!$('mv90WildTab'))return;
   updateProfileRate();
   if(!$('mv90Gacha').hidden)render();
  });
- updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+ updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('mushiverse:duel-inventory',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
