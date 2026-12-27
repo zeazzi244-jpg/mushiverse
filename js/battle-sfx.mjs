@@ -232,9 +232,13 @@ function playSound(ctx,kind,offset=0,level=1,rarity=null){
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
-    else if(kind==='rps-rock'){play({frequency:310,end:160,duration:.095,type:'square',volume:.065});play({frequency:130,end:75,duration:.12,volume:.045,delay:.035});}
-    else if(kind==='rps-scissors'){play({frequency:860,end:490,duration:.07,type:'triangle',volume:.06});play({frequency:990,end:620,duration:.08,type:'triangle',volume:.045,delay:.075});}
-    else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.06});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.035,delay:.065});}
+    // All three hand buttons share one short, punchy original "dokushi" cue.
+    // Dry click + falling midrange punch + low body; no rising tail.
+    else if(kind==='rps-rock'||kind==='rps-scissors'||kind==='rps-paper'){
+      play({frequency:920,end:270,duration:.042,type:'square',volume:.038,attack:.002,pluck:true});
+      play({frequency:340,end:105,duration:.105,type:'sawtooth',volume:.072,attack:.003,pluck:true,delay:.008});
+      play({frequency:145,end:48,duration:.145,type:'triangle',volume:.070,attack:.003,pluck:true,delay:.022});
+    }
     else if(kind==='battle-start'){play({frequency:260,end:390,duration:.18,volume:.05});play({frequency:520,end:780,duration:.21,volume:.055,delay:.14});}
     else if(kind==='countdown'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
     else if(kind==='tension-clock-normal'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
