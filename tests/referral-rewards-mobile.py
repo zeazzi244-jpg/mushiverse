@@ -8,7 +8,10 @@ class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 FIXTURE="""()=>{
  qaGacha.setup();const raw=window.db.functions.invoke;
- const q=window.qaReferral={events:[],claimed:false,fail:false,hold:false,release:null};
+ const q=window.qaReferral={events:[],claimed:false,fail:false,hold:false,release:null,stage:{'gacha-role-a':'invite','gacha-role-b':'invite'}};
+ const priorPartner=window.mushiverseFirstPartnerState;
+ window.mushiverseFirstPartnerState=id=>window.user?.id===id&&q.stage[id]?{stage:q.stage[id]}:priorPartner?.(id);
+ window.mushiverseFinishInvite=async id=>{if(window.user?.id!==id||q.stage[id]!=='invite')return false;q.stage[id]='home';return true;};
  window.db.functions.invoke=async(service,request)=>{
    if(service!=='referral-rewards')return raw(service,request);
    const {body,headers}=request;
@@ -73,7 +76,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         page.evaluate("qaReferral.claimed=false;qaReferral.fail=true;qaGacha.switchOwner('gacha-role-b')")
         expect(dialog).to_be_hidden();expect(home).to_be_hidden()
         page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:first-tutorial-complete',{detail:{owner:'gacha-role-b'}}))")
-        expect(dialog).to_be_hidden()
+        expect(dialog).to_be_visible()
+        expect(status).to_contain_text('利用できません')
+        expect(confirm).to_be_disabled()
+        dialog.locator('#mvReferralSkip').tap();expect(dialog).to_be_hidden()
         page.evaluate("qaReferral.fail=false;window.dispatchEvent(new Event('online'))")
         expect(home).to_be_visible();home.tap();expect(entry).to_be_enabled()
         page.evaluate("qaReferral.fail=true")

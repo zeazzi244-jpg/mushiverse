@@ -428,15 +428,30 @@ export function mountBattleV1Preview(){
   const verdict=make('strong',impact.outcome===0?w.tie:impact.outcome===1?tr('あなたの勝ち','YOU WIN'):tr('あいての勝ち','CPU WINS'),'soloRevealVerdict');
   pair.append(verdict);return pair;
  }
- function finishFirstPartner(status){
-  if(!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
+ let firstPartnerFinishing=false;
+ async function finishFirstPartner(status){
+  if(firstPartnerFinishing||!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
+     (!config.firstPartner.legacy&&status!=='completed')||
      (status==='completed'&&(phase!=='result'||!game?.winner||!played)))return;
-  if(config.firstPartner.finish?.(status)===true){
-   markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
-  }else{
-   const error=body.querySelector('.soloFirstPartnerError');
-   if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
-  }
+  const partner=config.firstPartner;
+  firstPartnerFinishing=true;
+  try{
+   // Persist the server-side battle stage before marking the tutorial complete.
+   // A rapid double tap must never submit two finish requests.
+   const saved=await partner.finish?.(status);
+   if(!valid()||partner!==config.firstPartner)return;
+   if(saved===true){
+    if(partner.legacy)markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
+   }else{
+    const error=body.querySelector('.soloFirstPartnerError');
+    if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
+   }
+  }catch{
+   if(valid()&&partner===config.firstPartner){
+    const error=body.querySelector('.soloFirstPartnerError');
+    if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
+   }
+  }finally{firstPartnerFinishing=false;}
  }
  function firstPartnerTip(){
   const tip=make('section',undefined,'soloFirstPartnerTip');tip.setAttribute('aria-label',tr('バトルの説明','Battle instructions'));
@@ -445,7 +460,7 @@ export function mountBattleV1Preview(){
   else if(phase==='impact'&&impact)message=impact.outcome===0?tr('あいこ！ダメージは0。必殺技ゲージがたまるよ。','Tie! No damage. Special gauge increases.'):tr('ダメージ '+impact.damage+'！ HPが減るよ。HPが0になるとKO。','Damage '+impact.damage+'! HP goes down. HP 0 means KO.');
   else if(game.player[0].gauge>=100)message=tr('必殺技OK！先に必殺技を押して、じゃんけんに勝とう。','Special ready! Arm it first, then win rock-paper-scissors.');
   else message=tr('HPは体力。じゃんけんで勝つとダメージ。必殺技ゲージ100%でわざが使えるよ。','HP is health. Win a hand to deal damage. At 100% gauge you can use your special.');
-  tip.append(make('p',message),button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')));
+  tip.append(make('p',message),config.firstPartner?.legacy?button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')):button(tr('あとでつづける','Continue later'),closeForRoute));
   const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');tip.append(error);return tip;
  }
  function render(){
@@ -548,7 +563,7 @@ export function mountBattleV1Preview(){
     box.append(make('p',tr('必殺技はゲージ100%でセットし、勝った手で発動するよ。','At 100% gauge, arm your special and win the hand to use it.')));
     if(played){const done=button(tr('チュートリアル完了・次へ','Finish tutorial and continue'),()=>finishFirstPartner('completed'),'rpsPrimary');done.dataset.firstPartnerDone='true';box.append(done);}
     else box.append(button(tr('もう一度れんしゅうする','Practice again'),start,'rpsPrimary'));
-    box.append(button(tr('チュートリアルをスキップ','Skip tutorial'),()=>finishFirstPartner('skipped')));
+    box.append(config.firstPartner.legacy?button(tr('チュートリアルをスキップ','Skip tutorial'),()=>finishFirstPartner('skipped')):button(tr('あとでつづける','Continue later'),closeForRoute));
     const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');box.append(error);
    }else box.append(button(w.again,start,'rpsPrimary'),button(tr('カードを選び直す','Choose another card'),back));
    if(storyStage){
@@ -656,7 +671,7 @@ export function mountBattleV1Preview(){
   audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();
   if(options.firstPartner){
    const record=window.mushiverseFirstPartnerState?.(tutorialOwner);
-   if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||record.card.name!==options.firstPartner.name)return false;
+   if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||!record.card||record.card.name!==options.firstPartner.name)return false;
    selected=roster.find(card=>card.name===record.card.name);
    if(!selected||!config.stillOwned?.(selected.name))return false;
    // Real one-insect battle, real timer and damage rules. This guided match

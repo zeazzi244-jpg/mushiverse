@@ -1,0 +1,59 @@
+name: Referral tutorial isolated transaction and mobile
+on:
+  push:
+    branches: ['dev/**']
+    paths:
+      - 'js/referral-rewards.js'
+      - 'supabase/candidates/referral_rewards_v1.sql'
+      - 'supabase/functions/referral-rewards/**'
+      - 'tests/referral-rewards*'
+      - '.github/workflows/referral-tutorial-isolated.yml'
+  pull_request:
+    paths:
+      - 'js/referral-rewards.js'
+      - 'supabase/candidates/referral_rewards_v1.sql'
+      - 'supabase/functions/referral-rewards/**'
+      - 'tests/referral-rewards*'
+      - '.github/workflows/referral-tutorial-isolated.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  referral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build offline mobile bundle
+        run: npm run build:web
+      - name: Existing referral static regressions and new opt-in guards
+        run: node --test tests/referral-rewards.test.mjs
+      - name: Disposable database exact 50-plus-50, parallel replay and owner protection
+        run: python3 tests/referral-rewards-transaction.py
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Shipped referral UI, actual mobile taps, blocked modal and offline retry
+        run: python3 tests/referral-rewards-onboarding-mobile.py

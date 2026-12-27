@@ -8,7 +8,7 @@
  const current=()=>accounts()[sessionStorage.getItem('qa-first-session')]||null;
  const session=()=>current()?{user:current(),access_token:'fixture-local-only'}:null;
  const listeners=new Set(),events=[],actions=[];
- const qa={NEW,OLD,SKIP,events,actions,blockWallet:false,blockRestore:sessionStorage.getItem('qa-first-delay')==='yes',releaseRestore:[]};
+ const qa={NEW,OLD,SKIP,events,actions,blockWallet:false,blockPartner:false,blockInvite:false,blockRestore:sessionStorage.getItem('qa-first-delay')==='yes',releaseRestore:[]};
  window.qaFirst=qa;
  document.addEventListener('mushiverse:first-tutorial-complete',e=>events.push(e.detail));
  const emit=(event)=>{for(const cb of [...listeners])cb(event,session());};
@@ -37,8 +37,33 @@
   async signOut(){sessionStorage.removeItem('qa-first-session');emit('SIGNED_OUT');return{error:null};}
  };
  qa.allowRestore=()=>{qa.blockRestore=false;sessionStorage.removeItem('qa-first-delay');qa.releaseRestore.splice(0).forEach(resolve=>resolve());};
- const db={auth,from:query,rpc:async()=>({data:null,error:null}),functions:{async invoke(service,{body}){
+ const receiptKey=id=>'qa-server-partner:'+id;
+ qa.partner=id=>JSON.parse(sessionStorage.getItem(receiptKey(id))||'null');
+ qa.grants=id=>Number(sessionStorage.getItem('qa-server-partner-grants:'+id)||0);
+ qa.seedInvite=id=>sessionStorage.setItem(receiptKey(id),JSON.stringify({cardId:'mv-classic-002',rarity:'N',stage:'invite'}));
+ const db={auth,from:query,rpc:async(name,{action}={})=>{
+  if(name!=='first_partner_v1')return {data:null,error:null};
+  const id=current()?.id;actions.push([name,action,id]);
+  if(qa.blockPartner)return {error:{message:'offline'}};
+  if(!id||id===OLD)return {data:null,error:null};
+  let row=qa.partner(id);
+  if(!row&&action==='resume'){
+   row={cardId:'mv-classic-001',rarity:'N',stage:'battle'};
+   sessionStorage.setItem('qa-server-partner-grants:'+id,String(qa.grants(id)+1));
+  }
+  if(!row)return {error:{message:'missing receipt'}};
+  if(action==='finish_battle'&&row.stage==='battle')row={...row,stage:'invite'};
+  if(action==='finish_invite'&&row.stage==='invite'){
+   if(qa.blockInvite)return {error:{message:'offline'}};
+   row={...row,stage:'home'};
+  }
+  sessionStorage.setItem(receiptKey(id),JSON.stringify(row));return {data:row,error:null};
+ },functions:{async invoke(service,{body}){
   actions.push([service,body?.action,current()?.id??null]);
+  if(service==='referral-rewards'){
+   if(body.action==='status')return {data:{ok:true,eligible:current()?.id!==OLD,claimed:false},error:null};
+   throw Error('No economic reward is simulated by this browser fixture.');
+  }
   if(service!=='paid-gacha-wallet')return{data:{ok:true},error:null};
   if(body.action==='legendary_status')return{data:{ok:true,legendary:{cap:3,issued:0,remaining:3,enabled:false}}};
   if(body.action==='unified_status'){

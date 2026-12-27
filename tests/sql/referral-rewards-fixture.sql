@@ -20,6 +20,9 @@ begin
  response:=public.referral_rewards_v1(a,'status',null,null,repeat('2',64));
  if response->>'reason' is distinct from 'unavailable' then raise exception 'rollout gate';end if;
  response:=public.referral_rewards_v1(a,'status',null,cutover,repeat('2',64));
+ if response->>'reason' is distinct from 'unavailable' then raise exception 'database rollout default-off';end if;
+ update mushiverse_referral.rollout set enabled=true where singleton;
+ response:=public.referral_rewards_v1(a,'status',null,cutover,repeat('2',64));
  if response->>'eligible' is distinct from 'true' or exists(select 1 from mushiverse_referral.identities) then raise exception 'status mutated';end if;
  code:=public.referral_rewards_v1(opener,'get_code',null,cutover,repeat('1',64))->>'code';
  if code !~ '^MV-[0-9A-F]{20}$' or code is null then raise exception 'code';end if;

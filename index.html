@@ -4154,7 +4154,8 @@ window.mushiverseLegacyGachaNames = legacyNames;
 const pools = Object.fromEntries(['N', 'R', 'SR', 'SSR'].map(rarity => [
   rarity, INSECTS.filter(entry => entry[1] === rarity)
 ]));
-const displayCards = entries => window.mushiverseDisplayGachaCards?.(entries) ?? entries;
+window.mushiverseWithFirstPartner=entries=>window.mushiverseMergeFirstPartnerCards?.(entries)??entries;
+const displayCards = entries => {const owned=window.mushiverseWithFirstPartner(entries);return window.mushiverseDisplayGachaCards?.(owned)??owned;};
 function openCardDetail(name){const cards=displayCards(state.cards);const found=INSECTS.find(x=>x[0]===name);const rarity=found?.[1]||cards.find(x=>x?.name===name)?.rarity;if(!rarity)return;const count=cards.filter(x=>x?.name===name).length;const original=window.mushiverseOriginalCard?.(name);const archived=window.mushiverseArchivedCard?.(name);const info=original?['オリジナル昆虫','—',original.habitat,original.description]:archived?['架空のAI昆虫','—','ムシバース','第一弾の幻想昆虫カード。']:['架空のAI昆虫','—','ムシバース','幻想の森で出会えるカード。'];let dialog=el('mv80Dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='mv80Dialog';dialog.className='mv80Dialog';dialog.innerHTML='<div class="mv80Modal"><button type="button" class="mv80Close" aria-label="閉じる">×</button><div class="mv80Body"></div></div>';document.body.append(dialog);dialog.querySelector('.mv80Close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})}const body=dialog.querySelector('.mv80Body');body.replaceChildren();const heading=document.createElement('h2');heading.textContent='🪲 '+name;const badge=document.createElement('p');badge.textContent='レア度 '+rarity+' ／ 所持 '+count+'枚';const data=document.createElement('dl');[['分類',info[0]],['見られる時期',info[1]],['主な生息環境',info[2]],['特徴',info[3]]].forEach(([k,v])=>{const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;data.append(dt,dd)});const note=document.createElement('p');note.className='mv80Disclaimer';note.textContent='ムシバースの世界に登場する架空の昆虫です。';body.append(heading,badge,window.mushiverseCardArt(name,rarity,true),data,note);if(window.mushiverseBattle?.scoutingPanel)body.append(window.mushiverseBattle.scoutingPanel(name,rarity,typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'));if(!dialog.open)dialog.showModal();dialog.querySelector('.mv80Close').focus()}
 let lastUserKey='',state=null,working=false,walletReadable=false,walletSnapshot=null;
 const el=id=>document.getElementById(id);
@@ -4207,43 +4208,33 @@ function save(){
  }catch{drawStatus(gachaResultText('saveError','保存に失敗しました。ブラウザの保存設定を確認してください。'));return false;}
 }
 
- // The onboarding award is a single, owner-scoped DEVICE card. It is saved
- // atomically with its grant marker, never through paid/starter RPCs.
- function firstPartnerRecord(owner){
-  if(!owner||window.user?.id!==owner||!syncWallet())return null;
+ // Grandfather the existing owner-local starter receipt. A missing local
+ // marker is distinct from an unreadable or malformed marker: only the former
+ // permits querying the authoritative new-account server receipt.
+ window.mushiverseFirstPartnerLegacyState=owner=>{
+  if(!owner||window.user?.id!==owner||!syncWallet())return {kind:'blocked'};
+  if(!Object.hasOwn(state,'firstPartnerTutorial'))return {kind:'none'};
   const entry=state.firstPartnerTutorial;
   if(entry?.version!==1||!['pending','completed','skipped'].includes(entry.status)||
      typeof entry.card?.name!=='string'||entry.card.rarity!=='N'||
-     !state.cards.some(card=>card?.name===entry.card.name&&card.rarity===entry.card.rarity))return null;
-  return {version:1,status:entry.status,card:{name:entry.card.name,rarity:entry.card.rarity}};
- }
- window.mushiverseFirstPartnerState=firstPartnerRecord;
- window.mushiverseFirstPartnerAcquire=async(owner)=>{
-  if(!owner||window.user?.id!==owner)return null;
-  const existing=firstPartnerRecord(owner);if(existing)return existing;
-  let session;
-  try{const response=await window.db?.auth?.getSession();if(response?.error)return null;session=response?.data?.session;}catch{return null;}
-  if(!session?.access_token||session.user?.id!==owner||session.user.is_anonymous===true||
-     window.user?.id!==owner||!window.mushiverseHasFreshSignup?.(session.user)||
-     window.mushiverseFirstPartnerServerEmpty?.(owner)!==true||!syncWallet())return null;
-  if(state.firstPartnerTutorial||state.cards.length||state.history.length||state.coins||state.tickets||
-     state.streak||state.bonusDay||state.lastClaim||state.srPity||state.ssrPity)return null;
-  const partners=(window.mushiverseClassicCards??[]).filter(card=>card?.rarity==='N'&&typeof card.name==='string');
-  const partner=partners[Math.floor(Math.random()*partners.length)];
-  if(!partner)return null;
-  const before=state,card={name:partner.name,rarity:'N'};
-  state={...state,cards:[...state.cards,card],firstPartnerTutorial:{version:1,status:'pending',card}};
-  if(!save()){state=before;return null;}
-  window.mushiverseClearFreshSignup?.(owner);
-  render();document.dispatchEvent(new Event('mushiverse:duel-inventory'));
-  return firstPartnerRecord(owner);
+     !state.cards.some(card=>card?.name===entry.card.name&&card.rarity===entry.card.rarity))return {kind:'blocked'};
+  return {kind:'legacy',record:{owner,version:1,status:entry.status,stage:entry.status==='pending'?'battle':'home',
+    source:'legacy-device',card:{name:entry.card.name,rarity:entry.card.rarity}}};
  };
- window.mushiverseFirstPartnerFinish=(owner,status)=>{
-  if(!['completed','skipped'].includes(status)||firstPartnerRecord(owner)?.status!=='pending')return false;
-  const before=state;
-  state={...state,firstPartnerTutorial:{...state.firstPartnerTutorial,status}};
-  if(!save()){state=before;return false;}
-  render();return true;
+ window.mushiverseFirstPartnerLegacyFinish=(owner,status)=>{
+  if(!['completed','skipped'].includes(status)||window.mushiverseFirstPartnerLegacyState(owner).record?.status!=='pending')return false;
+  // Update only the legacy marker in its original serialized wallet.
+  // Reusing normalized runtime state would trim history and fill unrelated
+  // fields while finishing a tutorial, so use the same owner/CAS guard directly.
+  try{
+   const key=storageKey();
+   if(ownerRestoring()||!walletReadable||lastUserKey!==userKey()||window.user?.id!==owner||
+      walletSnapshot===null||localStorage.getItem(key)!==walletSnapshot)return false;
+   const original=JSON.parse(walletSnapshot);
+   const next=JSON.stringify({...original,firstPartnerTutorial:{...original.firstPartnerTutorial,status}});
+   localStorage.setItem(key,next);state=read(next);
+  }catch{return false;}
+  render(false);return true;
  };
 
 function message(t){const n=el('mv77Result');if(n)n.textContent=t}
@@ -4932,7 +4923,7 @@ function translateControls(){
   for(const option of $(id).options)option.textContent=text(option.value);
  }
 }
-function readCards(){if(window.db&&typeof window.user==='undefined')return [];try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
+function readCards(){if(window.db&&typeof window.user==='undefined')return [];try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];const owned=window.mushiverseWithFirstPartner?.(cards)??cards;return window.mushiverseDisplayGachaCards?.(owned)??owned}catch{return []}}
 let previousCollector;
 let levelCelebration;
 function updateProfileRate(onDraw=false){
@@ -5111,7 +5102,7 @@ function init(){if(!$('mv90WildTab'))return;
   updateProfileRate();
   if(!$('mv90Gacha').hidden)render();
  });
- updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('mushiverse:duel-inventory',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+ updateProfileRate();document.addEventListener('mushiverse:first-partner-changed',()=>{updateProfileRate();if(!$('mv90Gacha').hidden)render()});for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('mushiverse:duel-inventory',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>

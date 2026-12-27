@@ -24,14 +24,11 @@ const reasonText=reason=>({
  rate_limited:t('確認回数の上限です。時間をおいて再確認してください。','Too many attempts. Try again later.'),
  inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.')
 }[reason]??t('通信できません。あとで再確認してください。','Unable to connect. Try again later.'));
-let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false;
-const offeredInSession=new Set();
+let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false,closing=false;
 function unavailable(reason='unavailable'){return {ok:false,reason}}
 function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
 async function request(action,code,id){
  if(!id||owner()!==id||kids())return unavailable('verification_required');
- if(await window.mushiverseSocialV2?.activeFor(id))return unavailable();
- if(owner()!==id||kids())return unavailable('verification_required');
  const client=window.db;
  if(!client?.auth?.getSession||!client?.functions?.invoke)return unavailable();
  let timer;
@@ -52,7 +49,7 @@ function paintControls(){
  const canClaim=active&&eligible&&!busy;
  entry.disabled=!canClaim;claim.disabled=!canClaim||!normal(entry.value);
  retry.disabled=busy;makeCode.disabled=!active||busy;copy.disabled=busy||!CODE.test(ownCode.textContent);
- skip.disabled=false; // Can always leave, including on slow network.
+ skip.disabled=closing; // Slow status/claim requests must not block a deliberate skip.
 }
 function setBusy(value){busy=value;paintControls()}
 function setStatus(value){msg.textContent=value}
@@ -72,61 +69,77 @@ function applyStatus(result){
  paintControls()
 }
 async function reload(){
- const id=openOwner,version=epoch;if(!valid(id,version))return;
+ const id=openOwner,version=epoch;if(!valid(id,version)||busy||closing)return;
  setBusy(true);setStatus(t('招待機能を確認しています…','Checking referral availability…'));
  const result=await request('status',null,id);
  if(!valid(id,version))return;
  setBusy(false);applyStatus(result)
 }
 function show(id,from,result){
- if(!dialog||owner()!==id||kids()||dialog.open)return;
- openOwner=id;origin=from;epoch++;resetState();
+ if(!dialog||owner()!==id||kids()||dialog.open||document.querySelector('dialog[open]:not(#mvReferralDialog)'))return false;
+ openOwner=id;origin=from;closing=false;epoch++;resetState();
  heading.textContent=t('友達招待ボーナス！','Friend referral bonus!');
  description.textContent=t('招待コードを入力すると、条件を満たした場合に双方へ50無料ムシコインを付与します。今はスキップして、あとでホームから入力できます。','Eligible referrals grant 50 free Mushi Coins to each person. You can skip and enter a code later from Home.');
  skip.textContent=from==='first'?t('あとで入力する','Enter later'):t('閉じる','Close');
  makeCode.hidden=copy.hidden=ownCode.hidden=from==='first';
- if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
+ try{if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}
+ catch{openOwner=null;return false;}
+ if(!dialog.open){openOwner=null;return false;}
  if(result)applyStatus(result);else void reload();
  // Do not pop the iPhone keyboard until the user taps the code field.
- heading.focus({preventScroll:true})
+ heading.focus({preventScroll:true});return true;
 }
-function close(goHome=false){
+async function close(goHome=false){
  if(!dialog?.open)return;
- const first=origin==='first';epoch++;openOwner=null;resetState();
+ const first=origin==='first';
+ if(first&&goHome){
+  if(closing)return;
+  const id=openOwner,version=++epoch;
+  // Invalidate outstanding UI requests; their server-side idempotent receipt
+  // remains authoritative even if the user leaves before observing it.
+  closing=true;setBusy(true);
+  try{
+   if(await window.mushiverseFinishInvite?.(id)!==true)throw Error();
+  }catch{if(valid(id,version)){closing=false;setBusy(false);setStatus(reasonText('offline'));}return;}
+  if(!valid(id,version))return;
+ }
+ epoch++;closing=false;openOwner=null;resetState();
  if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');
- if(goHome||first){document.querySelector('nav [data-tab="profile"]')?.click();panel?.focus({preventScroll:true});}
- else panel?.focus({preventScroll:true})
+ if(goHome){document.querySelector('nav [data-tab="profile"]')?.click();panel?.focus({preventScroll:true});}
+ else if(!first)panel?.focus({preventScroll:true})
 }
 async function checkHome(){
  const id=owner(),version=++homeEpoch;
  if(!homeCard)return null;
- homeCard.hidden=true;
+ // A completed onboarding receipt preserves the promised "enter later"
+ // route even if the referral service is off or temporarily unreachable.
+ const deferred=()=>window.mushiverseFirstPartnerState?.(id)?.stage==='home';
+ homeCard.hidden=!(id&&!kids()&&deferred());
  if(!id||kids())return null;
  const result=await request('status',null,id);
  if(version!==homeEpoch||owner()!==id||kids())return null;
- homeCard.hidden=!usable(result);
+ homeCard.hidden=!usable(result)&&!deferred();
  return usable(result)?result:null
 }
-async function openHome(){
- if(kids()||homeCard.hidden)return;
- const id=owner(),result=await checkHome();
- if(id&&owner()===id&&result)show(id,'home',result)
+function openHome(){
+ const id=owner();
+ if(!id||kids()||homeCard.hidden)return;
+ // Show immediately; status controls the actual input and retry.
+ show(id,'home');
 }
-async function openFirst(event){
- const id=event.detail?.owner;
- if(typeof id!=='string'||owner()!==id||kids()||dialog?.open||offeredInSession.has(id))return;
- try{if(localStorage.getItem(KEY+id)==='seen')return}catch{}
- offeredInSession.add(id);
- const version=epoch,result=await request('status',null,id);
- if(owner()!==id||kids()||epoch!==version||dialog?.open)return;
- // Do not advertise an unshipped or failed API. Tutorial already advanced
- // to Home; later status recovery can reveal the normal Home entry.
- if(!usable(result)){offeredInSession.delete(id);return}
- // Presentation flag only. Server receipt independently decides redemption.
- try{localStorage.setItem(KEY+id,'seen')}catch{}
- if(result.claimed||!result.eligible)return;
- show(id,'first',result)
+// Authoritative onboarding stage, not a local "seen" flag, determines if an
+// invitation is still due. A blocked dialog must not consume the offer.
+// The caller can retry on home/online/dialog-close events; no network wait
+// before displaying the optional offer.
+async function offerFirst(id){
+ if(typeof id!=='string'||owner()!==id||kids()||!dialog)return false;
+ const partner=window.mushiverseFirstPartnerState?.(id);
+ if(window.mushiverseFirstPartnerState&&partner?.stage!=='invite')return false;
+ if(dialog.open)return openOwner===id&&origin==='first';
+ return show(id,'first');
 }
+window.mushiverseOfferFirstReferral=offerFirst;
+function openFirst(event){void offerFirst(event.detail?.owner);}
 async function submit(event){
  event.preventDefault();const id=openOwner,version=epoch,value=normal(entry.value);
  if(!valid(id,version)||busy||!eligible||!value)return;
@@ -178,7 +191,7 @@ function mount(){
  dialog.addEventListener('cancel',event=>{event.preventDefault();close(true)});
  document.addEventListener('mushiverse:first-tutorial-complete',openFirst);
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&owner()!==openOwner)close(false);homeStatus.textContent='';void checkHome()});
- window.addEventListener('online',()=>void checkHome());
+ window.addEventListener('online',()=>{void checkHome();if(dialog?.open)void reload();});
  document.addEventListener('mushiverse:home-opened',()=>{if(card.hidden&&!dialog.open)void checkHome()});
  let lastKids;
  const mode=()=>{const next=kids();if(lastKids===next)return;lastKids=next;if(next&&dialog.open)close(false);void checkHome()};

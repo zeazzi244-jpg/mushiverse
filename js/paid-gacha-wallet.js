@@ -184,11 +184,16 @@
     let complete=snapshot.complete;
     try{
       const raw=localStorage.getItem('mushiverse-v77-game:user:'+owner);
+      let cards=[];
       if(raw!==null){
         const parsed=JSON.parse(raw);
         if(!Array.isArray(parsed.cards))complete=false;
-        else for(const card of (window.mushiverseDisplayGachaCards?.(parsed.cards)??parsed.cards))if(typeof card?.name==='string'){names.add(card.name);localCounts.set(card.name,(localCounts.get(card.name)||0)+1);}
+        else cards=parsed.cards;
       }
+      // Count the server tutorial receipt once alongside device copies for
+      // NEW/duplicate presentation only. Do not write any wallet or draw state.
+      const withPartner=window.mushiverseWithFirstPartner?.(cards)??cards;
+      for(const card of (window.mushiverseDisplayGachaCards?.(withPartner)??withPartner))if(typeof card?.name==='string'){names.add(card.name);localCounts.set(card.name,(localCounts.get(card.name)||0)+1);}
     }catch{complete=false}
     return {names,complete,localCounts};
   }
