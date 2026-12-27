@@ -427,6 +427,7 @@
     }
   }
   window.addEventListener('storage', updateVolume);
+  document.addEventListener('mushiverse:screen-audio-setting',updateVolume);
   // Storage events do not fire in the document that writes localStorage.
   // Listen after the controls' own input/change/click handlers persist values.
   document.addEventListener('input', event => {
@@ -440,4 +441,4 @@
   });
 })();
 
-// IRON VAULT remains owned by screen-ambience.js; this file handles one-shot draw/reveal sounds.
+// Guitar × EDM Fusion V4 is owned by screen-ambience.js (or its iOS native player); this file only handles one-shot effects.

@@ -7,9 +7,9 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync('www/js/screen-ambience.js','utf8');
 const html=readFileSync('www/index.html','utf8');
 const key='mushiverse-screen-ambience';
-function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false,screen='profile'}={}) {
+function harness({on,defer=false,native=false,autoplay,media=false,mediaError=false,screen='profile',nativeScreen=null,noWeb=false}={}) {
   const listeners=new Map(), lifecycle=new Map(), watchers=[], buffers=[], sources=[], requests=[];
-  const decoded={duration:53.333333,kind:"iron-vault"};
+  const decoded={duration:82.285708,kind:"fusion-v4"};
   const cardDecoded={duration:57.6,kind:"shadow-archive"};
   const store=new Map(on===undefined?[]:[[key,String(on)]]);
   let created=0, resolve, resumed=0, kids=false;
@@ -30,10 +30,10 @@ function harness({on,defer=false,native=false,autoplay,media=false,mediaError=fa
     decodeAudioData(bytes){return Promise.resolve(bytes.byteLength===1383746?cardDecoded:decoded);}
     resume(){resumed++;return new Promise(r=>{resolve=()=>{this.state='running';r()}});}
     createBuffer(channels,length,rate){const uncompressed=Array.from({length:channels},()=>new Float32Array(length));const buffer={channels,length,rate,samples:uncompressed[0],getChannelData:index=>uncompressed[index]};buffers.push(buffer);return buffer;}
-    createBufferSource(){const source={...node(),starts:0,stops:[],start(){this.starts++},stop(at){this.stops.push(at)}};sources.push(source);return source;}
+    createBufferSource(){const source={...node(),starts:0,stops:[],start(at){this.starts++;this.startAt=at;},stop(at){this.stops.push(at)}};sources.push(source);return source;}
     createGain(){return {...node(),gain:{setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(v){levels.push(v)},cancelScheduledValues(){},setTargetAtTime(v){levels.push(v)}}};}
   }
-  runInNewContext(source,{window:{AudioContext:Context,...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(url.includes('shadow-archive')?1383746:1281546))});}}:{}),Capacitor:{isNativePlatform:()=>native},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
+  runInNewContext(source,{window:{...(noWeb?{}:{AudioContext:Context}),...(media?{fetch:(url,opts)=>{requests.push({url,opts});return Promise.resolve({ok:!mediaError,arrayBuffer:()=>Promise.resolve(new ArrayBuffer(url.includes('shadow-archive')?1383746:1317932))});}}:{}),Capacitor:{isNativePlatform:()=>native,getPlatform:()=>native?'ios':'web',...(nativeScreen?{isPluginAvailable:name=>name==='MushiverseScreenMusic',Plugins:{MushiverseScreenMusic:nativeScreen}}:{})},navigator:{getAutoplayPolicy:()=>autoplay},addEventListener:(name,fn)=>lifecycle.set(name,fn)},
     document,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     MutationObserver:class{constructor(fn){watchers.push(fn)} observe(){}}});
   return {document,buffers,sources,store,sections,lifecycle,levels,requests,decoded,cardDecoded,
@@ -158,10 +158,11 @@ test('autoplay-restricted first launch waits for a trusted tap without a pending
 });
 
 
-test('approved bundled IRON VAULT is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
- const asset=readFileSync('www/assets/audio/mushiverse-iron-vault.mp3');
- assert.equal(asset.length,1281546);
- assert.equal(createHash('sha256').update(asset).digest('hex'),'4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9');
+test('approved Guitar × EDM Fusion V4 is gacha-only, replaces shared music without overlap, and ducks through reveal',async()=>{
+ const asset=readFileSync('www/assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3');
+ assert.equal(asset.length,1317932);
+ assert.equal(createHash('sha256').update(asset).digest('hex'),'5cc9908867a9e6aa2d1dc749aded824a1fe5857c70cf036dcc6685fe673e6ae1');
+ assert.deepEqual(asset,readFileSync('assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3'));
  const app=harness({on:true,media:true});
  app.go('profile');app.send('click',{isTrusted:true});
  assert.equal(app.requests.length,0);
@@ -169,14 +170,14 @@ test('approved bundled IRON VAULT is gacha-only, replaces shared music without o
  app.go('gacha');
  await new Promise(setImmediate);
  assert.equal(app.requests.length,1);
- assert.equal(app.requests[0].url,'assets/audio/mushiverse-iron-vault.mp3');
+ assert.equal(app.requests[0].url,'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3');
  assert.equal(app.sources.length,2);
  assert.equal(app.sources[0].stops.length,1);
  assert.equal(app.sources[1].buffer,app.decoded);
  assert.equal(app.sources[1].loop,true);
  assert.equal(app.levels.at(-1),.92*.35);
  app.send('mushiverse:gacha-audio-start');
- assert.equal(app.levels.at(-1),0);
+ assert.equal(app.levels.at(-1),.92*.35*.44,'BGM continues below effects');
  assert.equal(app.sources.length,2);
  app.send('mushiverse:gacha-audio-close');
  assert.equal(app.levels.at(-1),.92*.35);
@@ -204,8 +205,12 @@ test('failed local gacha audio never substitutes a shared soundtrack and retries
  app.go('gacha');await new Promise(setImmediate);assert.equal(app.requests.length,2);assert.equal(app.sources[0].stops.length,1);assert.equal(app.sources.length,1);
 });
 
-test('there is exactly one IRON VAULT playback owner; the old approved file stays archived',()=>{
- assert.ok(source.includes("assets/audio/mushiverse-iron-vault.mp3"));
+test('one approved Fusion V4 playback owner; other approved gacha sources stay archived',()=>{
+ assert.ok(source.includes("assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3"));
+ assert.ok(!source.includes("assets/audio/mushiverse-iron-vault.mp3"));
+ const iron=readFileSync('assets/audio/mushiverse-iron-vault.mp3');
+ assert.equal(iron.length,1281546);
+ assert.equal(createHash('sha256').update(iron).digest('hex'),'4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9');
  assert.ok(!source.includes("assets/audio/gacha-bubble-pop.mp3"));
  assert.ok(!source.includes("assets/audio/mushiverse-golden-moment.mp3"));
  const archived=readFileSync('assets/audio/mushiverse-golden-moment.mp3');
@@ -215,6 +220,7 @@ test('there is exactly one IRON VAULT playback owner; the old approved file stay
  assert.equal(createHash("sha256").update(old).digest("hex"),"26f4149188efcdc3ad8ef59853f60f3babe9154994573835cad96f3f84470105");
  const effects=readFileSync('www/js/forest-gacha-audio.js','utf8');
  assert.ok(!effects.includes("assets/audio/mushiverse-iron-vault.mp3"));
+ assert.ok(!effects.includes("assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3"));
 });
 
 test('battle overlay ducks the app-wide soundtrack without restarting it and restores on close',()=>{
@@ -225,7 +231,7 @@ test('battle overlay ducks the app-wide soundtrack without restarting it and res
  const battle=readFileSync('www/js/battle-v1-preview.mjs','utf8');assert.match(battle,/mushiverse:battle-audio-open/);assert.match(battle,/mushiverse:battle-audio-close/);
 });
 
-test('gacha mute and volume update IRON VAULT only, ordinary screens retain their prior mix',async()=>{
+test('gacha mute and volume update Fusion V4 only, ordinary screens retain their prior mix',async()=>{
  const app=harness({on:true,media:true,screen:'gacha'});
  app.send('click',{isTrusted:true});await new Promise(setImmediate);
  const loop=app.sources.at(-1);
@@ -267,7 +273,7 @@ test('approved SHADOW ARCHIVE is byte-identical and collection-only, with separa
  app.go('profile');assert.equal(app.sources.at(-1).buffer,app.cardDecoded,'master mute stops all');
  app.sections.gacha.button.tap({isTrusted:true});assert.equal(app.sources.at(-1).buffer,home.buffer);
  app.store.set('mushiverse-gacha-mute','false');app.go('gacha');await new Promise(setImmediate);
- assert.equal(app.requests.at(-1).url,'assets/audio/mushiverse-iron-vault.mp3');assert.equal(app.sources.at(-1).buffer,app.decoded);
+ assert.equal(app.requests.at(-1).url,'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3');assert.equal(app.sources.at(-1).buffer,app.decoded);
  assert.equal(app.requests.filter(x=>x.url===path).length,1);
 });
 
@@ -280,4 +286,76 @@ test('late or unavailable card decode never substitutes home/gacha music or repl
  app.send('click',{isTrusted:true});app.go('profile');await new Promise(setImmediate);
  assert.equal(app.sources.length,1);assert.equal(app.sources[0].buffer,app.buffers[0],'late successful card decode must not change the home route');
  app.go('collection');assert.equal(app.sources.at(-1).buffer,app.cardDecoded);
+});
+
+function nativeFixture({reject=false,pending=false}={}){
+ const calls=[];let active=null,last=0;const complete=[];
+ const plugin={
+  play(request){calls.push(['play',request]);if(request.command<=last)return Promise.resolve({deferred:true});last=request.command;
+   if(reject)return Promise.reject(new Error('fixture native unavailable'));
+   const go=()=>{if(request.command===last)active=request.mode;return {playing:true,mode:request.mode}};
+   return pending?new Promise(resolve=>complete.push(()=>resolve(go()))):Promise.resolve(go());
+  },
+  stop(request){calls.push(['stop',request]);if(request.command>last){last=request.command;active=null;}return Promise.resolve();}
+ };
+ return {plugin,calls,complete,active:()=>active};
+}
+const flush=()=>new Promise(setImmediate);
+test('native iOS gacha and card BGM work without a WebAudio context; one player, tap/duck, hidden/foreground, battle and mute',async()=>{
+ const f=nativeFixture(),app=harness({native:true,nativeScreen:f.plugin,noWeb:true,screen:'gacha'});
+ await flush();assert.equal(f.active(),'gacha');assert.equal(app.created(),0);
+ assert.equal(f.calls.at(-1)[1].volume,.92*.35);
+ app.send('click',{isTrusted:true});await flush();assert.equal(f.calls.filter(([n])=>n==='play').length,1);
+ app.send('mushiverse:gacha-audio-start');await flush();assert.equal(f.calls.at(-1)[1].volume,.92*.35*.44);assert.equal(f.active(),'gacha');
+ app.send('mushiverse:gacha-audio-close');await flush();assert.equal(f.calls.at(-1)[1].volume,.92*.35);
+ app.go('collection');await flush();assert.equal(f.active(),'card');
+ assert.equal(f.calls.at(-2)[0],'stop');assert.equal(f.calls.at(-2)[1].immediate,false);
+ app.send('click',{isTrusted:true});await flush();assert.equal(f.active(),'card');
+ app.document.hidden=true;app.send('visibilitychange');await flush();assert.equal(f.active(),null);assert.equal(f.calls.at(-1)[1].immediate,true);
+ app.document.hidden=false;app.send('visibilitychange');await flush();assert.equal(f.active(),'card');
+ app.send('mushiverse:battle-audio-open');await flush();assert.equal(f.active(),null);
+ app.send('mushiverse:battle-audio-close');await flush();assert.equal(f.active(),'card');
+ app.sections.gacha.button.tap({isTrusted:true});await flush();assert.equal(f.active(),null);assert.equal(app.store.get(key),'false');
+ app.go('gacha');await flush();assert.equal(f.active(),null);assert.equal(app.sources.length,0);
+ assert.ok(f.calls.every(([,r],i)=>i===0||r.command>f.calls[i-1][1].command),'native command ordering');
+});
+test('native rejection uses the exact approved web fallback only after native stop',async()=>{
+ const f=nativeFixture({reject:true}),app=harness({native:true,nativeScreen:f.plugin,media:true,screen:'gacha'});
+ await flush();await flush();
+ assert.equal(f.active(),null);assert.equal(f.calls[0][0],'play');assert.equal(f.calls[1][0],'stop');
+ assert.equal(app.requests[0].url,'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3');
+ assert.equal(app.sources.at(-1).buffer,app.decoded);
+});
+test('late native completion cannot restart a hidden or superseded track',async()=>{
+ const f=nativeFixture({pending:true}),app=harness({native:true,nativeScreen:f.plugin,noWeb:true,screen:'gacha'});
+ assert.equal(f.complete.length,1);
+ app.document.hidden=true;app.send('visibilitychange');await flush();f.complete[0]();await flush();assert.equal(f.active(),null);
+ app.document.hidden=false;app.send('visibilitychange');assert.equal(f.complete.length,2);
+ app.go('collection');await flush();assert.equal(f.complete.length,3);
+ f.complete[1]();f.complete[2]();await flush();
+ assert.equal(f.active(),'card');assert.equal(app.sources.length,0);
+});
+test('WebAudio transitions fade to zero and never schedule a new BGM before the old stop',async()=>{
+ const app=harness({on:true,media:true,screen:'profile'});
+ app.send('click',{isTrusted:true});const home=app.sources[0];
+ app.go('gacha');await flush();const gacha=app.sources[1];
+ assert.ok(home.stops[0]>4,'fade out on route switch');
+ assert.ok(gacha.startAt>=home.stops[0],'sequential start after previous scheduled stop');
+ app.send('mushiverse:gacha-audio-start');assert.equal(app.levels.at(-1),.92*.35*.44);
+ app.document.hidden=true;app.send('visibilitychange');assert.ok(gacha.stops.length);assert.equal(app.sources.length,2);
+});
+
+test('native screen player uses the two approved bundle files, loops, fades and stops on background; battle owns priority',()=>{
+ const swift=readFileSync('ios/App/App/MushiverseBridgeViewController.swift','utf8');
+ assert.match(swift,/registerPluginInstance\(MushiverseScreenMusicPlugin\(\)\)/);
+ assert.match(swift,/let jsName = "MushiverseScreenMusic"/);
+ assert.match(swift,/mushiverse-gacha-guitar-edm-fusion-v4\.mp3", bytes: 1317932/);
+ assert.match(swift,/mushiverse-shadow-archive\.mp3", bytes: 1383746/);
+ const screen=swift.slice(swift.indexOf('final class MushiverseScreenMusicPlugin'),swift.indexOf('// Dedicated app-local Keychain'));
+ assert.match(screen,/next\.numberOfLoops = -1/);
+ assert.match(screen,/fadeDuration: 0\.24/);
+ assert.match(screen,/willResignActiveNotification/);
+ assert.match(screen,/didBecomeActiveNotification/);
+ assert.match(screen,/MushiverseNativeMusicGate\.battleActive/);
+ assert.match(swift,/MushiverseNativeMusicGate\.stopScreen\?\(\)/);
 });

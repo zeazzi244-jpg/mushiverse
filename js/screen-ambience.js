@@ -1,8 +1,8 @@
-/* Offline original music: shared synth ambience plus the bundled gacha-only IRON VAULT and card-only SHADOW ARCHIVE tracks. No remote media or game-state access. */
+/* Original offline BGM: home ambience, approved Guitar × EDM Fusion V4, and Shadow Archive. Native iOS playback and web fallback share the same two bundled tracks. */
 (() => {
   'use strict';
-  const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context || document.getElementById('mvScreenAmbienceStyle')) return;
+  let Context;try{Context=window.AudioContext||window.webkitAudioContext;}catch{}
+  if (document.getElementById('mvScreenAmbienceStyle')) return;
   const key = 'mushiverse-screen-ambience';
   const copy = {
     ja:'背景音', en:'Background audio', ko:'배경음', 'zh-Hans':'背景音', 'zh-Hant':'背景音',
@@ -10,10 +10,11 @@
   };
   const buttons = [];
   let enabled = saved(), context, current, buffer, draw = false, battle = false, pageHidden = false, unlock, retryUnlock;
-  const gachaTrack = 'assets/audio/mushiverse-iron-vault.mp3';
+  const gachaTrack = 'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3';
   let gachaBuffer, gachaLoading, gachaFailure = 0;
   const cardTrack = 'assets/audio/mushiverse-shadow-archive.mp3';
   let cardBuffer, cardLoading, cardFailure = 0;
+  const retiring=new Set();let availableAt=0,nativeRecord,nativeStopPending,nativeBlocked,nativeFailureMode,desiredRoute,command=0,hadGesture=false;
   const beat = 60 / 108, bars = 8, sampleRate = 12000;
   const tau = 2 * Math.PI;
   const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -34,7 +35,7 @@
     try { return localStorage.getItem(key) !== 'false'; } catch { return true; }
   }
 
-  // Gacha volume/mute controls apply only to the new gacha soundtrack.
+  // Gacha volume/mute controls apply only to the approved gacha soundtrack.
   // Home and the dedicated card soundtrack share the master toggle, not these controls.
   function gachaLevel() {
     try {
@@ -95,19 +96,72 @@
     return buffer;
   }
 
+  // Stop or fade the sole WebAudio loop. A new source starts no earlier
+  // than the previous source's scheduled stop; hidden/mute/battle cancel both.
   function release(channel) {
+    retiring.delete(channel);
     try { channel.source.disconnect(); } catch {}
     try { channel.gain.disconnect(); } catch {}
     if (current === channel) current = undefined;
   }
-
   function silence() {
-    if (!current) return;
-    const channel = current;
-    try { channel.source.stop(); } catch {}
-    release(channel);
+    const channels=[...retiring,...(current?[current]:[])];current=undefined;availableAt=0;
+    for(const channel of channels){try{channel.source.stop();}catch{}release(channel);}
+  }
+  function retireWeb() {
+    if(!current)return;
+    const channel=current;current=undefined;
+    if(context?.state!=='running'){try{channel.source.stop();}catch{}release(channel);return;}
+    const now=context.currentTime;
+    if(channel.start>now){try{channel.source.stop(now);}catch{}release(channel);return;}
+    const end=Math.max(now,availableAt)+.14;
+    try{
+      if(typeof channel.gain.gain.cancelAndHoldAtTime==='function')channel.gain.gain.cancelAndHoldAtTime(now);
+      else{channel.gain.gain.cancelScheduledValues(now);channel.gain.gain.setValueAtTime(Number.isFinite(channel.gain.gain.value)?channel.gain.gain.value:channel.level,now);}
+      channel.gain.gain.linearRampToValueAtTime(0,end);
+      retiring.add(channel);availableAt=end;channel.source.stop(end);
+    }catch{try{channel.source.stop();}catch{}release(channel);}
   }
 
+  function nativePlugin(){
+    try{
+      const cap=window.Capacitor;
+      if(!cap?.isNativePlatform?.()||cap.getPlatform?.()!=='ios')return null;
+      if(typeof cap.isPluginAvailable==='function'&&!cap.isPluginAvailable('MushiverseScreenMusic'))return null;
+      const plugin=cap.Plugins?.MushiverseScreenMusic;
+      return typeof plugin?.play==='function'&&typeof plugin?.stop==='function'?plugin:null;
+    }catch{return null;}
+  }
+  function nextCommand(){command=Math.max(command+1,Date.now()*1000);return command;}
+  function nativeStop(immediate=true){
+    const plugin=nativeRecord?.plugin??nativeStopPending?.plugin??nativeBlocked;
+    if(!plugin)return;
+    if(nativeStopPending&&(!immediate||nativeStopPending.immediate))return;
+    nativeRecord=undefined;nativeBlocked=undefined;
+    const record={plugin,immediate};nativeStopPending=record;
+    const failed=()=>{if(nativeStopPending===record){nativeStopPending=undefined;nativeBlocked=plugin;}};
+    try{
+      void Promise.resolve(plugin.stop({command:nextCommand(),immediate})).then(()=>{
+        if(nativeStopPending!==record)return;
+        nativeStopPending=undefined;foreground();
+      },failed);
+    }catch{failed();}
+  }
+  function nativePlay(plugin,mode,level){
+    if(nativeStopPending||nativeBlocked)return;
+    if(nativeRecord?.mode===mode&&nativeRecord.level===level)return;
+    const record={plugin,mode,level};nativeRecord=record;
+    const failed=()=>{
+      if(nativeRecord!==record)return;
+      nativeFailureMode=mode;nativeStop(true); // confirmed stop precedes WebAudio fallback
+    };
+    try{
+      void Promise.resolve(plugin.play({mode,volume:level,command:nextCommand()})).then(result=>{
+        if(nativeRecord!==record)return;
+        if(result?.playing!==true&&result?.deferred!==true)failed();
+      },failed);
+    }catch{failed();}
+  }
   function wanted() {
     return enabled && !pageHidden && !document.hidden &&
       (document.body.dataset.screen !== 'gacha' || gachaLevel() > 0) &&
@@ -117,7 +171,7 @@
   // Fetch only this bundled media when the gacha is opened. Reuse the same
   // AudioContext and output graph. Never substitute a different soundtrack.
   function loadGachaTrack() {
-    if (gachaBuffer || gachaLoading || gachaFailure || draw ||
+    if (gachaBuffer || gachaLoading || gachaFailure ||
         typeof window.fetch !== 'function' || typeof context?.decodeAudioData !== 'function') return;
     const owner = context;
     let request;
@@ -125,10 +179,10 @@
     catch { gachaFailure = Date.now(); return; }
     const loading = Promise.resolve(request)
       .then(response => { if (!response.ok) throw new Error('Gacha soundtrack unavailable'); return response.arrayBuffer(); })
-      .then(bytes => { if(bytes.byteLength!==1281546)throw new Error('Gacha soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
+      .then(bytes => { if(bytes.byteLength!==1317932)throw new Error('Gacha soundtrack size mismatch'); return owner.decodeAudioData(bytes); })
       .then(decoded => {
         if (owner !== context) return;
-        if (!(decoded?.duration>=53.25 && decoded.duration<=53.45)) throw new Error('Invalid gacha audio');
+        if (!(decoded?.duration>=82.15 && decoded.duration<=82.5)) throw new Error('Invalid gacha audio');
         gachaBuffer = decoded;
         gachaFailure = 0;
         sync();
@@ -140,7 +194,7 @@
   // The approved card collection loop has its own verified local asset/cache.
   // Late loads may cache the bytes, but sync only starts the currently visible route.
   function loadCardTrack() {
-    if (cardBuffer || cardLoading || cardFailure || draw || battle ||
+    if (cardBuffer || cardLoading || cardFailure || battle ||
         typeof window.fetch !== 'function' || typeof context?.decodeAudioData !== 'function') return;
     const owner = context;
     let request;
@@ -161,86 +215,88 @@
   }
 
   function sync() {
-    if (!wanted()) { silence(); return; }
-    if (context?.state !== 'running') { silence(); return; }
-    const screen = document.body.dataset.screen;
-    const useGacha = screen === 'gacha', useCard = screen === 'collection';
-    const trackName = useGacha ? 'iron-vault' : useCard ? 'shadow-archive' : 'shared';
-    if (current && current.trackName !== trackName) silence();
-    // Card BGM is exclusive to the card screen, never a silent competing
-    // loop beneath native or WebAudio battle playback. Resume on close.
-    if (battle && (useCard || useGacha)) { silence(); return; }
-    if ((draw || battle) && !current) return;
-    if (useGacha) {
-      loadGachaTrack();
-      if(!gachaBuffer)return;
-    } else if (useCard) {
-      loadCardTrack();
-      if(!cardBuffer)return;
+    const screen=document.body.dataset.screen;
+    const useGacha=screen==='gacha',useCard=screen==='collection';
+    const mode=useGacha?'gacha':useCard?'card':'shared';
+    if(desiredRoute!==mode){desiredRoute=mode;nativeFailureMode=undefined;}
+    if(!wanted()){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
+    // A modal battle owns its own exclusive soundtrack and effects.
+    if(battle&&(useGacha||useCard)){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
+    const level=battle||(!useGacha&&draw)?0:(useGacha ? .92*gachaLevel()*(draw ? .44 : 1) : .28);
+    const plugin=mode!=='shared'&&nativeFailureMode!==mode?nativePlugin():null;
+    if(nativeBlocked||nativeStopPending)return;
+    if(nativeRecord&&(!plugin||nativeRecord.mode!==mode)){nativeStop(battle);return;}
+    if(plugin){
+      if(current)retireWeb();
+      // A scheduled WebAudio fade must finish before the native player starts.
+      if(retiring.size)return;
+      nativePlay(plugin,mode,level);
+      return;
     }
-    const time = context.currentTime;
-    // Each original gets its own existing screen mix. The gacha control
-    // and reveal duck only affect IRON VAULT, not the card collection.
-    const level = draw || battle ? 0 : useGacha ? .92*gachaLevel() : .28;
+    if(!context&&nativeFailureMode===mode){try{prepareContext();}catch{}}
+    if(!context||context.state!=='running'){if(current||retiring.size)silence();return;}
+    if(current&&current.trackName!==mode)retireWeb();
+    if(battle&&!current)return;
+    if(draw&&!useGacha&&!current)return;
+    if(useGacha){loadGachaTrack();if(!gachaBuffer)return;}
+    else if(useCard){loadCardTrack();if(!cardBuffer)return;}
+    const time=context.currentTime,start=Math.max(time,availableAt);
     try {
-      if (current) {
-        if (current.level !== level) {
+      if(current){
+        if(current.level!==level){
           current.gain.gain.cancelScheduledValues(time);
-          if (draw || battle) current.gain.gain.setTargetAtTime(0,time,.012);
-          else current.gain.gain.setTargetAtTime(level,time,.07);
-          current.level = level;
+          current.gain.gain.setTargetAtTime(level,time,draw ? .025 : .07);
+          current.level=level;
         }
         return;
       }
-      const source = context.createBufferSource();
-      const gain = context.createGain();
-      const channel = current = {source, gain, level, trackName};
-      source.onended = () => release(channel);
-      source.buffer = useGacha ? gachaBuffer : useCard ? cardBuffer : soundtrack();
-      source.loop = true;
-      gain.gain.setValueAtTime(0,time);
-      gain.gain.linearRampToValueAtTime(level,time + .26);
-      source.connect(gain);
-      gain.connect(context.destination);
-      source.start();
-    } catch { silence(); /* Optional audio must not affect navigation. */ }
+      const source=context.createBufferSource(),gain=context.createGain();
+      const channel=current={source,gain,level,trackName:mode,start};
+      source.onended=()=>{release(channel);if(nativePlugin()&&desiredRoute!=='shared')sync();};
+      source.buffer=useGacha?gachaBuffer:useCard?cardBuffer:soundtrack();
+      source.loop=true;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(level,start+.24);
+      source.connect(gain);gain.connect(context.destination);
+      source.start(start);
+    }catch{silence();}
   }
 
   function prepareContext() {
-    if (context?.state === 'closed') { context = undefined; buffer = undefined; gachaBuffer = undefined; gachaLoading = undefined; gachaFailure = 0; cardBuffer = undefined; cardLoading = undefined; cardFailure = 0; unlock=undefined;retryUnlock=undefined; }
-    if (!context) {
+    if(!Context)return;
+    if(context?.state==='closed'){
+      silence();context=undefined;buffer=undefined;gachaBuffer=undefined;gachaLoading=undefined;gachaFailure=0;
+      cardBuffer=undefined;cardLoading=undefined;cardFailure=0;unlock=undefined;retryUnlock=undefined;
+    }
+    if(!context){
       try{if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';}catch{}
-      context = new Context();
-      context.onstatechange = () => { if (context?.state === 'running') sync(); else silence(); };
+      context=new Context();
+      context.onstatechange=()=>{if(context?.state==='running')sync();else{silence();sync();}};
     }
   }
-
-  function startAtLaunch() {
-    if (!wanted()) return;
-    try {
-      // Native WebViews may permit audio at launch; standard browsers may not.
-      if (!window.Capacitor?.isNativePlatform?.() &&
-          window.navigator?.getAutoplayPolicy?.('audiocontext') !== 'allowed') return;
-      prepareContext();
-      sync();
-      // Don't request a gesture-free resume: it can remain pending on iOS.
-    } catch { /* Optional audio must not block launch. */ }
+  function startAtLaunch(){
+    if(!wanted())return;
+    try{
+      if(nativePlugin()&&['gacha','collection'].includes(document.body.dataset.screen)){sync();return;}
+      if(!window.Capacitor?.isNativePlatform?.()&&window.navigator?.getAutoplayPolicy?.('audiocontext')!=='allowed')return;
+      prepareContext();sync();
+    }catch{}
   }
-
-  function startFromGesture(event) {
-    if (!event.isTrusted || !wanted() || draw || battle ||
-        event.target?.closest?.('.mvScreenAmbience')) return;
+  function startFromGesture(event){
+    if(!event.isTrusted||!wanted()||battle||event.target?.closest?.('.mvScreenAmbience'))return;
     unlockFromGesture();
   }
-
-  function unlockFromGesture() {
-    try {
-      prepareContext();
+  function unlockFromGesture(){
+    hadGesture=true;
+    try{
+      if(nativeBlocked){nativeStop(true);return;}
       if(gachaFailure&&Date.now()-gachaFailure>=1000)gachaFailure=0;
       if(cardFailure&&Date.now()-cardFailure>=1000)cardFailure=0;
-      if (context.state === 'running') { sync(); return; }
-      // iOS may leave one resume pending; permit one retry on a later trusted
-      // gesture. Only sync creates a source, and it checks route/visibility.
+      const mode=document.body.dataset.screen==='gacha'?'gacha':document.body.dataset.screen==='collection'?'card':'shared';
+      if(nativePlugin()&&mode!=='shared'&&nativeFailureMode!==mode){sync();return;}
+      prepareContext();
+      if(!context)return;
+      if(context.state==='running'){sync();return;}
       if(!unlock){
         const owner=context;
         unlock=Promise.resolve(owner.resume()).then(()=>{if(owner===context)sync();}).catch(()=>{}).finally(()=>{if(owner===context)unlock=undefined;});
@@ -248,7 +304,19 @@
         const owner=context;
         retryUnlock=Promise.resolve(owner.resume()).then(()=>{if(owner===context)sync();}).catch(()=>{}).finally(()=>{if(owner===context)retryUnlock=undefined;});
       }
-    } catch { /* Some iOS gestures cannot unlock audio. The next tap can retry. */ }
+    }catch{}
+  }
+  function foreground(){
+    if(!wanted())return;
+    // An interrupted WKWebView may need a new trusted gesture. Try only
+    // once on foreground if the user already unlocked audio, never spin.
+    const mode=document.body.dataset.screen==='gacha'?'gacha':document.body.dataset.screen==='collection'?'card':'shared';
+    if(nativePlugin()&&mode!=='shared'&&nativeFailureMode!==mode){sync();return;}
+    if(!context&&hadGesture){try{prepareContext();}catch{}}
+    if(context?.state==='running'){sync();return;}
+    if(hadGesture&&!unlock&&context){
+      try{const owner=context;unlock=Promise.resolve(owner.resume()).then(()=>{if(owner===context)sync();}).catch(()=>{}).finally(()=>{if(owner===context)unlock=undefined;});}catch{}
+    }else sync();
   }
 
   function paint() {
@@ -270,7 +338,7 @@
   document.head.append(css);
 
   function mount() {
-    for (const id of ['gacha','post','map','mvMembershipStatus']) {
+    for (const id of ['gacha','collection','post','map','mvMembershipStatus']) {
       const section = document.getElementById(id);
       if (!section) continue;
       const button = document.createElement('button');
@@ -280,8 +348,9 @@
         enabled = !enabled;
         try { localStorage.setItem(key,String(enabled)); } catch {}
         paint();
-        if (enabled && event.isTrusted && wanted() && !draw && !battle) unlockFromGesture();
-        else if (!enabled) silence();
+        if (enabled && event.isTrusted && wanted() && !battle) unlockFromGesture();
+        else if (!enabled) {silence();if(nativeRecord||nativeStopPending)nativeStop(true);}
+        document.dispatchEvent?.(new Event('mushiverse:screen-audio-setting'));
       });
       const intro = section.querySelector(':scope > .mvSectionIntro');
       const settings = id === 'gacha' ? section.querySelector('#mv101Machine .mvWoodAudio') : null;
@@ -295,17 +364,18 @@
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
     document.addEventListener('click',startFromGesture,{capture:true});
+    document.addEventListener('touchend',startFromGesture,{capture:true,passive:true});
     document.addEventListener('mushiverse:language-changed',paint);
     document.addEventListener('mushiverse:battle-audio-open',() => { battle = true; sync(); });
     document.addEventListener('mushiverse:battle-audio-close',() => { battle = false; sync(); });
     document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
     document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
-    document.addEventListener('visibilitychange',() => { if (document.hidden) silence(); else sync(); });
-    window.addEventListener('pagehide',() => { pageHidden = true; silence(); });
-    window.addEventListener('pageshow',() => { pageHidden = false; sync(); });
+    document.addEventListener('visibilitychange',() => { if (document.hidden) {silence();if(nativeRecord||nativeStopPending)nativeStop(true);} else foreground(); });
+    window.addEventListener('pagehide',() => { pageHidden = true; silence();if(nativeRecord||nativeStopPending)nativeStop(true); });
+    window.addEventListener('pageshow',() => { pageHidden = false; foreground(); });
     function updateGachaVolume(event) {
       if(document.body.dataset.screen!=='gacha')return;
-      if(event.isTrusted&&wanted()&&!draw&&!battle&&context?.state!=='running')unlockFromGesture();
+      if(event.isTrusted&&wanted()&&!battle&&context?.state!=='running')unlockFromGesture();
       else sync();
     }
     window.addEventListener('storage',event => {

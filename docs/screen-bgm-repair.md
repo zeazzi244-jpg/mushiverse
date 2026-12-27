@@ -1,0 +1,7 @@
+# Screen BGM repair / 2026-12-27
+
+Owner-selected GUITAR × EDM FUSION V4 source: saved original `MUSHIVERSE_Gacha_Guitar_x_EDM_Fusion_v4.wav` (24 kHz stereo, 82.285708 s, SHA256 c529d56847df6e55af70d2315fc53f27e9cdb0d9723191931369974ee5d1a547). Converted the original to 128 kb/s MP3, 1,317,932 bytes SHA256 5cc9908867a9e6aa2d1dc749aded824a1fe5857c70cf036dcc6685fe673e6ae1; no new melody, provider or fee. Previous IRON VAULT/GOLDEN MOMENT remain archived byte-identical. Card list uses the existing approved dark-rock SHADOW ARCHIVE asset, unchanged.
+
+Code causes: gacha pointed to IRON VAULT rather than requested V4; the screen audio relied on WKWebView local fetch/decode/autoplay (unlike existing native battle BGM); draw state set the gacha BGM to zero and prevented a loop from starting during an opening. The native screen player accepts only two bundled assets, has one AVAudioPlayer, ordered commands, app/interrupt lifecycle, and explicit battle priority. WebAudio fallback uses the same assets, sequential fade/stop/start and positive duck through a draw. Card detail uses the collection route; no new player is created. Existing mute/volume settings remain in effect. Battle tracks, one-shot effects, draw settlement, production, existing assets and IAP7 are not changed. 
+
+Tests: state machine/native bridge mock, actual 3-size web audio, full existing regression, and unsigned iOS simulator compilation plus exact bundle bytes. Physical iPhone playback/heat remain unverified. No TestFlight or review action is part of this commit.

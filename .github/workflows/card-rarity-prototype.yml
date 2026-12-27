@@ -47,6 +47,8 @@ jobs:
           if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
           echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
           echo "Screenshot language: $locale"
+      - name: Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions
+        run: python3 tests/screen-bgm-mobile.py
       - name: Actual initial partner signup tutorial, owner isolation and resume
         run: python3 tests/first-partner-tutorial-mobile.py
       - name: Compact header actual navigation and account-gated shortcuts

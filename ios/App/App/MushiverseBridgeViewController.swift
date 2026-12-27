@@ -24,6 +24,7 @@ final class MushiverseBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MushiverseCoinPlugin())
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
         bridge?.registerPluginInstance(MushiverseBattleMusicPlugin())
+        bridge?.registerPluginInstance(MushiverseScreenMusicPlugin())
         bridge?.registerPluginInstance(MushiverseAuthStoragePlugin())
         if let scrollView = webView?.scrollView {
             installViewportRecovery(on: scrollView)
@@ -205,6 +206,13 @@ final class MushiverseHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
 
 
 
+// Main-queue-only handoff between native music owners. Battle has priority;
+// it cannot overlap a stale asynchronous screen-music request.
+private enum MushiverseNativeMusicGate {
+    static var battleActive = false
+    static var stopScreen: (() -> Void)?
+}
+
 // Only the four owner-approved bundled battle tracks are allowed. AVAudioPlayer
 // avoids WKWebView local-scheme fetch/decode and autoplay restrictions, and
 // uses the same exact bytes as the browser path. No changes to user data.
@@ -266,6 +274,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         player?.stop()
         player = nil
         playingMode = nil
+        MushiverseNativeMusicGate.battleActive = false
         baseVolume = 0
         duckDepth = 1
         // Do not deactivate the shared AVAudioSession. Home, gacha, other
@@ -291,6 +300,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["playing": false])
                 return
             }
+            MushiverseNativeMusicGate.stopScreen?()
             let targetVolume = Float(volume) * track.level
             if let current = self.player, self.playingMode == mode, current.isPlaying {
                 if abs(targetVolume - self.baseVolume) > 0.001 {
@@ -328,6 +338,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 self.player = next
                 self.playingMode = mode
+                MushiverseNativeMusicGate.battleActive = true
                 self.baseVolume = targetVolume
                 call.resolve(["playing": true, "mode": mode, "duration": next.duration])
             } catch {
@@ -389,6 +400,181 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
                 self.player?.setVolume(self.baseVolume, fadeDuration: 0.025)
             }
             call.resolve()
+        }
+    }
+}
+
+// Dedicated screen BGM. Unlike WKWebView fetch/decode, this path is not
+// subject to iOS autoplay restrictions. It has exactly one native player and
+// does not change the battle plugin, StoreKit, auth or any saved game data.
+@objc(MushiverseScreenMusicPlugin)
+final class MushiverseScreenMusicPlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "MushiverseScreenMusicPlugin"
+    let jsName = "MushiverseScreenMusic"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+    ]
+    private struct Track {
+        let file: String
+        let bytes: Int
+        let duration: TimeInterval
+    }
+    private let tracks: [String: Track] = [
+        "gacha": Track(file: "mushiverse-gacha-guitar-edm-fusion-v4.mp3", bytes: 1317932, duration: 82.344),
+        "card": Track(file: "mushiverse-shadow-archive.mp3", bytes: 1383746, duration: 57.6)
+    ]
+    private struct Request {
+        let mode: String
+        let volume: Float
+    }
+    // Confined to the main queue. A stale stop/play must not affect a newer
+    // command; lifecycle events cannot restart a cleared route.
+    private var lastCommand: Double = 0
+    private var desired: Request?
+    private var playingMode: String?
+    private var player: AVAudioPlayer?
+    private var interrupted = false
+    private var observers: [NSObjectProtocol] = []
+
+    override func load() {
+        MushiverseNativeMusicGate.stopScreen = { [weak self] in
+            self?.desired = nil
+            self?.stopPlayer()
+        }
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.resumeDesired() })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
+            object: nil, queue: .main) { [weak self] event in
+            guard let self, let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+            if raw == AVAudioSession.InterruptionType.began.rawValue {
+                self.interrupted = true
+                self.stopPlayer()
+            } else if raw == AVAudioSession.InterruptionType.ended.rawValue {
+                self.interrupted = false
+                let options = AVAudioSession.InterruptionOptions(rawValue: event.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+                if options.contains(.shouldResume) { self.resumeDesired() }
+            }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: nil, queue: .main) { [weak self] _ in
+            self?.stopPlayer()
+            self?.resumeDesired()
+        })
+    }
+
+    deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        player?.stop()
+    }
+
+    private func stopPlayer() {
+        player?.stop()
+        player = nil
+        playingMode = nil
+        // Do not deactivate the shared AVAudioSession; battle and one-shot SE
+        // may also use it.
+    }
+
+    private func resumeDesired() {
+        guard let desired, !interrupted, !MushiverseNativeMusicGate.battleActive, UIApplication.shared.applicationState == .active else { return }
+        do { _ = try playRequested(desired) } catch { stopPlayer() }
+    }
+
+    private func playRequested(_ request: Request) throws -> TimeInterval {
+        if let current = player, current.isPlaying, playingMode == request.mode {
+            current.setVolume(request.volume, fadeDuration: 0.10)
+            return current.duration
+        }
+        stopPlayer()
+        guard let track = tracks[request.mode],
+              let url = Bundle.main.url(forResource: track.file, withExtension: nil,
+                subdirectory: "public/assets/audio"),
+              let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size == track.bytes else {
+            throw NSError(domain: "MushiverseScreenMusic", code: 1)
+        }
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback || session.mode != .default || !session.categoryOptions.contains(.mixWithOthers) {
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        }
+        try session.setActive(true)
+        let next = try AVAudioPlayer(contentsOf: url)
+        guard abs(next.duration - track.duration) < 0.20 else {
+            throw NSError(domain: "MushiverseScreenMusic", code: 2)
+        }
+        next.numberOfLoops = -1
+        next.volume = 0
+        guard next.prepareToPlay(), next.play(), next.isPlaying else {
+            next.stop()
+            throw NSError(domain: "MushiverseScreenMusic", code: 3)
+        }
+        player = next
+        playingMode = request.mode
+        next.setVolume(request.volume, fadeDuration: 0.24)
+        return next.duration
+    }
+
+    @objc func play(_ call: CAPPluginCall) {
+        guard let mode = call.getString("mode"), tracks[mode] != nil,
+              let volume = call.getDouble("volume"), volume.isFinite, volume > 0, volume <= 1,
+              let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid screen music request")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { call.reject("Screen music unavailable"); return }
+            guard command > self.lastCommand else { call.resolve(["playing": false, "deferred": true]); return }
+            self.lastCommand = command
+            let request = Request(mode: mode, volume: Float(volume))
+            self.desired = request
+            guard !MushiverseNativeMusicGate.battleActive else {
+                self.desired = nil
+                self.stopPlayer()
+                call.resolve(["playing": false, "deferred": true])
+                return
+            }
+            guard UIApplication.shared.applicationState == .active, !self.interrupted else {
+                self.stopPlayer()
+                call.resolve(["playing": false, "deferred": true])
+                return
+            }
+            do {
+                let duration = try self.playRequested(request)
+                call.resolve(["playing": true, "mode": mode, "duration": duration])
+            } catch {
+                self.desired = nil
+                self.stopPlayer()
+                call.reject("Approved screen music unavailable")
+            }
+        }
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid screen music stop")
+            return
+        }
+        let immediate = call.getBool("immediate") ?? true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, command > self.lastCommand else { call.resolve(); return }
+            self.lastCommand = command
+            self.desired = nil
+            guard !immediate, let current = self.player, current.isPlaying else {
+                self.stopPlayer()
+                call.resolve()
+                return
+            }
+            current.setVolume(0, fadeDuration: 0.14)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self, weak current] in
+                if let self, let current, self.lastCommand == command, self.player === current {
+                    self.stopPlayer()
+                }
+                call.resolve()
+            }
         }
     }
 }

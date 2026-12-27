@@ -136,8 +136,9 @@ for(const [relative,size,digest] of [
  if(content.length!==size||createHash('sha256').update(content).digest('hex')!==digest)throw new Error('Release bundle KO narration does not match approved original: '+relative);
 }
 // User-approved exact gacha soundtrack and separately confirmed high-rarity sting.
-// The previously approved GOLDEN MOMENT asset is retained unchanged for archival rollback.
+// The newly requested Guitar × EDM Fusion V4 is an MP3 encoding of the exact approved original WAV. Previous approved tracks remain archived byte-identical.
 for(const [relative,size,digest] of [
+ ['assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3',1317932,'5cc9908867a9e6aa2d1dc749aded824a1fe5857c70cf036dcc6685fe673e6ae1'],
  ['assets/audio/mushiverse-iron-vault.mp3',1281546,'4c3742333df169e12d7702d20ef1d71e3367f66fb8d073ccb5a70928fdb555a9'],
  ['assets/audio/mushiverse-golden-moment.mp3',1153610,'3d402f27a05568fa5abc22ee2bdf88cdfef3dd0938378b7400fe45e7bdb6e7b7'],
  ['assets/audio/mushiverse-gold-confirm.mp3',43301,'7f6127a508cddf57dbcea5092c1b4d9f01983fc7fc32f01c1dca7fad245dd97f']
