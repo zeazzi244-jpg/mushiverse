@@ -428,10 +428,13 @@ export function mountBattleV1Preview(){
   const verdict=make('strong',impact.outcome===0?w.tie:impact.outcome===1?tr('あなたの勝ち','YOU WIN'):tr('あいての勝ち','CPU WINS'),'soloRevealVerdict');
   pair.append(verdict);return pair;
  }
- function finishFirstPartner(status){
+ async function finishFirstPartner(status){
   if(!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
      (status==='completed'&&(phase!=='result'||!game?.winner||!played)))return;
-  if(config.firstPartner.finish?.(status)===true){
+  const partner=config.firstPartner;
+  const saved=await partner.finish?.(status);
+  if(!valid()||partner!==config.firstPartner)return;
+  if(saved===true){
    markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
   }else{
    const error=body.querySelector('.soloFirstPartnerError');

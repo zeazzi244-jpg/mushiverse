@@ -4074,7 +4074,11 @@ window.mushiverseLegacyGachaNames = legacyNames;
 const pools = Object.fromEntries(['N', 'R', 'SR', 'SSR'].map(rarity => [
   rarity, INSECTS.filter(entry => entry[1] === rarity)
 ]));
-const displayCards = entries => window.mushiverseDisplayGachaCards?.(entries) ?? entries;
+window.mushiverseWithFirstPartner=entries=>{
+ const card=window.mushiverseFirstPartnerState?.(window.user?.id)?.card;
+ return card?[...entries,{name:card.name,rarity:card.rarity}]:entries;
+};
+const displayCards = entries => {const owned=window.mushiverseWithFirstPartner(entries);return window.mushiverseDisplayGachaCards?.(owned)??owned;};
 function openCardDetail(name){const cards=displayCards(state.cards);const found=INSECTS.find(x=>x[0]===name);const rarity=found?.[1]||cards.find(x=>x?.name===name)?.rarity;if(!rarity)return;const count=cards.filter(x=>x?.name===name).length;const original=window.mushiverseOriginalCard?.(name);const archived=window.mushiverseArchivedCard?.(name);const info=original?['オリジナル昆虫','—',original.habitat,original.description]:archived?['架空のAI昆虫','—','ムシバース','第一弾の幻想昆虫カード。']:['架空のAI昆虫','—','ムシバース','幻想の森で出会えるカード。'];let dialog=el('mv80Dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='mv80Dialog';dialog.className='mv80Dialog';dialog.innerHTML='<div class="mv80Modal"><button type="button" class="mv80Close" aria-label="閉じる">×</button><div class="mv80Body"></div></div>';document.body.append(dialog);dialog.querySelector('.mv80Close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})}const body=dialog.querySelector('.mv80Body');body.replaceChildren();const heading=document.createElement('h2');heading.textContent='🪲 '+name;const badge=document.createElement('p');badge.textContent='レア度 '+rarity+' ／ 所持 '+count+'枚';const data=document.createElement('dl');[['分類',info[0]],['見られる時期',info[1]],['主な生息環境',info[2]],['特徴',info[3]]].forEach(([k,v])=>{const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;data.append(dt,dd)});const note=document.createElement('p');note.className='mv80Disclaimer';note.textContent='ムシバースの世界に登場する架空の昆虫です。';body.append(heading,badge,window.mushiverseCardArt(name,rarity,true),data,note);if(window.mushiverseBattle?.scoutingPanel)body.append(window.mushiverseBattle.scoutingPanel(name,rarity,typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'));if(!dialog.open)dialog.showModal();dialog.querySelector('.mv80Close').focus()}
 let lastUserKey='',state=null,working=false;
 const el=id=>document.getElementById(id);
@@ -4607,7 +4611,7 @@ function translateControls(){
   for(const option of $(id).options)option.textContent=option.value==='newest'?(lang==='ja'?'最近取得した順':'Recently acquired'):text(option.value);
  }
 }
-function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
+function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];const owned=window.mushiverseWithFirstPartner(cards);return window.mushiverseDisplayGachaCards?.(owned)??owned}catch{return []}}
 let previousCollector;
 let levelCelebration;
 function updateProfileRate(onDraw=false){
@@ -5496,4 +5500,4 @@ html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><script src="js/cinematic-bgm.js" defer></script><script src="js/home-recent-cards.js" defer></script></body></html>
+</style><script src="js/cinematic-bgm.js" defer></script><script src="js/home-recent-cards.js" defer></script><link rel="stylesheet" href="css/first-partner-tutorial.css"><link rel="stylesheet" href="css/referral-rewards.css"><script defer src="js/referral-rewards.js"></script><script type="module" src="js/first-partner-tutorial.mjs"></script></body></html>
