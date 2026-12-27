@@ -61,8 +61,8 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert_no_device_award(owner)
             page.evaluate("qaFirst.blockPartner=false;window.dispatchEvent(new Event('online'))")
             expect(welcome).to_be_visible(timeout=15000)
-            # Actual card-grant intro uses the exact locally bundled approved DARK METAL × EDM.
-            page.wait_for_function("qaApprovedAudio.names().join(',')==='selection'&&qaApprovedAudio.verified('selection')&&qaApprovedAudio.luckyLevel()<.005",timeout=15000)
+            # Actual card-grant intro uses the locally bundled, archived approved IRON VAULT.
+            page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.verified('iron')&&qaApprovedAudio.luckyLevel()<.005",timeout=15000)
             assert page.evaluate("qaApprovedAudio.clean()")
             assert page.evaluate("qaFirst.grants(qaFirst.NEW)")==1
             assert_no_device_award(owner)

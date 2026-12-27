@@ -73,10 +73,10 @@ export function mountBattleV1Preview(){
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
  function stopAudio(suspend=true,keepSelection=false){stopKoNarration();stopBattleSfx({suspend,keepSelection});}
- // The first-card intro borrows the existing approved DARK METAL × EDM
- // track. The actual READY explanation retains that tension track, then
+ // The first-card intro borrows the archived, owner-approved IRON VAULT
+ // dark EDM asset. The READY explanation uses DARK METAL × EDM, then
  // the normal/crisis/result battle lifecycle switches tracks and effects.
- const startIntroAudio=()=>{if(introAudio&&!dialog.open&&!document.hidden&&battleMusicEnabled())startBattleMusic(undefined,{selection:true,retryPending:true});};
+ const startIntroAudio=()=>{if(introAudio&&!dialog.open&&!document.hidden&&battleMusicEnabled())startBattleMusic(undefined,{intro:true,retryPending:true});};
  document.addEventListener('mushiverse:tutorial-audio-open',()=>{introAudio=true;startIntroAudio();});
  document.addEventListener('mushiverse:tutorial-audio-close',()=>{introAudio=false;if(!dialog.open)stopAudio();});
  document.addEventListener('pointerdown',event=>{if(event.isTrusted)startIntroAudio();},{capture:true,passive:true});

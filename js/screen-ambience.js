@@ -42,7 +42,7 @@
   function gachaLevel() {
     try {
       if (localStorage.getItem(bgmKey)==null&&localStorage.getItem('mushiverse-gacha-mute') === 'true') return 0;
-      const raw=localStorage.getItem(gachaBgmKey)??localStorage.getItem('mushiverse-gacha-volume');
+      const raw=localStorage.getItem(gachaBgmKey);
       const stored=raw == null ? .55 : Number(raw);
       return Math.min(.6, Math.max(0,Number.isFinite(stored)?stored:.55));
     } catch { return .55; }

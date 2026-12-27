@@ -233,6 +233,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         let level: Float
     }
     private let tracks: [String: Track] = [
+        "intro": Track(file: "mushiverse-iron-vault.mp3", bytes: 1281546, duration: 53.333333, level: 0.34),
         "selection": Track(file: "mushiverse_dark_metal_edm_preview.wav", bytes: 1209644, duration: 27.428571, level: 0.46),
         "normal": Track(file: "mushiverse_battle_dark_metal_edm_v1.wav", bytes: 1323044, duration: 30, level: 0.46),
         "crisis": Track(file: "mushiverse_last_stand_metal_edm_preview.wav", bytes: 996184, duration: 22.588209, level: 0.46),

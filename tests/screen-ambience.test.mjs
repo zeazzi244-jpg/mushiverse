@@ -236,7 +236,7 @@ test('gacha mute and volume update Fusion V4 only, ordinary screens retain their
  app.send('click',{isTrusted:true});await new Promise(setImmediate);
  const loop=app.sources.at(-1);
  assert.equal(loop.buffer,app.decoded);assert.equal(app.levels.at(-1),.92*.55);
- app.store.set('mushiverse-gacha-volume','0.6');
+ app.store.set('mushiverse-gacha-bgm-volume','0.6');
  app.send('input',{isTrusted:true,target:{matches:()=>true}});
  assert.equal(app.levels.at(-1),.92*.6);assert.equal(app.sources.at(-1),loop);
  app.store.set('mushiverse-gacha-mute','true');

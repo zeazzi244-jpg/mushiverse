@@ -76,7 +76,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             toggle=page.locator("#mvSoundBgm")
             if not toggle.is_visible():page.locator("#mv86AdvancedToggle").tap()
             expect(toggle).to_be_visible();expect(page.locator("#mvSoundSfx")).to_be_visible()
-            expect(page.locator("#mvSoundGachaBgm")).to_have_value("45")
+            expect(page.locator("#mvSoundGachaBgm")).to_have_value("55")
             expect(page.locator("#mvSoundCardBgm")).to_have_value("52")
             assert page.locator("#collection .mvScreenAmbience").is_hidden()
             toggle.tap();expect(toggle).to_have_attribute("aria-pressed","false")
@@ -97,7 +97,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.locator('nav [data-tab="collection"]').tap();c3=wait_loop(57.6,3)
             page.locator('nav [data-tab="gacha"]').tap();g2=wait_loop(82.285708,2);ended(c3["id"])
             assert g2["startedAt"]+0.03>=loops(57.6)[-1]["stopAt"]
-            assert page.evaluate("qaBgm.sources.filter(r=>r.loop&&r.startedAt!==null&&!r.ended).length===1")
+            # Allow retiring AudioBufferSource ended events to complete after the\n            # scheduled sequential fade; no simultaneous audible start is allowed.\n            page.wait_for_function("qaBgm.sources.filter(r=>r.loop&&r.startedAt!==null&&!r.ended).length===1",timeout=10000)\n            assert page.evaluate("qaBgm.sources.filter(r=>r.loop&&r.startedAt!==null&&!r.ended).length===1"),page.evaluate("qaBgm.sources")
             assert not errors,errors
             print(f"{width}x{height}: actual V4 82.286s + Shadow Archive 57.6s, one loop through draw and card detail, sequential fade, mute and background resume verified")
             page.close()

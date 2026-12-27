@@ -1,7 +1,7 @@
 name: Battle native iOS unsigned compilation
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226', 'dev/rikuto2-card-rarity-zoom-recovery-next-20261226', 'dev/rikuto2-card-rarity-auth-persistence-next-20261226', 'dev/rikuto2-card-rarity-screen-bgm-next-20261227', 'dev/rikuto2-card-rarity-internal-20261226', 'dev/rikuto2-card-rarity-auth-update-recovery-20261227']
+    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226', 'dev/rikuto2-card-rarity-zoom-recovery-next-20261226', 'dev/rikuto2-card-rarity-auth-persistence-next-20261226', 'dev/rikuto2-card-rarity-screen-bgm-next-20261227', 'dev/rikuto2-card-rarity-internal-20261226', 'dev/rikuto2-card-rarity-tutorial-sound-20261228', 'dev/rikuto2-card-rarity-auth-update-recovery-20261227']
     paths:
       - 'ios/**'
       - 'index.html'
@@ -48,7 +48,7 @@ jobs:
       - name: Verify approved bundled native music byte-for-byte
         run: |
           APP="$RUNNER_TEMP/mushiverse-native-audio/Build/Products/Debug-iphonesimulator/App.app"
-          for file in mushiverse_dark_metal_edm_preview.wav mushiverse_battle_dark_metal_edm_v1.wav mushiverse_last_stand_metal_edm_preview.wav mushiverse-dread-arena.mp3 mushiverse-gacha-guitar-edm-fusion-v4.mp3 mushiverse-shadow-archive.mp3; do
+          for file in mushiverse_dark_metal_edm_preview.wav mushiverse_battle_dark_metal_edm_v1.wav mushiverse_last_stand_metal_edm_preview.wav mushiverse-dread-arena.mp3 mushiverse-gacha-guitar-edm-fusion-v4.mp3 mushiverse-shadow-archive.mp3 mushiverse-iron-vault.mp3; do
             cmp "assets/audio/$file" "$APP/public/assets/audio/$file"
           done
-          echo "Unsigned iOS compilation and six approved native bundle assets verified. No signing, upload, or publication."
+          echo "Unsigned iOS compilation and seven approved native bundle assets verified. No signing, upload, or publication."

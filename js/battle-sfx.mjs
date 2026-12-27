@@ -10,6 +10,7 @@ let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPend
 let nativeMusic=null,nativeCommand=0;
 // Every mode points to the exact approved asset, not a procedural substitute.
 const TRACKS=Object.freeze({
+ intro:{url:new URL('../assets/audio/mushiverse-iron-vault.mp3',import.meta.url),bytes:1281546,duration:53.333333,level:.34},
  selection:{url:new URL('../assets/audio/mushiverse_dark_metal_edm_preview.wav',import.meta.url),bytes:1209644,duration:27.428571,level:.46},
  normal:{url:new URL('../assets/audio/mushiverse_battle_dark_metal_edm_v1.wav',import.meta.url),bytes:1323044,duration:30,level:.46},
  crisis:{url:new URL('../assets/audio/mushiverse_last_stand_metal_edm_preview.wav',import.meta.url),bytes:996184,duration:22.588209,level:.46},
@@ -233,8 +234,8 @@ function rarityAccent(ctx,kind,rarity,offset,gain){
  }
 }
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
-  if(ctx.state!=='running'||document.hidden)return;
-  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*effectsVolume()*2.1;if(!gain)return;
+  if(ctx.state!=='running'||document.hidden||!battleEffectsEnabled())return;
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
   const play=options=>tone(ctx,{...options,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
@@ -299,7 +300,7 @@ async function startApprovedLoop(ctx,mode,amplitude,token){
  musicAbort=controller;loadPending=true;
  let source=null,gain=null;
  const current=()=>token===musicGeneration&&musicMode===mode&&musicOwnerContext===ctx;
- const canPlay=()=>current()&&!document.hidden&&volume()>0&&ctx.state==='running';
+ const canPlay=()=>current()&&!document.hidden&&musicVolume()>0&&ctx.state==='running';
  try{
   if(typeof ctx.decodeAudioData!=='function'||typeof ctx.createBufferSource!=='function'||typeof fetch!=='function')throw Error('Local audio unsupported');
   const response=await fetch(track.url,controller?{signal:controller.signal,cache:'force-cache'}:{cache:'force-cache'});
@@ -328,21 +329,21 @@ async function startApprovedLoop(ctx,mode,amplitude,token){
   if(current()){musicAbort=null;musicPending=false;loadPending=false;}
  }
 }
-export function startBattleMusic(requestedVolume=musicVolume(),{boss=false,selection=false,crisis=false,retryPending=false}={}){
+export function startBattleMusic(requestedVolume=musicVolume(),{boss=false,selection=false,crisis=false,intro=false,retryPending=false}={}){
  if(!(requestedVolume>0)||document.hidden||!musicVolume())return;
- const options={boss,selection,crisis,retryPending};
+ const options={boss,selection,crisis,intro,retryPending};
  const plugin=nativeMusicPlugin();
- const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
+ const mode=intro===true?'intro':selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
  const amplitude=Math.min(1,Math.max(0,requestedVolume));
  if(plugin){startNativeMusic(plugin,mode,amplitude,options);return;}
  if(nativeMusic)stopBattleMusic();
  startWebBattleMusic(amplitude,options);
 }
-function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=false,retryPending=false}={}){
+function startWebBattleMusic(requestedVolume,{boss=false,selection=false,crisis=false,intro=false,retryPending=false}={}){
  if(!(requestedVolume>0)||document.hidden)return;
  const ctx=getContext();if(!ctx)return;
  // Boss's dedicated theme wins over the ordinary crisis theme.
- const mode=selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
+ const mode=intro===true?'intro':selection===true?'selection':boss===true?'boss':crisis===true?'crisis':'normal';
  if(musicMode!==null&&(musicMode!==mode||musicOwnerContext!==ctx))stopBattleMusic();
  const amplitude=Math.min(1,Math.max(0,requestedVolume));
  if(musicSource){

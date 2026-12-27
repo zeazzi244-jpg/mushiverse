@@ -9,7 +9,7 @@ const read=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const write=(k,v)=>{try{localStorage.setItem(k,String(v));return true}catch{return false}};
 const on=kind=>(read(K[kind])??read(old[kind]))!=='false';
 function level(kind){
- const raw=read(K[kind])??(kind==='gacha'?read('mushiverse-gacha-volume'):null);
+ const raw=read(K[kind]);
  const n=raw===null?defaults[kind]:Number(raw);
  return Math.min(max[kind],Math.max(0,Number.isFinite(n)?n:defaults[kind]));
 }
