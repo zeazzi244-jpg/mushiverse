@@ -5,6 +5,9 @@ on:
     paths:
       - 'ios/**'
       - 'js/battle-sfx.mjs'
+      - 'js/screen-ambience.js'
+      - 'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3'
+      - 'assets/audio/mushiverse-shadow-archive.mp3'
       - '.github/workflows/battle-native-ios-compile.yml'
 permissions:
   contents: read

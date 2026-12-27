@@ -114,23 +114,23 @@ def test_selection(page,url):
     open_prep()
     page.locator('nav [data-tab=gacha]').evaluate('e=>e.click()')
     expect(d).not_to_be_visible();state(0)
-    # Existing gacha-only approved IRON VAULT must remain isolated.
+    # Existing gacha-only approved GUITAR × EDM FUSION V4 must remain isolated.
     page.evaluate("""()=>{localStorage.setItem('mushiverse-screen-ambience','true');
       localStorage.setItem('mushiverse-gacha-mute','false');
       localStorage.setItem('mushiverse-gacha-volume','0.35');
       window.dispatchEvent(new StorageEvent('storage',{key:'mushiverse-screen-ambience'}));
     }""")
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
-    page.wait_for_function("qaApprovedAudio.verified('iron')")
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='fusion'&&qaApprovedAudio.level('fusion')>.1")
+    page.wait_for_function("qaApprovedAudio.verified('fusion')")
     open_prep()
-    # Battle nav routes through collection; IRON VAULT must stop and SHADOW
+    # Battle nav routes through collection; GUITAR × EDM FUSION V4 must stop and SHADOW
     # ARCHIVE must start only after the battle overlay closes.
-    page.wait_for_function("!qaApprovedAudio.names().includes('iron')&&document.body.dataset.screen==='collection'")
+    page.wait_for_function("!qaApprovedAudio.names().includes('fusion')&&document.body.dataset.screen==='collection'")
     close(card_music=True)
-    assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('iron')")
+    assert page.evaluate("document.body.dataset.screen==='collection'&&!qaApprovedAudio.names().includes('fusion')")
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='fusion'&&qaApprovedAudio.level('fusion')>.1")
     # The actual Kids-mode routes keep Lucky Turn at home and the approved
     # SHADOW ARCHIVE source exclusively on the card collection tab.
     page.locator('nav [data-tab=profile]').tap()
@@ -159,7 +159,7 @@ def test_selection(page,url):
     assert page.evaluate('qaApprovedAudio.luckyStarts.length')==initial_lucky+2
     assert page.evaluate('qaApprovedAudio.luckyBuffers.size')==1,'resume reuses original home buffer'
     page.locator('nav [data-tab=gacha]').tap()
-    page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
+    page.wait_for_function("qaApprovedAudio.lucky.size===0&&qaApprovedAudio.names().join(',')==='fusion'&&qaApprovedAudio.level('fusion')>.1")
     # The real master toggle is in the cabinet audio controls.
     if not page.locator('#gacha .mvScreenAmbience').is_visible():
         if page.locator('#mvGachaOptionsToggle').is_visible() and not page.locator('#gacha .mvWoodAudio').is_visible():
@@ -180,7 +180,7 @@ def test_selection(page,url):
             page.locator('#mvGachaOptionsToggle').tap()
         if not master.is_visible():page.locator('#gacha .mvWoodAudio > summary').tap()
     master.tap();expect(master).to_have_attribute('aria-pressed','true')
-    page.wait_for_function("qaApprovedAudio.names().join(',')==='iron'&&qaApprovedAudio.level('iron')>.1")
+    page.wait_for_function("qaApprovedAudio.names().join(',')==='fusion'&&qaApprovedAudio.level('fusion')>.1")
     page.locator('nav [data-tab=profile]').tap();lucky_on()
     open_prep()
     page.wait_for_function("qaApprovedAudio.luckyLevel()<.005&&qaApprovedAudio.names().join(',')==='selection'")
@@ -192,9 +192,9 @@ def test_selection(page,url):
     assert page.evaluate("qaApprovedAudio.count('selection')===qaApprovedAudio.count('selection',qaApprovedAudio.stops)")
     assert page.evaluate("qaBattle.writes.length===0 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-a')).coins===70 && JSON.parse(localStorage.getItem('mushiverse-v77-game:user:qa-arcade-b')).coins===70")
     assert page.evaluate("qaApprovedAudio.clean()"),page.evaluate("({overlaps:qaApprovedAudio.overlaps,hashes:qaApprovedAudio.hashes,decodes:qaApprovedAudio.decodes,unknown:qaApprovedAudio.unknownLoops})")
-    assert page.evaluate("['selection','normal','boss','iron','shadow'].every(n=>qaApprovedAudio.verified(n))")
+    assert page.evaluate("['selection','normal','boss','fusion','shadow'].every(n=>qaApprovedAudio.verified(n))")
     assert not errors,errors
-    print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; IRON VAULT isolated.')
+    print('Actual battle-nav preparation soundtrack starts before card selection, retains one loop through comparison/back/READY, switches to normal or boss at BATTLE, respects mute/background/account/home/gacha; GUITAR × EDM FUSION V4 isolated.')
 
 def test_card_first_tap(page,url):
     """First real card-tab gesture, without previously visiting gacha/battle."""
