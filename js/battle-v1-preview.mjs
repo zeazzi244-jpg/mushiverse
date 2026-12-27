@@ -681,6 +681,16 @@ export function mountBattleV1Preview(){
   }
   if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic(true);render();dialog.scrollTop=0;return true;
  };
+ // Safe replay of the four-step lesson inside an already open battle view.
+ // Does not reset onboarding receipts, grant rewards or persist completion.
+ window.mushiverseReplayBattleLesson=()=>{
+  if(!valid()||config.firstPartner||game)return false;
+  tutorial=newTutorial();
+  phase='tutorial';
+  startCurrentMusic(true);
+  render();
+  return true;
+ };
  window.mushiverseSoloStats=soloCardStats;window.mushiverseSoloMove=soloMove;
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountBattleV1Preview);
