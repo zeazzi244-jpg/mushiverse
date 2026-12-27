@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen,completeTutorial,tutorialStorageKey} from '../js/solo-tutorial.mjs';
+import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen,completeTutorial,tutorialStorageKey,createTutorialPreview} from '../js/solo-tutorial.mjs';
 
 test('tutorial teaches a winning hand before special move and finish',()=>{
  let state=newTutorial();
@@ -90,4 +90,20 @@ test('cannot persist tutorial completion before the user finishes or skips invit
  assert.equal(completeTutorial(storage,'player',state),true);
  assert.equal(tutorialSeen(storage,'player'),true);
  assert.equal(values.size,1);
+});
+
+test('developer replay resets independently without touching account rewards or completion',()=>{
+ const preview=createTutorialPreview();
+ const original=preview.snapshot();
+ assert.equal(original.step,'choose');
+ assert.equal(preview.dispatch('choose',0).step,'hand');
+ assert.equal(preview.dispatch('hand','paper').step,'skill');
+ assert.equal(preview.dispatch('skill').step,'finish');
+ assert.equal(preview.dispatch('continue').step,'invite');
+ assert.equal(preview.dispatch('skip').step,'done');
+ const fresh=preview.restart();
+ assert.equal(fresh.step,'choose');
+ assert.deepEqual(fresh,original);
+ assert.equal(Object.hasOwn(fresh,'coins'),false);
+ assert.equal(Object.hasOwn(fresh,'cardId'),false);
 });
