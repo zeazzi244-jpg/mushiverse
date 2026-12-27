@@ -1,0 +1,30 @@
+name: Read-only first card reference proof
+on:
+  push:
+    branches: ['dev/rikuto2-card-reference-proof-20261227']
+permissions:
+  contents: read
+jobs:
+  first-card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact offline web bundle
+        run: npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: One existing card proof at three iPhone sizes
+        run: python3 tests/card-reference-proof-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-reference-proof
+          path: card-reference-proof/
+          if-no-files-found: warn
+          retention-days: 3
