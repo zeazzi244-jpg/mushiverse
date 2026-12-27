@@ -9,6 +9,7 @@ on:
       - 'js/developer-tutorial-replay.mjs'
       - 'js/first-partner-tutorial.mjs'
       - 'js/battle-v1-preview.mjs'
+      - 'css/first-partner-tutorial.css'
       - 'tests/developer-tutorial-replay.test.mjs'
       - 'tests/developer-tutorial-replay-mobile.py'
       - '.github/workflows/developer-tutorial-replay.yml'
