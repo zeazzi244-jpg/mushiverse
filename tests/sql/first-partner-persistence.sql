@@ -25,12 +25,12 @@ from generate_series(7,13) i;
 
 -- Installation alone cannot award cards. Only the disposable fixture operator
 -- opts in, after proving the default disabled state.
-do $ begin assert not (select enabled from mushiverse_onboarding.rollout); end$;
+do $$ begin assert not (select enabled from mushiverse_onboarding.rollout); end$$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000007',false);
-do $ begin assert public.first_partner_v1('resume') is null; end$;
+do $$ begin assert public.first_partner_v1('resume') is null; end$$;
 reset role;
-do $ begin assert (select count(*) from mushiverse_onboarding.partners)=0; end$;
+do $$ begin assert (select count(*) from mushiverse_onboarding.partners)=0; end$$;
 update mushiverse_onboarding.rollout set enabled=true;
 -- Authorization boundaries and database constraints (not merely JS restrictions).
 do $$
