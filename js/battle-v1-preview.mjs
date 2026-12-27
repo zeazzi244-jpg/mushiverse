@@ -428,18 +428,29 @@ export function mountBattleV1Preview(){
   const verdict=make('strong',impact.outcome===0?w.tie:impact.outcome===1?tr('あなたの勝ち','YOU WIN'):tr('あいての勝ち','CPU WINS'),'soloRevealVerdict');
   pair.append(verdict);return pair;
  }
+ let firstPartnerFinishing=false;
  async function finishFirstPartner(status){
-  if(!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
+  if(firstPartnerFinishing||!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
      (status==='completed'&&(phase!=='result'||!game?.winner||!played)))return;
   const partner=config.firstPartner;
-  const saved=await partner.finish?.(status);
-  if(!valid()||partner!==config.firstPartner)return;
-  if(saved===true){
-   markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
-  }else{
-   const error=body.querySelector('.soloFirstPartnerError');
-   if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
-  }
+  firstPartnerFinishing=true;
+  try{
+   // Persist the server-side battle stage before marking the tutorial complete.
+   // A rapid double tap must never submit two finish requests.
+   const saved=await partner.finish?.(status);
+   if(!valid()||partner!==config.firstPartner)return;
+   if(saved===true){
+    markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
+   }else{
+    const error=body.querySelector('.soloFirstPartnerError');
+    if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
+   }
+  }catch{
+   if(valid()&&partner===config.firstPartner){
+    const error=body.querySelector('.soloFirstPartnerError');
+    if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
+   }
+  }finally{firstPartnerFinishing=false;}
  }
  function firstPartnerTip(){
   const tip=make('section',undefined,'soloFirstPartnerTip');tip.setAttribute('aria-label',tr('バトルの説明','Battle instructions'));
