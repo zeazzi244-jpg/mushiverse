@@ -39,6 +39,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             for value in ("HP 96","攻撃 18","防御 14","130","紅玻璃ルーメル・紅蓮クラッシュ・ファング"):
                 expect(detail.locator(".soloCollectionPanel")).to_contain_text(value)
             page.wait_for_function("""()=>{const e=document.querySelector('#mv90Dialog .mv90ArtZoom img');return e?.complete&&e.naturalWidth===480&&e.naturalHeight===720&&e.currentSrc.endsWith('/assets/cards/classic/mv-classic-001.webp')}""")
+            assert detail.locator(".mvSharedCardArt").evaluate("e=>getComputedStyle(e,\'::after\').display===\'none\'"),"legacy double rarity badge must not appear on the new front"
             art=detail.locator(".mv90ArtZoom")
             before=art.bounding_box()["width"]
             detail.locator(".mvCardFace").screenshot(path=str(OUT/f"No001-detail-{width}.png"),animations="disabled")

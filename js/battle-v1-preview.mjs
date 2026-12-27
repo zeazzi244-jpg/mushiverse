@@ -721,7 +721,10 @@ if(typeof window!=='undefined'){
     const item=make('span',undefined,'mvCardFaceStat');item.append(make('small',label+' '),make('b',String(value)));numeric.append(item);
    }
    const special=make('span',undefined,'mvCardFaceSpecial');
-   special.append(make('small',ja?'◆ 必殺技':'◆ Special'),make('strong',ja?move.name:move.en));
+   const moveTitle=make('strong');
+   const moveName=ja?move.name:move.en, prefix=card.name+'・';
+   if(ja&&moveName.startsWith(prefix)){moveTitle.append(document.createTextNode(prefix),make(compact?'wbr':'br'),document.createTextNode(moveName.slice(prefix.length)));}else moveTitle.textContent=moveName;
+   special.append(make('small',ja?'◆ 必殺技':'◆ Special'),moveTitle);
    panel.append(numeric,special);
    if(!compact)panel.append(make('small',ja?move.effect.ja+' · '+move.effect.jaDetail:move.effect.en+' · '+move.effect.enDetail,'mvCardFaceEffect'));
   }

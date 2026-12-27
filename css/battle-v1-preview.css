@@ -1140,3 +1140,9 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .mvCardResultLevel{display:block;font-size:.71rem;font-weight:800;color:#e7d8a9;text-align:center;overflow-wrap:anywhere}
 
 #mv90Dialog > .mv90Close{float:none;margin-block-end:3px}
+
+/* The approved front already has one rarity badge in its header. Suppress
+   only the redundant legacy artwork badge here, preserving it everywhere else. */
+.mvCardFace .mvSharedCardArt[data-card-rarity]::after{display:none}
+#collection .mvCardFaceTile,#mv90Dialog .mvCardFaceDetail .mv90ArtZoom{-webkit-tap-highlight-color:transparent}
+#collection .mvCardFaceTile:active{outline:2px solid #afc8b9;outline-offset:-2px}
