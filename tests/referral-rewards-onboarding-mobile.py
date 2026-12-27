@@ -82,8 +82,13 @@ with sync_playwright() as pw:
   page.evaluate("fixture.slow=false; fixture.pending.splice(0).forEach(fn=>fn())")
   assert page.evaluate("mushiverseOfferFirstReferral('a')") is False
   page.wait_for_selector('#mvReferralHomeOpen')
+  page.evaluate("fixture.offline=true;document.dispatchEvent(new Event('mushiverse:home-opened'))")
   page.locator('#mvReferralHomeOpen').tap()
   page.wait_for_selector('#mvReferralDialog')
+  page.wait_for_function("document.getElementById('mvReferralStatus').textContent.includes('現在利用できません')")
+  assert page.locator('#mvReferralSkip').is_enabled()
+  page.evaluate("fixture.offline=false;window.dispatchEvent(new Event('online'))")
+  page.wait_for_function("!document.getElementById('mvReferralCode').disabled")
   page.locator('#mvReferralCode').fill('not-valid')
   assert not page.locator('#mvReferralClaim').is_enabled()
   code='MV-0123456789ABCDEF0123'

@@ -111,17 +111,21 @@ async function close(goHome=false){
 async function checkHome(){
  const id=owner(),version=++homeEpoch;
  if(!homeCard)return null;
- homeCard.hidden=true;
+ // A completed onboarding receipt preserves the promised "enter later"
+ // route even if the referral service is off or temporarily unreachable.
+ const deferred=()=>window.mushiverseFirstPartnerState?.(id)?.stage==='home';
+ homeCard.hidden=!(id&&!kids()&&deferred());
  if(!id||kids())return null;
  const result=await request('status',null,id);
  if(version!==homeEpoch||owner()!==id||kids())return null;
- homeCard.hidden=!usable(result);
+ homeCard.hidden=!usable(result)&&!deferred();
  return usable(result)?result:null
 }
-async function openHome(){
- if(kids()||homeCard.hidden)return;
- const id=owner(),result=await checkHome();
- if(id&&owner()===id&&result)show(id,'home',result)
+function openHome(){
+ const id=owner();
+ if(!id||kids()||homeCard.hidden)return;
+ // Show immediately; status controls the actual input and retry.
+ show(id,'home');
 }
 // Authoritative onboarding stage, not a local "seen" flag, determines if an
 // invitation is still due. A blocked dialog must not consume the offer.
