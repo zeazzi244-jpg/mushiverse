@@ -2279,8 +2279,12 @@ function init(){
   window.addEventListener('pageshow',event=>{if(event.persisted)void syncStartupBackend()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncStartupBackend()});
   setInterval(()=>{if(!document.hidden)void syncStartupBackend()},60000);
-  void syncStartupBackend();
-  for(const delay of [350,1200,3000])setTimeout(()=>{if(authRestorePending&&authRestoreError)void syncStartupBackend()},delay);
+  if(db)void syncStartupBackend();
+  // Only the native shell has a potentially late bridge injection. The normal
+  // web startup keeps its existing behavior when the library is missing.
+  if(window.location?.protocol==='capacitor:'&&window.location?.hostname==='localhost'){
+    for(const delay of [350,1200,3000])window.setTimeout(()=>{if(authRestorePending&&authRestoreError)void syncStartupBackend()},delay);
+  }
 }
 document.addEventListener('DOMContentLoaded',()=>{
   init();

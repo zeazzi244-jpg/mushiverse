@@ -128,3 +128,23 @@ test('native bridge temporarily unavailable: retry initializes client without re
   assert.equal(h.c.window.user.id,'synthetic-user');
   assert.equal(h.c.authRestorePending,false);
 });
+
+test('native cold-start late bridge performs bounded retries without changing browser missing-library behavior',()=>{
+ const start=html.indexOf('function init(){');
+ const end=html.indexOf("\ndocument.addEventListener('DOMContentLoaded'",start);
+ assert.ok(start>=0&&end>start);
+ const init=html.slice(start,end);
+ function startup(native){
+  const calls=[],timers=[];
+  const c={authRestorePending:true,authRestoreError:true,db:undefined,authUI(){calls.push('auth')},render(){calls.push('render')},toast(){calls.push('toast')},
+   window:{location:native?{protocol:'capacitor:',hostname:'localhost'}:{protocol:'https:',hostname:'example.invalid'},
+   dispatchEvent(){},addEventListener(){},setTimeout(fn,ms){timers.push([fn,ms])}},document:{addEventListener(){}},
+   syncStartupBackend(){calls.push('sync')},Event:class{},setInterval(){},console:{error(){}}};
+  vm.runInNewContext(init+';init()',c);return {calls,timers,c};
+ }
+ const web=startup(false);assert.equal(web.timers.length,0);assert.equal(web.calls.includes('sync'),false);
+ const ios=startup(true);assert.deepEqual(ios.timers.map(x=>x[1]),[350,1200,3000]);assert.equal(ios.calls.includes('sync'),false);
+ ios.timers[0][0]();assert.ok(ios.calls.includes('sync'));
+ ios.c.authRestorePending=false;ios.c.authRestoreError=false;ios.timers[1][0]();ios.timers[2][0]();
+ assert.equal(ios.calls.filter(x=>x==='sync').length,1);
+});
