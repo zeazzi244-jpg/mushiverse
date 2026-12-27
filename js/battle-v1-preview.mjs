@@ -1,4 +1,5 @@
 import {HANDS} from './battle-modes-engine.mjs';
+import {authorizedDeveloperReplay} from './developer-tutorial-replay.mjs';
 import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js';
@@ -67,7 +68,7 @@ export function mountBattleV1Preview(){
  const tr=(ja,en)=>text(ja,en,lang());
  const matchupLabel=estimate=>estimate.advantage==='favorable'?tr('有利','Favorable'):estimate.advantage==='unfavorable'?tr('不利','Unfavorable'):tr('互角','Even');
  const titleFor=t=>t==='boss'?tr('ボス撃破','Boss slayer'):t==='streak3'?tr('3連勝','3-win streak'):tr('5連勝','5-win streak');
- const valid=()=>dialog.open&&accountKey===walletKey();
+ const valid=()=>dialog.open&&accountKey===walletKey()&&(!config.developerReplay||authorizedDeveloperReplay(config.developerReplay,window.user?.id));
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
@@ -90,6 +91,7 @@ export function mountBattleV1Preview(){
  function cleanup(suspendAudio=true,keepSelection=false){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;koAnnounced=false;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();originScreen=null;duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  function closeForRoute(){if(dialog.open){cleanup();dialog.close();}}
+ window.mushiverseCloseDeveloperTutorialBattle=ticket=>{if(ticket&&config.developerReplay===ticket)closeForRoute();};
  document.addEventListener('mushiverse:profile-account',()=>{if(dialog.open&&!valid())closeForRoute();});
  document.addEventListener('mushiverse:home-opened',closeForRoute);
  document.addEventListener('mushiverse:gacha-audio-start',closeForRoute);
@@ -213,7 +215,7 @@ export function mountBattleV1Preview(){
  function openTutorial(){if(!valid()||game)return;tutorial=newTutorial();phase='tutorial';startCurrentMusic(true);render();}
  function closeTutorial(){
   if(!valid())return;
-  if(!config.tutorialReplay)markTutorialSeen(localStorage,tutorialOwner);
+  if(!config.tutorialReplay&&!config.developerReplay)markTutorialSeen(localStorage,tutorialOwner);
   tutorial=null;phase='prep';startCurrentMusic(true);render();
  }
  function tutorialScreen(w){
@@ -441,7 +443,7 @@ export function mountBattleV1Preview(){
    const saved=await partner.finish?.(status);
    if(!valid()||partner!==config.firstPartner)return;
    if(saved===true){
-    markTutorialSeen(localStorage,tutorialOwner);closeForRoute();
+    closeForRoute();
    }else{
     const error=body.querySelector('.soloFirstPartnerError');
     if(error)error.textContent=tr('保存できませんでした。もう一度お試しください。','Could not save. Please try again.');
@@ -460,7 +462,7 @@ export function mountBattleV1Preview(){
   else if(phase==='impact'&&impact)message=impact.outcome===0?tr('あいこ！ダメージは0。必殺技ゲージがたまるよ。','Tie! No damage. Special gauge increases.'):tr('ダメージ '+impact.damage+'！ HPが減るよ。HPが0になるとKO。','Damage '+impact.damage+'! HP goes down. HP 0 means KO.');
   else if(game.player[0].gauge>=100)message=tr('必殺技OK！先に必殺技を押して、じゃんけんに勝とう。','Special ready! Arm it first, then win rock-paper-scissors.');
   else message=tr('HPは体力。じゃんけんで勝つとダメージ。必殺技ゲージ100%でわざが使えるよ。','HP is health. Win a hand to deal damage. At 100% gauge you can use your special.');
-  tip.append(make('p',message),button(tr('あとでつづける','Continue later'),closeForRoute));
+  tip.append(make('p',message),button(config.developerReplay?tr('ホームへもどる','Back to Home'):tr('あとでつづける','Continue later'),closeForRoute));
   const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');tip.append(error);return tip;
  }
  function render(){
@@ -480,7 +482,7 @@ export function mountBattleV1Preview(){
   if(body.dataset.stakes==='clash')status.append(make('strong',tr('大接戦！','CLOSE DUEL!'),'soloClashBadge'));
   if(openingMatchup){const badge=make('span',tr('相性：','Matchup: ')+matchupLabel(openingMatchup),'soloOpeningMatchup');badge.dataset.advantage=openingMatchup.advantage;badge.setAttribute('aria-label',tr('開始時の通常攻撃の相性：','Initial normal-attack matchup: ')+matchupLabel(openingMatchup));status.append(badge);}
   body.append(status);
-  if(config.firstPartner&&phase!=='result')body.append(firstPartnerTip());
+  if((config.firstPartner||config.developerReplay)&&phase!=='result')body.append(firstPartnerTip());
   const panels=make('div',undefined,'mvBattleV1Panels');panels.append(hud(displayPlayer,'player',w),hud(displayCpu,'cpu',w));body.append(panels);
   const middle=make('div',undefined,'rpsCenter'),arena=make('div',undefined,'rpsArena');arena.dataset.visualMode='art';if(game.boss)arena.dataset.boss='true';
   const target=impact?.outcome===1?'cpu':impact?.outcome===-1?'player':null;
@@ -558,7 +560,15 @@ export function mountBattleV1Preview(){
    }else if(progressFailed)box.append(make('p',tr('経験値を保存できませんでした。','Could not save practice XP.')));
    else if(!demo&&played&&manualTurns<Math.ceil(game.turn/2))box.append(make('small',tr('手動選択が半分以上で経験値がもらえるよ。','Choose at least half the turns manually to earn XP.')));
 
-   if(config.firstPartner){
+   if(config.developerReplay){
+    box.append(make('p',won?tr('相手のHPを0にして勝利！','You won by reducing the opponent to HP 0!'):tr('自分のHPが0になると負け。','HP 0 means defeat.')));
+    box.append(make('p',tr('開発者用れんしゅう：カード・コイン・経験値・初回記録には変更ありません。','Developer practice: no changes to cards, coins, XP or first-run records.')));
+    const done=button(tr('ホームへもどる','Back to Home'),async()=>{
+     if(!valid()||done.disabled)return;done.disabled=true;
+     const ticket=config.developerReplay;
+     try{await config.finishDeveloperReplay?.();}catch{}finally{if(dialog.open&&config.developerReplay===ticket)closeForRoute();}
+    },'rpsPrimary');done.dataset.developerReplayDone='true';box.append(done);
+   }else if(config.firstPartner){
     box.append(make('p',won?tr('相手のHPを0にして勝利！','You won by reducing the opponent to HP 0!'):tr('自分のHPが0になったら負け。次のバトルでまた挑戦できるよ。','HP 0 means defeat. You can try again.')));
     box.append(make('p',tr('必殺技はゲージ100%でセットし、勝った手で発動するよ。','At 100% gauge, arm your special and win the hand to use it.')));
     if(played){const done=button(tr('チュートリアル完了・次へ','Finish tutorial and continue'),()=>finishFirstPartner('completed'),'rpsPrimary');done.dataset.firstPartnerDone='true';box.append(done);}
@@ -630,7 +640,7 @@ export function mountBattleV1Preview(){
   impactBefore={player:{...game.player[0]},cpu:{...game.cpu[0]}};
   game=resolveSoloRound(game,chosen,foe,{special:pendingSkill&&!automatic,cpuSkill:game.cpu[0].gauge>=100,automatic});
   played ||= !automatic;if(!automatic)manualTurns++;hand=null;cpuHand=null;pendingSkill=false;impact=game.history.at(-1);
-  if(game.winner&&played&&!demo&&selected&&!selected.loan&&(!config.stillOwned||config.stillOwned(selected.name))){
+  if(game.winner&&played&&!config.developerReplay&&!demo&&selected&&!selected.loan&&(!config.stillOwned||config.stillOwned(selected.name))){
    const manualEnough=manualTurns>=Math.ceil(game.turn/2);
    if(game.winner==='player'){
     if(storyStage){
@@ -661,6 +671,7 @@ export function mountBattleV1Preview(){
  }
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
+  if(options.developerReplay&&(!authorizedDeveloperReplay(options.developerReplay,window.user?.id)||options.firstPartner||options.storyStageId))return false;
   cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
@@ -669,6 +680,15 @@ export function mountBattleV1Preview(){
   boss=storyStage?.boss===true;
   difficulty=storyStage?Math.min(3,Math.floor((storyStage.number-1)/25)):Number.isInteger(options.difficulty)?Math.max(0,Math.min(3,options.difficulty)):1;
   audio=options.music!==false&&battleAudioEnabled();tutorialOwner=window.user?.id??null;tutorial=newTutorial();
+  if(options.developerReplay){
+   selected=roster.find(card=>card.name===options.developerReplay.name);
+   if(!selected||selected.rarity!=='N')return false;
+   // Ephemeral tutorial simulation, with fixed reward-free settings. No inventory,
+   // progression, onboarding or referral operation is called on this route.
+   difficulty=0;boss=false;assist=false;demo=true;storyStage=null;opponent=chooseOpponent(selected);
+   if(!opponent)return false;
+   originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));start();return true;
+  }
   if(options.firstPartner){
    const record=window.mushiverseFirstPartnerState?.(tutorialOwner);
    if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||!record.card||record.card.name!==options.firstPartner.name)return false;

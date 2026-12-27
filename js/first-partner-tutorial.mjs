@@ -1,4 +1,5 @@
 import {markTutorialSeen} from './solo-tutorial.mjs';
+import {appendTutorialCardDetails,developerReplayActive,mountDeveloperTutorialReplay} from './developer-tutorial-replay.mjs';
 // The RPC returns one durable receipt per verified new account.
 export async function loadPartner(client, owner, action, currentOwner, catalogue){
  if(!owner||currentOwner()!==owner||!client?.auth?.getSession||!client?.rpc)return null;
@@ -100,9 +101,8 @@ function mount(){
   const art=window.mushiverseCardArt?.(record.card.name,record.card.rarity,true);
   const card=el('div',undefined,'mvFirstPartnerCard');
   card.append(el('strong',record.card.rarity),el('h3',record.card.name));
-  const ratings=window.mushiverseBattle?.ratings(record.card.name);
-  const power=ratings&&window.mushiverseSoloStats?.({...record.card,stats:ratings})?.power;
-  if(Number.isFinite(power))card.append(el('p',(document.documentElement.lang==='ja'?'つよさ ':'Power ')+power));if(art)card.append(art);
+  if(art)card.append(art);
+  appendTutorialCardDetails(card,record.card,document.documentElement.lang);
   const notice=el('p',w[2],'mvFirstPartnerNotice');notice.setAttribute('role','status');
   const start=button(w[3],async()=>{
    if(own()!==owner||start.disabled)return;
@@ -143,13 +143,14 @@ function mount(){
  let invited=null;
  async function check(){
   queued=false;
-  if(paused)return;
+  if(paused||developerReplayActive())return;
   if(inFlight){pending=true;return;}
   inFlight=true;
   try{
    const owner=own();
    if(!owner||document.hidden){removeResume();return;}
    const record=await refresh(owner,'resume');
+   if(developerReplayActive())return;
    if(own()!==owner||!home()||document.hidden||paused){removeResume();return;}
    if(record?.stage==='invite'){
     removeResume();
@@ -173,7 +174,7 @@ function mount(){
   }catch{/* Failed reads are not proof of new ownership. */}
   finally{inFlight=false;if(pending){pending=false;schedule();}}
  }
- function schedule(){if(queued)return;queued=true;setTimeout(check,0);}
+ function schedule(){if(queued||developerReplayActive())return;queued=true;setTimeout(check,0);}
  document.addEventListener('mushiverse:profile-account',()=>{
   const owner=own();if(owner!==activeOwner){activeOwner=owner;state.reset(owner);invited=null;shownOwner=null;declinedOwner=null;close();removeResume();document.dispatchEvent(new Event('mushiverse:first-partner-changed'));}
   schedule();
@@ -189,6 +190,7 @@ function mount(){
  window.addEventListener('pageshow',()=>{paused=false;schedule();});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
  window.addEventListener('pagehide',()=>{paused=true;close();});
+ mountDeveloperTutorialReplay();
  schedule();
 }
 if(typeof document!=='undefined'){
