@@ -7,6 +7,12 @@ export function tutorialSeen(storage,owner){
 export function markTutorialSeen(storage,owner){
  try{storage.setItem(tutorialStorageKey(owner),'done');return true;}catch{return false;}
 }
+// Persist completion only after the optional invitation has been resolved or skipped.
+// This helper does not touch the user's card inventory or wallet.
+export function completeTutorial(storage,owner,state){
+ if(state?.step!=='done')return false;
+ return markTutorialSeen(storage,owner);
+}
 export function newTutorial(){return {step:'choose',sample:null,feedback:'',hp:100};}
 export function tutorialAction(state,action,value){
  if(state.step==='choose'&&action==='choose'&&Number.isInteger(value)&&value>=0&&value<2)
