@@ -23,6 +23,18 @@ BEGIN
     THEN RAISE EXCEPTION 'unexpected installed function: %',sig; END IF;
     EXECUTE replace(def,needle,'(100,300,500,1200,2500,5500,12000,24000,48000)');
   END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.apple_coin_refund_wallet_adjustments'::regclass
+      AND conname='apple_coin_refund_wallet_adjustments_target_coins_check'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%target_coins%12000%'
+  ) THEN RAISE EXCEPTION 'unexpected refund amount constraint'; END IF;
+  -- The refund RPC still limits target to the exact signed product's pack.
+  -- Widen only the absolute ceiling; preserve all existing data and ACLs.
+  ALTER TABLE public.apple_coin_refund_wallet_adjustments
+    DROP CONSTRAINT apple_coin_refund_wallet_adjustments_target_coins_check;
+  ALTER TABLE public.apple_coin_refund_wallet_adjustments
+    ADD CONSTRAINT apple_coin_refund_wallet_adjustments_target_coins_check
+    CHECK (target_coins BETWEEN 0 AND 48000);
 END;
 $candidate$;
 COMMIT;
