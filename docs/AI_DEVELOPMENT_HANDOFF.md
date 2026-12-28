@@ -107,3 +107,10 @@
 - `5a9d0a0e0a0a7a77ee9849f510f40a7ef1439573`（`dev/tutorial-guided-victory-20261228` および本人限定署名branch同一）。[隔離CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52209791565)と[再プレイ](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52209791593)全成功、987/987・失敗/スキップ0、400カード×3得意手×2レベルの2400条件、初回と再プレイの実画面タップ・音響検証成功。[署名branch CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52210848923)・[再プレイ](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52210848913)全成功。
 - [署名配信](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52212306035)全成功。1.0.12（17741）Apple VALID / INTERNAL_ONLY / IN_BETA_TESTING / external NOT_APPLICABLE、Account Holder-onlyグループ割当確認。本人iPhone確認は未完了。公開・審査提出・本番DB・資産・IAP7・16841は変更なし、ガチャV2は隔離未配信、年齢指定13+はユーザーの決定で維持。
 - 配信100%（実測）、初回本番導入・本人実機含むチュートリアル全体約95%（推定）。次の一手：本人が17741へ上書き更新、3手タップ・SE・誤操作の結果とHP不変・4回成功の必殺技KOを確認。未承認の本番初回配布・招待導入には触れない。
+
+
+## 13. 初回カード・招待報酬のサーバー証明（2026-12-28 12:18 JST）
+- 12:04 JST 本人が17741の自由選択・効果音チュートリアルの実機確認完了を報告した（「できていた」）。
+- 初回・招待の隔離候補 `dev/rikuto2-card-rarity-onboarding-proof-20261228` / `8ebe116263ff637947031008fc7456ea0756d028`（17741を起点）。新規アカウントに対する初回Nカードの冪等付与と、サーバー側4ターン手順証明（認証・順序・必殺技・再送・中断復帰）、招待報酬の証明必須・双方50無料コイン原子的付与を実装。手順証明は人間操作の絶対証明ではない。
+- [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883557) 全3ジョブ成功、988/988、失敗・スキップ0。全400カード・ブラウザ回帰成功。[初回SQL](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883554)、[招待SQL](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883562)、[再プレイQA](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883555) 成功。同時請求・二重付与・既存資産保護も合格。
+- 本番確認は読み取り専用。初回/招待の必要スキーマ・RPCは未導入。コード・CI完了、本番導入と新規ユーザーの実機検証は未完了。次は本人承認の上でスキーマのみOFFで準備、互換クライアントとEdgeの承認・検証・有効化は別工程。本番DB・既存資産・IAP7・16841・公開・ガチャV2は未変更。旧クライアントでは証明RPC未実装のため稼働させない。
