@@ -51,3 +51,7 @@
  #mv88Reveal[data-motion="full"] :is(.mv88CapsuleCell,.mv88ManualShell)[data-open-state="opening"] .mv88ShellBottom{animation:mvCinemaBottom calc(var(--open-duration,3000ms) * .8) ease-out both!important}
 }
 
+
+#mv88Reveal:is([data-cinema-phase="blackout"],[data-cinema-phase="freeze"])::before{content:"";position:fixed;inset:0;background:#000;z-index:9;pointer-events:none}
+#mv88Reveal[data-cinema-alba="true"][data-cinema-phase="chain"]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:7;background:linear-gradient(38deg,transparent 48%,#ffe29b 49%,#ad7415 50%,transparent 52%),linear-gradient(-38deg,transparent 48%,#fff0ac 49%,#9d6508 50%,transparent 52%);opacity:.7}
+@media(prefers-reduced-motion:reduce){#mv88Reveal::before{display:none!important}}

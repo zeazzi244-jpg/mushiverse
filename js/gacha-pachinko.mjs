@@ -46,7 +46,7 @@ export function createPachinkoGachaController({
    else later(Math.max(1,Math.floor(disclose*.35)),()=>step('chain',strings[1]));
    if(freeze)later(freezeAt,()=>{mix('freeze');step('freeze',strings[2]);});
    later(disclose,()=>{
-    if(hot){mix('impact');step('upgrade',rarity+' · '+strings[3],rarity,legend?'revival':'goldHit');}
+    if(hot){mix('impact');const reversal=legend||(timeline.reversal===true);step('upgrade',rarity+' · '+(reversal?strings[3]:(locale()==='ja'?'確定':'CONFIRMED')),rarity,legend?'revival':'goldHit');}
     else close();
    });
    later(duration,close);return true;
@@ -95,8 +95,8 @@ if(typeof window!=='undefined'){
    clear:()=>{film.hidden=true;for(const key of ['effect','high','lightning','new','exclusive'])delete film.dataset[key];banner.textContent='';}
   });
   const controller=createPachinkoGachaController({
-   paint:({phase,text,tier})=>{omen.textContent=text;omen.dataset.phase=phase;omen.dataset.tier=tier;omen.hidden=false;},
-   clear:()=>{omen.hidden=true;omen.textContent='';delete omen.dataset.phase;delete omen.dataset.tier;},
+   paint:({phase,text,tier})=>{overlay.dataset.cinemaPhase=phase;omen.textContent=text;omen.dataset.phase=phase;omen.dataset.tier=tier;omen.hidden=false;},
+   clear:()=>{delete overlay.dataset.cinemaPhase;delete overlay.dataset.cinemaAlba;omen.hidden=true;omen.textContent='';delete omen.dataset.phase;delete omen.dataset.tier;},
    cue:detail=>document.dispatchEvent(new CustomEvent('mushiverse:gacha-pachinko-cue',{detail})),
    active,reduced,
    locale,mix:phase=>document.dispatchEvent(new CustomEvent('mushiverse:gacha-cinema-mix',{detail:{phase}}))
@@ -112,7 +112,7 @@ if(typeof window!=='undefined'){
   media?.addEventListener?.('change',motion);
   return {
    setCurrent:({isNew=false,name='',cardId,edition,timeline}={})=>{current={isNew:isNew===true,name:typeof name==='string'?name:'',cardId,edition,timeline};},
-   play:detail=>{const timeline=current.timeline??revealTimeline({rarity:detail.rarity,...current});const result=controller.play({...detail,timeline});if(result)cinematic.play({rarity:detail.rarity,...current,timeline});else cinematic.close();current={isNew:false,name:''};return result;},
+   play:detail=>{const timeline=current.timeline??revealTimeline({rarity:detail.rarity,...current});const result=controller.play({...detail,timeline});if(result&&timeline.alba)overlay.dataset.cinemaAlba='true';if(result)cinematic.play({rarity:detail.rarity,...current,timeline});else cinematic.close();current={isNew:false,name:''};return result;},
    close:cancel,
    dispose(){cancel();watcher.disconnect();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('mushiverse:profile-account',cancel);document.removeEventListener('mushiverse:battle-audio-open',cancel);media?.removeEventListener?.('change',motion);omen.remove();film.remove();}
   };

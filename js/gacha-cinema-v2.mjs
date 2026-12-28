@@ -11,6 +11,8 @@ export function revealTimeline(card={}){
  // Each boundary is within the currently tapped capsule only.
  const disclose=alba?1500:legend?1000:Math.round(duration*.40);
  const freeze=legend?350:0;
- return Object.freeze({duration,disclose,freeze,freezeAt:disclose-freeze,high,legend,alba});
+ const fingerprint=String(card.cardId??card.name??'').split('').reduce((n,ch)=>(n+ch.charCodeAt(0))%17,0);
+ const reversal=legend||(high&&fingerprint%5===0); // presentation only; never a draw flag
+ return Object.freeze({duration,disclose,freeze,freezeAt:disclose-freeze,high,legend,alba,reversal});
 }
 if(typeof window!=='undefined')window.mushiverseGachaTimeline=revealTimeline;
