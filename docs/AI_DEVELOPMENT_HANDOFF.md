@@ -137,3 +137,8 @@
 - [署名と配信](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52229762814) 初回17841はexport/upload長時間停滞後failure、Apple read-onlyで17841未掲載確認（3回、最終15:07:56）し同一workflowのfailed jobだけ再実行。attempt2 job161537884940成功、1.0.12（17842）Apple EXPORT SUCCEEDED / VALID / INTERNAL_ONLY / IN_BETA_TESTING / external NOT_APPLICABLE / Account Holder-only groupのみ確認。本人端末インストールは未確認。実カード/コイン/XP/初回履歴を変更せず、公開・審査提出・本番機能ON・16841・他AIガチャを変更していない。
 - 次の一手：本人は17842を上書き更新、サインアウトせずホーム→詳細設定→「初回・招待のテスト（本人限定）」→必殺技KO→「テストコードを入れる」→「テストで受け取る」。仮+50/+50、実残高不変、三手音量と得意手/つよさ確認。新規プレイヤーXP表示は別候補で検証中、17842には未収録。
 - 15:05 JST本番read-only集計：登録8・認証済6・直近7日ログイン3・本日新規0（ダウンロード数ではない）。
+
+## 18. プレイヤーLv・バトルXP（2026-12-28 15:29 JST）
+- 本人決定：ホームの収集Lvを撤去し、既存のバトルXPによるプレイヤーLvへ。隔離候補 `dev/rikuto2-card-rarity-player-xp-20261228` 最終 `de3139df4d5f37db2aebdfcb9269a0625b12c5e4`（17842 d07b517起点）。既存owner別端末保存を引継ぎ、100XPごとLv上昇・最大100、バトル後即時表示更新。収集数・収集率・収集達成・既存XP計算/報酬は維持。ガチャ/初回・再プレイのXP追加なし。サーバー移行なし。
+- [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52238234233) release/browser/card-front 全3ジョブ成功。989/989合格・失敗/skip/cancel0、全400カード、320/390/428実ブラウザ、所有者分離・既存経験値・バトル後更新・ガチャ非加算確認。旧収集レベルUIの2件は正式仕様の「収集Lv非表示・達成維持」に沿って更新、テスト無効化なし。
+- コード・CI 100%完了（実測）。本人限定TestFlight 17842には未収録、次版署名・配信・実機確認は未実施。次版は本人の明示承認後。一般公開・本番DB・課金/IAP7・実資産・審査16841・他AIブランチを変更していない。
