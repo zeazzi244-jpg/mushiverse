@@ -142,10 +142,19 @@ export function guidedTutorialStep(game){
  const hand=GUIDED_HANDS[game.turn]??GUIDED_HANDS[game.player[0].trait]??'rock';
  return {hand,cpuHand:GUIDED_BEATS[hand],special:game.turn===3};
 }
+// A practice attempt reveals both hands and the real RPS result without
+// settling damage, advancing the turn or changing any persisted record.
+export function guidedTutorialAttempt(game,hand,{special=false}={}){
+ const step=guidedTutorialStep(game);
+ if(!step||!GUIDED_HANDS.includes(hand))return null;
+ const outcome=compareHands(hand,step.cpuHand);
+ const needsSpecial=step.special&&(!special||game.player[0].gauge!==100);
+ return {playerHand:hand,cpuHand:step.cpuHand,outcome,needsSpecial,accepted:outcome===1&&!needsSpecial};
+}
 export function resolveGuidedTutorialRound(game,hand,{special=false,automatic=false}={}){
  const step=guidedTutorialStep(game);
  // Errors and timeouts are a retry, never a combat round.
- if(!step||automatic||hand!==step.hand||(step.special&&(!special||game.player[0].gauge!==100)))return game;
+ if(!step||automatic||!guidedTutorialAttempt(game,hand,{special})?.accepted)return game;
  const player=[{...game.player[0]}],cpu=[{...game.cpu[0]}];
  const before=cpu[0].hp,damage=step.special?before:Math.min(before-1,15);
  cpu[0].hp=before-damage;

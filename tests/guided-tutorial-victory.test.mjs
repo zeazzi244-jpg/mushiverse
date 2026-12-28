@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {HANDS,compareHands} from '../js/battle-modes-engine.mjs';
-import {createGuidedTutorialBattle,guidedTutorialStep,resolveGuidedTutorialRound,createSoloBattle,resolveSoloRound,soloCardStats} from '../js/solo-battle.mjs';
+import {createGuidedTutorialBattle,guidedTutorialStep,guidedTutorialAttempt,resolveGuidedTutorialRound,createSoloBattle,resolveSoloRound,soloCardStats} from '../js/solo-battle.mjs';
 const window={},context={window,URL,document:{baseURI:'https://test.invalid/index.html'}};
 for(const file of ['gacha-classic-cards.js','gacha-archived-cards.js','gacha-original-cards.js'])runInNewContext(readFileSync('js/'+file,'utf8'),context);
 const cards=[...window.mushiverseClassicCards,...window.mushiverseArchivedCards,...window.mushiverseOriginalCards];
@@ -23,12 +23,18 @@ test('all 400 real cards, all preferred hands, both level extremes, every wrong 
      assert.equal(compareHands(step.hand,step.cpuHand),1);
      for(const hand of HANDS){
        assert.strictEqual(resolveGuidedTutorialRound(game,hand,{automatic:true,special:true}),game);
+       const attempt=guidedTutorialAttempt(game,hand,{special:true});
+       assert.equal(attempt.playerHand,hand);
+       assert.equal(attempt.cpuHand,step.cpuHand);
+       assert.equal(attempt.outcome,compareHands(hand,step.cpuHand));
+       assert.equal(attempt.accepted,hand===step.hand);
        if(hand!==step.hand)for(const special of [false,true])assert.strictEqual(resolveGuidedTutorialRound(game,hand,{special}),game);
      }
      assert.strictEqual(resolveGuidedTutorialRound(game,null),game);
      if(round===3){
        assert.equal(game.player[0].gauge,100);
        assert.strictEqual(resolveGuidedTutorialRound(game,step.hand),game);
+       assert.deepEqual(guidedTutorialAttempt(game,step.hand),{playerHand:step.hand,cpuHand:step.cpuHand,outcome:1,needsSpecial:true,accepted:false});
      }
      assert.equal(JSON.stringify(game),snapshot);
      game=resolveGuidedTutorialRound(game,step.hand,{special:true});
@@ -48,6 +54,7 @@ test('normal battle still deals damage on mistakes and does not have the tutoria
  const [a,b]=cards.map(c=>({...c,stats:[1,2,3]}));
  const game=createSoloBattle(a,b);
  assert.equal(guidedTutorialStep(game),null);
+ assert.equal(guidedTutorialAttempt(game,'rock'),null);
  assert.strictEqual(resolveGuidedTutorialRound(game,'rock'),game);
  assert.ok(resolveSoloRound(game,'rock','paper').player[0].hp<game.player[0].hp);
  assert.equal(game.guidedTutorial,undefined);

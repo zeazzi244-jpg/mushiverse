@@ -6,7 +6,7 @@ import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js
 import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
 import {playKoNarration,stopKoNarration} from './battle-ko-narration.mjs';
 import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled,battleMusicEnabled,battleEffectsEnabled,stopBattleEffects} from './battle-sfx.mjs';
-import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup,createGuidedTutorialBattle,guidedTutorialStep,resolveGuidedTutorialRound} from './solo-battle.mjs';
+import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup,createGuidedTutorialBattle,guidedTutorialStep,guidedTutorialAttempt,resolveGuidedTutorialRound} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
@@ -219,7 +219,7 @@ export function mountBattleV1Preview(){
   }
   if(assist&&config.canAssist&&!config.canAssist()){assist=false;config={...config,assistOwned:false};}
   cleanup(false,true); // Keep the selection loop and unlocked context through READY.
-  game=config.firstPartner||config.developerReplay?createGuidedTutorialBattle(selected,opponent):createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=game.guidedTutorial?null:soloNormalMatchup(selected,opponent,{assist:game.assist,boss});guidedFeedback='';
+  game=config.firstPartner||config.developerReplay?createGuidedTutorialBattle(selected,opponent):createSoloBattle(selected,opponent,{assist:assist&&config.assistOwned===true,boss});openingMatchup=game.guidedTutorial?null:soloNormalMatchup(selected,opponent,{assist:game.assist,boss});guidedFeedback='';guidedAttempt=null;
   played=false;manualTurns=0;reward=null;progressAward=null;progressFailed=false;storyAward=null;
   storyBattleId=storyStage?(globalThis.crypto?.randomUUID?.()||'story-'+Date.now()+'-'+(++storySerial)+'-'+Math.random().toString(36).slice(2)):null;
   if(audio){startBattleMusic(undefined,{selection:true,retryPending:true});battleSfx('select');battleCardSfx('card-appear',game.assist?'LR':game.player[0].rarity,.12);}
@@ -425,7 +425,8 @@ export function mountBattleV1Preview(){
   decorateRarity(node,card.rarity);
   if(hit?.knockout)node.classList.add('rpsKnockout');
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
-  if(impact){const h=side==='player'?impact.playerHand:impact.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
+  const handReveal=impact||(game.guidedTutorial&&phase==='play'?guidedAttempt:null);
+  if(handReveal){const h=side==='player'?handReveal.playerHand:handReveal.cpuHand;const reveal=make('span',undefined,'rpsRevealedHand');reveal.append(battleHandArt(h));reveal.dataset.handShown=h;node.append(reveal);}
   return node;
  }
  function revealReason(w){
@@ -445,7 +446,7 @@ export function mountBattleV1Preview(){
   const verdict=make('strong',impact.outcome===0?w.tie:impact.outcome===1?tr('あなたの勝ち','YOU WIN'):tr('あいての勝ち','CPU WINS'),'soloRevealVerdict');
   pair.append(verdict);return pair;
  }
- let guidedFeedback='';
+ let guidedFeedback='',guidedAttempt=null;
  let firstPartnerFinishing=false;
  async function finishFirstPartner(status){
   if(firstPartnerFinishing||!valid()||!config.firstPartner||config.firstPartner.owner!==window.user?.id||
@@ -481,13 +482,16 @@ export function mountBattleV1Preview(){
      const preferred=w[['rock','scissors','paper'][game.player[0].trait]||'rock'];
      const explanation=[tr('グーはチョキに勝つよ。攻撃してダメージをあたえよう。','Rock beats scissors. Attack to deal damage.'),tr('チョキはパーに勝つよ。HPゲージは体力だよ。','Scissors beats paper. HP shows health.'),tr('パーはグーに勝つよ。得意な手は '+preferred+'。勝つと必殺技ゲージがたまるよ。','Paper beats rock. Your preferred hand is '+preferred+'. Wins charge your special.'),tr('必殺技ゲージ100%！必殺技をセットしてから光る手をえらぼう。','Special gauge 100%! Arm your special and choose the glowing hand.')][game.turn];
      message=explanation+' '+(step.special&&!pendingSkill?tr('光る必殺技ボタンを押してね。','Tap the glowing special button.'):tr('光る「'+w[step.hand]+'」をえらぼう。','Choose the glowing '+w[step.hand]+'.'))+' '+tr('10秒でえらぼう。','Choose in 10 seconds.');
-     if(guidedFeedback)message=(guidedFeedback==='timeout'?tr('だいじょうぶ！もう一度10秒あるよ。','No worries! You have another 10 seconds.'):tr('おしい！光るボタンを押してね。','Almost! Tap the glowing button.'))+' '+message;
+     if(guidedAttempt){
+      const result=guidedAttempt.outcome===0?tr('あいこ！','A tie!'):guidedAttempt.outcome<0?tr('じゃんけんはまけ。でもHPはへらないよ。','That hand loses, but no HP is lost.'):tr('じゃんけんは勝ち！ 必殺技をセットしよう。','Your hand wins! Arm the special.');
+      message=tr('あなた：','You: ')+w[guidedAttempt.playerHand]+' / '+tr('あいて：','CPU: ')+w[guidedAttempt.cpuHand]+'。 '+result+' '+tr('もう一度えらぼう。','Try another hand.')+' '+message;
+     }else if(guidedFeedback)message=(guidedFeedback==='timeout'?tr('だいじょうぶ！もう一度10秒あるよ。','No worries! You have another 10 seconds.'):tr('おしい！光るボタンを押してね。','Almost! Tap the glowing button.'))+' '+message;
     }
    }else if(phase==='ready'||phase==='battle'||game.turn===0)message=tr('グーはチョキ、チョキはパー、パーはグーに勝つよ！10秒で手をえらぼう。','Rock beats scissors, scissors beats paper, paper beats rock. Choose in 10 seconds.');
   else if(phase==='impact'&&impact)message=impact.outcome===0?tr('あいこ！ダメージは0。必殺技ゲージがたまるよ。','Tie! No damage. Special gauge increases.'):tr('ダメージ '+impact.damage+'！ HPが減るよ。HPが0になるとKO。','Damage '+impact.damage+'! HP goes down. HP 0 means KO.');
   else if(game.player[0].gauge>=100)message=tr('必殺技OK！先に必殺技を押して、じゃんけんに勝とう。','Special ready! Arm it first, then win rock-paper-scissors.');
   else message=tr('HPは体力。じゃんけんで勝つとダメージ。必殺技ゲージ100%でわざが使えるよ。','HP is health. Win a hand to deal damage. At 100% gauge you can use your special.');
-  const instruction=make('p',message);if(game.guidedTutorial)instruction.setAttribute('role','status');tip.append(instruction,config.firstPartner?.legacy?button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')):button(config.developerReplay?tr('ホームへもどる','Back to Home'):tr('あとでつづける','Continue later'),closeForRoute));
+  const instruction=make('p',message);if(game.guidedTutorial){instruction.setAttribute('role','status');if(guidedAttempt){instruction.dataset.guidedAttempt=String(guidedAttempt.outcome);instruction.dataset.playerHand=guidedAttempt.playerHand;instruction.dataset.cpuHand=guidedAttempt.cpuHand;}}tip.append(instruction,config.firstPartner?.legacy?button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')):button(config.developerReplay?tr('ホームへもどる','Back to Home'):tr('あとでつづける','Continue later'),closeForRoute));
   const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');tip.append(error);return tip;
  }
  function render(){
@@ -623,7 +627,7 @@ export function mountBattleV1Preview(){
   foe.append(make('strong',game.boss?'BOSS':tr('あいて','Opponent'),'soloHandSideLabel'));
   const move=soloMove(player);
   const skillLabel=playerSpecial?tr('必殺技 発動！','SPECIAL!'):pendingSkill?tr('必殺技 セット済み','Special armed'):playerReady?tr('必殺技 OK！','Special READY'):tr('必殺技 ','Special ')+displayPlayer.gauge+'%';
-  const skill=button(skillLabel,()=>{if(!valid()||document.hidden||phase!=='play'||hand||!deadline||now()>=deadline)return;if(game.guidedTutorial){pendingSkill=true;guidedFeedback='';}else pendingSkill=!pendingSkill;render();},'rpsSkill soloSideSkill');
+  const skill=button(skillLabel,()=>{if(!valid()||document.hidden||phase!=='play'||hand||!deadline||now()>=deadline)return;if(game.guidedTutorial){pendingSkill=true;guidedFeedback='';guidedAttempt=null;if(audio)try{battleSfx('select');}catch{}}else pendingSkill=!pendingSkill;render();},'rpsSkill soloSideSkill');
   skill.disabled=phase!=='play'||!playerReady||!!hand;skill.setAttribute('aria-pressed',String(pendingSkill));
   skill.setAttribute('aria-label',skillLabel+' · '+(lang()==='ja'?move.name+'：'+move.effect.jaDetail:move.en+': '+move.effect.enDetail));
   skill.dataset.ready=String(playerReady||playerSpecial);skill.dataset.fired=String(playerSpecial);if(phase==='play'&&guidedTutorialStep(game)?.special&&!pendingSkill)skill.dataset.guidedTarget='true';own.append(skill);
@@ -636,20 +640,27 @@ export function mountBattleV1Preview(){
   for(const value of HANDS){
    const key=button(w[value],()=>{
     if(!valid()||document.hidden||phase!=='play'||hand||!deadline||now()>=deadline)return;
-    const step=guidedTutorialStep(game);
-     if(step&&(value!==step.hand||(step.special&&!pendingSkill))){guidedFeedback='wrong';render();return;}
-     guidedFeedback='';hand=lockSoloHand(hand,value);
+    // Every genuine choice has its own approved tap cue, even in a retry.
     try{if(audio){startCurrentMusic(true);battleSfx('rps-'+value);}}catch{}
+    const attempt=guidedTutorialAttempt(game,value,{special:pendingSkill});
+    if(attempt&&!attempt.accepted){
+     guidedAttempt=attempt;guidedFeedback='wrong';
+     // Reveal both hands without settling damage or locking the three buttons.
+     // The beginner can immediately retry the same step with a fresh timer.
+     enter('play',SOLO_TURN_MS);return;
+    }
+    guidedFeedback='';guidedAttempt=null;hand=lockSoloHand(hand,value);
     // Both choices are now committed; reveal together without waiting for zero.
     if(cpuHand){advance();return;}
     render();
    });
    key.prepend(battleHandArt(value));key.dataset.hand=value;key.disabled=phase!=='play'||!!hand;const step=guidedTutorialStep(game);if(phase==='play'&&step?.hand===value&&(!step.special||pendingSkill))key.dataset.guidedTarget='true';
-   const picked=(impact?.playerHand??hand)===value;
-   key.setAttribute('aria-pressed',String(picked));key.dataset.revealed=String(!!impact&&picked);
+   const picked=(impact?.playerHand??hand??(game.guidedTutorial?guidedAttempt?.playerHand:null))===value;
+   key.setAttribute('aria-pressed',String(picked));key.dataset.revealed=String(!!(impact||guidedAttempt)&&picked);
    key.dataset.special=String(playerSpecial&&picked);hands.append(key);
-   // Never read cpuHand here. Only the settled round may reveal a CPU choice.
-   const shown=impact?.cpuHand===value;
+   // Never read the committed CPU choice here. Reveal only an actual round
+   // or an explicit, harmless tutorial attempt after the player taps.
+   const shown=(impact?.cpuHand??(game.guidedTutorial?guidedAttempt?.cpuHand:null))===value;
    const icon=make('span',undefined,'soloCpuHand');icon.dataset.cpuOption=value;
    icon.dataset.revealed=String(shown);icon.dataset.special=String(cpuSpecial&&shown);
    icon.setAttribute('aria-label',w[value]+(shown?tr('（出した手）',' (revealed)'):''));
@@ -663,12 +674,12 @@ export function mountBattleV1Preview(){
  function resolve(){
   if(!valid()||phase!=='play'||game.winner)return;
   try{cancelBattleTension();}catch{}
-  if(game.guidedTutorial&&!hand){guidedFeedback='timeout';enter('play',SOLO_TURN_MS);return;}
+  if(game.guidedTutorial&&!hand){guidedAttempt=null;guidedFeedback='timeout';enter('play',SOLO_TURN_MS);return;}
    const automatic=!hand;
   const chosen=hand||HANDS[Math.floor(Math.random()*HANDS.length)],foe=cpuHand||chooseCpuHand(game,Math.random,difficulty);
   impactBefore={player:{...game.player[0]},cpu:{...game.cpu[0]}};
   const next=game.guidedTutorial?resolveGuidedTutorialRound(game,chosen,{special:pendingSkill,automatic}):resolveSoloRound(game,chosen,foe,{special:pendingSkill&&!automatic,cpuSkill:game.cpu[0].gauge>=100,automatic});
-   if(next===game){hand=null;cpuHand=null;impactBefore=null;guidedFeedback='wrong';enter('play',SOLO_TURN_MS);return;}
+   if(next===game){hand=null;cpuHand=null;impactBefore=null;guidedAttempt=null;guidedFeedback='wrong';enter('play',SOLO_TURN_MS);return;}
    game=next;
   played ||= !automatic;if(!automatic)manualTurns++;hand=null;cpuHand=null;pendingSkill=false;impact=game.history.at(-1);
   if(game.winner&&played&&!config.developerReplay&&!config.firstPartner&&!demo&&selected&&!selected.loan&&(!config.stillOwned||config.stillOwned(selected.name))){

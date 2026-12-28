@@ -1165,3 +1165,8 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  }
  @keyframes mvGuidedGlow { from {box-shadow:0 0 5px #ffe77960} to {box-shadow:0 0 16px #ffe779,inset 0 0 12px #ffe77985} }
 }
+
+/* In a guided retry, both hands are revealed while every button remains usable. */
+.mvBattleV1Body[data-guided-tutorial=true] .soloFirstPartnerTip [data-guided-attempt] {
+ color:#fff2c5; border-inline-start:3px solid #ffe779; padding-inline-start:6px;
+}
