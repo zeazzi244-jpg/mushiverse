@@ -4,3 +4,8 @@ test('07 presentation timing exact and independent of wallet/settlement',()=>{
  for(const [rarity,isNew,ms] of rows){const card=Object.freeze({rarity,isNew});assert.equal(resolveRevealDurationMs(card),ms);assert.ok(revealTimeline(card).disclose<ms);}
  const alba=Object.freeze({rarity:'LR',name:'アルバセラフ',isNew:true,edition:3});assert.equal(resolveRevealDurationMs(alba),4200);assert.equal(revealTimeline(alba).freeze,350);assert.equal(revealTimeline(alba).disclose,1500);
 });
+
+test('LR freeze begins exactly 350 ms before visible reveal; neutral lower cards never freeze',()=>{
+ for(const card of [{rarity:'LR',name:'LR'},{rarity:'LR',name:'アルバセラフ'}]){const p=revealTimeline(card);assert.equal(p.disclose-p.freezeAt,350);}
+ assert.equal(revealTimeline({rarity:'SSR',isNew:true}).freeze,0);
+});
