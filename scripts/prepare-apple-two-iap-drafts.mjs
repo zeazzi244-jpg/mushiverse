@@ -28,7 +28,7 @@ const GET_PATHS=[
   /^\/v1\/inAppPurchaseAvailabilities\/[A-Za-z0-9_-]+\/availableTerritories$/,
   /^\/v1\/inAppPurchaseVersions\/[A-Za-z0-9_-]+\/localizations$/,
 ];
-const POST_PATHS=new Set(['/v2/inAppPurchases','/v1/inAppPurchasePriceSchedules','/v1/inAppPurchaseLocalizations']);
+const POST_PATHS=new Set(['/v2/inAppPurchases','/v1/inAppPurchasePriceSchedules','/v2/inAppPurchaseLocalizations']);
 function verifyUrl(url,method,path) {
   check(url.origin===ORIGIN&&url.pathname===path&&!url.username&&!url.password&&!url.hash,'ASC_URL_REJECTED');
   check(method==='GET'?GET_PATHS.some(r=>r.test(path)):method==='POST'&&POST_PATHS.has(path)&&!url.search,'ASC_ENDPOINT_REJECTED');
@@ -143,9 +143,9 @@ async function pricePoint(request,id,jpy) {
 }
 const productBody=p=>({data:{type:'inAppPurchases',attributes:{name:p.reference,productId:p.sku,inAppPurchaseType:'CONSUMABLE',reviewNote:REVIEW_NOTE},relationships:{app:rel('apps',APP)}}});
 const priceBody=(id,point)=>{const inline='${price1}';return {data:{type:'inAppPurchasePriceSchedules',relationships:{inAppPurchase:rel('inAppPurchases',id),baseTerritory:rel('territories','JPN'),manualPrices:{data:[{type:'inAppPurchasePrices',id:inline}]}}},included:[{type:'inAppPurchasePrices',id:inline,attributes:{startDate:null},relationships:{inAppPurchaseV2:rel('inAppPurchases',id),inAppPurchasePricePoint:rel('inAppPurchasePricePoints',point)}}]}};
-const localizationBody=(p,id)=>({data:{type:'inAppPurchaseLocalizations',attributes:{locale:'ja',name:p.name,description:p.description},relationships:{inAppPurchaseV2:rel('inAppPurchases',id)}}});
-const RESUME_ID='6853069197';
-export async function runDraftRegistration(request,{write=false,resume=false,diagnose=false,expectedFingerprint=null,report=console.log}={}) {
+const localizationBody=(p,id)=>({data:{type:'inAppPurchaseLocalizations',attributes:{locale:'ja',name:p.name,description:p.description},relationships:{version:rel('inAppPurchaseVersions',id)}}});
+const RESUME_ID='6853069197',RESUME_VERSION='44bc7d51-8b13-4fd0-9859-9a5bf8735b1d';
+export async function runDraftRegistration(request,{write=false,resume=false,expectedFingerprint=null,report=console.log}={}) {
   await appVerified(request);
   let listed=await products(request);
   const seven=existingProducts(listed),oldIds=new Set(listed.filter(x=>!resume||x.id!==RESUME_ID).map(x=>x.id));
@@ -157,21 +157,10 @@ export async function runDraftRegistration(request,{write=false,resume=false,dia
     check(partialAvailability===null||(!partialAvailability.newTerritories&&partialAvailability.territories.length===0),'ASC_NEW_AVAILABILITY_UNEXPECTED');
     const v=await rawRows(request,'/v2/inAppPurchases/'+RESUME_ID+'/versions',{'fields[inAppPurchaseVersions]':'state',limit:'200'});
     const l=await rawRows(request,'/v2/inAppPurchases/'+RESUME_ID+'/inAppPurchaseLocalizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
-    if(diagnose){
-      const diagnostic={knownDraftId:RESUME_ID,verifiedJpy:15000,availabilityConfigured:false,versionCount:v.length,versions:v.map(x=>({id:x.id,state:x.attributes?.state})),legacyLocaleCount:l.length,legacyLocales:l.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state}))};
-      for(const version of v){
-        try {
-          const vl=await rawRows(request,'/v1/inAppPurchaseVersions/'+version.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
-          diagnostic.versionLocales=(diagnostic.versionLocales??[]).concat(vl.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state})));
-        } catch(e) {
-          diagnostic.versionLocaleReadStatus=/^ASC_HTTP_[0-9]{3}$/.test(e.message)?e.message:'ASC_DIAGNOSTIC_VERSION_LOCALE_ERROR';
-        }
-      }
-      report('ASC read-only partial diagnostic: '+JSON.stringify(diagnostic));
-      check(!write,'ASC_DIAGNOSTIC_WRITE_REJECTED');
-      return {diagnostic};
-    }
-    check(v.length===0&&l.length===0,'ASC_RESUME_METADATA_ALREADY_PRESENT');
+    check(v.length===1&&v[0].id===RESUME_VERSION&&v[0].attributes?.state==='PREPARE_FOR_SUBMISSION'&&l.length===0,'ASC_RESUME_METADATA_STATE_MISMATCH');
+    const versionLocales=await rawRows(request,'/v1/inAppPurchaseVersions/'+RESUME_VERSION+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,version',limit:'200'});
+    check(versionLocales.length===0,'ASC_RESUME_METADATA_ALREADY_PRESENT');
+    report('ASC resume verified: '+JSON.stringify({sku:PROPOSED[0].sku,id:RESUME_ID,jpy:15000,versionState:'PREPARE_FOR_SUBMISSION',locales:0,available:false}));
   }else check(candidates.length===0,'ASC_DRAFT_ALREADY_EXISTS');
   const baseline=await fingerprint(request,listed);
   check(!expectedFingerprint||equal(expectedFingerprint,baseline),'ASC_BASELINE_CHANGED');
@@ -179,11 +168,11 @@ export async function runDraftRegistration(request,{write=false,resume=false,dia
   report('ASC preflight: '+JSON.stringify({existingApproved:7,existingCatalogHash:baseline.seven,appVersionHash:baseline.appVersions,candidatesAbsent:resume?1:2,resumeExistingPriceVerified:resume,referenceJapanesePricePointsVerified:true,write}));
   if(!write)return {baseline};
   check(expectedFingerprint!==null,'ASC_EXPECTED_BASELINE_REQUIRED');
-  const created=new Map(resume?[[PROPOSED[0].sku,RESUME_ID]]:[]),points=new Map(),done=new Set(resume?[PROPOSED[0].sku+':price']:[]);
+  const created=new Map(resume?[[PROPOSED[0].sku,RESUME_ID]]:[]),points=new Map(),versions=new Map(resume?[[PROPOSED[0].sku,RESUME_VERSION]]:[]),done=new Set(resume?[PROPOSED[0].sku+':price']:[]);
   let postCount=0,err=null;
   async function guardedPost(path,p,body){
     check(PROPOSED.includes(p)&&POST_PATHS.has(path),'ASC_POST_BLOCKED');
-    const id=created.get(p.sku),point=points.get(p.sku);
+    const id=created.get(p.sku),point=points.get(p.sku),version=versions.get(p.sku);
     let expected;
     if(path==='/v2/inAppPurchases'){
       check(!id,'ASC_DUPLICATE_POST');
@@ -192,7 +181,7 @@ export async function runDraftRegistration(request,{write=false,resume=false,dia
     }else{
       check(id&&!oldIds.has(id),'ASC_OLD_PRODUCT_WRITE_REJECTED');
       if(path==='/v1/inAppPurchasePriceSchedules'){check(point&&!done.has(p.sku+':price'),'ASC_PRICE_POST_BLOCKED');expected=priceBody(id,point)}
-      if(path==='/v1/inAppPurchaseLocalizations'){check(done.has(p.sku+':price')&&!done.has(p.sku+':locale'),'ASC_LOCALIZATION_POST_BLOCKED');expected=localizationBody(p,id)}
+      if(path==='/v2/inAppPurchaseLocalizations'){check(version&&done.has(p.sku+':price')&&!done.has(p.sku+':locale'),'ASC_LOCALIZATION_POST_BLOCKED');expected=localizationBody(p,version)}
     }
     check(equal(body,expected),'ASC_POST_PAYLOAD_REJECTED');
     postCount++;
@@ -225,20 +214,27 @@ export async function runDraftRegistration(request,{write=false,resume=false,dia
       const point=await pricePoint(request,id,p.jpy);
       const verified=await schedule(request,id);
       check(verified?.base==='JPN'&&verified.manual.some(r=>r[1]==='JPN'&&r[2]===point&&Number(r[3])===p.jpy&&r[5]===null),'ASC_JPY_PRICE_NOT_VERIFIED');
-      // The version-based endpoint returned HTTP400 for this app. Apple's
-      // documented legacy localization path is still available for existing
-      // integrations. Use only for this newly created, unsubmitted product.
-      const existingVersions=await rawRows(request,'/v2/inAppPurchases/'+id+'/versions',{'fields[inAppPurchaseVersions]':'state',limit:'200'});
-      check(existingVersions.length===0,'ASC_NEW_VERSION_AMBIGUOUS');
-      const locales=await rawRows(request,'/v2/inAppPurchases/'+id+'/inAppPurchaseLocalizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+      // Apple created the initial draft version automatically. Never POST a
+      // new version: reuse the sole editable draft or stop before metadata.
+      let existingVersions=[];
+      for(let attempt=0;attempt<12;attempt++){
+        existingVersions=await rawRows(request,'/v2/inAppPurchases/'+id+'/versions',{'fields[inAppPurchaseVersions]':'state',limit:'200'});
+        if(existingVersions.length>0)break;
+        await new Promise(resolve=>setTimeout(resolve,5000));
+      }
+      check(existingVersions.length===1&&existingVersions[0].attributes?.state==='PREPARE_FOR_SUBMISSION','ASC_NEW_VERSION_AMBIGUOUS');
+      const version=existingVersions[0].id;
+      check(!versions.has(p.sku)||versions.get(p.sku)===version,'ASC_DRAFT_VERSION_CHANGED');
+      versions.set(p.sku,version);
+      const locales=await rawRows(request,'/v1/inAppPurchaseVersions/'+version+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,version',limit:'200'});
       check(locales.length===0,'ASC_NEW_LOCALIZATION_ALREADY_PRESENT');
-      const loc=validateResponseData((await guardedPost('/v1/inAppPurchaseLocalizations',p,localizationBody(p,id))).data);
+      const loc=validateResponseData((await guardedPost('/v2/inAppPurchaseLocalizations',p,localizationBody(p,version))).data);
       check(loc.attributes?.locale==='ja'&&loc.attributes?.name===p.name&&loc.attributes?.description===p.description,'ASC_LOCALIZATION_CREATE_INVALID');
       done.add(p.sku+':locale');
-      const verifyLoc=await rawRows(request,'/v2/inAppPurchases/'+id+'/inAppPurchaseLocalizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+      const verifyLoc=await rawRows(request,'/v1/inAppPurchaseVersions/'+version+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,version',limit:'200'});
       check(verifyLoc.length===1&&verifyLoc[0].attributes?.locale==='ja'&&verifyLoc[0].attributes?.name===p.name&&verifyLoc[0].attributes?.description===p.description,'ASC_LOCALIZATION_NOT_VERIFIED');
       const state=await verifyNew(p,id);
-      report('ASC draft verified: '+JSON.stringify({sku:p.sku,id,jpy:p.jpy,baseTerritory:'JPN',state,locale:'ja',availabilityConfigured:false,submitted:false}));
+      report('ASC draft verified: '+JSON.stringify({sku:p.sku,id,jpy:p.jpy,baseTerritory:'JPN',state,locale:'ja',versionState:'PREPARE_FOR_SUBMISSION',availabilityConfigured:false,submitted:false}));
     }
   }catch(e){err=e}
   // Always read after any attempted write, including partial failure, before reporting.
@@ -259,10 +255,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   try{
     const write=process.argv[2]==='--apply-approved-two-drafts';
     const resume=process.argv.includes('--resume-known-24000');
-    const diagnose=process.argv.includes('--diagnose');
     check(!write||process.env.ASC_DRAFT_WRITE_APPROVAL==='20261228-two-drafts-only','ASC_WRITE_DISABLED');
     const expectedFingerprint=write?JSON.parse(process.env.ASC_EXPECTED_BASELINE_JSON??'null'):null;
-    await runDraftRegistration(apiRequest(process.env,write),{write,resume,diagnose,expectedFingerprint});
+    await runDraftRegistration(apiRequest(process.env,write),{write,resume,expectedFingerprint});
   }catch(error){
     console.error('ASC operation halted: '+(safe.test(error?.message??'')?error.message:'ASC_UNEXPECTED_ERROR'));
     process.exitCode=1;
