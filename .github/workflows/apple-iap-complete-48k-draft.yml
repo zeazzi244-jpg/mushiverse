@@ -22,9 +22,11 @@ jobs:
           persist-credentials: false
       - name: All prior and new draft guard tests
         run: node --test scripts/prepare-apple-two-iap-drafts.test.mjs scripts/complete-apple-48k-draft.test.mjs
-      - name: GET-only current 24k and 48k state plus existing catalog and app review fingerprints
+      - name: Complete 48000 draft version and Japanese metadata only after exact preflight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
-        run: node scripts/complete-apple-48k-draft.mjs
+          ASC_DRAFT_WRITE_APPROVAL: '20261228-48k-metadata-only'
+          ASC_EXPECTED_BASELINE_JSON: '{"seven":"951507868c73ead32ceeee585f80d9db6e8c918c3daa4478ad9f694e4f44de00","appVersions":"8f102f9c5ca0a902f0569b2ac1f2d28d07d72612bdfa828c96ba7d6c2d033be1","full24":"d931f9ffa0e74424e6b4da16cbdfa91dd5f71ecee4d7232eee1aff8a07ea6a22","priceAvailability48":"a958738851b37627911a84e38764074b61fc8b2df81fc71507834b7a26d8e8cb"}'
+        run: node scripts/complete-apple-48k-draft.mjs --apply-approved-48k-metadata
