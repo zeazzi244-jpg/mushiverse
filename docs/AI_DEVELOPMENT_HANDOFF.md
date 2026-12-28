@@ -120,3 +120,8 @@
 - 本番再読取: onboarding/referral とも enabled=false、partner/proof/identity/code/claim/ledger/attempt 全0、9テーブルRLS有効、anon/auth直接アクセス0、初回RPCはauthenticatedのみ、紹介RPCはservice_roleのみ。既存のカード/抽選記録/有償・無償ウォレット/購入履歴/IAPカタログ/課金設定等13テーブルの前後全行指紋一致（カード排出記録362、IAP7商品を維持）。
 - Supabase security advisor: 当該privateテーブルは直接アクセス禁止のため「RLSポリシーなし」INFOは設計通り。初回3RPCの認証済SECURITY DEFINER警告は明示auth.uid、確認済アカウント・所有者限定、空search_path、anon/service権限なしをSQL・隔離CIで検証。現段階は機能OFF。
 - 未導入: referral Edge、HMAC秘密/保管・削除方針、正式月次上限、互換クライアントの署名/実機、一般向け有効化。既存の審査/公開、署名branch、ガチャV2、課金・ユーザー資産は非干渉。起動スイッチは別承認までOFF。
+
+## 15. 月次上限・招待停止アカウント検証（2026-12-28 13:00 JST頃）
+- 隔離枝 `dev/rikuto2-card-rarity-referral-monthly-20261228` commit `acce4a679372c08cae736f5675f9759e29da8c7d`（8ebe116起点、4ファイル内容完全一致）。月10人（UTC暦月）、前月の履歴再送と当月上限、招待者・被招待者のBAN拒否を実装。既存50+50原子的決済・並列再送・課金/既存資産保護維持。新SQL `supabase/candidates/referral_monthly_guard_v2.sql` は既存候補の関数置換だけで、rolloutの変更を含まない。
+- [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52219880186) 3/3ジョブ成功、988/988、失敗0、スキップ0、400カードと全実ブラウザ成功。[招待専用CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52219880132) 実PostgreSQLの同時請求・月跨ぎ・BAN・資産保護および実モバイル成功。
+- 本番の既存基盤はOFFのまま。新upgrade SQL未適用、referral-rewards Edge未登録（read-only一覧確認）、秘密未設定。次は明示承認で月上限SQLと無効状態Edgeのみ準備。HMACを生メールとして保存しない。退会後の不正対策用疑似識別子・報酬履歴の保持期限は正式な利用者向け方針と技術検証が必要。未承認の機能ON/配信、一般公開、既存資産・課金・16841・ガチャV2/V3への変更なし。
