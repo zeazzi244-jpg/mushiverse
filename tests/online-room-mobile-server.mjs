@@ -36,6 +36,16 @@ async function control(r){
   const v=r.action==='enable'?'true':'false';
   await psql('update mushiverse_online_v2.battle_system_config set private_enabled='+v+',combat_enabled='+v);return {ok:true}
  }
+ if(r.action==='passphrase-enable'){
+  await psql('update mushiverse_online_v2.battle_system_config set passphrase_enabled=true');return {ok:true};
+ }
+ if(r.action==='passphrase-audit'){
+  const token=r.token;assert.match(token,/^v3:[0-9a-f]{64}$/);
+  const row=JSON.parse(await psql("select jsonb_build_object('keyIsPeppered',passphrase_key<>decode(substr("+q(token)+",4),'hex'),'hasKey',passphrase_key is not null,'secretRls',(select relrowsecurity from pg_class where oid='mushiverse_online_v2.passphrase_pepper'::regclass),'authRead',has_table_privilege('authenticated','mushiverse_online_v2.passphrase_pepper','SELECT'),'serviceRead',has_table_privilege('service_role','mushiverse_online_v2.passphrase_pepper','SELECT'),'authRoomRead',has_table_privilege('authenticated','mushiverse_online_v2.battle_rooms','SELECT')) from mushiverse_online_v2.battle_rooms where status='waiting' and passphrase_key is not null"));
+  const legacy=await psql("select code from mushiverse_online_v2.battle_rooms where status='waiting' and passphrase_key is not null");
+  const wrong=await lobby(actors['gacha-role-b'],{p_action:'join',p_card:2,p_code:legacy});
+  return {...row,legacyBypass:wrong.ok===true};
+ }
  if(r.action==='social-enable'){
   await psql("CREATE OR REPLACE FUNCTION mushiverse_social_v2.enabled() RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS 'SELECT true'");return {ok:true};
  }

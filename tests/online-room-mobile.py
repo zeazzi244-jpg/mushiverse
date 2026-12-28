@@ -6,7 +6,7 @@ from threading import Thread
 from urllib.request import Request, urlopen
 from subprocess import Popen, PIPE
 from playwright.sync_api import sync_playwright, expect
-import json,re
+import json,re,hashlib,unicodedata
 A='gacha-role-a';B='gacha-role-b'
 SETUP="""(uid)=>{
  qaGacha.setup();if(uid!=='gacha-role-a')qaGacha.switchOwner(uid);
@@ -164,6 +164,46 @@ try:
             assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
             summary=ctl('summary');assert summary['active']==0 and summary['results']>0
             assert summary['earned']==2 and summary['paid']==1 and summary['follows']==1,summary
+            # The legacy code path above remains unchanged. The explicit third gate
+            # adds a custom phrase flow with neither plaintext nor token in server responses.
+            for p,d in ((pa,da),(pb,db)):
+                d.locator('#mvOnlineRoomClose').tap()
+            assert ctl('passphrase-enable')['ok']
+            for p in (pa,pb):
+                p.evaluate("window.dispatchEvent(new Event('online'))")
+                p.wait_for_function("window.onlineRoomAvailable===true")
+            da=enter(pa)
+            da.locator('#mvOnlineRoomCreatePassphrase').tap()
+            raw='  e\u0301昆虫 🪲  '
+            canonical=unicodedata.normalize('NFC',raw).strip()
+            token='v3:'+hashlib.sha256(('mushiverse-private-room-v3:'+canonical).encode()).hexdigest()
+            da.locator('#mvOnlineRoomPassphraseInput').fill(raw)
+            da.locator('#mvOnlineRoomPassphraseNext').tap()
+            da.locator('[data-online-card="1"]').tap()
+            expect(da.locator('#mvOnlineRoomPassphrase')).to_have_text(canonical)
+            expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
+            state=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
+            assert state['data']['room']['customPassphrase'] is True and state['data']['room']['code'] is None
+            assert token not in json.dumps(state,ensure_ascii=False) and canonical not in json.dumps(state,ensure_ascii=False)
+            audit=ctl('passphrase-audit',token=token)
+            assert audit=={'keyIsPeppered':True,'hasKey':True,'secretRls':True,'authRead':False,'serviceRead':False,'authRoomRead':False,'legacyBypass':False},audit
+            da.locator('#mvOnlineRoomClose').tap()
+            pa.wait_for_function("window.onlineRoomAvailable===true")
+            da=enter(pa)
+            expect(da.locator('#mvOnlineRoomPassphrase')).to_have_count(0)
+            expect(da.get_by_text('合言葉は保存していません。',exact=False)).to_be_visible()
+            db=enter(pb)
+            db.locator('#mvOnlineRoomJoinPassphrase').tap()
+            db.locator('#mvOnlineRoomPassphraseInput').fill(canonical)
+            db.locator('#mvOnlineRoomPassphraseNext').tap()
+            db.locator('[data-online-card="2"]').tap()
+            for d in (da,db):
+                expect(d.locator('#mvOnlineRoomStage')).to_be_visible()
+                expect(d.locator('#mvOnlineRoomPassphrase')).to_have_count(0)
+            da.locator('#mvOnlineRoomCancel').tap()
+            expect(da.locator('#mvOnlineRoomCreate')).to_be_visible()
+            summary2=ctl('summary')
+            assert summary2['earned']==summary['earned'] and summary2['paid']==summary['paid'] and summary2['follows']==summary['follows'] and summary2['active']==0,summary2
             assert ctl('disable')['ok']
             for p,d in ((pa,da),(pb,db)):
                 d.locator('#mvOnlineRoomClose').tap();expect(d).not_to_be_visible()
