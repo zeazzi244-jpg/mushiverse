@@ -151,3 +151,5 @@
 - `de3139df4d5f37db2aebdfcb9269a0625b12c5e4` 署名枝fast-forward、[署名枝全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52240874506)、[再プレイ](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52240874419)、[native unsigned](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52240874511) 成功。隔離CI 989/989・失敗0、実画面/全400合格。本人15:36配信承認範囲を厳守。
 - [署名run #178](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52242492991) job161554962961 成功（06:55:38 UTC EXPORT SUCCEEDED、06:58:02 VALID、INTERNAL_ONLY、IN_BETA_TESTING、external NOT_APPLICABLE、06:58:06 Account Holder-onlyグループのみ確認）。1.0.12（17941 Apple 本人限定）配信完了、iPhone実機未確認。
 - 次：17941上書き更新（再ログイン・再インストール不要）、ホーム上部プレイヤーLv/XP→通常ストーリーまたはCPU1戦→XP上昇確認。3900は旧収集XPであり直接加算されるわけではない。ユーザー通知済み。一般公開・16841・本番DB・課金/資産・他AIガチャ変更なし。
+
+- 16:13 JST 本人が「ふえたよ」と報告し、17941のホーム上部バトルXP増加を実機確認。コード・CI・本人限定配信・本人実機確認完了（実測）。一般公開・本番の招待報酬ONは別工程。
