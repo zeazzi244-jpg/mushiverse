@@ -19,6 +19,7 @@ const reasonText=reason=>({
  verification_changed:t('メールが変更されたため招待機能を確認できません。','Referral identity needs review after an email change.'),
  already_used_identity:t('この確認済みメールではすでに登録されています。','This verified email is already registered.'),
  new_account_only:t('招待コードの利用は新規アカウントが対象です。','Only newly eligible accounts can redeem a referral.'),
+ tutorial_required:t('チュートリアルをクリアしてから招待コードを入力してね。','Finish the tutorial before redeeming a referral.'),
  invalid_request:t('招待コードの形式を確認してください。','Check the referral code format.'),
  invalid_code:t('招待コードが見つかりません。','Referral code not found.'),
  self_referral:t('自分の招待コードは使えません。','You cannot use your own code.'),

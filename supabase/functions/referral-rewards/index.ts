@@ -4,7 +4,7 @@ const cors={"access-control-allow-origin":"*","access-control-allow-methods":"PO
 const headers={...cors,"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"};
 const respond=(body:Record<string,unknown>,status=200)=>new Response(JSON.stringify(body),{status,headers});
 const codePattern=/^MV-[0-9A-F]{20}$/;
-const validReasons=new Set(["invalid_request","unavailable","verification_required","verification_changed","already_used_identity","new_account_only","rate_limited","invalid_code","self_referral","inviter_daily_limit"]);
+const validReasons=new Set(["invalid_request","unavailable","verification_required","verification_changed","already_used_identity","new_account_only","tutorial_required","rate_limited","invalid_code","self_referral","inviter_daily_limit"]);
 async function requestBody(request:Request) {
  const size=request.headers.get("content-length");
  if(size!==null&&(!/^\d{1,3}$/.test(size)||Number(size)>512))throw Error("size");

@@ -59,3 +59,18 @@ test('normal battle still deals damage on mistakes and does not have the tutoria
  assert.ok(resolveSoloRound(game,'rock','paper').player[0].hp<game.player[0].hp);
  assert.equal(game.guidedTutorial,undefined);
 });
+
+test('server proof pins final hand of all 40 available starter cards to actual catalogue ratings',()=>{
+ const src=readFileSync('js/card-battle.js','utf8');
+ const fn=src.slice(src.indexOf('  function ratings(name)'),src.indexOf('  function pool('));
+ const rates=runInNewContext(fn+'\nratings;',context);
+ const sql=readFileSync('supabase/candidates/first_partner_v1.sql','utf8');
+ const hands=sql.match(/when 4 then \(array\[([^\]]+)\]\)/)[1].split(',').map(v=>v.replaceAll("'",""));
+ const starter=window.mushiverseClassicCards.slice(0,40);
+ assert.equal(hands.length,40);assert.equal(starter.length,40);
+ for(const [i,card] of starter.entries()){
+  assert.equal(card.rarity,'N');
+  const stats=rates(card.name);
+  assert.equal(hands[i],HANDS[stats.indexOf(Math.max(...stats))],card.name);
+ }
+});

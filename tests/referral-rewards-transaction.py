@@ -24,7 +24,9 @@ create role authenticated nologin;
 create role service_role nologin;
 create schema auth;
 create table auth.users(id uuid primary key, created_at timestamptz not null,
- email_confirmed_at timestamptz, is_anonymous boolean not null default false);
+ email_confirmed_at timestamptz, is_anonymous boolean not null default false,
+ phone_confirmed_at timestamptz, banned_until timestamptz);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create table public.gacha_earned_wallets(user_id uuid primary key references auth.users(id),balance bigint not null check(balance>=0));
 create table public.gacha_coin_wallets(user_id uuid primary key,balance bigint not null);
 create table public.purchase_sentinel(user_id uuid primary key,transaction_id text not null);
@@ -34,11 +36,12 @@ for n in range(1,28):
     created='2000-01-01' if n in (1,3) else '2002-01-01'
     verified='null' if n==4 else "'2002-01-02'"
     anon='true' if n==5 else 'false'
-    sql(f"insert into auth.users values('{user(n)}','{created}',{verified},{anon});")
+    sql(f"insert into auth.users(id,created_at,email_confirmed_at,is_anonymous) values('{user(n)}','{created}',{verified},{anon});")
 sql(f"""insert into public.gacha_earned_wallets values('{user(1)}',100),('{user(2)}',9);
 insert into public.gacha_coin_wallets values('{user(1)}',123),('{user(2)}',456);
 insert into public.purchase_sentinel values('{user(1)}','keep-transaction-1');
 insert into public.card_sentinel values('{user(2)}',12);""")
+subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/first_partner_v1.sql'],check=True)
 subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/referral_rewards_v1.sql'],check=True)
 check('unavailable',rpc(1,'status'))
 check('unavailable',rpc(2,'claim','MV-0123456789ABCDEF0123'))
@@ -53,8 +56,27 @@ sql("update mushiverse_referral.rollout set enabled=true where singleton")
 check('verification_required',rpc(4,'status'))
 check('verification_required',rpc(5,'status'))
 assert rpc(1,'status')=={'ok':True,'code':None,'eligible':False,'claimed':False}
-assert rpc(2,'status')=={'ok':True,'code':None,'eligible':True,'claimed':False}
+assert rpc(2,'status')=={'ok':True,'code':None,'eligible':False,'claimed':False}
 code=rpc(1,'get_code')['code']
+check('tutorial_required',rpc(2,'claim',code))
+assert sql("select count(*) from mushiverse_referral.claims")=='0'
+assert sql("select sum(balance) from public.gacha_earned_wallets")=='109'
+sql("update mushiverse_onboarding.rollout set enabled=true,starts_at='2001-01-01' where singleton")
+def proof_rpc(n,call):
+    raw=sql(f"set role authenticated;select set_config('request.jwt.claim.sub','{user(n)}',false);select {call}")
+    last=raw.splitlines()[-1]
+    return json.loads(last) if last.startswith('{') else None
+def complete(n):
+    assert proof_rpc(n,"public.first_partner_v1('resume')")['stage']=='battle'
+    assert proof_rpc(n,"public.first_partner_v1('finish_battle')")['stage']=='battle'
+    proof=proof_rpc(n,"public.first_partner_proof_begin_v1()")
+    attempt=proof['attempt']
+    for i,hand in enumerate(['rock','scissors','paper',proof['finalHand']],1):
+        assert proof_rpc(n,f"public.first_partner_proof_step_v1('{attempt}',{i},'{hand}',{str(i==4).lower()})")['accepted']
+        if i<4:assert proof_rpc(n,"public.first_partner_v1('finish_battle')")['stage']=='battle'
+    assert proof_rpc(n,"public.first_partner_v1('finish_battle')")['stage']=='invite'
+for n in [2,*range(6,28)]:complete(n)
+assert rpc(2,'status')=={'ok':True,'code':None,'eligible':True,'claimed':False}
 assert code.startswith('MV-') and len(code)==23
 assert rpc(1,'get_code')['code']==code
 check('new_account_only',rpc(3,'claim',code))

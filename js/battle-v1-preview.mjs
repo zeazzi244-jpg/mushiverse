@@ -62,7 +62,7 @@ export function mountBattleV1Preview(){
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let koAnnounced=false,timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
- let introAudio=false;
+ let introAudio=false,proofPending=null;
  let originScreen=null,audio=false,accountKey=null,search='',sort='power',rosterPage=0,demo=false,notice='',boss=false,progress=null,progressAward=null,progressFailed=false,manualTurns=0,tutorial=null,tutorialOwner=null;
  const lang=()=>config.locale?.()||document.documentElement.lang||'ja';
  const words=()=>battleCopy[lang()]||battleCopy.en;
@@ -96,7 +96,7 @@ export function mountBattleV1Preview(){
     startBattleMusic(undefined,{boss:game.boss===true,crisis,retryPending});
   }
  }
- function cleanup(suspendAudio=true,keepSelection=false){stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;koAnnounced=false;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
+ function cleanup(suspendAudio=true,keepSelection=false){proofPending=null;stopClock();stopBattleHaptics();clearTimeout(resultAudioTimer);resultAudioTimer=null;stopAudio(suspendAudio,keepSelection);game=null;koAnnounced=false;phase='prep';impact=null;impactStep=null;impactTiming=null;impactBefore=null;hand=null;cpuHand=null;pendingSkill=false;remaining=0;}
  dialog.addEventListener('close',()=>{if(!dialog.open){cleanup();originScreen=null;duelArtCache.clear();document.dispatchEvent(new Event('mushiverse:battle-audio-close'));}});
  function closeForRoute(){if(dialog.open){cleanup();dialog.close();}}
  window.mushiverseCloseDeveloperTutorialBattle=ticket=>{if(ticket&&config.developerReplay===ticket)closeForRoute();};
@@ -158,7 +158,7 @@ export function mountBattleV1Preview(){
   }catch{}
  }
  function beginClock(){
-  if(!valid()||document.hidden||!game||!['ready','battle','play','impact'].includes(phase))return;
+  if(!valid()||document.hidden||!game||proofPending||!['ready','battle','play','impact'].includes(phase))return;
   if(!deadline){
    // CPU commits independently before the player's current choice.
    if(phase==='play'&&!cpuHand)cpuHand=guidedTutorialStep(game)?.cpuHand??chooseCpuHand(game,Math.random,difficulty);
@@ -485,7 +485,7 @@ export function mountBattleV1Preview(){
      if(guidedAttempt){
       const result=guidedAttempt.outcome===0?tr('あいこ！','A tie!'):guidedAttempt.outcome<0?tr('じゃんけんはまけ。でもHPはへらないよ。','That hand loses, but no HP is lost.'):tr('じゃんけんは勝ち！ 必殺技をセットしよう。','Your hand wins! Arm the special.');
       message=tr('あなた：','You: ')+w[guidedAttempt.playerHand]+' / '+tr('あいて：','CPU: ')+w[guidedAttempt.cpuHand]+'。 '+result+' '+tr('もう一度えらぼう。','Try another hand.')+' '+message;
-     }else if(guidedFeedback)message=(guidedFeedback==='timeout'?tr('だいじょうぶ！もう一度10秒あるよ。','No worries! You have another 10 seconds.'):tr('おしい！光るボタンを押してね。','Almost! Tap the glowing button.'))+' '+message;
+     }else if(guidedFeedback)message=(guidedFeedback==='network'?tr('通信を確認できなかったよ。もう一度えらぼう。','Could not verify. Try again.'):guidedFeedback==='timeout'?tr('だいじょうぶ！もう一度10秒あるよ。','No worries! You have another 10 seconds.'):tr('おしい！光るボタンを押してね。','Almost! Tap the glowing button.'))+' '+message;
     }
    }else if(phase==='ready'||phase==='battle'||game.turn===0)message=tr('グーはチョキ、チョキはパー、パーはグーに勝つよ！10秒で手をえらぼう。','Rock beats scissors, scissors beats paper, paper beats rock. Choose in 10 seconds.');
   else if(phase==='impact'&&impact)message=impact.outcome===0?tr('あいこ！ダメージは0。必殺技ゲージがたまるよ。','Tie! No damage. Special gauge increases.'):tr('ダメージ '+impact.damage+'！ HPが減るよ。HPが0になるとKO。','Damage '+impact.damage+'! HP goes down. HP 0 means KO.');
@@ -668,11 +668,11 @@ export function mountBattleV1Preview(){
   }
   own.append(hands);foe.append(enemyHands);groups.append(own,foe);footer.append(groups);
   const message=impact?(impactStep==='reveal'?tr('ふたりの手を公開！','Both hands revealed!'):impactStep==='lunge'?tr('攻撃！','Attack!'):tr('結果を確認！','Round result!')):hand?tr('手を決めたよ！ 相手の確定を待とう。','Hand locked. Waiting for the opponent.'):phase==='play'&&playerReady&&!pendingSkill?tr('必殺技を押してから、手をえらぼう！','Tap special, then choose your hand!'):phase==='play'?tr('自分のグー・チョキ・パーをえらぼう！','Choose your hand!'):tr('まもなくスタート！','Starting soon!');
-  const prompt=make('p',game.guidedTutorial&&phase==='play'?(guidedFeedback?tr('何度でもえらび直せるよ！','Try again as often as needed!'):tr('光っているボタンを押そう！','Tap the glowing button!')):message,'soloHandPrompt');
+  const prompt=make('p',proofPending?tr('確認中…','Verifying…'):game.guidedTutorial&&phase==='play'?(guidedFeedback?tr('何度でもえらび直せるよ！','Try again as often as needed!'):tr('光っているボタンを押そう！','Tap the glowing button!')):message,'soloHandPrompt');
   prompt.setAttribute('role','status');footer.append(prompt);body.append(footer);
  }
  function resolve(){
-  if(!valid()||phase!=='play'||game.winner)return;
+  if(!valid()||phase!=='play'||game.winner||proofPending)return;
   try{cancelBattleTension();}catch{}
   if(game.guidedTutorial&&!hand){guidedAttempt=null;guidedFeedback='timeout';enter('play',SOLO_TURN_MS);return;}
    const automatic=!hand;
@@ -680,6 +680,26 @@ export function mountBattleV1Preview(){
   impactBefore={player:{...game.player[0]},cpu:{...game.cpu[0]}};
   const next=game.guidedTutorial?resolveGuidedTutorialRound(game,chosen,{special:pendingSkill,automatic}):resolveSoloRound(game,chosen,foe,{special:pendingSkill&&!automatic,cpuSkill:game.cpu[0].gauge>=100,automatic});
    if(next===game){hand=null;cpuHand=null;impactBefore=null;guidedAttempt=null;guidedFeedback='wrong';enter('play',SOLO_TURN_MS);return;}
+   // Server-confirmed new-user onboarding records each legal step before
+   // advancing the local game; other battle modes remain entirely synchronous.
+   if(config.firstPartner&&!config.firstPartner.legacy){
+    const token={game,partner:config.firstPartner,armed:pendingSkill};proofPending=token;render();
+    Promise.resolve().then(()=>proofPending===token&&token.partner.recordStep?.(next.turn,chosen,token.armed)).then(ok=>finishProof(ok===true),()=>finishProof(false));
+    function finishProof(ok){
+     if(proofPending!==token||!valid()||game!==token.game||config.firstPartner!==token.partner)return;
+     proofPending=null;
+     if(!ok||document.hidden){
+      hand=null;cpuHand=null;impactBefore=null;guidedAttempt=null;guidedFeedback='network';remaining=SOLO_TURN_MS;
+      if(!document.hidden)enter('play',SOLO_TURN_MS);
+      return;
+     }
+     settleRound(next,automatic);
+    }
+    return;
+   }
+   settleRound(next,automatic);
+ }
+ function settleRound(next,automatic){
    game=next;
   played ||= !automatic;if(!automatic)manualTurns++;hand=null;cpuHand=null;pendingSkill=false;impact=game.history.at(-1);
   if(game.winner&&played&&!config.developerReplay&&!config.firstPartner&&!demo&&selected&&!selected.loan&&(!config.stillOwned||config.stillOwned(selected.name))){
@@ -736,6 +756,7 @@ export function mountBattleV1Preview(){
    if(options.firstPartner.owner!==tutorialOwner||record?.status!=='pending'||!record.card||record.card.name!==options.firstPartner.name)return false;
    selected=roster.find(card=>card.name===record.card.name);
    if(!selected||!config.stillOwned?.(selected.name))return false;
+    if(!options.firstPartner.legacy&&(typeof options.firstPartner.recordStep!=='function'||options.firstPartner.finalHand!==HANDS[soloMove(selected).key]))return false;
    // Real one-insect battle, real timer and damage rules. This guided match
    // does not award repeatable coins/XP or affect normal battles.
    difficulty=0;boss=false;assist=false;demo=true;storyStage=null;opponent=chooseOpponent(selected);

@@ -71,6 +71,10 @@ begin
  assert not has_function_privilege('service_role','mushiverse_friend_duel.owned_receipt_items(uuid)','EXECUTE');
  assert (select relrowsecurity from pg_class where oid='mushiverse_onboarding.partners'::regclass);
  assert (select relrowsecurity from pg_class where oid='mushiverse_onboarding.rollout'::regclass);
+ assert (select relrowsecurity from pg_class where oid='mushiverse_onboarding.lesson_proof'::regclass);
+ assert not has_table_privilege('authenticated','mushiverse_onboarding.lesson_proof','UPDATE');
+ assert not has_function_privilege('anon','public.first_partner_proof_begin_v1()','EXECUTE');
+ assert not has_function_privilege('service_role','public.first_partner_proof_step_v1(uuid,integer,text,boolean)','EXECUTE');
  begin
   insert into mushiverse_onboarding.partners(owner,card_id) values('00000000-0000-4000-8000-000000000007','mv-classic-041');
   raise exception 'non-N constraint ineffective';
@@ -101,7 +105,7 @@ end$$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000007',false);
 do $$
-declare first jsonb; next jsonb; i integer;
+declare first jsonb; next jsonb; proof jsonb; stale uuid; attempt uuid; expected text; i integer;
 begin
  assert public.first_partner_v1('finish_battle') is null;
  assert public.first_partner_v1('finish_invite') is null;
@@ -119,6 +123,21 @@ begin
   assert public.first_partner_v1('resume')=first;
  end loop;
  assert public.first_partner_v1('finish_invite')=first;
+ assert public.first_partner_v1('finish_battle')=first;
+ proof:=public.first_partner_proof_begin_v1();stale:=(proof->>'attempt')::uuid;
+ proof:=public.first_partner_proof_begin_v1();attempt:=(proof->>'attempt')::uuid;
+ assert stale<>attempt;
+ assert public.first_partner_proof_step_v1(stale,1,'rock',false) is null;
+ assert public.first_partner_proof_step_v1(attempt,2,'scissors',false) is null;
+ assert public.first_partner_proof_step_v1(attempt,1,'paper',false) is null;
+ assert public.first_partner_proof_step_v1(attempt,1,'rock',true) is null;
+ for i in 1..4 loop
+  expected:=case i when 1 then 'rock' when 2 then 'scissors' when 3 then 'paper' else proof->>'finalHand' end;
+  if i=4 then assert public.first_partner_proof_step_v1(attempt,i,expected,false) is null; end if;
+  assert public.first_partner_proof_step_v1(attempt,i,expected,i=4)->>'accepted'='true';
+  assert public.first_partner_proof_step_v1(attempt,i,expected,i=4)->>'accepted'='true';
+  if i<4 then assert public.first_partner_v1('finish_battle')=first; end if;
+ end loop;
  next:=public.first_partner_v1('finish_battle');
  assert next->>'stage'='invite' and next->>'cardId'=first->>'cardId';
  assert public.first_partner_v1('finish_battle')=next;

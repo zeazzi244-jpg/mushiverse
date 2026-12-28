@@ -160,12 +160,21 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
                 expect(guide).to_be_enabled()
                 expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                if round==0:
+                    page.evaluate("qaFirst.blockPartner=true")
+                    guide.tap(timeout=5000)
+                    page.clock.run_for(100)
+                    expect(battle.locator(".soloFirstPartnerTip")).to_contain_text("通信")
+                    expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                    assert page.evaluate("qaFirst.proof(qaFirst.NEW).turns")==0
+                    page.evaluate("qaFirst.blockPartner=false")
                 page.evaluate("qaHandTones=[]")
                 guide.tap(timeout=5000)
                 page.clock.run_for(100)
                 assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=310,scissors=860,paper=430)[target])
                 expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
                 page.clock.run_for(2400)
+                assert page.evaluate("qaFirst.proof(qaFirst.NEW).turns")==round+1
             expect(battle.locator(".rpsResult")).to_be_visible()
             expect(battle.locator(".rpsResult")).to_contain_text("VICTORY")
             expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)

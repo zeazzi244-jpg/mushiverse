@@ -102,6 +102,8 @@ begin
  if p_action='status' then
   select code into v_code from mushiverse_referral.codes where user_id=p_user_id and subject_hash=v_subject;
   return pg_catalog.jsonb_build_object('ok',true,'code',v_code,'eligible',v_created>=p_open_at
+     and exists(select 1 from mushiverse_onboarding.partners p join mushiverse_onboarding.lesson_proof q on q.owner=p.owner
+       where p.owner=p_user_id and p.stage in ('invite','home') and q.completed_turns=4)
      and not exists(select 1 from mushiverse_referral.claims where invitee_subject=v_subject or invitee_user_id=p_user_id),
      'claimed',exists(select 1 from mushiverse_referral.claims where invitee_user_id=p_user_id and invitee_subject=v_subject));
  end if;
@@ -139,6 +141,12 @@ begin
    return pg_catalog.jsonb_build_object('ok',false,'reason','already_used_identity');
  end if;
  if v_created<p_open_at then return pg_catalog.jsonb_build_object('ok',false,'reason','new_account_only'); end if;
+ -- Only a completed server lesson can unlock the new-user coin claim.
+ -- Prior identical receipts above remain safely replayable.
+ if not exists(select 1 from mushiverse_onboarding.partners p join mushiverse_onboarding.lesson_proof q on q.owner=p.owner
+   where p.owner=p_user_id and p.stage in ('invite','home') and q.completed_turns=4) then
+   return pg_catalog.jsonb_build_object('ok',false,'reason','tutorial_required');
+ end if;
  -- Rejected-code attempts commit their limiter instead of throwing it away.
  insert into mushiverse_referral.attempts as attempts_row(subject_hash,hour_bucket,attempts) values(v_subject,v_hour,1)
  on conflict(subject_hash,hour_bucket) do update set attempts=attempts_row.attempts+1
