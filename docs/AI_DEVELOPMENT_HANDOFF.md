@@ -114,3 +114,9 @@
 - 初回・招待の隔離候補 `dev/rikuto2-card-rarity-onboarding-proof-20261228` / `8ebe116263ff637947031008fc7456ea0756d028`（17741を起点）。新規アカウントに対する初回Nカードの冪等付与と、サーバー側4ターン手順証明（認証・順序・必殺技・再送・中断復帰）、招待報酬の証明必須・双方50無料コイン原子的付与を実装。手順証明は人間操作の絶対証明ではない。
 - [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883557) 全3ジョブ成功、988/988、失敗・スキップ0。全400カード・ブラウザ回帰成功。[初回SQL](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883554)、[招待SQL](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883562)、[再プレイQA](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52214883555) 成功。同時請求・二重付与・既存資産保護も合格。
 - 本番確認は読み取り専用。初回/招待の必要スキーマ・RPCは未導入。コード・CI完了、本番導入と新規ユーザーの実機検証は未完了。次は本人承認の上でスキーマのみOFFで準備、互換クライアントとEdgeの承認・検証・有効化は別工程。本番DB・既存資産・IAP7・16841・公開・ガチャV2は未変更。旧クライアントでは証明RPC未実装のため稼働させない。
+
+## 14. 本番スキーマのみ導入（2026-12-28 12:20 JST）
+- 12:19 JST本人の明示承認「許可します」（OFFのまま追加）後、`onboarding_referral_proof_disabled_20261228` migration 適用成功。8ebe116の2 SQL候補を同時導入、最後に無効・空の証明/報酬テーブルを検証。既存テーブルの直接DMLは実行していない。
+- 本番再読取: onboarding/referral とも enabled=false、partner/proof/identity/code/claim/ledger/attempt 全0、9テーブルRLS有効、anon/auth直接アクセス0、初回RPCはauthenticatedのみ、紹介RPCはservice_roleのみ。既存のカード/抽選記録/有償・無償ウォレット/購入履歴/IAPカタログ/課金設定等13テーブルの前後全行指紋一致（カード排出記録362、IAP7商品を維持）。
+- Supabase security advisor: 当該privateテーブルは直接アクセス禁止のため「RLSポリシーなし」INFOは設計通り。初回3RPCの認証済SECURITY DEFINER警告は明示auth.uid、確認済アカウント・所有者限定、空search_path、anon/service権限なしをSQL・隔離CIで検証。現段階は機能OFF。
+- 未導入: referral Edge、HMAC秘密/保管・削除方針、正式月次上限、互換クライアントの署名/実機、一般向け有効化。既存の審査/公開、署名branch、ガチャV2、課金・ユーザー資産は非干渉。起動スイッチは別承認までOFF。
