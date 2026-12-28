@@ -188,7 +188,13 @@ async function consumeRoom(r,fresh){
    clearBody('waiting');rendered=sig;
    body.append(node('h3',t('相手を待っています','Waiting for your opponent')),
      node('p',localPhrase?t('相手にこの合言葉を伝えてね。','Tell your opponent this passphrase.'):t('合言葉は保存していません。作成時に決めた言葉を相手に伝えてね。','The passphrase is not stored; tell your opponent the phrase you chose.')));
-   if(localPhrase)body.append(node('strong',localPhrase,'mvOnlineRoomPassphrase'));
+   if(localPhrase){
+    // The app-wide icon converter replaces emoji in decorative labels.
+    // Preserve the exact user-entered phrase (including distinct emoji).
+    const phrase=node('strong',localPhrase,'mvOnlineRoomPassphrase');
+    phrase.dataset.userContent='true';
+    body.append(phrase);
+   }
    body.append(node('p',t('部屋は15分で期限切れになります。','The room expires in 15 minutes.')),
      button(t('部屋を取り消す','Cancel room'),()=>void run(cancel),'mvOnlineRoomCancel'));
   }
