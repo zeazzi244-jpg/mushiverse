@@ -67,6 +67,7 @@ export function createPachinkoGachaController({
 }
 if(typeof window!=='undefined'){
  window.mushiverseCreatePachinkoGachaController=({stage,overlay,allowed,locale})=>{
+  document.dispatchEvent(new Event('mushiverse:gacha-v5-stage'));
   const omen=document.createElement('div');
   omen.className='mvPachinkoOmen';omen.hidden=true;omen.setAttribute('aria-hidden','true');
   stage.append(omen);

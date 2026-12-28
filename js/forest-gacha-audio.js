@@ -197,11 +197,19 @@
       const url='assets/audio/gacha-v5/'+name+'.wav';
       Promise.resolve().then(()=>window.fetch(url,{cache:'force-cache'}))
         .then(response=>{if(!response.ok)throw Error();return response.arrayBuffer();})
-        .then(bytes=>ctx.decodeAudioData(bytes))
+        .then(bytes=>{
+          const header=new DataView(bytes);
+          if(header.byteLength<44||header.getUint32(0)!==0x52494646||
+             header.getUint32(8)!==0x57415645||header.getUint32(4,true)+8!==bytes.byteLength)throw Error();
+          return ctx.decodeAudioData(bytes);
+        })
         .then(buffer=>{if(ctx===audio&&buffer.duration>0&&buffer.duration<3)buffers.set(name,buffer);})
         .catch(()=>{}); // The existing synthesized cue is available immediately.
     }
   }
+  document.addEventListener('mushiverse:gacha-v5-stage',()=>{
+    if(drawOpen&&inGacha()&&!document.hidden&&volume()&&audio)warmV5(audio);
+  });
   function v5Cue(name,time,level){
     const buffer=v5Buffers.get(audio)?.get(name);
     if(!buffer)return false;
@@ -281,7 +289,6 @@
       }
       // Warm the small approved sting during the draw; it is not played until the
       // actual SSR/LR confirmation label appears.
-      warmV5(audio);
       void loadConfirmation();
       if (audio.state !== 'running') {
         // Some WebViews throw synchronously rather than returning a rejected promise.
