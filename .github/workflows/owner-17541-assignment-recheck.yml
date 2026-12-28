@@ -1,0 +1,41 @@
+name: Existing owner build 17541 assignment verification
+on:
+  push:
+    branches: ['dev/rikuto2-owner-17541-assignment-recheck-20261228']
+    paths: ['.github/workflows/owner-17541-assignment-recheck.yml']
+permissions:
+  contents: read
+jobs:
+  owner-build:
+    if: github.ref == 'refs/heads/dev/rikuto2-owner-17541-assignment-recheck-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and if needed assign the existing valid internal build only
+        run: |
+          node --input-type=module <<'NODE'
+          import {apple} from './scripts/restore-ios-signing.mjs';
+          import {assignOwnerBuild} from './scripts/check-owner-testflight.mjs';
+          const route = path => path.split('?')[0].replace(/(apps|betaGroups|builds)\/[^/]+(?=\/)/g,'$1/<id>');
+          const get = async(path,method='GET',body) => {
+            try { const data=await apple(path,method,body); console.log(method+' '+route(path)+' OK'); return data; }
+            catch (error) { const status=String(error?.message).match(/HTTP (\d{3})$/)?.[1]??'unknown'; console.log(method+' '+route(path)+' HTTP '+status); throw Error('Apple request HTTP '+status); }
+          };
+          try {
+            await assignOwnerBuild('17541',get);
+            console.log('Apple confirmed 17541 VALID / INTERNAL_ONLY and exclusively Account Holder group(s). No new build or publication.');
+          } catch(error) {
+            console.error(String(error?.message||'Owner-only verification failed.'));
+            process.exitCode=1;
+          }
+          NODE
