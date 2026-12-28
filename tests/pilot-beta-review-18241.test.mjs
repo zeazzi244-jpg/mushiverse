@@ -59,7 +59,8 @@ test('wrong build, open public link, unapproved group/testers and App Store atta
   await assert.rejects(fixture({closed:true,...options}).audit(),undefined,JSON.stringify(options));
  }
 });
-\ntest('prior general-contact audit requests no personal login or password or notes',async()=>{
+
+test('prior general-contact audit requests no personal login or password or notes',async()=>{
  const calls=[];const get=async(path,method)=>{
   calls.push(path);assert.equal(method,'GET');
   assert.doesNotMatch(path,/demoAccountName|demoAccountPassword|notes/i);
