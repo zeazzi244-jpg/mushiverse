@@ -4384,7 +4384,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   summary.hidden=false;
  }
 
- const btn=document.createElement('button');btn.type='button';btn.className='mv88Close';btn.textContent=gachaResultText('skip','演出をスキップして結果を見る');btn.setAttribute('aria-label',btn.textContent);
+ const btn=document.createElement('button');btn.type='button';btn.className='mv88Close';btn.textContent=gachaResultText('skip','演出をスキップして結果を見る');btn.setAttribute('aria-label',btn.textContent);btn.textContent='SKIP';
  const note=document.createElement('p');note.className='mv88Fairness';note.textContent=gachaResultText('fairness','獲得カードは抽選時に確定済みです。演出・スキップ操作で結果や排出率は変わりません。');const next=document.createElement('div');next.className='mvGachaNext';next.hidden=true;
  const action=(label,handler)=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',handler);next.append(button);return button};
  const again=action(gachaResultText('again','もう1回引く · 50コイン／券1枚'),()=>{close(false);draw(1)});

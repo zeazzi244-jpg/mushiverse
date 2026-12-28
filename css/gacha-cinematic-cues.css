@@ -37,4 +37,17 @@
 #mv88Reveal .mvPachinkoOmen[data-phase="pulse"]{background:linear-gradient(120deg,#210603,#a71e18,#210603);color:#fff}
 #mv88Reveal .mvGachaCinematic[data-effect="legendary"]{background:radial-gradient(ellipse,#0008,#06020deb);border:2px solid #d4af37}
 @media (min-width:768px){#mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(5,minmax(0,1fr))}}
-@media (max-width:767px){#mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:767px){
+ #mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+ #mv88Reveal[data-count="10"] .mv88Results .mv88Card{min-width:0;padding:3px!important;overflow-wrap:anywhere;font-size:10px}
+ #mv88Reveal[data-count="10"] .mv88Results .mv88Card img{max-width:100%;height:auto}
+ #mv88Reveal[data-count="10"] .mv88Results .mv88Card .mv90CardName{font-size:9px!important;white-space:normal;overflow-wrap:anywhere}
+}
+#mv88Reveal:has(.mv88Results[hidden]) .mv88Close{position:fixed!important;top:max(env(safe-area-inset-top),8px);right:8px;bottom:auto;min-width:44px;min-height:44px;z-index:20}
+@keyframes mvCinemaTop{0%{transform:translateY(0)}100%{transform:translateY(-45%)}}
+@keyframes mvCinemaBottom{0%{transform:translateY(0)}100%{transform:translateY(45%)}}
+@media(prefers-reduced-motion:no-preference){
+ #mv88Reveal[data-motion="full"] :is(.mv88CapsuleCell,.mv88ManualShell)[data-open-state="opening"] .mv88ShellTop{animation:mvCinemaTop calc(var(--open-duration,3000ms) * .8) ease-out both!important}
+ #mv88Reveal[data-motion="full"] :is(.mv88CapsuleCell,.mv88ManualShell)[data-open-state="opening"] .mv88ShellBottom{animation:mvCinemaBottom calc(var(--open-duration,3000ms) * .8) ease-out both!important}
+}
+
