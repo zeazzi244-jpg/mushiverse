@@ -5,6 +5,8 @@ import UIKit
 struct MushiverseCoinShopView: View {
     @ObservedObject var store: MushiverseCoinStore
     let purchasesEnabled: Bool
+    @State private var pendingLargePack: Product?
+    @State private var confirmLargePack = false
     private let forest = Color(red: 0.07, green: 0.17, blue: 0.13)
     private let gold = Color(red: 0.98, green: 0.84, blue: 0.49)
 
@@ -158,7 +160,17 @@ struct MushiverseCoinShopView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             Task { await store.retryUnfinishedPurchases() }
         }
-        .onDisappear { store.stop() }
+        .alert(Self.localized("購入金額の確認", "Confirm purchase"), isPresented: $confirmLargePack, presenting: pendingLargePack) { product in
+            Button(Self.localized("キャンセル", "Cancel"), role: .cancel) { pendingLargePack = nil }
+            Button(Self.localized("Appleの購入確認へ", "Continue to Apple confirmation")) {
+                pendingLargePack = nil
+                guard store.canOffer(product.id), store.canPurchase else { return }
+                Task { await store.purchase(product) }
+            }
+        } message: { product in
+            Text("\(MushiverseCoinStore.plannedLargeCoinAmounts[product.id, default: 0].formatted()) \(Self.localized("コイン", "coins")) · \(product.displayPrice)\n\(Self.localized("Appleの確認画面でも合計額をご確認ください。", "Check the total again on Apple's confirmation screen."))")
+        }
+        .onDisappear { pendingLargePack = nil; store.stop() }
     }
 
     private var coinIcon: some View {
@@ -184,7 +196,12 @@ struct MushiverseCoinShopView: View {
             }
             Button(available ? (store.sandboxPurchasesEnabled ? Self.localized("テスト購入", "Test purchase") : Self.localized("購入", "Buy")) : Self.localized("販売準備中", "Coming soon")) {
                 guard let product else { return }
-                Task { await store.purchase(product) }
+                if MushiverseCoinStore.plannedLargeCoinAmounts[product.id] != nil {
+                    pendingLargePack = product
+                    confirmLargePack = true
+                } else {
+                    Task { await store.purchase(product) }
+                }
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

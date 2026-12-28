@@ -112,6 +112,8 @@ Deno.serve(async (request: Request) => {
         (claim.environment !== null && claim.environment !== "Production"))
       return reply({error:"claim_mismatch"},403);
 
+    if ((claim.product_id==="mushiverse.coins.24000"||claim.product_id==="mushiverse.coins.48000") && !netRecovery)
+      return reply({error:"authorized_net_checkout_required"},403);
     if (authorizedCheckout) {
       const {data:permit,error}=await admin.from("apple_coin_checkout_authorizations")
         .select("user_id,product_id,transaction_id,started_at").eq("token",checkoutToken).maybeSingle();
