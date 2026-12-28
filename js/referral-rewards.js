@@ -24,7 +24,8 @@ const reasonText=reason=>({
  invalid_code:t('招待コードが見つかりません。','Referral code not found.'),
  self_referral:t('自分の招待コードは使えません。','You cannot use your own code.'),
  rate_limited:t('確認回数の上限です。時間をおいて再確認してください。','Too many attempts. Try again later.'),
- inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.')
+ inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.'),
+ inviter_monthly_limit:t('招待者は今月の招待報酬の上限（10人）に達しました。来月再確認してください。','The inviter has reached this month’s limit of 10 rewards. Try next month.')
 }[reason]??t('通信できません。あとで再確認してください。','Unable to connect. Try again later.'));
 let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false,closing=false;
 function unavailable(reason='unavailable'){return {ok:false,reason}}

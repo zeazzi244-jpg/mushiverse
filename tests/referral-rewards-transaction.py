@@ -43,6 +43,7 @@ insert into public.purchase_sentinel values('{user(1)}','keep-transaction-1');
 insert into public.card_sentinel values('{user(2)}',12);""")
 subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/first_partner_v1.sql'],check=True)
 subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/referral_rewards_v1.sql'],check=True)
+subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/referral_monthly_guard_v2.sql'],check=True)
 check('unavailable',rpc(1,'status'))
 check('unavailable',rpc(2,'claim','MV-0123456789ABCDEF0123'))
 assert sql("select count(*) from mushiverse_referral.claims")=='0'
@@ -58,6 +59,10 @@ check('verification_required',rpc(5,'status'))
 assert rpc(1,'status')=={'ok':True,'code':None,'eligible':False,'claimed':False}
 assert rpc(2,'status')=={'ok':True,'code':None,'eligible':False,'claimed':False}
 code=rpc(1,'get_code')['code']
+# Even with a valid HMAC, banned participants cannot earn or issue a code.
+sql(f"update auth.users set banned_until=now()+interval '1 day' where id='{user(6)}'")
+check('verification_required',rpc(6,'get_code'))
+sql(f"update auth.users set banned_until=null where id='{user(6)}'")
 check('tutorial_required',rpc(2,'claim',code))
 assert sql("select count(*) from mushiverse_referral.claims")=='0'
 assert sql("select sum(balance) from public.gacha_earned_wallets")=='109'
@@ -103,10 +108,26 @@ check('rate_limited',rpc(7,'claim',code))
 # Nine more valid independent users meet inviter cap; tenth is refused.
 for n in range(8,17):
     assert rpc(n,'claim',code)['replayed'] is False
-check('inviter_daily_limit',rpc(17,'claim',code))
-assert sql(f"select balance from public.gacha_earned_wallets where user_id='{user(1)}'")=='600'
-assert sql("select count(*) from mushiverse_referral.claims")=='10'
-assert sql("select count(*) from mushiverse_referral.ledger")=='20'
+check('inviter_monthly_limit',rpc(17,'claim',code))
+# On any day after the first, move a receipt to an earlier day of the same month.
+# The monthly cap must still block the next claim even when today's total is 9.
+if sql("select (extract(day from now() at time zone 'UTC')>1)::text")=='true':
+    sql(f"update mushiverse_referral.claims set created_at=(date_trunc('day',now() at time zone 'UTC') at time zone 'UTC')-interval '1 second' where invitee_user_id='{user(2)}'")
+    check('inviter_monthly_limit',rpc(17,'claim',code))
+# A prior-month receipt remains a valid idempotent receipt but no longer uses this month's quota.
+sql(f"update mushiverse_referral.claims set created_at=(date_trunc('month',now() at time zone 'UTC') at time zone 'UTC')-interval '1 second' where invitee_user_id='{user(2)}'")
+assert rpc(2,'claim',code)['replayed'] is True
+assert rpc(17,'claim',code)['replayed'] is False
+check('inviter_monthly_limit',rpc(19,'claim',code))
+assert sql(f"select balance from public.gacha_earned_wallets where user_id='{user(1)}'")=='650'
+assert sql("select count(*) from mushiverse_referral.claims")=='11'
+assert sql("select count(*) from mushiverse_referral.ledger")=='22'
+# A banned inviter cannot receive a further claim; no claim or ledger changes.
+sql(f"update auth.users set banned_until=now()+interval '1 day' where id='{user(1)}'")
+check('invalid_code',rpc(20,'claim',code))
+sql(f"update auth.users set banned_until=null where id='{user(1)}'")
+assert sql("select count(*) from mushiverse_referral.claims")=='11'
+assert sql("select count(*) from mushiverse_referral.ledger")=='22'
 # Recreated identities cannot double claim after account deletion.
 sql(f"delete from public.gacha_earned_wallets where user_id='{user(8)}';delete from auth.users where id='{user(8)}'")
 check('already_used_identity',rpc(18,'status',subj=subject(8)))
