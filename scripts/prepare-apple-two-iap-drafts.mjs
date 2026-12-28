@@ -145,7 +145,7 @@ const productBody=p=>({data:{type:'inAppPurchases',attributes:{name:p.reference,
 const priceBody=(id,point)=>{const inline='${price1}';return {data:{type:'inAppPurchasePriceSchedules',relationships:{inAppPurchase:rel('inAppPurchases',id),baseTerritory:rel('territories','JPN'),manualPrices:{data:[{type:'inAppPurchasePrices',id:inline}]}}},included:[{type:'inAppPurchasePrices',id:inline,attributes:{startDate:null},relationships:{inAppPurchaseV2:rel('inAppPurchases',id),inAppPurchasePricePoint:rel('inAppPurchasePricePoints',point)}}]}};
 const localizationBody=(p,id)=>({data:{type:'inAppPurchaseLocalizations',attributes:{locale:'ja',name:p.name,description:p.description},relationships:{inAppPurchaseV2:rel('inAppPurchases',id)}}});
 const RESUME_ID='6853069197';
-export async function runDraftRegistration(request,{write=false,resume=false,expectedFingerprint=null,report=console.log}={}) {
+export async function runDraftRegistration(request,{write=false,resume=false,diagnose=false,expectedFingerprint=null,report=console.log}={}) {
   await appVerified(request);
   let listed=await products(request);
   const seven=existingProducts(listed),oldIds=new Set(listed.filter(x=>!resume||x.id!==RESUME_ID).map(x=>x.id));
@@ -157,13 +157,16 @@ export async function runDraftRegistration(request,{write=false,resume=false,exp
     check(partialAvailability===null||(!partialAvailability.newTerritories&&partialAvailability.territories.length===0),'ASC_NEW_AVAILABILITY_UNEXPECTED');
     const v=await rawRows(request,'/v2/inAppPurchases/'+RESUME_ID+'/versions',{'fields[inAppPurchaseVersions]':'state',limit:'200'});
     const l=await rawRows(request,'/v2/inAppPurchases/'+RESUME_ID+'/inAppPurchaseLocalizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
-    const diagnostic={knownDraftId:RESUME_ID,verifiedJpy:15000,availabilityConfigured:false,versionCount:v.length,versions:v.map(x=>({id:x.id,state:x.attributes?.state})),legacyLocaleCount:l.length,legacyLocales:l.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state}))};
-    for(const version of v){
-      const vl=await rawRows(request,'/v1/inAppPurchaseVersions/'+version.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
-      diagnostic.versionLocales=(diagnostic.versionLocales??[]).concat(vl.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state})));
+    if(diagnose){
+      const diagnostic={knownDraftId:RESUME_ID,verifiedJpy:15000,availabilityConfigured:false,versionCount:v.length,versions:v.map(x=>({id:x.id,state:x.attributes?.state})),legacyLocaleCount:l.length,legacyLocales:l.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state}))};
+      for(const version of v){
+        const vl=await rawRows(request,'/v1/inAppPurchaseVersions/'+version.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+        diagnostic.versionLocales=(diagnostic.versionLocales??[]).concat(vl.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state})));
+      }
+      report('ASC read-only partial diagnostic: '+JSON.stringify(diagnostic));
+      check(!write,'ASC_DIAGNOSTIC_WRITE_REJECTED');
+      return {diagnostic};
     }
-    report('ASC read-only partial diagnostic: '+JSON.stringify(diagnostic));
-    if(!write)return {diagnostic};
     check(v.length===0&&l.length===0,'ASC_RESUME_METADATA_ALREADY_PRESENT');
   }else check(candidates.length===0,'ASC_DRAFT_ALREADY_EXISTS');
   const baseline=await fingerprint(request,listed);
@@ -252,9 +255,10 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   try{
     const write=process.argv[2]==='--apply-approved-two-drafts';
     const resume=process.argv.includes('--resume-known-24000');
+    const diagnose=process.argv.includes('--diagnose');
     check(!write||process.env.ASC_DRAFT_WRITE_APPROVAL==='20261228-two-drafts-only','ASC_WRITE_DISABLED');
     const expectedFingerprint=write?JSON.parse(process.env.ASC_EXPECTED_BASELINE_JSON??'null'):null;
-    await runDraftRegistration(apiRequest(process.env,write),{write,resume,expectedFingerprint});
+    await runDraftRegistration(apiRequest(process.env,write),{write,resume,diagnose,expectedFingerprint});
   }catch(error){
     console.error('ASC operation halted: '+(safe.test(error?.message??'')?error.message:'ASC_UNEXPECTED_ERROR'));
     process.exitCode=1;
