@@ -7,7 +7,7 @@ const kids=()=>{try{return document.body.classList.contains('mv128Kids')||localS
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
 const labels={rock:['グー','Rock'],scissors:['チョキ','Scissors'],paper:['パー','Paper']};
 let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=false,availableOwner=null,checkEpoch=0,epoch=0,actor=null,busy=false,quietPolling=false,pendingAction=null,bypass=false,poll=null,ticking=null;
-let customAvailable=false,localPhrase=null,customMode=null;
+let customAvailable=false,localPhrase=null,customMode=null,pilotOwner=null;
 let room=null,rankState=null,match=null,battleMode=null,screen='menu',joinCode=null,specialTurn=-1,special=false,rendered='',clockAt=0,serverTime=0,networkFailed=false;
 const node=(tag,text,id)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(id)e.id=id;return e};
 function button(label,fn,id){const e=node('button',label,id);e.type='button';e.addEventListener('click',fn);return e}
@@ -19,28 +19,31 @@ async function transport(kind,input,u){
  try{
   const work=(async()=>{const db=window.db,{data,error}=await db.auth.getSession(),s=data?.session;
    if(error||s?.user?.id!==u||!s.access_token||owner()!==u||kids())return null;
-   const names={lobby:'battle_private_lobby_v2',rankLobby:'ranked_lobby_v2',rankRead:'ranked_read_v2',rankVisibility:'ranked_visibility_v2',rankRematch:'ranked_rematch_v2',friendRematch:'request_friend_rematch'};
+   const names={pilotLobby:'online_pilot_lobby_v1',lobby:'battle_private_lobby_v2',rankLobby:'ranked_lobby_v2',rankRead:'ranked_read_v2',rankVisibility:'ranked_visibility_v2',rankRematch:'ranked_rematch_v2',friendRematch:'request_friend_rematch'};
    let r;
    if(names[kind]){
     const request=db.rpc(names[kind],input);
     if(typeof request?.setHeader!=='function'||owner()!==u)return null;
     r=await request.setHeader('Authorization','Bearer '+s.access_token);
-   }else r=await db.functions.invoke(kind==='rankCombat'?'online-ranked-duel':'online-private-duel',{body:input,headers:{Authorization:'Bearer '+s.access_token}});
+   }else r=await db.functions.invoke(kind==='pilotCombat'?'online-private-pilot':kind==='rankCombat'?'online-ranked-duel':'online-private-duel',{body:input,headers:{Authorization:'Bearer '+s.access_token}});
    return owner()===u&&!kids()&&!r?.error?r?.data:null;
   })();
   return await Promise.race([work,new Promise(resolve=>timer=setTimeout(()=>resolve(null),6000))]);
  }catch{return null}finally{clearTimeout(timer)}
 }
-const lobby=(action,card=null,code=null,u=actor)=>transport('lobby',{p_action:action,p_card:card,p_code:code},u);
+const lobby=(action,card=null,code=null,u=actor)=>transport(pilotOwner===u&&u?'pilotLobby':'lobby',{p_action:action,p_card:card,p_code:code},u);
 const rankLobby=(action,card=null,u=actor)=>transport('rankLobby',{p_action:action,p_card:card},u);
 const rankRead=scope=>transport('rankRead',{p_scope:scope,p_limit:30},actor);
 const rankVisibility=(action,w=null,d=null)=>transport('rankVisibility',{p_action:action,p_share_world:w,p_share_domestic:d},actor);
 const rankRematch=mid=>transport('rankRematch',{p_previous:mid},actor);
 const friendRematch=mid=>transport('friendRematch',{p_previous:mid},actor);
-const combat=(payload)=>transport(battleMode==='ranked'?'rankCombat':'combat',payload,actor);
+const combat=(payload)=>transport(battleMode==='ranked'?'rankCombat':pilotOwner===actor?'pilotCombat':'combat',payload,actor);
 async function check(){
  if(dialog?.open)return;
- const u=owner(),v=++checkEpoch;gate(false,false,u);
+ const u=owner(),v=++checkEpoch;gate(false,false,u);pilotOwner=null;
+ const p=await transport('pilotLobby',{p_action:'capabilities',p_card:null,p_code:null},u);
+ if(v!==checkEpoch||dialog?.open||owner()!==u||kids())return;
+ if(p?.pilot===true){pilotOwner=u;gate(p?.ok===true&&p.available===true,false,u,p.customPassphrase);return}
  const [r,k]=await Promise.all([lobby('capabilities',null,null,u),rankLobby('capabilities',null,u)]);
  if(v===checkEpoch&&!dialog?.open&&owner()===u&&!kids())gate(r?.ok===true&&r.available===true,k?.ok===true&&k.available===true,u,r?.customPassphrase);
 }
@@ -97,6 +100,7 @@ function renderEntry(){
  clearBody('entry');room=match=null;battleMode='private';joinCode=null;localPhrase=null;customMode=null;
  body.append(node('h3',t('合言葉バトル','Room-code battle')),
  node('p',t('1枚・1対1・10秒じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1, 10-second choices. No entry fee, rewards or rating change.')),
+ ...(pilotOwner===actor?[node('p',t('本人・許可済みテスター限定。サーバー確認済みの100種のカードのみ使えます。ほかのカードは失われません。','Owner and approved testers only. Server-proven cards from 100 classic species only; other cards are unchanged.'))]:[]),
  button(t('部屋を作る','Create room'),()=>void run(f=>loadCards('create',f)),'mvOnlineRoomCreate'),
  button(t('部屋に入る','Join room'),renderCode,'mvOnlineRoomJoin'),
  button(t('もどる','Back'),renderMenu));

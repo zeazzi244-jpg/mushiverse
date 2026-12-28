@@ -13,12 +13,12 @@ SETUP="""(uid)=>{
  const raw=window.db.functions.invoke;
  window.db.rpc=(name,payload)=>({setHeader:async(key,value)=>{
    if(key!=='Authorization'||value!=='Bearer fixture-only')throw Error('missing bound fixture auth');
-   if(name!=='battle_private_lobby_v2')return {error:'fixture offline'};
+   if(name!=='battle_private_lobby_v2'&&name!=='online_pilot_lobby_v1')return {error:'fixture offline'};
    const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:'lobby',payload})});
    return await r.json();
  }});
  window.db.functions.invoke=async(service,request)=>{
-   if(service==='online-private-duel'){
+   if(service==='online-private-duel'||service==='online-private-pilot'){
      if(request.headers?.Authorization!=='Bearer fixture-only')throw Error('missing fixture auth');
      const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:'combat',payload:request.body})});
      return await r.json();
@@ -50,7 +50,7 @@ try:
             def configure(page,uid):
                 page.goto(url,wait_until='domcontentloaded')
                 page.wait_for_function("document.querySelector('#mvOnlineRoomDialog')&&window.mushiverseGachaCatalogue?.length===400")
-                page.evaluate(SETUP,uid)
+                page.evaluate(SETUP.replace("name!=='battle_private_lobby_v2'&&","").replace("service==='online-private-duel'||","") if environ.get('ONLINE_PILOT_FIXTURE')=='1' else SETUP.replace("&&name!=='online_pilot_lobby_v1'",""),uid)
             def new(uid,width=390,height=844):
                 context=browser.new_context(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
                 page=context.new_page();page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())

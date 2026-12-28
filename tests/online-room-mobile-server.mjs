@@ -13,7 +13,8 @@ const q=x=>x==null?'null':typeof x==='number'||typeof x==='boolean'?String(x):"'
 const actors={'gacha-role-a':'00000000-0000-4000-8000-000000000005','gacha-role-b':'00000000-0000-4000-8000-000000000006'};
 actors['00000000-0000-4000-8000-000000000005']=actors['gacha-role-a'];actors['00000000-0000-4000-8000-000000000006']=actors['gacha-role-b'];
 const offline=new Set();
-const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_private_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
+const pilot=process.env.ONLINE_PILOT_FIXTURE==='1';
+const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.'+(pilot?'online_pilot_combat_v1':'battle_private_combat_v2')+'('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedRpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_ranked_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedApi=async (u,kind,p)=>{
  const definitions={rankLobby:['ranked_lobby_v2',['p_action','p_card']],rankRead:['ranked_read_v2',['p_scope','p_limit']],rankVisibility:['ranked_visibility_v2',['p_action','p_share_world','p_share_domestic']],rankRematch:['ranked_rematch_v2',['p_previous']]};
@@ -30,11 +31,11 @@ const socialApi=async (u,name,p)=>{
  const keys=socialRpc[name];if(!Array.isArray(keys))throw Error('unknown fixture social endpoint');
  return JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.'+name+'('+keys.map(k=>q(p[k])).join(',')+');'));
 };
-const lobby=async (u,p)=>JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.battle_private_lobby_v2('+[p.p_action,p.p_card,p.p_code].map(q).join(',')+');'));
+const lobby=async (u,p)=>JSON.parse(await psql('SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.'+(pilot?'online_pilot_lobby_v1':'battle_private_lobby_v2')+'('+[p.p_action,p.p_card,p.p_code].map(q).join(',')+');'));
 async function control(r){
  if(r.action==='enable'||r.action==='disable'){
   const v=r.action==='enable'?'true':'false';
-  await psql('update mushiverse_online_v2.battle_system_config set private_enabled='+v+',combat_enabled='+v);return {ok:true}
+  await psql('update mushiverse_online_v2.battle_system_config set private_enabled='+v+',combat_enabled='+v);if(pilot)await psql('update mushiverse_online_pilot.config set enabled='+v);return {ok:true}
  }
  if(r.action==='passphrase-enable'){
   await psql('update mushiverse_online_v2.battle_system_config set passphrase_enabled=true');return {ok:true};
