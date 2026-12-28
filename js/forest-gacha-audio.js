@@ -372,7 +372,7 @@
     stop();
     if(detail?.manualComplete===true){cancelConfirmation();return;}
     const high=['SSR','LR'].includes(detail?.rarity);
-    if(detail?.skipped===true){cancelConfirmation();if(high)return;}
+    if(detail?.skipped===true){turn++;stop();cancelConfirmation();return;}
     if(high&&(confirmRequest||detail?.confirmedEffect===true))return; // no second high fanfare
     cancelConfirmation();
     const notes = fanfares[detail?.rarity];
