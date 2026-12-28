@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runDraftRegistration} from './prepare-apple-two-iap-drafts.mjs';
 const packs=[100,300,500,1200,2500,5500,12000];
-function fixture({existingDraft=false,wrongPoint=false}={}) {
+function fixture({existingDraft=false,wrongPoint=false,resume=false}={}) {
   const rows=packs.map((n,i)=>({id:String(i+1),attributes:{productId:'mushiverse.coins.'+n,inAppPurchaseType:'CONSUMABLE',state:'APPROVED'}}));
   if(existingDraft)rows.push({id:'80',attributes:{productId:'mushiverse.coins.24000',inAppPurchaseType:'CONSUMABLE',state:'MISSING_METADATA'}});
   const writes=[],draftPrices=new Map(),versions=new Map(),locales=new Map();
+  if(resume){rows.push({id:'6853069197',attributes:{productId:'mushiverse.coins.24000',inAppPurchaseType:'CONSUMABLE',state:'MISSING_METADATA'}});draftPrices.set('6853069197',15000);}
   const point=(id,jpy)=>({id:'point_'+id+'_'+jpy,type:'inAppPurchasePricePoints',attributes:{customerPrice:String(jpy)},relationships:{territory:{data:{id:'JPN'}}}});
   const request=async(method,url,body)=>{
     assert.equal(url.origin,'https://api.appstoreconnect.apple.com');
@@ -31,8 +32,8 @@ function fixture({existingDraft=false,wrongPoint=false}={}) {
         const v={id:'version_'+id,attributes:{state:'PREPARE_FOR_SUBMISSION'}};
         versions.set(id,v);return {data:v};
       }
-      if(path==='/v2/inAppPurchaseLocalizations'){
-        const id=body.data.relationships.version.data.id;assert.ok(id.startsWith('version_10'));
+      if(path==='/v1/inAppPurchaseLocalizations'){
+        const id=body.data.relationships.inAppPurchaseV2.data.id;assert.ok(Number(id)>100);
         assert.equal(body.data.attributes.locale,'ja');
         const loc={id:'locale_'+id,attributes:body.data.attributes};locales.set(id,loc);return {data:loc};
       }
@@ -56,6 +57,7 @@ function fixture({existingDraft=false,wrongPoint=false}={}) {
       }
       if(sub==='pricePoints')return {data:[point(id,15000),point(id,wrongPoint?29980:30000)],included:[{id:'JPN',type:'territories',attributes:{currency:'JPY'}}]};
       if(sub==='versions')return {data:versions.has(id)?[versions.get(id)]:[]};
+      if(sub==='inAppPurchaseLocalizations')return {data:locales.has(id)?[locales.get(id)]:[]};
     }
     m=path.match(/^\/v1\/inAppPurchaseAvailabilities\/([0-9]+)\/availableTerritories$/);
     if(m)return {data:[{id:'JPN',attributes:{currency:'JPY'}}]};
@@ -77,7 +79,7 @@ test('dry run performs no external write; approved live path writes only two new
   const dry=fixture();const r=await runDraftRegistration(dry.request,{report});
   assert.equal(dry.writes.length,0);
   const live=fixture();const result=await runDraftRegistration(live.request,{write:true,expectedFingerprint:r.baseline,report});
-  assert.equal(result.postCount,8);assert.equal(live.writes.length,8);
+  assert.equal(result.postCount,6);assert.equal(live.writes.length,6);
   assert.equal(live.rows.length,9);
 });
 test('missing baseline, already existing candidate, or unavailable exact price rejects before POST',async()=>{
@@ -86,4 +88,12 @@ test('missing baseline, already existing candidate, or unavailable exact price r
   }
   const f=fixture();await assert.rejects(runDraftRegistration(f.request,{write:true,report}),/ASC_EXPECTED_BASELINE_REQUIRED/);assert.equal(f.writes.length,0);
   const wrong=fixture();await assert.rejects(runDraftRegistration(wrong.request,{write:true,expectedFingerprint:{seven:'different'},report}),/ASC_BASELINE_CHANGED/);assert.equal(wrong.writes.length,0);
+});
+test('resume: never re-create the verified first draft or set its price twice',async()=>{
+ const f=fixture({resume:true});const dry=await runDraftRegistration(f.request,{report,resume:true});assert.equal(f.writes.length,0);
+ const result=await runDraftRegistration(f.request,{report,resume:true,write:true,expectedFingerprint:dry.baseline});
+ assert.equal(result.postCount,4);
+ assert.equal(f.writes.filter(x=>x[0]==='/v2/inAppPurchases').length,1);
+ assert.equal(f.writes.filter(x=>x[0]==='/v1/inAppPurchasePriceSchedules').length,1);
+ assert.equal(f.writes[0][0],'/v1/inAppPurchaseLocalizations');
 });
