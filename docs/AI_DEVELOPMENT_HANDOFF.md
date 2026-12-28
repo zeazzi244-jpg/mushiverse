@@ -219,3 +219,8 @@
 ## 33. 友達用外部β18241 アップロード完了・審査承認（2026-12-28 19:42 JST）
 - [署名run #181](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52275970676) job161664228627 SUCCESS、10:33:56 UTC EXPORT SUCCEEDED、10:36:03 Apple build 18241 (1.0.12) VALID / APP_STORE_ELIGIBLE、10:36:37 upload-only post guard SUCCESS。外部テスター/ベータ審査/一般App Store審査への関連なし、既存審査関連付け保全。製品SHAは内部本人確認済み18141と一致、guard候補c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa。997/997、実PG/ブラウザ4/4。
 - 19:42本人「友達用審査・限定招待を許可」。18241のBeta App Reviewのみ申請・合格後に指定済み友人1名を招待（メールは非公開、公開リンクなし）。既存一般App Store審査・16841・リリース・本番DB/Edge/通信ON・IAP既存7は変更禁止。IAP 48kメタデータの承認済み書込みを先に完了/監査するため、Beta審査は隔離準備/GETのみ開始。Appleへの審査書込み・外部招待は未実行。必須review専用認証が不足なら安全に停止。
+
+## 34. 高額2商品Apple下書き登録完了（2026-12-28 19:47 JST）
+- 19:02本人承認範囲の新規2SKUのみ登録。24,000コイン（6853069197）¥15,000、48,000コイン（6853072561）¥30,000、双方日本語名/説明・draft version1件 PREPARE_FOR_SUBMISSION、availability未設定、未提出/未販売。IAP全体状態 MISSING_METADATA（販売審査準備の追加要件は未実施）。
+- 最終48k専用コミット0d1c5cce7eec2397592191d63d5b9bcd33dbc373 [Apple実測CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52278769013)成功、mock7/7失敗0。48k版1回+日本語情報1回のみPOST。24k全状態、48k価格/availability、既存7商品および審査fingerprint前後一致。価格・新商品重複作成なし。本人承認の下書き作業100%。Appleへの書込み終了。販売開始・審査提出・本番DB/Edge/課金フラグは別承認。隔離の実装候補PR#98は未配備。
+- 友達用18241のBeta App Review準備を再開可能。一般審査・公開・本番通信・既存ユーザー資産には変更なし。
