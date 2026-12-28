@@ -173,3 +173,5 @@
 ## 24. V5本人限定TestFlight 18041配信（2026-12-28 17:20 JST）
 - `1b398ac7b01a1eb38ed082fc5d7eef8ebc39193b` [署名run #179](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52253526707) job161590146533、08:17:21 UTC EXPORT SUCCEEDED、08:19:54 VALID / INTERNAL_ONLY、08:19:56 IN_BETA_TESTING / external NOT_APPLICABLE、08:20:11 Account Holder-only groupへの割当をApple確認。1.0.12（18041 Apple本人限定配信）。16:48本人配信承認内。989→991/991、失敗/skip/cancel0・全400/全実画面。本人インストールは未確認。
 - 本人操作依頼: TestFlight 18041上書き更新、ガチャ演出・音量・10連手動開封/SKIP、資産を確認。追加課金は不要。V5物理iPhoneの品質評価は本人待ち。オンライン統合PR #94 8c7b0e8は別候補で未配信・本番OFF、一般公開/16841/DB/既存資産/IAP等変更なし。
+
+- 17:25 JST 本人「ひらいた」、17:27 JST 本人「かわっている」「いい感じ」。18041のガチャ演出が実機で変わり、本人の好評価を確認。手動10連/SKIP/音量・熱・資産不変の各個別実機確認については未報告（CIでは合格）。
