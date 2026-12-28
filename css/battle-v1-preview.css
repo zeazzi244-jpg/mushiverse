@@ -1170,3 +1170,10 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .mvBattleV1Body[data-guided-tutorial=true] .soloFirstPartnerTip [data-guided-attempt] {
  color:#fff2c5; border-inline-start:3px solid #ffe779; padding-inline-start:6px;
 }
+
+/* Keep card trait and public power visible in every live/settled HUD state. */
+.mvBattleIdentity{display:grid;gap:2px;min-width:0;font-size:.78rem;line-height:1.16;color:#f1e7c8;font-weight:700;overflow-wrap:anywhere}
+.mvBattlePowerValue{display:block;font-size:inherit;color:#fff1cf}
+.mvBattlePreferredValue{display:block;font-size:inherit;color:#ffdc86}
+.mvBattleV1Panel[data-side=cpu] .mvBattleIdentity{text-align:right}
+@media(max-width:340px){.mvBattleIdentity{font-size:.65rem;gap:1px}}

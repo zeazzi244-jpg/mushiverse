@@ -399,7 +399,7 @@ export function mountBattleV1Preview(){
   const box=make('section',undefined,'mvBattleV1Panel');box.dataset.side=side;
   const ratio=card.hp/card.maxHp;
   box.dataset.health=card.hp===0?'ko':ratio<=.35?'critical':ratio<=.5?'warning':'normal';
-  box.append(make('h3',side==='player'?w.you:game.boss?'BOSS':'CPU'),make('strong',card.id,'mvBattleV1CardName'),make('small',card.rarity+' · '+tr('つよさ','Power')+' '+card.power));
+  box.append(make('h3',side==='player'?w.you:game.boss?'BOSS':'CPU'),make('strong',card.id,'mvBattleV1CardName'),(window.mushiverseBattleHudIdentity?.(card,lang())??make('small',card.rarity+' · '+tr('つよさ','Power')+' '+card.power)));
   const hp=make('div',undefined,'rpsHp');hp.setAttribute('role','meter');hp.setAttribute('aria-label',card.id+' HP');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',String(card.maxHp));hp.setAttribute('aria-valuenow',String(card.hp));
   const fill=make('span');fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.35?'low':ratio<=.5?'mid':'high';hp.append(fill);
   if(impactStep==='contact'&&impactBefore&&!quietMotion()){

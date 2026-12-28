@@ -91,11 +91,16 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 page.clock.run_for(3000)
                 expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
                 expect(battle.locator(".soloFirstPartnerTip")).to_be_visible()
+                # Public card traits and actual combat power are always present, never selected hands.
+                def identities():
+                    return battle.locator(".mvBattleV1Panel").evaluate_all("""panels=>panels.map(p=>{const name=p.querySelector(".mvBattleV1CardName").textContent, ratings=window.mushiverseBattle.ratings(name), move=window.mushiverseSoloMove({name,stats:ratings});return [p.querySelector("[data-battle-preferred-hand]")?.dataset.battlePreferredHand,p.querySelector("[data-battle-power]")?.dataset.battlePower,["rock","scissors","paper"][move.key]];})""")
+                identity_before=identities();assert all(hand==expected and power.isdecimal() for hand,power,expected in identity_before),identity_before
                 # Verify mistakes, repeated timeout, all hands, special arming and exact victory.
                 hp=battle.locator('[data-side=player] .rpsValue').inner_text()
                 seen_special=False
                 for round in range(4):
                     expect(battle.locator(".mvBattleV1TopStatus")).to_contain_text(str(round+1))
+                    assert identities()==identity_before
                     if round==3:
                         expect(battle.locator('.rpsSkill[data-guided-target=true]')).to_be_enabled()
                         battle.locator('[data-hand=rock]').evaluate("e=>e.click()")
@@ -146,6 +151,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                     page.clock.run_for(2400)
                 expect(battle.locator(".rpsResult")).to_be_visible()
                 expect(battle.locator(".rpsResult")).to_contain_text("VICTORY")
+                assert identities()==identity_before
                 expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
                 expect(battle.locator('[data-side=cpu] .rpsValue')).to_contain_text('HP 0 /')
                 assert seen_special
