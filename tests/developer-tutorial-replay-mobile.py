@@ -21,11 +21,14 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.route("**/*",lambda r:r.fulfill(body=fixture,content_type="application/javascript") if r.request.url.endswith("/assets/vendor/supabase/supabase.js") else r.continue_() if r.request.url.startswith(url+"/") else r.abort())
             page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('developer','true')")
             page.add_init_script("""(()=>{
-              window.qaHandTones=[];
+              window.qaHandTones=[];window.qaHandPeaks=[];
+              const createGain=AudioContext.prototype.createGain;
+              AudioContext.prototype.createGain=function(){const node=createGain.call(this),exp=node.gain.exponentialRampToValueAtTime.bind(node.gain);node.qaPeak=0;node.gain.exponentialRampToValueAtTime=(v,t)=>{node.qaPeak=Math.max(node.qaPeak,v);return exp(v,t);};return node;};
               const create=AudioContext.prototype.createOscillator;
               AudioContext.prototype.createOscillator=function(){
                 const osc=create.call(this),set=osc.frequency.setValueAtTime.bind(osc.frequency);
-                osc.frequency.setValueAtTime=(f,t)=>{qaHandTones.push([osc.type,f]);return set(f,t);};
+                let hz=0;osc.frequency.setValueAtTime=(f,t)=>{hz=f;qaHandTones.push([osc.type,f]);return set(f,t);};
+                const connect=osc.connect.bind(osc);osc.connect=(gain,...args)=>{if([310,860,430].includes(hz))qaHandPeaks.push([hz,gain.qaPeak]);return connect(gain,...args);};
                 return osc;
               };
             })()""")
@@ -133,10 +136,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                     expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
                     expect(guide).to_be_enabled()
                     expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
-                    page.evaluate("qaHandTones=[]")
+                    page.evaluate("qaHandTones=[];qaHandPeaks=[]")
                     guide.tap(timeout=5000)
                     page.clock.run_for(100)
                     assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=310,scissors=860,paper=430)[target])
+                    # At the default 75% setting: ~2.1x the former peak, with the existing .25 cap.
+                    assert page.evaluate("v=>qaHandPeaks.some(([hz,peak])=>hz===v&&peak>=.19&&peak<=.25)",arg=dict(rock=310,scissors=860,paper=430)[target]),page.evaluate("qaHandPeaks")
                     expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
                     page.clock.run_for(2400)
                 expect(battle.locator(".rpsResult")).to_be_visible()
