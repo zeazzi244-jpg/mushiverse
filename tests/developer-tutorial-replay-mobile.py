@@ -32,6 +32,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             errors=[];page.on("pageerror",lambda e:errors.append(e.stack))
             page.goto(url+"?creator=1",wait_until="domcontentloaded")
             entry=page.locator("#mvDeveloperTutorialReplayOpen")
+            pilot=page.locator("#mvDeveloperOnboardingPilotOpen")
             intro=page.locator("#mvDeveloperTutorialReplayDialog")
             battle=page.locator(".mvBattleV1Dialog")
             page.wait_for_function("!!window.qaFirst&&typeof window.mushiverseOpenBattlePreview==='function'&&!!document.querySelector('#mvDeveloperTutorialReplayDialog')")
@@ -60,7 +61,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                document.dispatchEvent(new Event('mushiverse:home-opened'));
             }""")
             page.wait_for_function("qaAuthCalls>0")
-            assert not entry.is_visible(), "untrusted local flags/email/query must not expose developer tools"
+            assert not entry.is_visible() and not pilot.is_visible(), "untrusted local flags/email/query must not expose developer tools"
             page.evaluate("qaRole=true;document.dispatchEvent(new Event('mushiverse:home-opened'))")
             if not page.locator("#profile").evaluate("e=>e.classList.contains('mv86Expanded')"):
                 page.locator("#mv86AdvancedToggle").tap()
@@ -154,10 +155,51 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert page.evaluate(assets)==before
                 assert page.evaluate("qaFirst.grants(qaFirst.OLD)")==initial_claims
                 assert page.evaluate("qaFirst.partner(qaFirst.OLD)")==before_receipt
-            assert page.evaluate("(n)=>!qaFirst.actions.slice(n).some(a=>a[1]==='finish_battle'||a[1]==='finish_invite'||a[1]==='claim'||a[1]==='draw')",arg=rpc_before)
+            # Full owner-only first-run walkthrough: separate real guided battle
+            # followed by a UI-only referral simulation, twice (claim and skip).
+            for claim_path in (True,False):
+                expect(pilot).to_be_visible(timeout=12000)
+                pilot.tap()
+                expect(intro).to_contain_text("テスト用Nカード1枚")
+                assert intro.locator("[data-preferred-hand]").count()==1
+                page.clock.pause_at(datetime.fromtimestamp((page.evaluate("Date.now()")+1000)/1000,timezone.utc))
+                intro.locator("[data-developer-replay-start]").tap()
+                expect(battle).to_be_visible(timeout=12000)
+                page.clock.run_for(3000)
+                for round in range(4):
+                    if round==3:battle.locator(".rpsSkill").evaluate("e=>e.click()")
+                    battle.locator('[data-hand][data-guided-target=true]').tap()
+                    page.clock.run_for(2500)
+                expect(battle.locator(".rpsResult")).to_contain_text("VICTORY")
+                done=battle.locator("[data-developer-replay-done]")
+                expect(done).to_have_text("招待コードのテストへ")
+                done.evaluate("e=>e.click()")
+                page.clock.run_for(300)
+                page.clock.resume()
+                expect(intro).to_contain_text("招待コード（テスト専用）",timeout=12000)
+                expect(battle).not_to_be_visible()
+                status=intro.locator("[data-developer-pilot-status]")
+                expect(status).to_contain_text("0コイン")
+                if claim_path:
+                    intro.locator("#mvDeveloperPilotCode").fill("INVALID")
+                    intro.locator("[data-developer-pilot-claim]").tap()
+                    expect(status).to_contain_text("テストコードが違います")
+                    intro.get_by_role("button",name="テストコードを入れる").tap()
+                    intro.locator("[data-developer-pilot-claim]").tap()
+                    expect(status).to_contain_text("自分 +50 / 招待者 +50")
+                    intro.locator("[data-developer-pilot-claim]").tap()
+                    expect(status).to_contain_text("追加付与は0")
+                intro.locator("[data-developer-pilot-finish]").tap()
+                expect(intro).not_to_be_visible()
+                assert not page.locator("#mvReferralDialog").is_visible()
+                assert page.evaluate(assets)==before
+                assert page.evaluate("qaFirst.grants(qaFirst.OLD)")==initial_claims
+                assert page.evaluate("qaFirst.partner(qaFirst.OLD)")==before_receipt
+            assert page.evaluate("(n)=>!qaFirst.actions.slice(n).some(a=>a[1]==='finish_battle'||a[1]==='finish_invite'||a[1]==='claim'||a[1]==='draw'||a[0]==='first_partner_proof_begin_v1'||a[0]==='first_partner_proof_step_v1')",arg=rpc_before)
             assert not errors,errors
             page.evaluate("qaRole=false;document.dispatchEvent(new Event('mushiverse:home-opened'))")
             expect(entry).not_to_be_visible(timeout=12000)
+            expect(pilot).not_to_be_visible(timeout=12000)
             page.close()
         browser.close()
 print("Two iPhone sizes: untrusted flags denied; server-owner-only setting; two full rewardless real KO replays; protected data and proof unchanged; revocation removes replay.")

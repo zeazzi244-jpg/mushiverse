@@ -593,10 +593,10 @@ export function mountBattleV1Preview(){
     box.append(make('p',won?tr('相手のHPを0にして勝利！','You won by reducing the opponent to HP 0!'):tr('自分のHPが0になると負け。','HP 0 means defeat.')));
     box.append(make('p',tr('開発者用れんしゅう：カード・コイン・経験値・初回記録には変更ありません。','Developer practice: no changes to cards, coins, XP or first-run records.')));
     if(!won)box.append(button(tr('もう一度挑戦','Try again'),start,'rpsPrimary'));
-    const done=button(tr('ホームへもどる','Back to Home'),async()=>{
+    const done=button(config.developerReplay.pilot&&won?tr('招待コードのテストへ','Test referral code'):tr('ホームへもどる','Back to Home'),async()=>{
      if(!valid()||done.disabled)return;done.disabled=true;
      const ticket=config.developerReplay;
-     try{await config.finishDeveloperReplay?.();}catch{}finally{if(dialog.open&&config.developerReplay===ticket)closeForRoute();}
+     try{await config.finishDeveloperReplay?.(won);}catch{}finally{if(dialog.open&&config.developerReplay===ticket)closeForRoute();}
     },'rpsPrimary');done.dataset.developerReplayDone='true';box.append(done);
    }else if(config.firstPartner){
     box.append(make('p',won?tr('相手のHPを0にして勝利！','You won by reducing the opponent to HP 0!'):tr('自分のHPが0になったら負け。次のバトルでまた挑戦できるよ。','HP 0 means defeat. You can try again.')));
