@@ -35,5 +35,5 @@ test('loopback form and server do not submit, store, print or copy password',()=
  assert.doesNotMatch(html,/\<form\b|name="password"/i);
  assert.doesNotMatch(page,/localStorage|sessionStorage|clipboard|console\.|location\./);
  assert.match(page,/clear\(\);/);assert.match(server,/listen\(0,'127\.0\.0\.1'/);
- assert.match(server,/Cache-Control':'no-store'/);assert.match(server,/connect-src https:\/\/jhowxtdemlsmetcwhekr\.supabase\.co/);
+ assert.match(server,/Cache-Control':'no-store'/);assert.doesNotMatch(server,/pilot-review-auth-preflight|restore-ios-signing|apple\(/);assert.match(server,/connect-src https:\/\/jhowxtdemlsmetcwhekr\.supabase\.co/);
 });

@@ -2,7 +2,13 @@
 // Usage on the SAME computer as the browser: REVIEW_UID=<id> REVIEW_EMAIL=<dedicated> node scripts/serve-review-auth-local.mjs
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-import {getShippedPublicKey} from './pilot-review-auth-preflight.mjs';
+// Self-contained, only the shipped PUBLIC key. Do not import any Apple/admin code.
+function getShippedPublicKey(html){
+ const url=html.match(/const SUPABASE_URL\s*=\s*['"]([^'"]+)['"]/)?.[1];
+ const key=html.match(/const KEY\s*=\s*['"]([^'"]+)['"]/)?.[1];
+ if(url!=='https://jhowxtdemlsmetcwhekr.supabase.co'||typeof key!=='string'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))throw Error('Shipped public key or project mismatch');
+ return key;
+}
 const email=process.env.REVIEW_EMAIL,uid=process.env.REVIEW_UID;
 if(!/^mushiverse-review-18241-[a-z0-9-]+@example\.com$/.test(email??'')||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).test(uid??''))throw Error('Invalid dedicated identity');
 const publicKey=getShippedPublicKey(readFileSync('index.html','utf8'));

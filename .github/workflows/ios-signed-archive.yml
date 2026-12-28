@@ -38,6 +38,26 @@ on:
         description: 'Exact owner-confirmed internal-only pilot build number'
         type: string
         default: ''
+      pilot_metadata_prepare:
+        description: 'Prepare exact 18241 beta metadata/empty group only; no review or invite'
+        type: boolean
+        default: false
+      pilot_contact_reuse_verified:
+        description: 'Account Holder approved reuse of prior general-review contact only'
+        type: boolean
+        default: false
+      pilot_dedicated_account_exists_verified:
+        description: 'Dedicated ordinary Auth account exists and assets untouched; NOT password login proof'
+        type: boolean
+        default: false
+      pilot_metadata_expected_sha:
+        description: 'Exact validated metadata-only candidate commit'
+        type: string
+        default: ''
+      pilot_metadata_expected_baseline:
+        description: 'Exact preflight Apple protected group/version fingerprint'
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -331,3 +351,49 @@ jobs:
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/signing-backup.zip" "$RUNNER_TEMP/signing-identity.p12" "$RUNNER_TEMP/signing.pem"
+
+  beta-metadata-prepare-only:
+    if: github.ref == 'refs/heads/dev/rikuto2-review-beta-metadata-guard-18241-20261229' && github.event_name == 'workflow_dispatch' && inputs.pilot_metadata_prepare == true && inputs.pilot_contact_reuse_verified == true && inputs.pilot_dedicated_account_exists_verified == true && inputs.pilot_metadata_expected_sha == github.sha && inputs.pilot_metadata_expected_baseline == 'da958b29fd722b05f486ce3a110428b908f92e41c7dd12e12d36fd75c7fa6973' && inputs.battle_internal != true && inputs.sandbox_refund_internal != true && inputs.net_receipt_internal != true && inputs.review_candidate_upload != true && inputs.online_pilot_external_upload != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: mushiverse-ios-signed-archive
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact metadata candidate and all mock/read-only checks before Apple write
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const branch='dev/rikuto2-review-beta-metadata-guard-18241-20261229', workflow='pilot-beta-metadata-18241-review.yml';
+            if(context.ref!=='refs/heads/'+branch||context.eventName!=='workflow_dispatch'||!/^[0-9a-f]{40}$/.test(context.sha))throw Error('Unexpected metadata identity');
+            const tip=(await github.rest.git.getRef({...context.repo,ref:'heads/'+branch})).data;
+            if(tip.object?.sha!==context.sha)throw Error('Candidate moved');
+            const m=(await github.rest.actions.listWorkflowRuns({...context.repo,workflow_id:workflow,branch,head_sha:context.sha,per_page:100})).data;
+            if(!Array.isArray(m.workflow_runs)||!m.workflow_runs.length||m.total_count!==m.workflow_runs.length)throw Error('Exact CI unavailable');
+            if(m.workflow_runs.some(r=>r.head_sha!==context.sha||r.head_branch!==branch||r.event!=='push'||r.path!=='.github/workflows/'+workflow||r.name!=='Pilot 18241 metadata and auth-only review preparation'))throw Error('Unexpected CI identity');
+            const latest=[...m.workflow_runs].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id)[0];
+            if(latest.status!=='completed'||latest.conclusion!=='success')throw Error('Exact candidate CI not successful');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:latest.id,filter:'latest',per_page:100})).data;
+            if(jobs.total_count!==2||jobs.jobs.length!==2||!['mock','read-only'].every(n=>jobs.jobs.filter(j=>j.name===n&&j.status==='completed'&&j.conclusion==='success'&&j.steps.every(s=>s.status==='completed'&&s.conclusion==='success')).length===1))throw Error('Both exact validation jobs required');
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52275970676})).data;
+            if(run.head_sha!=='c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa'||run.head_branch!=='dev/rikuto2-card-rarity-online-pilot-external-beta-20261228'||run.event!=='workflow_dispatch'||run.run_number!==181||run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success')throw Error('Exact 18241 proof unavailable');
+            core.exportVariable('PILOT_METADATA_CI_VERIFIED_SHA',context.sha);
+            core.exportVariable('PILOT_UPLOAD_VERIFIED','true');
+      - name: Re-read Apple protected state and prepare only beta metadata and empty group
+        run: node scripts/run-pilot-beta-metadata-18241.mjs
+        env:
+          PILOT_METADATA_PREPARE: ${{ inputs.pilot_metadata_prepare && 'true' || 'false' }}
+          PILOT_CONTACT_REUSE_VERIFIED: ${{ inputs.pilot_contact_reuse_verified && 'true' || 'false' }}
+          PILOT_DEDICATED_ACCOUNT_EXISTS_VERIFIED: ${{ inputs.pilot_dedicated_account_exists_verified && 'true' || 'false' }}
+          PILOT_METADATA_EXPECTED_SHA: ${{ inputs.pilot_metadata_expected_sha }}
+          PILOT_APPLE_BASELINE: ${{ inputs.pilot_metadata_expected_baseline }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
