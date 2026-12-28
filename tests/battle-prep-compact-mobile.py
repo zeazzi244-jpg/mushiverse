@@ -57,7 +57,7 @@ def measure(page,url,width,height,before):
         expect(footer).to_be_visible()
         expect(footer.locator('button')).to_have_count(4)
         expect(footer.locator('[data-prep-tab=battle]')).to_have_attribute('aria-current','page')
-        expect(footer.locator('button')).to_have_text(['ホーム','バトル','ガチャ','カード'])
+        assert footer.locator('button').evaluate_all("es=>es.map(e=>e.getAttribute('aria-label'))")==['ホーム','バトル','ガチャ','カード']
         assert footer.evaluate("e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1}")
         assert footer.locator('button').evaluate_all("es=>es.every(e=>{const b=e.getBoundingClientRect();return b.width>=44&&b.height>=44})")
         d.evaluate("e=>e.scrollTop=e.scrollHeight")
