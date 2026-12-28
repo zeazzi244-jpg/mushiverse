@@ -1,7 +1,7 @@
 name: Card rarity prototype validation
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-*']
+    branches: ['dev/rikuto2-card-rarity-*', 'dev/tutorial-guided-victory-20261228']
   workflow_dispatch:
 permissions:
   contents: read
