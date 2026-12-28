@@ -1,0 +1,30 @@
+name: Apple 48000 draft metadata only
+on:
+  push:
+    branches: [audit/rikuto2-apple-iap-48k-ja-20261228]
+    paths:
+      - '.github/workflows/apple-iap-complete-48k-draft.yml'
+      - 'scripts/complete-apple-48k-draft.mjs'
+      - 'scripts/complete-apple-48k-draft.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: apple-two-iap-drafts-20261228
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/audit/rikuto2-apple-iap-48k-ja-20261228' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: All prior and new draft guard tests
+        run: node --test scripts/prepare-apple-two-iap-drafts.test.mjs scripts/complete-apple-48k-draft.test.mjs
+      - name: GET-only current 24k and 48k state plus existing catalog and app review fingerprints
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/complete-apple-48k-draft.mjs
