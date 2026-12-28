@@ -22,9 +22,17 @@ jobs:
           persist-credentials: false
       - name: Validate draft guard in mocks
         run: node --test scripts/prepare-apple-two-iap-drafts.test.mjs
-      - name: Dry run only, preflight the seven existing IAPs
+      - name: Verify preflight again, read-only
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
         run: node scripts/prepare-apple-two-iap-drafts.mjs
+      - name: Register only the two explicitly approved new non-sale drafts
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_DRAFT_WRITE_APPROVAL: '20261228-two-drafts-only'
+          ASC_EXPECTED_BASELINE_JSON: '{"seven":"951507868c73ead32ceeee585f80d9db6e8c918c3daa4478ad9f694e4f44de00","appVersions":"8f102f9c5ca0a902f0569b2ac1f2d28d07d72612bdfa828c96ba7d6c2d033be1"}'
+        run: node scripts/prepare-apple-two-iap-drafts.mjs --apply-approved-two-drafts
