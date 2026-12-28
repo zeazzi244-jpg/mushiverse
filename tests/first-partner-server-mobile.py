@@ -65,20 +65,37 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.clock.run_for(3000)
             expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
             expect(battle.locator(".mvBattleV1Panel")).to_have_count(2)
-            expect(battle.locator(".soloFirstPartnerTip")).to_contain_text("10秒")
-            # Choose all three hands through the actual battle control.
+            # Verify mistakes, repeated timeout, all hands, special arming and exact victory.
+            hp=battle.locator('[data-side=player] .rpsValue').inner_text()
             seen_special=False
-            hands=['rock']*10+['scissors']+['paper']*35
-            for hand in hands:
-                if battle.locator(".rpsResult").is_visible():break
-                control=battle.locator("[data-hand="+hand+"]")
-                expect(control).to_be_enabled()
-                if hand=='paper' and battle.locator(".rpsSkill").is_enabled():
-                    battle.locator(".rpsSkill").evaluate("e=>e.click()");seen_special=True
-                control.evaluate("e=>e.click()")
+            for round in range(4):
+                expect(battle.locator(".mvBattleV1TopStatus")).to_contain_text(str(round+1))
+                if round==3:
+                    expect(battle.locator('.rpsSkill[data-guided-target=true]')).to_be_enabled()
+                    battle.locator('[data-hand=rock]').evaluate("e=>e.click()")
+                    expect(battle.locator('.rpsSkill[data-guided-target=true]')).to_be_enabled()
+                    battle.locator(".rpsSkill").evaluate("e=>e.click()")
+                    seen_special=True
+                guide=battle.locator('[data-hand][data-guided-target=true]')
+                expect(guide).to_have_count(1)
+                target=guide.get_attribute('data-hand')
+                if round<3:assert target==['rock','scissors','paper'][round]
+                wrong=battle.locator('[data-hand]:not([data-guided-target=true])').first
+                wrong.evaluate("e=>e.click()")
+                expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                expect(guide).to_be_enabled()
+                page.clock.run_for(10000)
+                expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+                expect(guide).to_be_enabled()
+                expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                guide.evaluate("e=>e.click()")
                 expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
                 page.clock.run_for(2400)
             expect(battle.locator(".rpsResult")).to_be_visible()
+            expect(battle.locator(".rpsResult")).to_contain_text("VICTORY")
+            expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+            expect(battle.locator('[data-side=cpu] .rpsValue')).to_contain_text('HP 0 /')
+            assert seen_special
             expect(battle.locator("[data-first-partner-done]")).to_be_enabled()
             assert seen_special
             assert page.evaluate("qaFirst.partner(qaFirst.NEW)")==first

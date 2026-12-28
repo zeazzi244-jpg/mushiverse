@@ -126,3 +126,33 @@ export function soloNormalMatchup(own,opponent,options={}){
  return {playerHits,enemyHits,playerDamage,enemyDamage,
   advantage:playerHits<enemyHits?'favorable':playerHits>enemyHits?'unfavorable':'even'};
 }
+
+// Onboarding only: a four-step lesson, not a competitive match. The ordinary
+// solver and catalogue stats above are deliberately untouched.
+const GUIDED_HANDS=['rock','scissors','paper'];
+const GUIDED_BEATS={rock:'scissors',scissors:'paper',paper:'rock'};
+export function createGuidedTutorialBattle(own,opponent){
+ const game=createSoloBattle(own,opponent);
+ game.guidedTutorial=true;
+ Object.assign(game.cpu[0],{hp:60,maxHp:60,power:65,attack:1,defense:1,gauge:0});
+ return game;
+}
+export function guidedTutorialStep(game){
+ if(!game?.guidedTutorial||game.winner||game.turn<0||game.turn>3)return null;
+ const hand=GUIDED_HANDS[game.turn]??GUIDED_HANDS[game.player[0].trait]??'rock';
+ return {hand,cpuHand:GUIDED_BEATS[hand],special:game.turn===3};
+}
+export function resolveGuidedTutorialRound(game,hand,{special=false,automatic=false}={}){
+ const step=guidedTutorialStep(game);
+ // Errors and timeouts are a retry, never a combat round.
+ if(!step||automatic||hand!==step.hand||(step.special&&(!special||game.player[0].gauge!==100)))return game;
+ const player=[{...game.player[0]}],cpu=[{...game.cpu[0]}];
+ const before=cpu[0].hp,damage=step.special?before:Math.min(before-1,15);
+ cpu[0].hp=before-damage;
+ player[0].gauge=step.special?0:Math.min(100,player[0].gauge+34);
+ const winner=step.special?'player':null;
+ const event={turn:game.turn+1,playerHand:hand,cpuHand:step.cpuHand,outcome:1,damage,before,after:cpu[0].hp,
+  skillUsed:step.special,kind:step.special?'special':'attack',winner,playerIndex:0,cpuIndex:0,knockout:step.special,
+  automatic:false,effect:step.special?player[0].effect.key:null,healed:0,blocked:0};
+ return {...game,player,cpu,turn:event.turn,winner,damageDealt:game.damageDealt+damage,damageTaken:0,history:[...game.history,event]};
+}

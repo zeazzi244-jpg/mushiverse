@@ -1097,3 +1097,22 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
  .soloPrepFocus .soloRosterName{font-size:.8rem}
  .soloPrepFocus .soloRosterCaption .soloPower{font-size:.82rem}
 }
+
+/* Four-turn beginner lesson only. A static border also works with reduced motion. */
+.mvBattleV1Body[data-guided-tutorial=true] [data-guided-target=true] {
+ outline: 3px solid #ffe779; outline-offset:-3px;
+ box-shadow: 0 0 12px #ffe779b0, inset 0 0 15px #ffe77950;
+}
+.mvBattleV1Body[data-guided-tutorial=true] .rpsResult[data-verdict=win] {
+ border-color:#ffe779; background:radial-gradient(ellipse at top,#4b5b23,#12261b 70%);
+ box-shadow:0 0 18px #ffe77970;
+}
+.mvBattleV1Body[data-guided-tutorial=true] .rpsResult[data-verdict=win]>strong {
+ color:#fff0a3; font-size:1.8rem; text-shadow:0 0 12px #ffc647;
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Body[data-guided-tutorial=true] [data-guided-target=true] {
+  animation:mvGuidedGlow .9s ease-in-out infinite alternate;
+ }
+ @keyframes mvGuidedGlow { from {box-shadow:0 0 5px #ffe77960} to {box-shadow:0 0 16px #ffe779,inset 0 0 12px #ffe77985} }
+}
