@@ -160,8 +160,12 @@ export async function runDraftRegistration(request,{write=false,resume=false,dia
     if(diagnose){
       const diagnostic={knownDraftId:RESUME_ID,verifiedJpy:15000,availabilityConfigured:false,versionCount:v.length,versions:v.map(x=>({id:x.id,state:x.attributes?.state})),legacyLocaleCount:l.length,legacyLocales:l.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state}))};
       for(const version of v){
-        const vl=await rawRows(request,'/v1/inAppPurchaseVersions/'+version.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
-        diagnostic.versionLocales=(diagnostic.versionLocales??[]).concat(vl.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state})));
+        try {
+          const vl=await rawRows(request,'/v1/inAppPurchaseVersions/'+version.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+          diagnostic.versionLocales=(diagnostic.versionLocales??[]).concat(vl.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state})));
+        } catch(e) {
+          diagnostic.versionLocaleReadStatus=/^ASC_HTTP_[0-9]{3}$/.test(e.message)?e.message:'ASC_DIAGNOSTIC_VERSION_LOCALE_ERROR';
+        }
       }
       report('ASC read-only partial diagnostic: '+JSON.stringify(diagnostic));
       check(!write,'ASC_DIAGNOSTIC_WRITE_REJECTED');
