@@ -20,7 +20,9 @@ test('collector XP derives from unique catalogue counts and follows milestone bo
   }
   assert.equal(collectorProgress(7,0),null);
   assert.equal(collectorProgress(Infinity,400).xp,0);
-  assert.match(readFileSync('www/index.html','utf8'),/collectorProgress\(owned,species\.length\)/);
+  const html=readFileSync('www/index.html','utf8');
+  assert.match(html,/collectorProgress\(found,species\.length\)/);
+  assert.doesNotMatch(html,/message\.collectorSummary\(tools\.collectorProgress/);
 });
 test('collector summary is localized in eight languages and omits a target after completion',()=>{
   const ongoing=collectorProgress(100,400);
@@ -38,18 +40,22 @@ test('collector summary is localized in eight languages and omits a target after
   assert.equal(forLocale('it').collectorSummary(done),forLocale('en').collectorSummary(done));
 });
 
-test('a draw queues a level-up only for the owner who crossed a threshold',()=>{
+test('a draw queues a collection achievement only for its owner, never a collection level-up',()=>{
   const html=readFileSync('www/index.html','utf8');
   const source=html.slice(html.indexOf('let previousCollector;'),html.indexOf('function emojiFor',html.indexOf('let previousCollector;')));
   let count=9;
   const species=Array.from({length:40},(_,i)=>['species-'+i]);
-  const player={user:{id:'first'},mushiverseCollectionTools:{collectorProgress}};
-  const ctx={window:player,species,$:()=>({}),readCards:()=>species.slice(0,count).map(([name])=>({name}))};
+  const player={user:{id:'first'},mushiverseCollectionTools:{collectorProgress,readFavorites:()=>new Set()},mushiverseCollectorShowcase:{summarize:()=>({achieved:Math.floor(count/10)})}};
+  const ctx={window:player,species,$:()=>({}),localStorage:{},favoritesKey:()=> 'fixture',readCards:()=>species.slice(0,count).map(([name])=>({name}))};
   runInNewContext(source,ctx);
   const update=draw=>runInNewContext('updateProfileRate('+draw+'); levelCelebration',ctx);
   assert.ok(!update(false));
   count=10;
-  assert.equal(update(true).level,2);
+  const milestone=update(true);
+  assert.equal(milestone.owner,'first');
+  assert.equal(milestone.data.achieved,1);
+  assert.equal(milestone.level,undefined);
+  assert.equal(milestone.leveled,undefined);
   player.user={id:'second'};
   count=25;
   assert.equal(update(true),null);

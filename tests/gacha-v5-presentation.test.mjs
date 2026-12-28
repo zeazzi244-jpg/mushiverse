@@ -13,10 +13,10 @@ test('owned cards shorten every tier without moving disclosure outside the capsu
 });
 test('all ten V5 presentation assets are bundled SVGs without external references',()=>{
  const css=readFileSync(new URL('../css/gacha-cinematic-cues.css',import.meta.url),'utf8');
- const assets=new Set([...css.matchAll(/url\('\.\.\/(assets\/gacha\/v5\/[^']+)'\)/g)].map(match=>match[1]));
+ const assets=new Set([...css.matchAll(/url\('(gacha-v5\/[^']+)'\)/g)].map(match=>match[1]));
  assert.equal(assets.size,10);
  for(const asset of assets){
-  const svg=readFileSync(new URL('../'+asset,import.meta.url),'utf8');
+  const svg=readFileSync(new URL('../css/'+asset,import.meta.url),'utf8');
   assert.match(svg,/<svg\b/);assert.doesNotMatch(svg,/<script|<foreignObject|(?:href|src)=["']https?:/i);
  }
 });

@@ -54,16 +54,18 @@ export function mountDeveloperTutorialReplay(){
  const section=el('section',undefined,'panel');section.id='mvDeveloperTutorialReplay';
  const button=el('button',tr('チュートリアルをもう一度遊ぶ','Play the tutorial again'),'mvFirstPartnerPrimary');
  button.id='mvDeveloperTutorialReplayOpen';button.type='button';section.append(button);
+ const pilotButton=el('button',tr('初回・招待のテスト（本人限定）','First-run and referral test (owner only)'),'mvFirstPartnerSecondary');
+ pilotButton.id='mvDeveloperOnboardingPilotOpen';pilotButton.type='button';section.append(pilotButton);
  const dialog=el('dialog',undefined,'mvFirstPartnerDialog');dialog.id='mvDeveloperTutorialReplayDialog';
  const panel=el('section',undefined,'mvFirstPartnerPanel');dialog.append(panel);document.body.append(dialog);
- let generation=0,verified=null,lastOwner=null,checking=false,handoff=false;
+ let generation=0,verified=null,lastOwner=null,checking=false,handoff=false,nextPilot=null;
  const hide=()=>{verified=null;section.remove();};
  const current=token=>()=>token===generation?own():null;
  async function authorize(owner,token){
   return !kids()&&await verifiedReplayOwner(window.db,owner,current(token))&&token===generation&&!kids();
  }
  function resetReplay(){
-  activeTicket=null;handoff=false;closingReplay=true;
+  activeTicket=null;handoff=false;nextPilot=null;closingReplay=true;
   setTimeout(()=>{closingReplay=false;},0);
  }
  function dismiss(){if(dialog.open)dialog.close();else resetReplay();}
@@ -84,25 +86,25 @@ export function mountDeveloperTutorialReplay(){
   const token=++generation;hide();
   if(await authorize(owner,token)){verified=owner;visible();}
  }
- async function open(){
+ async function open(pilot=false){
   if(checking||!home()||!root.classList.contains('mv86Expanded')||dialog.open||
      document.querySelector('dialog[open]')||activeTicket)return;
-  const owner=own(),token=++generation;checking=true;button.disabled=true;
+  const owner=own(),token=++generation;checking=true;button.disabled=true;pilotButton.disabled=true;
   try{
    if(!owner||verified!==owner||!await authorize(owner,token)){hide();return;}
    if(token!==generation||own()!==owner||!home()||document.querySelector('dialog[open]'))return;
    const cards=(window.mushiverseClassicCards||[]).filter(c=>c.rarity==='N'&&tutorialCardInfo(c,lang()));
    if(cards.length<2)return;
-   const card=cards[0],info=tutorialCardInfo(card,lang());
-   const opponents=cards.slice(1).map(c=>tutorialCardInfo(c,lang()).fighter);
-   const ticket=Object.freeze({owner,name:card.name});
+   const card=pilot?cards[Math.min(cards.length-1,Math.floor(Math.random()*cards.length))]:cards[0],info=tutorialCardInfo(card,lang());
+   const opponents=cards.filter(c=>c!==card).map(c=>tutorialCardInfo(c,lang()).fighter);
+   const ticket=Object.freeze({owner,name:card.name,pilot:pilot===true});
    activeTicket=ticket;handoff=false;
-   dialog.lang=lang();dialog.setAttribute('aria-label',tr('開発者チュートリアル','Developer tutorial'));
-   panel.replaceChildren(el('h2',tr('はじめての相棒！','Your first partner!')),el('p',tr('れんしゅうカードで遊ぼう','Practice with this sample card'),'mvFirstPartnerLead'));
+   dialog.lang=lang();dialog.setAttribute('aria-label',pilot?tr('本人限定 初回・招待テスト','Owner-only first-run and referral test'):tr('開発者チュートリアル','Developer tutorial'));
+   panel.replaceChildren(el('h2',tr('はじめての相棒！','Your first partner!')),el('p',pilot?tr('テスト用Nカード1枚（付与なし）','One sample N card (not granted)'):tr('れんしゅうカードで遊ぼう','Practice with this sample card'),'mvFirstPartnerLead'));
    const art=window.mushiverseCardArt?.(card.name,card.rarity,true),box=el('div',undefined,'mvFirstPartnerCard');
    box.append(el('strong',card.rarity),el('h3',card.name));if(art)box.append(art);
    appendTutorialCardDetails(box,card,lang());
-   const notice=el('p',tr('開発者用の練習です。カード・コイン・経験値・初回記録は変わりません。','This practice changes no cards, coins, XP or first-run records.'),'mvFirstPartnerNotice');
+   const notice=el('p',pilot?tr('テスト専用です。本物のカード・コインは受け取れません。初回記録も変わりません。','Test only. No real card, coins or first-run record changes.'):tr('開発者用の練習です。カード・コイン・経験値・初回記録は変わりません。','This practice changes no cards, coins, XP or first-run records.'),'mvFirstPartnerNotice');
    notice.setAttribute('role','status');
    const start=el('button',tr('相棒とバトルをはじめる','Battle with my partner'),'mvFirstPartnerPrimary');
    start.type='button';start.dataset.developerReplayStart='true';
@@ -113,7 +115,7 @@ export function mountDeveloperTutorialReplay(){
     handoff=true;dialog.close();document.dispatchEvent(new Event('mushiverse:tutorial-audio-close'));
     let ok=false;
     try{ok=window.mushiverseOpenBattlePreview?.([info.fighter],{opponents,developerReplay:ticket,
-      finishDeveloperReplay:async()=>{const ok=authorizedDeveloperReplay(ticket,own())&&await authorize(owner,generation);if(!ok)hide();return ok;},
+      finishDeveloperReplay:async won=>{const ok=authorizedDeveloperReplay(ticket,own())&&await authorize(owner,generation);if(!ok)hide();else if(ticket.pilot&&won===true)nextPilot=ticket;return ok;},
       locale:lang})===true;}catch{}
     if(!ok)resetReplay();
    });
@@ -121,15 +123,43 @@ export function mountDeveloperTutorialReplay(){
    cancel.type='button';cancel.addEventListener('click',dismiss);
    panel.append(box,notice,start,cancel);dialog.showModal();start.focus({preventScroll:true});
    document.dispatchEvent(new Event('mushiverse:tutorial-audio-open'));
-  }finally{checking=false;button.disabled=false;}
+  }finally{checking=false;button.disabled=false;pilotButton.disabled=false;}
+ }
+ // This screen is an in-memory UI rehearsal only. It deliberately never calls
+ // the real referral API, changes wallet/collection, or marks onboarding done.
+ async function showPilotReferral(ticket){
+  const token=generation;
+  if(!authorizedDeveloperReplay(ticket,own())||!await authorize(ticket.owner,token)||!authorizedDeveloperReplay(ticket,own())||!home()||document.querySelector('dialog[open]')){if(activeTicket===ticket)resetReplay();return;}
+  handoff=false;closingReplay=false;dialog.setAttribute('aria-label',tr('テスト専用 招待報酬','Test-only referral rewards'));
+  panel.replaceChildren(el('h2',tr('招待コード（テスト専用）','Referral code (test only)')),el('p',tr('本物のカード・コイン・初回記録は一切変わりません。','No real cards, coins or first-run records change.'),'mvFirstPartnerNotice'));
+  const code='MV-00000000000000000001';let claimed=false,busy=false;
+  const label=el('label',tr('テストコードを入れてね：','Enter this test code: '));label.htmlFor='mvDeveloperPilotCode';
+  const example=el('strong',code);example.dataset.developerPilotExample='true';
+  const form=el('form');const input=el('input');input.id='mvDeveloperPilotCode';input.type='text';input.maxLength=23;input.autocomplete='off';input.autocapitalize='characters';input.spellcheck=false;input.placeholder=code;input.style.width='100%';
+  const submit=el('button',tr('テストで受け取る','Simulate receiving'),'mvFirstPartnerPrimary');submit.type='submit';submit.dataset.developerPilotClaim='true';
+  const sample=el('button',tr('テストコードを入れる','Fill test code'),'mvFirstPartnerSecondary');sample.type='button';sample.addEventListener('click',()=>{if(authorizedDeveloperReplay(ticket,own())&&!claimed){input.value=code;input.focus();}});
+  const status=el('p',tr('テスト報酬：0コイン','Test reward: 0 coins'),'mvFirstPartnerNotice');status.dataset.developerPilotStatus='true';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  const finish=el('button',tr('スキップして終了','Skip and finish'),'mvFirstPartnerSecondary');finish.type='button';finish.dataset.developerPilotFinish='true';finish.addEventListener('click',dismiss);
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();if(busy||!authorizedDeveloperReplay(ticket,own()))return;busy=true;submit.disabled=true;
+   try{
+    if(!await authorize(ticket.owner,generation)||!authorizedDeveloperReplay(ticket,own())||!dialog.open){hide();dismiss();return;}
+    if(claimed){status.textContent=tr('受け取り済み。テストの追加付与は0です。','Already received; zero additional test coins.');return;}
+    if(input.value.trim().toUpperCase()!==code){status.textContent=tr('テストコードが違います。上のコードを使ってね。','Incorrect test code. Use the example above.');return;}
+    claimed=true;status.textContent=tr('テスト成功！ 自分 +50 / 招待者 +50（仮の表示です。本物の残高は変わりません）','Test success! You +50 / Inviter +50 (simulated only; no real balance changed).');
+    finish.textContent=tr('テストを終了','Finish test');
+   }finally{busy=false;submit.disabled=false;}
+  });
+  form.append(label,example,input,sample,submit);panel.append(form,status,finish);dialog.showModal();input.focus({preventScroll:true});
  }
  button.addEventListener('click',()=>void open());
+ pilotButton.addEventListener('click',()=>void open(true));
  dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
  dialog.addEventListener('close',()=>{
   if(!handoff){document.dispatchEvent(new Event('mushiverse:tutorial-audio-close'));resetReplay();}
  });
  document.addEventListener('mushiverse:battle-audio-close',()=>{
-  if(activeTicket&&handoff){closingReplay=true;setTimeout(()=>resetReplay(),0);}
+  if(activeTicket&&handoff){const pilot=nextPilot;nextPilot=null;closingReplay=true;setTimeout(()=>{if(pilot&&authorizedDeveloperReplay(pilot,own()))void showPilotReferral(pilot);else resetReplay();},0);}
  });
  document.addEventListener('mushiverse:profile-account',()=>{
   const owner=own();if(owner!==lastOwner){lastOwner=owner;generation++;hide();closeAll();}

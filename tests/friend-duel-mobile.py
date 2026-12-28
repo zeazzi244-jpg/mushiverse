@@ -13,7 +13,7 @@ guard=Lock();shared={'phase':None,'turn':0,'hands':{},'hp':{A:100,B:100},'round'
 def now():return datetime.now(timezone.utc)
 def stamp():return now().isoformat()
 def fighter(uid):
-    return {'id':names[uid],'rarity':'N','hp':shared['hp'][uid],'maxHp':100,'gauge':0}
+    return {'id':names[uid],'rarity':'N','hp':shared['hp'][uid],'maxHp':100,'gauge':0,'trait':0 if uid==A else 1,'power':130}
 def result(uid):
     other=B if uid==A else A
     return {'ok':True,'serverNow':stamp(),'match':{'id':MID,'relationship':REL,'direction':'outgoing' if uid==A else 'incoming','phase':shared['phase'],'turn':shared['turn'],'deadline':shared['deadline'],'own':fighter(uid),'opponent':fighter(other),'selected':uid in shared['hands'],'opponentSelected':other in shared['hands'],'lastRound':shared['round'],'winner':'you' if shared['phase']=='finished' and shared['hp'][uid]>0 else 'opponent' if shared['phase']=='finished' else None}}
@@ -96,6 +96,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         assert da.evaluate("e=>e.getBoundingClientRect().width<=innerWidth")
         expect(da.locator('#mvFriendDuelClock')).to_contain_text('残り')
         expect(da.locator('#mvFriendDuelStage progress')).to_have_count(2)
+        expect(da.locator('#mvFriendDuelStage [data-battle-power]')).to_have_count(2)
+        expect(da.locator('#mvFriendDuelStage [data-battle-preferred-hand]')).to_have_count(2)
+        assert da.locator('#mvFriendDuelStage [data-battle-preferred-hand]').evaluate_all("els=>els.map(e=>e.dataset.battlePreferredHand)")==['rock','scissors']
         assert da.locator('#mvFriendDuelStage img').count()>=2
         da.locator('[data-duel-hand="rock"]').tap()
         expect(da.locator('#mvFriendDuelLock')).to_contain_text('確定済み')

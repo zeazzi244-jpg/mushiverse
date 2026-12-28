@@ -103,6 +103,8 @@ try:
             for d in (da,db):
                 expect(d.locator('#mvOnlineRoomStage')).to_be_visible()
                 expect(d.locator('#mvOnlineRoomStage progress')).to_have_count(2)
+                assert d.locator('#mvOnlineRoomStage [data-battle-preferred-hand]').evaluate_all("els=>els.length===2&&els.every(e=>['rock','scissors','paper'].includes(e.dataset.battlePreferredHand))")
+                assert d.locator('#mvOnlineRoomStage [data-battle-power]').evaluate_all("els=>els.length===2&&els.every(e=>Number.isFinite(Number(e.dataset.battlePower)))")
                 expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り')
                 assert d.evaluate("e=>e.getBoundingClientRect().width<=innerWidth")
                 assert d.locator('[data-online-hand]').evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)")
@@ -156,6 +158,8 @@ try:
                 if da.locator('#mvOnlineRoomEnd').count():break
             expect(da.locator('#mvOnlineRoomEnd')).to_contain_text('勝利')
             expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
+            assert da.locator('#mvOnlineRoomStage [data-battle-preferred-hand]').count()==2
+            assert da.locator('#mvOnlineRoomStage [data-battle-power]').count()==2
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
             summary=ctl('summary');assert summary['active']==0 and summary['results']>0

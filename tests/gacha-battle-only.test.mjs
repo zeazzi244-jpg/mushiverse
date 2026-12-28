@@ -25,7 +25,10 @@ test('card collection and profile use card data, not observation counts',()=>{
   const profile=html.slice(html.indexOf('async function refreshFollowers(){'),html.indexOf("document.addEventListener('mushiverse:profile-account'",html.indexOf('async function refreshFollowers(){')));
   assert.doesNotMatch(profile,/insect_posts|mv86RecentPosts/);
   const hud=html.match(/<script id="mv116HudLogic">([\s\S]*?)<\/script>/)?.[1];
-  assert.match(hud,/mushiverseGameProfileProgress/);
+  assert.match(hud,/mushiversePlayerBattleProgress/);
+  assert.doesNotMatch(hud,/mushiverseGameProfileProgress|カード収集/);
+  assert.match(hud,/mushiverse:story-progress/);
+  assert.match(html,/id="mv116Rank">プレイヤーLv\. 1/);
   assert.doesNotMatch(hud,/window\.records|投稿/);
   assert.match(html,/id="mv86Posts">0<\/b><small>所持カード/);
 });

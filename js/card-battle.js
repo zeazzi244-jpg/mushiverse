@@ -1033,7 +1033,12 @@
           if((window.user?.id??null)!==account)return false;
           return readCards().some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true);
         };
-        const firstPartner=firstRecord?{owner:account,name:firstRecord.card.name,legacy:firstRecord.source==='legacy-device',finish:status=>window.mushiverseFirstPartnerBattleFinish?.(account,status)}:null;
+        let firstPartner=firstRecord?{owner:account,name:firstRecord.card.name,legacy:firstRecord.source==='legacy-device',finish:status=>window.mushiverseFirstPartnerBattleFinish?.(account,status)}:null;
+        if(firstPartner&&!firstPartner.legacy){
+          const proof=await window.mushiverseBeginFirstPartnerProof?.(account);
+          if(!proof||(window.user?.id??null)!==account)return false;
+          firstPartner={...firstPartner,finalHand:proof.finalHand,recordStep:(turn,hand,special)=>window.mushiverseRecordFirstPartnerStep?.(account,proof.attempt,turn,hand,special)};
+        }
         return window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,firstPartner,
           storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,locale,music,difficulty,
           returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});

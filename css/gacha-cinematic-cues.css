@@ -61,23 +61,23 @@
  position:absolute;pointer-events:none;background:var(--v5-art) center/contain no-repeat;
 }
 #mv88Reveal .mvV5Mechanism {
- inset:7% 5% 20%;--v5-art:url('../assets/gacha/v5/mech_logo.svg');
+ inset:7% 5% 20%;--v5-art:url('gacha-v5/mech_logo.svg');
  animation:mvV5Drop min(360ms,var(--cine-duration)) cubic-bezier(.2,.75,.22,1) both;
 }
 #mv88Reveal .mvV5Reserve {
- bottom:12%;left:45%;width:10%;aspect-ratio:1;--v5-art:url('../assets/gacha/v5/reserve_white.svg');
+ bottom:12%;left:45%;width:10%;aspect-ratio:1;--v5-art:url('gacha-v5/reserve_white.svg');
 }
-#mv88Reveal [data-effect="blue"] .mvV5Reserve{--v5-art:url('../assets/gacha/v5/reserve_blue.svg')}
-#mv88Reveal [data-effect="purple"] .mvV5Reserve{--v5-art:url('../assets/gacha/v5/reserve_red.svg')}
-#mv88Reveal [data-effect="purple"] .mvV5Mechanism{--v5-art:url('../assets/gacha/v5/mech_stag.svg')}
-#mv88Reveal [data-effect="gold"] .mvV5Reserve{--v5-art:url('../assets/gacha/v5/reserve_gold.svg')}
-#mv88Reveal [data-effect="gold"] .mvV5Mechanism{--v5-art:url('../assets/gacha/v5/mech_beetle.svg')}
-#mv88Reveal [data-effect="rainbow"] .mvV5Reserve{--v5-art:url('../assets/gacha/v5/reserve_rainbow.svg')}
-#mv88Reveal [data-effect="rainbow"] .mvV5Mechanism{--v5-art:url('../assets/gacha/v5/mech_stag.svg')}
-#mv88Reveal [data-effect="legendary"] .mvV5Reserve{--v5-art:url('../assets/gacha/v5/reserve_rainbow.svg')}
-#mv88Reveal [data-effect="legendary"] .mvV5Mechanism{--v5-art:url('../assets/gacha/v5/mech_logo.svg')}
-#mv88Reveal [data-effect="normal"][data-new="true"] .mvV5Reserve{--v5-art:url('../assets/gacha/v5/reserve_green.svg')}
-#mv88Reveal[data-cinema-alba="true"] .mvV5Mechanism{--v5-art:url('../assets/gacha/v5/mech_albaseraph.svg')}
+#mv88Reveal [data-effect="blue"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_blue.svg')}
+#mv88Reveal [data-effect="purple"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_red.svg')}
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_stag.svg')}
+#mv88Reveal [data-effect="gold"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_gold.svg')}
+#mv88Reveal [data-effect="gold"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_beetle.svg')}
+#mv88Reveal [data-effect="rainbow"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_rainbow.svg')}
+#mv88Reveal [data-effect="rainbow"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_stag.svg')}
+#mv88Reveal [data-effect="legendary"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_rainbow.svg')}
+#mv88Reveal [data-effect="legendary"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_logo.svg')}
+#mv88Reveal [data-effect="normal"][data-new="true"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_green.svg')}
+#mv88Reveal[data-cinema-alba="true"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_albaseraph.svg')}
 @keyframes mvV5Drop{from{transform:translateY(-35%) scale(.84);opacity:0}75%{transform:translateY(2%) scale(1.02)}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvV5Mechanism{animation:none}}
 /* Two jaws meet on the selected SR capsule. Both halves share one cached image. */

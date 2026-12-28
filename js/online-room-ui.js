@@ -168,6 +168,7 @@ function fighter(card,title){
  const e=node('section');e.className='mvOnlineRoomFighter';e.append(node('h3',title));
  if(!card||typeof card.id!=='string'||!['N','R','SR','SSR'].includes(card.rarity))return e;
  e.append(node('strong',card.id+' · '+card.rarity));
+ const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
  const bar=node('progress');bar.max=Math.max(1,Number(card.maxHp)||1);bar.value=Math.max(0,Number(card.hp)||0);
  bar.setAttribute('aria-label',title+' HP');e.append(bar,node('b','HP '+bar.value+' / '+bar.max));
  art(e,card.id,card.rarity);e.append(node('p',t('必殺技 ','Special ')+Math.max(0,Number(card.gauge)||0)+'%'));return e

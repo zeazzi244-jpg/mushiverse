@@ -2,7 +2,7 @@
 // Sound starts after a player gesture; no remote music requests.
 let context=null;
 let generation=0;
-const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set();
+const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set(),handVoices=new Map();
 let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
 let musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
@@ -126,7 +126,7 @@ function restoreMusicMix(){
  }catch{}
 }
 
-function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false,rarity=false,tension=false,attack=.012}={}){
+function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volume=.08,delay=0,music=false,pluck=false,rarity=false,tension=false,hand=false,attack=.012}={}){
   const start=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
   osc.type=type;osc.frequency.setValueAtTime(Math.max(30,frequency),start);
   osc.frequency.exponentialRampToValueAtTime(Math.max(30,end),start+duration);
@@ -135,9 +135,9 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   if(pluck)gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.18),start+Math.min(duration*.62,.12));
   gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
   osc.connect(gain);gain.connect(music?musicOutput(ctx):ctx.destination);
-  voices.add(osc);if(music)musicVoices.add(osc);if(rarity)rarityVoices.add(osc);if(tension)tensionVoices.add(osc);
+  voices.add(osc);if(music)musicVoices.add(osc);if(rarity)rarityVoices.add(osc);if(tension)tensionVoices.add(osc);if(hand)handVoices.set(osc,gain);
   osc.start(start);osc.stop(start+duration+.02);
-  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);tensionVoices.delete(osc);osc.disconnect();gain.disconnect();};
+  osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);tensionVoices.delete(osc);handVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
 export function battleSfx(kind,offset=0,level=1,rarity=null){
   if(!battleEffectsEnabled())return;
@@ -233,16 +233,24 @@ function rarityAccent(ctx,kind,rarity,offset,gain){
      rarity:true,pluck:true});
  }
 }
+// Avoid stacking loud hand transients on rapid mistakes/repeated taps. Stop only
+// the previous hand cue, leaving attack, countdown, and narration untouched.
+function cancelHandCue(){
+ for(const [osc,gain] of handVoices){try{gain.disconnect();}catch{}try{osc.stop();}catch{}voices.delete(osc);}
+ handVoices.clear();
+}
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(ctx.state!=='running'||document.hidden||!battleEffectsEnabled())return;
   const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
-  const play=options=>tone(ctx,{...options,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
+  const hand=kind==='rps-rock'||kind==='rps-scissors'||kind==='rps-paper';
+  if(hand){cancelHandCue();duckMusicFor(.20,.5);}
+  const play=options=>tone(ctx,{...options,hand,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
-    else if(kind==='rps-rock'){play({frequency:310,end:160,duration:.095,type:'square',volume:.065});play({frequency:130,end:75,duration:.12,volume:.045,delay:.035});}
-    else if(kind==='rps-scissors'){play({frequency:860,end:490,duration:.07,type:'triangle',volume:.06});play({frequency:990,end:620,duration:.08,type:'triangle',volume:.045,delay:.075});}
-    else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.06});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.035,delay:.065});}
+    else if(kind==='rps-rock'){play({frequency:310,end:160,duration:.095,type:'square',volume:.137});play({frequency:130,end:75,duration:.12,volume:.095,delay:.035});}
+    else if(kind==='rps-scissors'){play({frequency:860,end:490,duration:.07,type:'triangle',volume:.126});play({frequency:990,end:620,duration:.08,type:'triangle',volume:.095,delay:.075});}
+    else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.126});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.074,delay:.065});}
     else if(kind==='battle-start'){play({frequency:260,end:390,duration:.18,volume:.05});play({frequency:520,end:780,duration:.21,volume:.055,delay:.14});}
     else if(kind==='countdown'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
     else if(kind==='tension-clock-normal'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
@@ -387,12 +395,12 @@ export function stopBattleMusic(){
  for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
 }
 export function stopBattleEffects(){
- generation++;cancelBattleTension();
+ generation++;cancelBattleTension();cancelHandCue();
  for(const osc of [...voices]){if(musicVoices.has(osc))continue;try{osc.stop()}catch{}voices.delete(osc);}
  rarityVoices.clear();
 }
 export function stopBattleSfx({suspend=true,keepSelection=false}={}){
-  generation++;cancelBattleTension();
+  generation++;cancelBattleTension();cancelHandCue();
   const preserve=keepSelection&&musicMode==='selection';
   if(!preserve)stopBattleMusic();
   // Cancel pending scheduled notes before suspending: muted sounds must not

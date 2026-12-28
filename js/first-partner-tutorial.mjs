@@ -36,6 +36,18 @@ export async function loadPartner(client, owner, action, currentOwner, catalogue
  const card=Array.isArray(catalogue)?catalogue.find(entry=>entry.id===data.cardId&&entry.rarity==='N'):null;
  return card?{owner,stage:data.stage,card,source:'server-receipt',status:data.stage==='battle'?'pending':'completed'}:null;
 }
+// Authoritative proof calls are used only for a fresh server receipt. No
+// local, replay or ordinary battle can invoke a reward-eligible proof.
+export async function partnerProofRpc(client,owner,action,args,currentOwner){
+ if(!owner||currentOwner()!==owner||!client?.auth?.getSession||!client?.rpc)return null;
+ try{
+  const session=await withPartnerTimeout(client.auth.getSession());
+  if(session.error||!session.data?.session?.access_token||session.data.session.user?.id!==owner||session.data.session.user?.is_anonymous===true||currentOwner()!==owner)return null;
+  const {data,error}=await withPartnerTimeout(client.rpc(action,args));
+  if(error||currentOwner()!==owner||!data)return null;
+  return data;
+ }catch{return null;}
+}
 // Sequence-aware, account-bound cache; a late resume cannot undo a completed
 // stage, and A -> B -> A cannot reuse an earlier A request.
 const stages=Object.freeze({battle:0,invite:1,home:2});
@@ -199,6 +211,16 @@ function mount(){
   }catch{return false;}
  }
  window.mushiverseFirstPartnerBattleFinish=(owner,status)=>finish(owner,status);
+ window.mushiverseBeginFirstPartnerProof=async owner=>{
+  if(own()!==owner||window.mushiverseFirstPartnerState?.(owner)?.source!=='server-receipt'||window.mushiverseFirstPartnerState?.(owner)?.stage!=='battle')return null;
+  const data=await partnerProofRpc(window.db,owner,'first_partner_proof_begin_v1',{},own);
+  return data&&typeof data.attempt==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.attempt)&&['rock','scissors','paper'].includes(data.finalHand)?data:null;
+ };
+ window.mushiverseRecordFirstPartnerStep=async(owner,attempt,turn,hand,special)=>{
+  if(own()!==owner||window.mushiverseFirstPartnerState?.(owner)?.source!=='server-receipt')return false;
+  const data=await partnerProofRpc(window.db,owner,'first_partner_proof_step_v1',{p_attempt:attempt,p_turn:turn,p_hand:hand,p_special:special===true},own);
+  return data?.accepted===true&&data.attempt===attempt&&data.turn===turn;
+ };
  window.mushiverseFinishInvite=async owner=>{
   if(own()!==owner)return false;
   const next=await refresh(owner,'finish_invite');

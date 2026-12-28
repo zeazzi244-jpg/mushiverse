@@ -1,7 +1,7 @@
 name: Online unified V2 actual two-mobile UI
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-online-unified-v2-20261226', 'dev/rikuto2-card-rarity-social-integration-20261227']
+    branches: ['dev/rikuto2-card-rarity-online-unified-v2-20261226', 'dev/rikuto2-card-rarity-social-integration-20261227', 'dev/rikuto2-card-rarity-onboarding-pilot-20261228']
   workflow_dispatch:
 permissions:
   contents: read

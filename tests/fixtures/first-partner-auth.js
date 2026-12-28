@@ -41,9 +41,24 @@
  qa.partner=id=>JSON.parse(sessionStorage.getItem(receiptKey(id))||'null');
  qa.grants=id=>Number(sessionStorage.getItem('qa-server-partner-grants:'+id)||0);
  qa.seedInvite=id=>sessionStorage.setItem(receiptKey(id),JSON.stringify({cardId:'mv-classic-002',rarity:'N',stage:'invite'}));
- const db={auth,from:query,rpc:async(name,{action}={})=>{
+ const proofKey=id=>'qa-server-proof:'+id;
+ qa.proof=id=>JSON.parse(sessionStorage.getItem(proofKey(id))||'null');
+ const db={auth,from:query,rpc:async(name,args={})=>{
+  const {action}=args,id=current()?.id;
+  if(name==='first_partner_proof_begin_v1'||name==='first_partner_proof_step_v1'){
+   actions.push([name,args.p_turn??'begin',id]);
+   if(qa.blockPartner||!id||qa.partner(id)?.stage!=='battle')return {data:null,error:{message:'unavailable'}};
+   if(name==='first_partner_proof_begin_v1'){
+    const row={attempt:crypto.randomUUID(),turns:0,finalHand:qa.partner(id).cardId==='mv-classic-001'?'paper':'rock'};
+    sessionStorage.setItem(proofKey(id),JSON.stringify(row));return {data:{attempt:row.attempt,finalHand:row.finalHand},error:null};
+   }
+   const row=qa.proof(id),turn=args.p_turn;
+   if(!row||args.p_attempt!==row.attempt||!Number.isInteger(turn)||turn<1||turn>4||turn>row.turns+1||args.p_hand!==['rock','scissors','paper',row.finalHand][turn-1]||args.p_special!==(turn===4))return {data:null,error:null};
+   row.turns=Math.max(row.turns,turn);sessionStorage.setItem(proofKey(id),JSON.stringify(row));
+   return {data:{accepted:true,attempt:row.attempt,turn},error:null};
+  }
   if(name!=='first_partner_v1')return {data:null,error:null};
-  const id=current()?.id;actions.push([name,action,id]);
+  actions.push([name,action,id]);
   if(qa.blockPartner)return {error:{message:'offline'}};
   if(!id||id===OLD)return {data:null,error:null};
   let row=qa.partner(id);
@@ -52,7 +67,7 @@
    sessionStorage.setItem('qa-server-partner-grants:'+id,String(qa.grants(id)+1));
   }
   if(!row)return {error:{message:'missing receipt'}};
-  if(action==='finish_battle'&&row.stage==='battle')row={...row,stage:'invite'};
+  if(action==='finish_battle'&&row.stage==='battle'&&qa.proof(id)?.turns===4)row={...row,stage:'invite'};
   if(action==='finish_invite'&&row.stage==='invite'){
    if(qa.blockInvite)return {error:{message:'offline'}};
    row={...row,stage:'home'};

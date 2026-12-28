@@ -1146,3 +1146,34 @@ body.forceReduce .rpsHp>span,body.mvGachaEco .rpsHp>span {transition:none}
 .mvCardFace .mvSharedCardArt[data-card-rarity]::after{display:none}
 #collection .mvCardFaceTile,#mv90Dialog .mvCardFaceDetail .mv90ArtZoom{-webkit-tap-highlight-color:transparent}
 #collection .mvCardFaceTile:active{outline:2px solid #afc8b9;outline-offset:-2px}
+
+/* Four-turn beginner lesson only. A static border also works with reduced motion. */
+.mvBattleV1Body[data-guided-tutorial=true] [data-guided-target=true] {
+ outline: 3px solid #ffe779; outline-offset:-3px;
+ box-shadow: 0 0 12px #ffe779b0, inset 0 0 15px #ffe77950;
+}
+.mvBattleV1Body[data-guided-tutorial=true] .rpsResult[data-verdict=win] {
+ border-color:#ffe779; background:radial-gradient(ellipse at top,#4b5b23,#12261b 70%);
+ box-shadow:0 0 18px #ffe77970;
+}
+.mvBattleV1Body[data-guided-tutorial=true] .rpsResult[data-verdict=win]>strong {
+ color:#fff0a3; font-size:1.8rem; text-shadow:0 0 12px #ffc647;
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.forceReduce):not(.mvGachaEco) .mvBattleV1Body[data-guided-tutorial=true] [data-guided-target=true] {
+  animation:mvGuidedGlow .9s ease-in-out infinite alternate;
+ }
+ @keyframes mvGuidedGlow { from {box-shadow:0 0 5px #ffe77960} to {box-shadow:0 0 16px #ffe779,inset 0 0 12px #ffe77985} }
+}
+
+/* In a guided retry, both hands are revealed while every button remains usable. */
+.mvBattleV1Body[data-guided-tutorial=true] .soloFirstPartnerTip [data-guided-attempt] {
+ color:#fff2c5; border-inline-start:3px solid #ffe779; padding-inline-start:6px;
+}
+
+/* Keep card trait and public power visible in every live/settled HUD state. */
+.mvBattleIdentity{display:grid;gap:2px;min-width:0;font-size:.78rem;line-height:1.16;color:#f1e7c8;font-weight:700;overflow-wrap:anywhere}
+.mvBattlePowerValue{display:block;font-size:inherit;color:#fff1cf}
+.mvBattlePreferredValue{display:block;font-size:inherit;color:#ffdc86}
+.mvBattleV1Panel[data-side=cpu] .mvBattleIdentity{text-align:right}
+@media(max-width:340px){.mvBattleIdentity{font-size:.65rem;gap:1px}}

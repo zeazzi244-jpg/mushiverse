@@ -24,7 +24,9 @@ create role authenticated nologin;
 create role service_role nologin;
 create schema auth;
 create table auth.users(id uuid primary key, created_at timestamptz not null,
- email_confirmed_at timestamptz, is_anonymous boolean not null default false);
+ email_confirmed_at timestamptz, is_anonymous boolean not null default false,
+ phone_confirmed_at timestamptz, banned_until timestamptz);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create table public.gacha_earned_wallets(user_id uuid primary key references auth.users(id),balance bigint not null check(balance>=0));
 create table public.gacha_coin_wallets(user_id uuid primary key,balance bigint not null);
 create table public.purchase_sentinel(user_id uuid primary key,transaction_id text not null);
@@ -34,12 +36,14 @@ for n in range(1,28):
     created='2000-01-01' if n in (1,3) else '2002-01-01'
     verified='null' if n==4 else "'2002-01-02'"
     anon='true' if n==5 else 'false'
-    sql(f"insert into auth.users values('{user(n)}','{created}',{verified},{anon});")
+    sql(f"insert into auth.users(id,created_at,email_confirmed_at,is_anonymous) values('{user(n)}','{created}',{verified},{anon});")
 sql(f"""insert into public.gacha_earned_wallets values('{user(1)}',100),('{user(2)}',9);
 insert into public.gacha_coin_wallets values('{user(1)}',123),('{user(2)}',456);
 insert into public.purchase_sentinel values('{user(1)}','keep-transaction-1');
 insert into public.card_sentinel values('{user(2)}',12);""")
+subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/first_partner_v1.sql'],check=True)
 subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/referral_rewards_v1.sql'],check=True)
+subprocess.run(['psql','-X','-q','-v','ON_ERROR_STOP=1','-f','supabase/candidates/referral_monthly_guard_v2.sql'],check=True)
 check('unavailable',rpc(1,'status'))
 check('unavailable',rpc(2,'claim','MV-0123456789ABCDEF0123'))
 assert sql("select count(*) from mushiverse_referral.claims")=='0'
@@ -53,8 +57,31 @@ sql("update mushiverse_referral.rollout set enabled=true where singleton")
 check('verification_required',rpc(4,'status'))
 check('verification_required',rpc(5,'status'))
 assert rpc(1,'status')=={'ok':True,'code':None,'eligible':False,'claimed':False}
-assert rpc(2,'status')=={'ok':True,'code':None,'eligible':True,'claimed':False}
+assert rpc(2,'status')=={'ok':True,'code':None,'eligible':False,'claimed':False}
 code=rpc(1,'get_code')['code']
+# Even with a valid HMAC, banned participants cannot earn or issue a code.
+sql(f"update auth.users set banned_until=now()+interval '1 day' where id='{user(6)}'")
+check('verification_required',rpc(6,'get_code'))
+sql(f"update auth.users set banned_until=null where id='{user(6)}'")
+check('tutorial_required',rpc(2,'claim',code))
+assert sql("select count(*) from mushiverse_referral.claims")=='0'
+assert sql("select sum(balance) from public.gacha_earned_wallets")=='109'
+sql("update mushiverse_onboarding.rollout set enabled=true,starts_at='2001-01-01' where singleton")
+def proof_rpc(n,call):
+    raw=sql(f"set role authenticated;select set_config('request.jwt.claim.sub','{user(n)}',false);select {call}")
+    last=raw.splitlines()[-1]
+    return json.loads(last) if last.startswith('{') else None
+def complete(n):
+    assert proof_rpc(n,"public.first_partner_v1('resume')")['stage']=='battle'
+    assert proof_rpc(n,"public.first_partner_v1('finish_battle')")['stage']=='battle'
+    proof=proof_rpc(n,"public.first_partner_proof_begin_v1()")
+    attempt=proof['attempt']
+    for i,hand in enumerate(['rock','scissors','paper',proof['finalHand']],1):
+        assert proof_rpc(n,f"public.first_partner_proof_step_v1('{attempt}',{i},'{hand}',{str(i==4).lower()})")['accepted']
+        if i<4:assert proof_rpc(n,"public.first_partner_v1('finish_battle')")['stage']=='battle'
+    assert proof_rpc(n,"public.first_partner_v1('finish_battle')")['stage']=='invite'
+for n in [2,*range(6,28)]:complete(n)
+assert rpc(2,'status')=={'ok':True,'code':None,'eligible':True,'claimed':False}
 assert code.startswith('MV-') and len(code)==23
 assert rpc(1,'get_code')['code']==code
 check('new_account_only',rpc(3,'claim',code))
@@ -81,10 +108,26 @@ check('rate_limited',rpc(7,'claim',code))
 # Nine more valid independent users meet inviter cap; tenth is refused.
 for n in range(8,17):
     assert rpc(n,'claim',code)['replayed'] is False
-check('inviter_daily_limit',rpc(17,'claim',code))
-assert sql(f"select balance from public.gacha_earned_wallets where user_id='{user(1)}'")=='600'
-assert sql("select count(*) from mushiverse_referral.claims")=='10'
-assert sql("select count(*) from mushiverse_referral.ledger")=='20'
+check('inviter_monthly_limit',rpc(17,'claim',code))
+# On any day after the first, move a receipt to an earlier day of the same month.
+# The monthly cap must still block the next claim even when today's total is 9.
+if sql("select (extract(day from now() at time zone 'UTC')>1)::text")=='true':
+    sql(f"update mushiverse_referral.claims set created_at=(date_trunc('day',now() at time zone 'UTC') at time zone 'UTC')-interval '1 second' where invitee_user_id='{user(2)}'")
+    check('inviter_monthly_limit',rpc(17,'claim',code))
+# A prior-month receipt remains a valid idempotent receipt but no longer uses this month's quota.
+sql(f"update mushiverse_referral.claims set created_at=(date_trunc('month',now() at time zone 'UTC') at time zone 'UTC')-interval '1 second' where invitee_user_id='{user(2)}'")
+assert rpc(2,'claim',code)['replayed'] is True
+assert rpc(17,'claim',code)['replayed'] is False
+check('inviter_monthly_limit',rpc(19,'claim',code))
+assert sql(f"select balance from public.gacha_earned_wallets where user_id='{user(1)}'")=='650'
+assert sql("select count(*) from mushiverse_referral.claims")=='11'
+assert sql("select count(*) from mushiverse_referral.ledger")=='22'
+# A banned inviter cannot receive a further claim; no claim or ledger changes.
+sql(f"update auth.users set banned_until=now()+interval '1 day' where id='{user(1)}'")
+check('invalid_code',rpc(20,'claim',code))
+sql(f"update auth.users set banned_until=null where id='{user(1)}'")
+assert sql("select count(*) from mushiverse_referral.claims")=='11'
+assert sql("select count(*) from mushiverse_referral.ledger")=='22'
 # Recreated identities cannot double claim after account deletion.
 sql(f"delete from public.gacha_earned_wallets where user_id='{user(8)}';delete from auth.users where id='{user(8)}'")
 check('already_used_identity',rpc(18,'status',subj=subject(8)))

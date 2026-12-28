@@ -52,6 +52,18 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             page.wait_for_function("document.querySelector('.mvHeaderMark img').complete&&document.querySelector('.mvHeaderMark img').naturalWidth>0")
             friend=head.locator('[data-mv-header-friends]');bell=head.locator('[data-mv-header-action=notification]')
             expect(friend).to_be_hidden();expect(bell).to_be_hidden()
+            # Player progression is the existing battle ledger, independent of collection.
+            expect(head.locator('#mv116Rank')).to_have_text('プレイヤーLv. 1')
+            expect(head.locator('#mv116Exp')).to_have_text('0 / 100 XP')
+            page.evaluate("localStorage.setItem('mushiverse-solo-growth-v1:user:gacha-role-a',JSON.stringify({xp:90,wins:1,matches:1}));document.dispatchEvent(new Event('mushiverse:story-progress'))")
+            expect(head.locator('#mv116Exp')).to_have_text('90 / 100 XP')
+            expect(head.locator('#mv116ExpBar')).to_have_attribute('style','width: 90%;')
+            page.evaluate("""async()=>{const mod=await import('/js/solo-progress.mjs'),key='mushiverse-solo-growth-v1:user:gacha-role-a',award=mod.awardSoloProgress(mod.readSoloProgress(localStorage,key),{winner:'player',cardName:'test-card',eligible:true});localStorage.setItem(key,JSON.stringify(award.next));document.dispatchEvent(new Event('mushiverse:story-progress'));}""")
+            expect(head.locator('#mv116Rank')).to_have_text('プレイヤーLv. 2')
+            expect(head.locator('#mv116Exp')).to_have_text('120 / 200 XP')
+            expect(head.locator('#mv116ExpBar')).to_have_attribute('style','width: 20%;')
+            page.evaluate("document.dispatchEvent(new Event('mushiverse:gacha-drawn'))")
+            expect(head.locator('#mv116Exp')).to_have_text('120 / 200 XP')
             expect(page.locator('#mvReferralHomeOpen')).to_be_visible()
             expect(head.locator('#mvReferralHomeOpen')).to_have_count(1)
             expect(page.locator('#mv109Followers')).to_be_hidden();expect(page.locator('#mv86Following')).to_be_hidden();expect(page.locator('#mvFollowDialog')).to_have_count(0)
@@ -91,6 +103,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             assert page.evaluate('qaHeader.shops')==[{'id':'gacha-role-a','kidMode':False,'token':True}]
             assert page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-a')")==before
             page.evaluate("qaGacha.switchOwner('gacha-role-b')")
+            expect(head.locator('#mv116Rank')).to_have_text('プレイヤーLv. 1')
+            expect(head.locator('#mv116Exp')).to_have_text('0 / 100 XP')
             expect(friend).to_be_hidden();expect(bell).to_be_hidden();expect(page.locator('#mvReferralHomeOpen')).to_be_hidden()
             assert page.evaluate("qaGacha.actions.every(a=>['unified_status','legendary_status'].includes(a.action))")
             assert page.evaluate('qaHeader.rankWrites===0&&qaHeader.referrals.every(x=>x==="status")')

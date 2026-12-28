@@ -30,3 +30,18 @@ window.mushiversePowerPanel=(card,locale,base=false)=>{
  const caption=document.createElement('small');caption.textContent=text(base?'baseStrength':'strength',base?'基本の強さ':'強さ');
  const number=document.createElement('b');number.textContent=String(score.strength(card));badge.append(caption,number);panel.append(totals,badge);return panel;
 };
+
+// Read-only identity for all battle HUDs. Preferred hand is the card's public
+// trait, never the player's or opponent's current selected hand. Online values
+// come only from the server's public fighter snapshot, not locally guessed stats.
+window.mushiverseBattleHudIdentity=(card,locale='ja',showRarity=true)=>{
+ const ja=locale==='ja',box=document.createElement('span');box.className='mvBattleIdentity';
+ const power=document.createElement('span');power.className='mvBattlePowerValue';
+ const n=Number.isSafeInteger(card?.power)&&card.power>=0?String(card.power):'—';
+ power.dataset.battlePower=n;power.textContent=(showRarity?(card?.rarity??'—')+' · ':'')+(ja?'つよさ ':'Power ')+n;
+ const keys=['rock','scissors','paper'],icons=['✊','✌','✋'],names=ja?['グー','チョキ','パー']:['Rock','Scissors','Paper'];
+ const trait=Number.isInteger(card?.trait)&&card.trait>=0&&card.trait<3?card.trait:-1;
+ const preferred=document.createElement('span');preferred.className='mvBattlePreferredValue';preferred.dataset.battlePreferredHand=keys[trait]??'unknown';
+ preferred.textContent=(ja?'得意な手：':'Preferred: ')+(trait<0?'—':icons[trait]+' '+names[trait]);
+ box.append(power,preferred);return box;
+};

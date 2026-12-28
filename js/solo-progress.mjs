@@ -33,3 +33,13 @@ export function awardSoloProgress(saved,{winner,boss=false,cardName,eligible=fal
 export function readSoloProgress(storage,key){
  try{return normalizeSoloProgress(JSON.parse(storage.getItem(key)??'{}'));}catch{return normalizeSoloProgress(null);}
 }
+
+
+// Read the same owner-scoped battle XP ledger that eligible battles update.
+// The HUD has no independent XP balance and does not write or award anything.
+export function playerBattleProgress(storage,owner){
+ const identity=typeof owner==='string'&&owner?owner:null;
+ const saved=readSoloProgress(storage,'mushiverse-solo-growth-v1:'+(identity?'user:'+identity:'guest'));
+ const xp=saved.xp,level=practiceLevel(xp);
+ return {owner:identity,xp,level,nextXp:level===100?null:level*100,percent:level===100?100:xp%100};
+}

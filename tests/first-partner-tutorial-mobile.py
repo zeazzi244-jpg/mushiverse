@@ -19,6 +19,15 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             page.route("**/*",lambda r:r.fulfill(body=fixture,content_type="application/javascript") if r.request.url.endswith("/assets/vendor/supabase/supabase.js") else r.continue_() if r.request.url.startswith(url+"/") else r.abort())
             page.add_init_script("""localStorage.setItem('mushiverse-language-v1','ja');if(!sessionStorage.getItem('qa-first-init')){sessionStorage.setItem('qa-first-init','yes');sessionStorage.setItem('qa-first-delay','yes');}""")
             page.add_init_script(path='tests/fixtures/approved-battle-audio-spy.js')
+            page.add_init_script("""(()=>{
+              window.qaHandTones=[];
+              const create=AudioContext.prototype.createOscillator;
+              AudioContext.prototype.createOscillator=function(){
+                const osc=create.call(this),set=osc.frequency.setValueAtTime.bind(osc.frequency);
+                osc.frequency.setValueAtTime=(f,t)=>{qaHandTones.push([osc.type,f]);return set(f,t);};
+                return osc;
+              };
+            })()""")
             errors=[];page.on("pageerror",lambda e:errors.append(e.stack))
             page.goto(url,wait_until="domcontentloaded")
             welcome=page.locator("#mvFirstPartnerDialog");battle=page.locator(".mvBattleV1Dialog");invite=page.locator("#mvReferralDialog")
@@ -89,7 +98,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(battle.locator(".soloFirstPartnerTip")).to_contain_text("10秒")
             # Preserve the original real-round interruption/reload regression.
             if width==428:
-                battle.locator("[data-hand=paper]").evaluate("e=>e.click()")
+                battle.locator("[data-hand=rock]").evaluate("e=>e.click()")
                 page.clock.run_for(2400)
                 assert page.evaluate("qaFirst.partner(qaFirst.NEW)")==first
                 assert not battle.locator(".rpsResult").is_visible()
@@ -106,19 +115,71 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 expect(battle).to_be_visible()
                 page.clock.run_for(3000)
                 expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
-            # Choose all three hands through the actual battle control.
+            # Verify mistakes, repeated timeout, all hands, special arming and exact victory.
+            hp=battle.locator('[data-side=player] .rpsValue').inner_text()
             seen_special=False
-            hands=['rock']*10+['scissors']+['paper']*35
-            for hand in hands:
-                if battle.locator(".rpsResult").is_visible():break
-                control=battle.locator("[data-hand="+hand+"]")
-                expect(control).to_be_enabled()
-                if hand=='paper' and battle.locator(".rpsSkill").is_enabled():
-                    battle.locator(".rpsSkill").evaluate("e=>e.click()");seen_special=True
-                control.evaluate("e=>e.click()")
+            for round in range(4):
+                expect(battle.locator(".mvBattleV1TopStatus")).to_contain_text(str(round+1))
+                if round==3:
+                    expect(battle.locator('.rpsSkill[data-guided-target=true]')).to_be_enabled()
+                    battle.locator('[data-hand=rock]').evaluate("e=>e.click()")
+                    expect(battle.locator('.rpsSkill[data-guided-target=true]')).to_be_enabled()
+                    battle.locator(".rpsSkill").evaluate("e=>e.click()")
+                    seen_special=True
+                guide=battle.locator('[data-hand][data-guided-target=true]')
+                expect(guide).to_have_count(1)
+                target=guide.get_attribute('data-hand')
+                if round<3:assert target==['rock','scissors','paper'][round]
+                # Both incorrect hands must accept genuine touch, expose the result and keep the same turn.
+                cpu_hp=battle.locator('[data-side=cpu] .rpsValue').inner_text()
+                if round==0:
+                    wrong=battle.locator('[data-hand=scissors]')
+                    page.evaluate("localStorage.setItem('mushiverse-global-sfx-enabled-v1','false');document.dispatchEvent(new Event('mushiverse:global-sound-settings'));qaHandTones=[]")
+                    wrong.tap(timeout=5000)
+                    expect(battle.locator('[data-guided-attempt]')).to_have_attribute('data-player-hand','scissors')
+                    page.clock.run_for(100)
+                    assert not page.evaluate("qaHandTones.some(([t,f])=>f===860||f===990)")
+                    page.evaluate("localStorage.setItem('mushiverse-global-sfx-enabled-v1','true');document.dispatchEvent(new Event('mushiverse:global-sound-settings'))")
+                for value in ['rock','scissors','paper']:
+                    expect(battle.locator('[data-hand='+value+']')).to_be_enabled()
+                    if value==target:continue
+                    control=battle.locator('[data-hand='+value+']')
+                    page.evaluate("qaHandTones=[]")
+                    control.tap(timeout=5000)
+                    feedback=battle.locator('[data-guided-attempt]')
+                    expect(feedback).to_have_attribute("data-player-hand",value)
+                    expect(feedback).to_have_attribute("data-cpu-hand",dict(rock='scissors',scissors='paper',paper='rock')[target])
+                    expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
+                    expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                    expect(battle.locator('[data-side=cpu] .rpsValue')).to_have_text(cpu_hp)
+                    expect(battle.locator(".mvBattleV1TopStatus")).to_contain_text(str(round+1))
+                    expect(guide).to_be_enabled()
+                    page.clock.run_for(100)
+                    assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=310,scissors=860,paper=430)[value]),(value,page.evaluate("qaHandTones"))
+                page.clock.run_for(10000)
+                expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
+                expect(guide).to_be_enabled()
+                expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                if round==0:
+                    page.evaluate("qaFirst.blockPartner=true")
+                    guide.tap(timeout=5000)
+                    page.clock.run_for(100)
+                    expect(battle.locator(".soloFirstPartnerTip")).to_contain_text("通信")
+                    expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+                    assert page.evaluate("qaFirst.proof(qaFirst.NEW).turns")==0
+                    page.evaluate("qaFirst.blockPartner=false")
+                page.evaluate("qaHandTones=[]")
+                guide.tap(timeout=5000)
+                page.clock.run_for(100)
+                assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=310,scissors=860,paper=430)[target])
                 expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
                 page.clock.run_for(2400)
+                assert page.evaluate("qaFirst.proof(qaFirst.NEW).turns")==round+1
             expect(battle.locator(".rpsResult")).to_be_visible()
+            expect(battle.locator(".rpsResult")).to_contain_text("VICTORY")
+            expect(battle.locator('[data-side=player] .rpsValue')).to_have_text(hp)
+            expect(battle.locator('[data-side=cpu] .rpsValue')).to_contain_text('HP 0 /')
+            assert seen_special
             expect(battle.locator("[data-first-partner-done]")).to_be_enabled()
             assert seen_special
             assert page.evaluate("qaFirst.partner(qaFirst.NEW)")==first

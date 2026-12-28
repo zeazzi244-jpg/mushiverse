@@ -84,6 +84,7 @@ function fighter(card,label){
  const e=create('section');e.className='mvFriendDuelFighter';e.append(create('h3',label));
  if(!card)return e;
  e.append(create('strong',String(card.id)+' · '+card.rarity));
+ const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
  const hp=create('progress');hp.max=Math.max(1,Number(card.maxHp)||1);hp.value=Math.max(0,Number(card.hp)||0);hp.setAttribute('aria-label',label+' HP');e.append(hp,create('b','HP '+hp.value+' / '+hp.max));
  try{const art=window.mushiverseCardArt?.(card.id,card.rarity,true);if(art instanceof HTMLElement)e.append(art)}catch{}
  e.append(create('p',t('必殺技 ','Special ')+Math.max(0,Number(card.gauge)||0)+'%'));return e
