@@ -20,3 +20,14 @@ test('all ten V5 presentation assets are bundled SVGs without external reference
   assert.match(svg,/<svg\b/);assert.doesNotMatch(svg,/<script|<foreignObject|(?:href|src)=["']https?:/i);
  }
 });
+test('packaged V5 audio is six playable PCM WAV cues under three seconds each',()=>{
+ for(const name of ['metal','capsule_open','mech_drop','thunder','ssr_fanfare','lr_fanfare']){
+  const wav=readFileSync(new URL('../assets/audio/gacha-v5/'+name+'.wav',import.meta.url));
+  assert.equal(wav.toString('ascii',0,4),'RIFF');
+  assert.equal(wav.toString('ascii',8,12),'WAVE');
+  assert.equal(wav.readUInt32LE(4)+8,wav.length);
+  assert.equal(wav.readUInt16LE(20),1);
+  const bytesPerSecond=wav.readUInt32LE(28);
+  assert.ok(bytesPerSecond>0&&wav.length/bytesPerSecond<3);
+ }
+});

@@ -80,3 +80,18 @@
 #mv88Reveal[data-cinema-alba="true"] .mvV5Mechanism{--v5-art:url('../assets/gacha/v5/mech_albaseraph.svg')}
 @keyframes mvV5Drop{from{transform:translateY(-35%) scale(.84);opacity:0}75%{transform:translateY(2%) scale(1.02)}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvV5Mechanism{animation:none}}
+/* Two jaws meet on the selected SR capsule. Both halves share one cached image. */
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism{background:none}
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism::before,
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism::after{
+ content:"";position:absolute;inset:0;background:var(--v5-art) center/contain no-repeat;
+ clip-path:inset(0 50% 0 0);--v5-offset:-24%;
+ animation:mvV5Jaw min(320ms,var(--cine-duration)) ease-out both;
+}
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism::after{clip-path:inset(0 0 0 50%);--v5-offset:24%}
+@keyframes mvV5Jaw{from{transform:translateX(var(--v5-offset))}to{transform:none}}
+#mv88Reveal .mvV5Reserve{animation:mvV5Reserve min(380ms,var(--cine-duration)) ease-out both}
+@keyframes mvV5Reserve{from{transform:scale(.65);opacity:.4}70%{transform:scale(1.12)}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #mv88Reveal .mvV5Reserve,#mv88Reveal [data-effect] .mvV5Mechanism::before,#mv88Reveal [data-effect] .mvV5Mechanism::after{animation:none}
+}

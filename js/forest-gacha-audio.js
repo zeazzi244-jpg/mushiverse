@@ -211,7 +211,10 @@
     return true;
   }
   function crank(time) {
-    if(v5Cue('metal',time,.54)&&v5Cue('mech_drop',time+.59,.48))return;
+    const buffers=v5Buffers.get(audio);
+    if(buffers?.has('metal')&&buffers.has('mech_drop')){
+      v5Cue('metal',time,.54);v5Cue('mech_drop',time+.59,.48);return;
+    }
     for (const [index, offset] of [0, 0.07, 0.15, 0.25, 0.35].entries()) {
       noise(time + offset, 920 + index * 110, 0.072, 0.19);
       tone(time + offset, 240 + index * 24, 0.065, 0.15, 'triangle', 125 + index * 14);
