@@ -220,9 +220,9 @@
     }
   }
 
-  const newCardCues=new Set(),openedCues=new Set(),cardCues=new Set(),pachinkoPulse=new Set(),pachinkoUpgrade=new Set();
+  const newCardCues=new Set(),openedCues=new Set(),cardCues=new Set(),pachinkoPulse=new Set(),pachinkoUpgrade=new Set(),pachinkoRole=new Set();
   document.addEventListener('mushiverse:gacha-audio-start', () => {
-    newCardCues.clear();openedCues.clear();cardCues.clear();pachinkoPulse.clear();pachinkoUpgrade.clear();
+    newCardCues.clear();openedCues.clear();cardCues.clear();pachinkoPulse.clear();pachinkoUpgrade.clear();pachinkoRole.clear();
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
     drawOpen = true;
@@ -331,6 +331,13 @@
     // Single shared graph: existing settings, mute, visibility and draw lifetime.
     if(detail.phase==='heartbeat')manualCue(detail,pachinkoPulse,time=>{
       tone(time,68,.18,.18,'sine');tone(time+.14,54,.22,.15,'sine');
+    });
+    else if(detail.phase==='v5Role')manualCue(detail,pachinkoRole,time=>{
+      // Original non-melodic mechanical impact, from the existing sound graph.
+      // Once per opened capsule; mute, draw close, SKIP and visibility share the original guards.
+      tone(time,72,.16,.12,'triangle',42);
+      noise(time+.04,980,.17,.15);
+      noise(time+.12,2950,.12,.11);
     });
     else if(detail.phase==='goldHit'||detail.phase==='revival')manualCue(detail,pachinkoUpgrade,time=>{
       if(detail.phase==='goldHit'){tone(time,587.33,.14,.11,'triangle');tone(time+.07,880,.28,.11,'sine');}

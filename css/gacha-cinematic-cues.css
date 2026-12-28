@@ -30,3 +30,33 @@
 @keyframes mvCineBolt{0%{opacity:0}25%{opacity:.65}100%{opacity:0}}
 @keyframes mvCineSpark{0%{opacity:0;transform:translateY(8px) rotate(45deg)}20%{opacity:.85}100%{opacity:0;transform:translateY(-24px) rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvGachaCinematic{display:none!important}#mv88Reveal .mvGachaCinematic *{animation:none!important}}
+
+/* V5: finite role drop and actual-rarity jewels. Every jewel is neutral until
+   the currently tapped capsule has disclosed its tier; no future hints. */
+#mv88Reveal .mvV5Reserve{position:absolute;top:6%;left:50%;display:flex;gap:4px;transform:translateX(-50%);z-index:2}
+#mv88Reveal .mvV5Reserve i{width:clamp(14px,4vw,25px);aspect-ratio:1;border-radius:50%;border:1px solid #c5c6ae;background:#131b18;opacity:.55}
+#mv88Reveal .mvGachaCinematic[data-reserve="white"] i[data-color="white"]{background:radial-gradient(circle at 32% 25%,white,#788f87)}
+#mv88Reveal .mvGachaCinematic[data-reserve="blue"] i[data-color="blue"]{background:radial-gradient(circle at 32% 25%,#c5e9ff,#2266b9)}
+#mv88Reveal .mvGachaCinematic[data-shift="green-red"] i[data-color="green"]{background:radial-gradient(circle at 32% 25%,#c9ffe2,#258657);animation:mvV5ShiftOut 480ms ease-out both}
+#mv88Reveal .mvGachaCinematic[data-shift="red-gold"] i[data-color="red"]{background:radial-gradient(circle at 32% 25%,#ffc5a0,#a51426);animation:mvV5ShiftOut 480ms ease-out both}
+#mv88Reveal .mvGachaCinematic[data-reserve="red"] i[data-color="red"]{background:radial-gradient(circle at 32% 25%,#ffc5a0,#a51426)}
+#mv88Reveal .mvGachaCinematic[data-reserve="gold"] i[data-color="gold"]{background:radial-gradient(circle at 32% 25%,#fffbd0,#e4ae24)}
+#mv88Reveal .mvGachaCinematic[data-reserve="rainbow"] i[data-color="rainbow"]{background:conic-gradient(#ff3d57,#ffd54f,#2ee59d,#29b6f6,#c792ea,#ff3d57)}
+#mv88Reveal .mvGachaCinematic:is([data-reserve="white"],[data-reserve="blue"],[data-reserve="red"],[data-reserve="gold"],[data-reserve="rainbow"]) i[data-color]{transition:none}
+#mv88Reveal .mvGachaCinematic[data-reserve="white"] i[data-color="white"],#mv88Reveal .mvGachaCinematic[data-reserve="blue"] i[data-color="blue"],#mv88Reveal .mvGachaCinematic[data-reserve="red"] i[data-color="red"],#mv88Reveal .mvGachaCinematic[data-reserve="gold"] i[data-color="gold"],#mv88Reveal .mvGachaCinematic[data-reserve="rainbow"] i[data-color="rainbow"]{opacity:1;box-shadow:0 0 10px var(--cine-hi);animation:mvV5Jewel 360ms ease-out both}
+#mv88Reveal .mvGachaCinematic[data-shift="green-red"] i[data-color="red"],#mv88Reveal .mvGachaCinematic[data-shift="red-gold"] i[data-color="gold"]{animation-delay:440ms}
+#mv88Reveal .mvV5Role{position:absolute;left:9%;top:14%;width:82%;height:60%;object-fit:contain;filter:drop-shadow(0 8px 11px #000d);animation:mvV5Role var(--cine-duration,2050ms) cubic-bezier(.18,.9,.3,1) both}
+#mv88Reveal .mvV5Role[hidden]{display:none!important}
+#mv88Reveal .mvGachaCinematic[data-role="albaseraph"] .mvV5Role{left:2%;width:96%;filter:drop-shadow(0 2px 8px #d8edff)}
+#mv88Reveal .mvGachaCinematic[data-role="stag"] .mvV5Role{filter:drop-shadow(0 4px 10px #ff5b4b)}
+#mv88Reveal .mvGachaCinematic[data-role="beetle"] .mvV5Role{filter:drop-shadow(0 4px 10px #ffdf75)}
+#mv88Reveal .mvGachaCinematic[data-role="none"] .mvV5Wave{display:none}
+#mv88Reveal .mvV5Wave{position:absolute;width:46%;aspect-ratio:1;left:27%;top:24%;border:3px solid var(--cine-hi);border-radius:50%;animation:mvV5Wave 800ms ease-out both}
+#mv88Reveal .mvGachaCinematic[data-role="stag"]{--cine:#eb5548;--cine-hi:#ffe0cf}
+#mv88Reveal .mvGachaCinematic[data-role="stag"] .mvCineBanner{border-color:#ffae90;background:linear-gradient(110deg,#351719,#822925,#351719)}
+#mv88Reveal .mvGachaCinematic[data-role="albaseraph"] .mvCineBanner{top:62%}
+@keyframes mvV5Jewel{0%{opacity:.3;transform:scale(.8)}100%{opacity:1;transform:scale(1.06)}}
+@keyframes mvV5ShiftOut{0%{opacity:1;transform:scale(1.08)}100%{opacity:.1;transform:scale(.9)}}
+@keyframes mvV5Role{0%{opacity:0;transform:translateY(-45%) scale(.9)}22%{opacity:1;transform:translateY(0) scale(1.03)}70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6%)}}
+@keyframes mvV5Wave{0%{opacity:0;transform:scale(.3)}35%{opacity:.65}100%{opacity:0;transform:scale(2.1)}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mvV5Reserve,#mv88Reveal .mvV5Role,#mv88Reveal .mvV5Wave{display:none!important}}

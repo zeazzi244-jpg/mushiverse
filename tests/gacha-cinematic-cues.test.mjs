@@ -53,3 +53,30 @@ test('skip, replaced capsule, reduced motion and hidden page cancel all pending 
  const r=timeline();r.player.play({rarity:'LR'});r.player.play({rarity:'N'});r.tick(3000);assert.ok(!r.seen.includes('legendary'));assert.ok(r.seen.includes('normal'));
  const m=timeline();m.reduce();assert.equal(m.player.play({rarity:'SSR'}),false);assert.equal(m.jobs.size,0);
 });
+
+test('V5 roles and jewel change only depend on the already settled real card and NEW flag',()=>{
+ const tiers=['N','R','SR','SSR','UR','LR'];
+ const newPlans=tiers.map(rarity=>planCurrentCapsule({rarity,isNew:true}));
+ assert.deepEqual(newPlans.map(p=>p.role),['logo','logo','stag','beetle','logo','albaseraph']);
+ assert.deepEqual(newPlans.map(p=>p.reserve),['white','blue','red','gold','rainbow','rainbow']);
+ assert.deepEqual(newPlans.map(p=>p.shift),['none','none','green-red','red-gold','none','none']);
+ for(const rarity of tiers){
+  const existing=planCurrentCapsule({rarity,isNew:false});
+  assert.equal(existing.role,'none');
+  assert.equal(existing.shift,'none');
+  assert.equal(existing.duration,900);
+  assert.equal(planCurrentCapsule({rarity,isNew:true}).duration,2050);
+ }
+});
+
+import {readFileSync} from 'node:fs';
+test('V5 user-supplied ornaments ship offline without scripts or external URLs',()=>{
+ for(const mech of ['beetle','stag','logo','albaseraph']){
+  const path='assets/gacha/v5/mech_'+mech+'.svg';
+  const source=readFileSync(path);
+  assert.deepEqual(readFileSync('www/'+path),source);
+  const svg=source.toString('utf8');
+  assert.match(svg,/<svg\b/);
+  assert.doesNotMatch(svg,/<script\b|\bon\w+=|\b(?:href|src)=["']https?:/i);
+ }
+});

@@ -64,21 +64,30 @@ if(typeof window!=='undefined'){
   const smoke=document.createElement('div');smoke.className='mvCineSmoke';
   const banner=document.createElement('div');banner.className='mvCineBanner';
   const particles=document.createElement('div');particles.className='mvCineParticles';
+  const reserve=document.createElement('div');reserve.className='mvV5Reserve';
+  for(const color of ['white','blue','green','red','gold','rainbow']){const jewel=document.createElement('i');jewel.dataset.color=color;reserve.append(jewel);}
+  const role=document.createElement('img');role.className='mvV5Role';role.alt='';role.decoding='async';role.hidden=true;
+  const wave=document.createElement('div');wave.className='mvV5Wave';
   for(let i=0;i<6;i++){const spark=document.createElement('i');spark.style.setProperty('--i',String(i));particles.append(spark);}
-  film.append(beam,bolt,smoke,particles,banner);stage.append(film);
+  film.append(beam,bolt,smoke,wave,particles,role,reserve,banner);stage.append(film);
   const active=()=>allowed()&&overlay.isConnected&&!document.hidden&&document.body.dataset.screen==='gacha';
   const reduced=()=>media?.matches===true||document.body.classList.contains('forceReduce')||document.body.classList.contains('mvGachaEco')||overlay.dataset.motion==='still';
-  let current={isNew:false,name:''};
+  let current={isNew:false,name:''},position=null;
   const cinematic=createSettledCinematicPlayer({
    active,reduced,
    paint:plan=>{
     film.dataset.effect=plan.effect;film.dataset.high=String(plan.blackout);
     film.dataset.lightning=String(plan.lightning);film.dataset.new=String(plan.isNew);
     film.dataset.exclusive=String(plan.exclusiveCutIn);
+    film.dataset.role=plan.role;film.dataset.reserve=plan.reserve;film.dataset.shift=plan.shift;
+    role.hidden=plan.role==='none';
+    if(role.hidden)role.removeAttribute('src');
+    else role.src='assets/gacha/v5/mech_'+plan.role+'.svg';
+    if(position&&plan.role!=='none')document.dispatchEvent(new CustomEvent('mushiverse:gacha-pachinko-cue',{detail:{...position,phase:'v5Role'}}));
     film.style.setProperty('--cine-duration',plan.duration+'ms');
     banner.textContent=plan.banner;film.hidden=false;
    },
-   clear:()=>{film.hidden=true;for(const key of ['effect','high','lightning','new','exclusive'])delete film.dataset[key];banner.textContent='';}
+   clear:()=>{film.hidden=true;for(const key of ['effect','high','lightning','new','exclusive','role','reserve','shift'])delete film.dataset[key];role.hidden=true;role.removeAttribute('src');banner.textContent='';}
   });
   const controller=createPachinkoGachaController({
    paint:({phase,text,tier})=>{omen.textContent=text;omen.dataset.phase=phase;omen.dataset.tier=tier;omen.hidden=false;},
@@ -87,7 +96,7 @@ if(typeof window!=='undefined'){
    active,reduced,
    locale
   });
-  const cancel=()=>{controller.close();cinematic.close();};
+  const cancel=()=>{position=null;controller.close();cinematic.close();};
   const visibility=()=>{if(document.hidden)cancel();};
   const motion=()=>{if(media?.matches)cancel();};
   const watcher=new MutationObserver(()=>{if(document.body.dataset.screen!=='gacha'||document.body.classList.contains('forceReduce')||document.body.classList.contains('mvGachaEco'))cancel();});
@@ -98,7 +107,7 @@ if(typeof window!=='undefined'){
   media?.addEventListener?.('change',motion);
   return {
    setCurrent:({isNew=false,name=''}={})=>{current={isNew:isNew===true,name:typeof name==='string'?name:''};},
-   play:detail=>{const result=controller.play(detail);if(result)cinematic.play({rarity:detail.rarity,...current});else cinematic.close();current={isNew:false,name:''};return result;},
+   play:detail=>{position=detail?{index:detail.index,count:detail.count}:null;const result=controller.play(detail);if(result)cinematic.play({rarity:detail.rarity,...current});else cinematic.close();current={isNew:false,name:''};return result;},
    close:cancel,
    dispose(){cancel();watcher.disconnect();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('mushiverse:profile-account',cancel);document.removeEventListener('mushiverse:battle-audio-open',cancel);media?.removeEventListener?.('change',motion);omen.remove();film.remove();}
   };
