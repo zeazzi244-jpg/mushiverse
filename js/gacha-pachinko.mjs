@@ -1,5 +1,6 @@
 // MUSHIVERSE: Gemini gacha presentation proposal, adapted to the settled-card
 // manual opener. No queue ownership, settlement, wallet, RNG, or card rendering.
+import {revealTimeline} from './gacha-cinema-v2.mjs';
 import {createSettledCinematicPlayer} from './gacha-cinematic-cues.mjs';
 const HIGH_RARITIES = new Set(['SSR', 'UR', 'LR']);
 const RARITIES = new Set(['N','R','SR','SSR','UR','LR']);
@@ -15,16 +16,16 @@ const labels = {
 };
 export function createPachinkoGachaController({
  paint, clear, cue=()=>{}, active=()=>true, reduced=()=>false,
- schedule=setTimeout, unschedule=clearTimeout, locale=()=> 'ja'
+ schedule=setTimeout, unschedule=clearTimeout, locale=()=> 'ja',mix=()=>{}
 }){
  let generation=0, timers=new Set();
  function close(){
   generation++;
   for(const id of timers)unschedule(id);
   timers.clear();
-  try{clear();}catch{/* presentation only */}
+  try{clear();mix('reset');}catch{/* presentation only */}
  }
- function play({rarity,index,count}={}){
+ function play({rarity,index,count,timeline}={}){
   close();
   if(![1,10].includes(count)||!Number.isInteger(index)||index<1||index>count||!RARITIES.has(rarity)||reduced()||!active())return false;
   const mine=generation, high=HIGH_RARITIES.has(rarity), strings=labels[locale()]||labels.en;
@@ -36,6 +37,19 @@ export function createPachinkoGachaController({
   function later(ms,fn){
    const id=schedule(()=>{timers.delete(id);if(mine!==generation)return;if(!safe()){close();return;}fn();},ms);
    timers.add(id);
+  }
+  if(timeline){
+   const {duration,disclose,freezeAt,freeze,high: hot,legend,alba}=timeline;
+   if(hot)mix('duck');
+   step('pulse',strings[0],'neutral','heartbeat');
+   if(alba){step('blackout','…');later(600,()=>step('chain',strings[1]));}
+   else later(Math.max(1,Math.floor(disclose*.35)),()=>step('chain',strings[1]));
+   if(freeze)later(freezeAt,()=>{mix('freeze');step('freeze',strings[2]);});
+   later(disclose,()=>{
+    if(hot){mix('impact');step('upgrade',rarity+' · '+strings[3],rarity,legend?'revival':'goldHit');}
+    else close();
+   });
+   later(duration,close);return true;
   }
   // Both neutral steps are identical for every settled rarity. No future-card
   // tier, fake loss, or RNG-dependent hint. Pause new SE before the real reveal.
@@ -85,7 +99,7 @@ if(typeof window!=='undefined'){
    clear:()=>{omen.hidden=true;omen.textContent='';delete omen.dataset.phase;delete omen.dataset.tier;},
    cue:detail=>document.dispatchEvent(new CustomEvent('mushiverse:gacha-pachinko-cue',{detail})),
    active,reduced,
-   locale
+   locale,mix:phase=>document.dispatchEvent(new CustomEvent('mushiverse:gacha-cinema-mix',{detail:{phase}}))
   });
   const cancel=()=>{controller.close();cinematic.close();};
   const visibility=()=>{if(document.hidden)cancel();};
@@ -97,8 +111,8 @@ if(typeof window!=='undefined'){
   document.addEventListener('mushiverse:battle-audio-open',cancel);
   media?.addEventListener?.('change',motion);
   return {
-   setCurrent:({isNew=false,name=''}={})=>{current={isNew:isNew===true,name:typeof name==='string'?name:''};},
-   play:detail=>{const result=controller.play(detail);if(result)cinematic.play({rarity:detail.rarity,...current});else cinematic.close();current={isNew:false,name:''};return result;},
+   setCurrent:({isNew=false,name='',cardId,edition,timeline}={})=>{current={isNew:isNew===true,name:typeof name==='string'?name:'',cardId,edition,timeline};},
+   play:detail=>{const timeline=current.timeline??revealTimeline({rarity:detail.rarity,...current});const result=controller.play({...detail,timeline});if(result)cinematic.play({rarity:detail.rarity,...current,timeline});else cinematic.close();current={isNew:false,name:''};return result;},
    close:cancel,
    dispose(){cancel();watcher.disconnect();document.removeEventListener('visibilitychange',visibility);document.removeEventListener('mushiverse:profile-account',cancel);document.removeEventListener('mushiverse:battle-audio-open',cancel);media?.removeEventListener?.('change',motion);omen.remove();film.remove();}
   };

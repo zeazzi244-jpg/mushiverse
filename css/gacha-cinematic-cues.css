@@ -30,3 +30,11 @@
 @keyframes mvCineBolt{0%{opacity:0}25%{opacity:.65}100%{opacity:0}}
 @keyframes mvCineSpark{0%{opacity:0;transform:translateY(8px) rotate(45deg)}20%{opacity:.85}100%{opacity:0;transform:translateY(-24px) rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvGachaCinematic{display:none!important}#mv88Reveal .mvGachaCinematic *{animation:none!important}}
+
+/* Current tapped capsule only; no pre-open metadata. */
+#mv88Reveal[data-opening-index] .mv88Close {position:sticky;bottom:0;margin-left:auto;min-width:44px;min-height:44px;z-index:8}
+#mv88Reveal:not(.mv88Burst) .mvPachinkoOmen[data-phase="blackout"],#mv88Reveal .mvPachinkoOmen[data-phase="freeze"]{background:#000;color:#fff;opacity:1}
+#mv88Reveal .mvPachinkoOmen[data-phase="pulse"]{background:linear-gradient(120deg,#210603,#a71e18,#210603);color:#fff}
+#mv88Reveal .mvGachaCinematic[data-effect="legendary"]{background:radial-gradient(ellipse,#0008,#06020deb);border:2px solid #d4af37}
+@media (min-width:768px){#mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:767px){#mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(2,minmax(0,1fr))}}

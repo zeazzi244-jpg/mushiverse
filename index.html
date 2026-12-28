@@ -4400,6 +4400,9 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
  function openIndividual(index){
   if(!validPresentation()||!individualActive||opening||index!==opened||index>=got.length)return;
   opening=true;const card=got[index],item=tenCapsules[index],isNew=confirmEffects===true&&card.isNew===true;
+  const timeline=window.mushiverseGachaTimeline?.({...card,isNew})??{duration:3000,disclose:820};
+  overlay.dataset.openingDuration=String(timeline.duration);overlay.dataset.discloseAt=String(timeline.disclose);
+  overlay.style.setProperty('--open-duration',timeline.duration+'ms');
   // No metadata or tier-dependent cue is attached to unopened capsules.
   item.cell.disabled=true;item.cell.dataset.openState='opening';
   for(const c of tenCapsules)c.cell.disabled=true;
@@ -4411,7 +4414,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   phase.textContent=gachaResultText('opening','カプセルを開封中…');
   if(confirmEffects)document.dispatchEvent(new CustomEvent('mushiverse:gacha-capsule-open',{detail:{index:index+1,count:got.length}}));
   if(!reduced)window.mushiverseGachaHaptic?.('light');
-  if(confirmEffects&&!reduced)try{pachinko?.setCurrent({isNew,name:card.name});pachinko?.play({rarity:card.rarity,index:index+1,count:got.length});}catch{/* fallback: normal opening */}
+  if(confirmEffects&&!reduced)try{pachinko?.setCurrent({isNew,name:card.name,cardId:card.cardId,edition:card.edition,timeline});pachinko?.play({rarity:card.rarity,index:index+1,count:got.length});}catch{/* fallback: normal opening */}
   effectTimer=setTimeout(()=>{
    if(!validPresentation()||!opening||opened!==index)return;
    item.orb.dataset.capsuleTone=card.rarity;demonstrator.dataset.capsuleTone=card.rarity;
@@ -4431,12 +4434,12 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
      }
     }catch{/* Optional effects cannot change the receipt. */}
    }
-  },820);
+  },timeline.disclose);
   // Exactly one presentation callback per tap. There is no timer that
   // opens the next capsule, including NEW, duplicate and reduced-motion cards.
   timer=setTimeout(()=>{
    if(!validPresentation()||!opening||opened!==index)return;
-   opening=false;pachinko?.close();opened=index+1;overlay.dataset.openedCount=String(opened);delete overlay.dataset.openingIndex;delete overlay.dataset.activeTier;overlay.dataset.phase='1';
+   opening=false;pachinko?.close();opened=index+1;overlay.dataset.openedCount=String(opened);delete overlay.dataset.openingIndex;delete overlay.dataset.openingDuration;delete overlay.dataset.discloseAt;delete overlay.dataset.activeTier;overlay.dataset.phase='1';
    if(confirmationMechanism)confirmationMechanism.hidden=true;
    burst.hidden=true;
    item.cell.dataset.openState='opened';item.orb.dataset.capsuleTone=card.rarity;
@@ -4456,7 +4459,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
    if(isNew&&got.length===10)document.dispatchEvent(new CustomEvent('mushiverse:gacha-new-card',{detail:{index:opened,count:got.length}}));
    if(opened===got.length){btn.textContent=gachaResultText('individualDone','すべての結果を見る');btn.setAttribute('aria-label',btn.textContent);btn.focus({preventScroll:true});}
    else{tenCapsules[opened].cell.disabled=false;tenCapsules[opened].cell.focus({preventScroll:true});}
-  },3000);
+  },timeline.duration);
  }
  function beginIndividual(){
   if(!validPresentation())return;
@@ -4490,7 +4493,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   ball.style.setProperty('--roll-size',size+'%');
   ball.style.setProperty('--roll-dx',((54.5-x)/size*100).toFixed(2)+'%');
   ball.style.setProperty('--roll-dy',((80.5-y)/size*100).toFixed(2)+'%');
-  ball.style.setProperty('--roll-delay',((many?620:590)+i*63)+'ms');
+  ball.style.setProperty('--roll-delay',((many?380:420)+i*55)+'ms');
   rollout.append(ball);
  }
  prelude.append(rollout);stage.before(prelude);
@@ -4500,7 +4503,7 @@ function showGachaReveal(got,{allowLegacyRepeat=true,confirmEffects=true}={}){
   stage.hidden=true;prelude.hidden=false;
   phase.textContent=gachaResultText('prelude','ハンドルを回して、カプセルを取り出す…');
   document.dispatchEvent(new Event('mushiverse:gacha-audio-prelude'));
-  preludeTimer=setTimeout(beginIndividual,got.length===10?1750:1050);
+  preludeTimer=setTimeout(beginIndividual,1400);
  }
 
  if(!reduced)btn.focus();

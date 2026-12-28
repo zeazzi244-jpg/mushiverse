@@ -16,11 +16,12 @@
   let confirmSource,confirmGain,confirmRequest=false,confirmGeneration=0;
   const inGacha=()=>document.body?.dataset?.screen==='gacha';
   // Prevent delayed phase events from restarting audio after reveal or close.
-  let drawOpen = false;
+  let drawOpen = false, cinemaSilent=false;
   const active = new Set();
   const cleanupBySource = new WeakMap();
 
   function volume() {
+    if(cinemaSilent)return 0;
     try {
       const explicit=localStorage.getItem('mushiverse-global-sfx-enabled-v1');
       if ((explicit??localStorage.getItem('mushiverse-tap-sounds-enabled')) === 'false') return 0;
@@ -225,7 +226,7 @@
     newCardCues.clear();openedCues.clear();cardCues.clear();pachinkoPulse.clear();pachinkoUpgrade.clear();
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
-    drawOpen = true;
+    drawOpen = true;cinemaSilent=false;
     confirmRequest=false;cancelConfirmation();
     if(!confirmBuffer&&!confirmLoading)confirmUnavailable=false;
     stop();
@@ -325,6 +326,7 @@
     noise(time+.19,2400,.10,.19);tone(time+.2,390,.14,.13,'triangle',160);
     noise(time+.39,1250,.13,.14);
   }));
+  document.addEventListener('mushiverse:gacha-cinema-mix',({detail})=>{if(!drawOpen)return;cinemaSilent=detail?.phase==='freeze';if(cinemaSilent){turn++;stop();cancelConfirmation();}});
   document.addEventListener('mushiverse:gacha-pachinko-cue',({detail})=>{
     if(!openedCues.has(detail?.index)||cardCues.has(detail?.index))return;
     // Short original synth effects composed from the supplied Gemini proposal.
@@ -394,6 +396,7 @@
   });
 
   function cancel() {
+    cinemaSilent=false;
     drawOpen = false;
     turn++;
     stop();cancelConfirmation();

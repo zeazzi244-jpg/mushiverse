@@ -49,12 +49,12 @@ export function cueForReveal(reveal) {
   });
 }
 
-export function planCurrentCapsule({rarity,isNew=false,name=''}) {
+export function planCurrentCapsule({rarity,isNew=false,name='',edition,timeline}) {
   const [reveal]=buildRevealQueue([{rarity,isNew:isNew===true}]);
   const cue=cueForReveal(reveal);
   return Object.freeze({...cue,rarity,effect:reveal.effect,
-    duration:Math.min(reveal.revealMs,2050),lightning:reveal.highRarity,
-    banner:cue.exclusiveCutIn&&name==='アルバセラフ'?'LR · アルバセラフ':rarity,isNew:isNew===true});
+    duration:timeline?Math.max(1,timeline.duration-timeline.disclose):Math.min(reveal.revealMs,2050),lightning:reveal.highRarity,
+    banner:cue.exclusiveCutIn&&name==='アルバセラフ'?'LR · アルバセラフ'+(Number.isInteger(edition)&&edition>=1&&edition<=3?' · #'+edition+' / 3':''):rarity,isNew:isNew===true});
 }
 // Exactly one already-tapped settled capsule, never the remaining queue.
 // The existing manual receipt opener owns the 3-second card gate.
@@ -71,8 +71,9 @@ export function createSettledCinematicPlayer({paint,clear,active=()=>true,reduce
    timers.add(timer);
   }
   // Existing shell reaches its actual tier at 820ms; no pre-reveal hint.
-  later(850,()=>paint(plan));
-  later(850+plan.duration,close);
+  const at=current.timeline?.disclose??850;
+  later(at,()=>paint(plan));
+  later(at+plan.duration,close);
   return true;
  };
  return Object.freeze({play,close});
