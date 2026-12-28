@@ -168,11 +168,10 @@ try:
             assert summary['earned']==2 and summary['paid']==1 and summary['follows']==1,summary
             # The legacy code path above remains unchanged. The explicit third gate
             # adds a custom phrase flow with neither plaintext nor token in server responses.
-            for p,d in ((pa,da),(pb,db)):
-                d.locator('#mvOnlineRoomClose').tap()
+            pa.context.close();pb.context.close()
             assert ctl('passphrase-enable')['ok']
+            pa,pb=new(A,390,844),new(B,428,926)
             for p in (pa,pb):
-                p.evaluate("window.dispatchEvent(new Event('online'))")
                 p.wait_for_function("window.onlineRoomAvailable===true")
             da=enter(pa)
             da.locator('#mvOnlineRoomCreatePassphrase').tap()
@@ -191,8 +190,7 @@ try:
             assert duplicate['data']=={'ok':False,'reason':'ROOM_UNAVAILABLE'},duplicate
             audit=ctl('passphrase-audit',token=token)
             assert audit=={'keyIsPeppered':True,'hasKey':True,'secretRls':True,'authRead':False,'serviceRead':False,'authRoomRead':False,'legacyBypass':False},audit
-            da.locator('#mvOnlineRoomClose').tap()
-            pa.wait_for_function("window.onlineRoomAvailable===true")
+            configure(pa,A);pa.wait_for_function("window.onlineRoomAvailable===true")
             da=enter(pa)
             expect(da.locator('#mvOnlineRoomPassphrase')).to_have_count(0)
             expect(da.get_by_text('合言葉は保存していません。',exact=False)).to_be_visible()
