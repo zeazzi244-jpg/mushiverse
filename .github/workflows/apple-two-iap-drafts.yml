@@ -1,0 +1,30 @@
+name: Apple two IAP draft preparation
+on:
+  push:
+    branches: [audit/rikuto2-apple-iap-drafts-20261228]
+    paths:
+      - '.github/workflows/apple-two-iap-drafts.yml'
+      - 'scripts/prepare-apple-two-iap-drafts.mjs'
+      - 'scripts/prepare-apple-two-iap-drafts.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: apple-two-iap-drafts-20261228
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/audit/rikuto2-apple-iap-drafts-20261228' && github.actor == github.repository_owner
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate draft guard in mocks
+        run: node --test scripts/prepare-apple-two-iap-drafts.test.mjs
+      - name: Dry run only, preflight the seven existing IAPs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/prepare-apple-two-iap-drafts.mjs
