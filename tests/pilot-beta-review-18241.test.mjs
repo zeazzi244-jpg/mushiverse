@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {auditBetaReview,assertReady,APP,BUNDLE,VERSION,BUILD,BUILD_ID,GROUP} from '../scripts/check-pilot-beta-review-18241.mjs';
+import {auditBetaReview,auditGeneralReviewContact,assertReady,APP,BUNDLE,VERSION,BUILD,BUILD_ID,GROUP} from '../scripts/check-pilot-beta-review-18241.mjs';
 const obj=(id,attributes)=>({id,attributes}),list=(...data)=>({data});
 function fixture(options={}){
  const calls=[];
@@ -34,20 +34,21 @@ function fixture(options={}){
 }
 test('GET-only preflight sees existing no group/notify enabled and no private field values leave audit',async()=>{
  const f=fixture(),a=await f.audit();
- assert.equal(a.externalGroupCount,0);assert.equal(a.autoNotify,true);assert.equal(a.demoPresent,true);
+ assert.equal(a.externalGroupCount,0);assert.equal(a.autoNotify,true);assert.equal(a.demoCredentialFieldsRead,false);
  assert.ok(f.calls.every(([,m])=>m==='GET'));assert.doesNotMatch(JSON.stringify(a),/private-|example\.invalid/);
- assert.throws(()=>assertReady(a,{approvedDedicatedDemo:true,expectedBaseline:a.protectedFingerprint}),/GROUP_OR_NOTIFY/);
+ assert.throws(()=>assertReady(a,{approvedDedicatedDemo:true,demoMetadataVerified:true,expectedBaseline:a.protectedFingerprint}),/GROUP_OR_NOTIFY/);
 });
 test('closed, empty exact group and complete metadata still need verified dedicated auth and protected baseline',async()=>{
  const a=await fixture({closed:true}).audit();
  assert.throws(()=>assertReady(a,{expectedBaseline:a.protectedFingerprint}),/DEDICATED/);
- assert.throws(()=>assertReady(a,{approvedDedicatedDemo:true,expectedBaseline:'wrong'}),/PROTECTED/);
- const plan=assertReady(a,{approvedDedicatedDemo:true,expectedBaseline:a.protectedFingerprint});
+ assert.throws(()=>assertReady(a,{approvedDedicatedDemo:true,expectedBaseline:a.protectedFingerprint}),/DEDICATED/);
+ assert.throws(()=>assertReady(a,{approvedDedicatedDemo:true,demoMetadataVerified:true,expectedBaseline:'wrong'}),/PROTECTED/);
+ const plan=assertReady(a,{approvedDedicatedDemo:true,demoMetadataVerified:true,expectedBaseline:a.protectedFingerprint});
  assert.deepEqual(plan.reviewSubmissionPlan,{endpoint:'betaAppReviewSubmissions',method:'POST',body:{data:{type:'betaAppReviewSubmissions',relationships:{build:{data:{type:'builds',id:BUILD_ID}}}}}});
  const before=await fixture().audit();assert.equal(before.protectedFingerprint,a.protectedFingerprint);
- for(const options of [{noDescription:true},{noWhatsNew:true},{review:{contactPhone:''}},{review:{demoAccountPassword:''}},{review:{demoAccountName:'owner@example.invalid'}},{review:{demoAccountRequired:null}},{submitted:true},{beta:{autoNotifyEnabled:true}},{build:{usesNonExemptEncryption:null}},{individuals:[obj('other',{})]},{noUploadProof:true}]){
+ for(const options of [{noDescription:true},{noWhatsNew:true},{review:{contactPhone:''}},{review:{demoAccountRequired:null}},{submitted:true},{beta:{autoNotifyEnabled:true}},{build:{usesNonExemptEncryption:null}},{individuals:[obj('other',{})]},{noUploadProof:true}]){
   const x=await fixture({closed:true,...options}).audit();
-  assert.throws(()=>assertReady(x,{approvedDedicatedDemo:true,expectedBaseline:x.protectedFingerprint}),undefined,JSON.stringify(options));
+  assert.throws(()=>assertReady(x,{approvedDedicatedDemo:true,demoMetadataVerified:true,expectedBaseline:x.protectedFingerprint}),undefined,JSON.stringify(options));
  }
  const guest=await fixture({closed:true,review:{demoAccountRequired:false,demoAccountName:'',demoAccountPassword:''}}).audit();
  assert.throws(()=>assertReady(guest,{expectedBaseline:guest.protectedFingerprint}),/DEDICATED/);
@@ -57,4 +58,19 @@ test('wrong build, open public link, unapproved group/testers and App Store atta
  for(const options of [{wrongBuild:true},{build:{expired:true}},{build:{buildAudienceType:'INTERNAL_ONLY'}},{group:{publicLinkEnabled:true}},{group:{publicLink:'https://public.invalid'}},{group:{name:'unapproved'}},{testers:[obj('other',{})]},{wrongGroupBuild:true},{attached:BUILD_ID}]){
   await assert.rejects(fixture({closed:true,...options}).audit(),undefined,JSON.stringify(options));
  }
+});
+\ntest('prior general-contact audit requests no personal login or password or notes',async()=>{
+ const calls=[];const get=async(path,method)=>{
+  calls.push(path);assert.equal(method,'GET');
+  assert.doesNotMatch(path,/demoAccountName|demoAccountPassword|notes/i);
+  const p=new URL('https://fixture.invalid/'+path).pathname.slice(1);
+  if(p==='builds')return list(obj('old-16841',{version:'16841',processingState:'VALID'}));
+  if(p==='apps/'+APP+'/appStoreVersions')return list(obj('version-old',{versionString:'1.0.11',platform:'IOS',appVersionState:'READY_FOR_DISTRIBUTION'}));
+  if(p==='appStoreVersions/version-old/relationships/build')return {data:{id:'old-16841',type:'builds'}};
+  if(p==='appStoreVersions/version-old/appStoreReviewDetail')return {data:obj('review',{contactFirstName:'private',contactLastName:'private',contactPhone:'private',contactEmail:'private',demoAccountRequired:true})};
+  throw Error('unexpected route');
+ };
+ const a=await auditGeneralReviewContact({get});
+ assert.equal(a.sourceFound,true);assert.equal(a.contactComplete,true);assert.equal(a.demoRequired,true);assert.equal(a.credentialFieldsRead,false);
+ assert.doesNotMatch(JSON.stringify(a),/private/);
 });

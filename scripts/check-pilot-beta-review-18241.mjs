@@ -14,15 +14,15 @@ const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
 const goodId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]+$/.test(x);
 const requireTrue=(x,msg)=>{if(!x)throw Error(msg)};
-export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=false,expectedBaseline}={}){
+export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=false,demoMetadataVerified=false,expectedBaseline}={}){
  requireTrue(a?.phase==='audit'&&a.build===BUILD&&a.buildIdMatches&&a.uploadVerified,'UNVERIFIED_UPLOAD');
  requireTrue(a.reviewState==='READY_FOR_BETA_SUBMISSION'&&!a.alreadySubmitted,'BETA_STATE_NOT_READY');
  requireTrue(a.exactClosedGroup&&a.externalGroupCount===1&&a.externalTesterCount===0&&!a.autoNotify,'GROUP_OR_NOTIFY_NOT_CLOSED');
  requireTrue(a.noCandidateAppStoreAttachment&&a.noIndividualAssignments&&a.ownerOnlyInternal,'AUDIENCE_NOT_SAFE');
  requireTrue(a.contactComplete&&a.localizationsComplete&&a.whatToTestComplete&&a.exportComplianceKnown,'REVIEW_METADATA_INCOMPLETE');
  // A stored flag/password alone never proves a dedicated reviewer account. Operator must verify ownership and access privately.
- requireTrue(a.demoRequired===true?(a.demoPresent&&!a.demoMatchesOwner&&approvedDedicatedDemo===true):
-   a.demoRequired===false&&(approvedGuestReview===true||(a.demoPresent&&!a.demoMatchesOwner&&approvedDedicatedDemo===true)),
+ requireTrue(a.demoRequired===true?(demoMetadataVerified===true&&approvedDedicatedDemo===true):
+   a.demoRequired===false&&(approvedGuestReview===true||(demoMetadataVerified===true&&approvedDedicatedDemo===true)),
    'DEDICATED_REVIEW_ACCESS_UNVERIFIED');
  requireTrue(typeof expectedBaseline==='string'&&expectedBaseline===a.protectedFingerprint,'PROTECTED_STATE_CHANGED_OR_UNVERIFIED');
  return {ready:true,build:BUILD,reviewSubmissionPlan:{endpoint:'betaAppReviewSubmissions',method:'POST',
@@ -85,7 +85,7 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
  const buildLoc=await all('builds/'+BUILD_ID+'/betaBuildLocalizations',{'fields[betaBuildLocalizations]':'locale,whatsNew'},read);
  // Read this minimum sensitive response only to test existence; no contact/login/password strings leave the function.
  let review;
- try{review=(await read('apps/'+APP+'/betaAppReviewDetail?fields%5BbetaAppReviewDetails%5D=contactFirstName%2CcontactLastName%2CcontactPhone%2CcontactEmail%2CdemoAccountRequired%2CdemoAccountName%2CdemoAccountPassword')).data?.attributes}catch(e){if(!/HTTP 404$/.test(String(e?.message)))throw e;}
+ try{review=(await read('apps/'+APP+'/betaAppReviewDetail?fields%5BbetaAppReviewDetails%5D=contactFirstName%2CcontactLastName%2CcontactPhone%2CcontactEmail%2CdemoAccountRequired')).data?.attributes}catch(e){if(!/HTTP 404$/.test(String(e?.message)))throw e;}
  const localizationsComplete=appLoc.length>0&&appLoc.every(x=>present(x.attributes?.locale)&&present(x.attributes?.description)&&present(x.attributes?.feedbackEmail));
  const whatToTestComplete=buildLoc.length>0&&buildLoc.every(x=>present(x.attributes?.locale)&&present(x.attributes?.whatsNew));
  const demoRequired=typeof review?.demoAccountRequired==='boolean'?review.demoAccountRequired:null;
@@ -95,14 +95,38 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
   noCandidateAppStoreAttachment:true,protectedFingerprint,protectedVersionCount:protectedVersions.length,protectedInternalGroupCount:internal,
   contactComplete:['contactFirstName','contactLastName','contactPhone','contactEmail'].every(k=>present(review?.[k])),
   localizationsComplete,appLocalizationCount:appLoc.length,whatToTestComplete,buildLocalizationCount:buildLoc.length,
-  demoRequired,demoPresent:present(review?.demoAccountName)&&present(review?.demoAccountPassword),demoMatchesOwner:address(review?.demoAccountName)===owner,
+  demoRequired,demoCredentialFieldsRead:false,demoDedicatedIdentityVerified:false,
   exportComplianceKnown:builds[0].attributes.usesNonExemptEncryption===false};
+}
+// General App Review contact reuse audit: exact previously attached build 16841 only.
+// Do not request demo account name/password or notes (which may contain private credentials).
+export async function auditGeneralReviewContact({get=apple}={}){
+ const read=path=>get(path,'GET');
+ const builds=await all('builds',{'filter[app]':APP,'filter[version]':'16841','fields[builds]':'version,processingState'},read);
+ if(builds.length!==1||builds[0].attributes?.version!=='16841')return {sourceBuild:'16841',sourceFound:false,contactComplete:false,demoRequired:null,credentialFieldsRead:false};
+ const b=builds[0];
+ const versions=await all('apps/'+APP+'/appStoreVersions',{'fields[appStoreVersions]':'versionString,platform,appVersionState,appStoreState'},read);
+ const matching=[];
+ for(const v of versions.filter(x=>x.attributes?.platform==='IOS')){
+  const link=await read('appStoreVersions/'+v.id+'/relationships/build');
+  if(link?.data?.id===b.id)matching.push(v);
+ }
+ if(matching.length!==1)return {sourceBuild:'16841',sourceFound:false,contactComplete:false,demoRequired:null,credentialFieldsRead:false};
+ const v=matching[0];let attrs;
+ try{attrs=(await read('appStoreVersions/'+v.id+'/appStoreReviewDetail?fields%5BappStoreReviewDetails%5D=contactFirstName%2CcontactLastName%2CcontactPhone%2CcontactEmail%2CdemoAccountRequired')).data?.attributes}
+ catch(e){if(!/HTTP 404$/.test(String(e?.message)))throw e;}
+ const state=v.attributes.appVersionState??v.attributes.appStoreState;
+ return {sourceBuild:'16841',sourceFound:true,sourceVersion:v.attributes.versionString,sourceState:state,
+  contactComplete:['contactFirstName','contactLastName','contactPhone','contactEmail'].every(k=>present(attrs?.[k])),
+  demoRequired:typeof attrs?.demoAccountRequired==='boolean'?attrs.demoAccountRequired:null,
+  credentialFieldsRead:false,dedicatedDemoOwnershipVerified:false};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  try{
   requireTrue(process.env.GITHUB_REPOSITORY==='zeazzi244-jpg/mushiverse'&&process.env.GITHUB_REF==='refs/heads/'+AUDIT_BRANCH&&process.env.GITHUB_EVENT_NAME==='push','AUDIT_BRANCH_ONLY');
   const a=await auditBetaReview({uploadVerified:process.env.PILOT_UPLOAD_VERIFIED==='true'});
   console.log(JSON.stringify(a));
+  console.log(JSON.stringify({generalReviewContact:await auditGeneralReviewContact()}));
   console.log('READ ONLY. No submission, group, invite, app version or review metadata was changed.');
  }catch(e){
   const http=String(e?.message).match(/HTTP (\d{3})$/);
