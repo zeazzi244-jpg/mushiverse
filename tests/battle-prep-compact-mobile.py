@@ -53,6 +53,16 @@ def measure(page,url,width,height,before):
     data={'headerY':round(header['y'],1),'firstY':round(first['y'],1),'rosterHeight':round(roster.bounding_box()['height'],1),
           'rowHeight':round(first['height'],1),'artHeight':round(d.locator('.soloRosterThumb').first.bounding_box()['height'],1)}
     if not before:
+        footer=d.locator('.soloPrepNav')
+        expect(footer).to_be_visible()
+        expect(footer.locator('button')).to_have_count(4)
+        expect(footer.locator('[data-prep-tab=battle]')).to_have_attribute('aria-current','page')
+        assert footer.locator('button').evaluate_all("es=>es.map(e=>e.getAttribute('aria-label'))")==['ホーム','バトル','ガチャ','カード']
+        assert footer.evaluate("e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1}")
+        assert footer.locator('button').evaluate_all("es=>es.every(e=>{const b=e.getBoundingClientRect();return b.width>=44&&b.height>=44})")
+        d.evaluate("e=>e.scrollTop=e.scrollHeight")
+        assert d.locator('.soloTutorialReplay').bounding_box()['y']+d.locator('.soloTutorialReplay').bounding_box()['height']<=footer.bounding_box()['y']+1
+        d.evaluate("e=>e.scrollTop=0")
         for target in [d.locator('.soloModeTabs button'), d.locator('.soloFilters input,.soloFilters select'),
                        rows, d.locator('.soloRosterPages button'),d.locator('.mvBattleV1Top button')]:
             assert target.evaluate_all("es=>es.every(e=>{const b=e.getBoundingClientRect();return b.width>=44&&b.height>=44})")
@@ -88,8 +98,24 @@ def measure(page,url,width,height,before):
     assert ready.bounding_box()['height']>=44 and back.bounding_box()['height']>=44
     if width==428:page.screenshot(path=str(OUT/('compare-before-428.png' if before else 'compare-after-428.png')),animations='disabled')
     if not before:
+        # Route from selected comparison; modal/audio cleanup occurs before
+        # the original navigation button handles the route. Reopen cleanly.
+        for tab in ('profile','gacha','collection'):
+            expect(footer).to_be_visible()
+            d.evaluate("e=>e.scrollTop=e.scrollHeight")
+            assert back.bounding_box()['y']+back.bounding_box()['height']<=footer.bounding_box()['y']+1
+            footer.locator(f'[data-prep-tab={tab}]').tap()
+            expect(d).not_to_be_visible()
+            page.wait_for_function("tab=>document.body.dataset.screen===tab",arg=tab)
+            assert page.evaluate("()=>JSON.parse(localStorage.getItem('mushiverse-v77-game:user:prep-fixture')).coins===70")
+            page.locator('#mvBattleNav').tap()
+            expect(d.locator('.soloStepCount')).to_have_text('1 / 3')
+            expect(footer).to_be_visible()
+            rows.first.tap()
+            expect(d.locator('.soloStepCount')).to_have_text('2 / 3')
         back.tap();expect(d.locator('.soloStepCount')).to_have_text('1 / 3')
         rows.first.tap();ready.tap()
+        expect(footer).not_to_be_visible()
         expect(d.locator('.rpsCard[data-art=true]')).to_have_count(2)
         expect(d.locator('canvas.rpsInsectModel')).to_have_count(0)
         expect(d.locator('#mvBattleV1ChoiceTimer')).to_contain_text('10',timeout=6000)

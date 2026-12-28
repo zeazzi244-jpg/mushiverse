@@ -58,7 +58,8 @@ function validCards(cards){return [...new Map((Array.isArray(cards)?cards:[]).fi
 export function mountBattleV1Preview(){
  if(window.mushiverseOpenBattlePreview||!document.querySelector('#mvBattleNav,#mvDuelOpen'))return;
  const dialog=make('dialog',undefined,'mvBattleV1Dialog');
- const body=make('div',undefined,'mvBattleV1Body');dialog.append(body);document.body.append(dialog);
+ const body=make('div',undefined,'mvBattleV1Body');
+ const prepNav=make('nav',undefined,'soloPrepNav');prepNav.hidden=true;dialog.append(body,prepNav);document.body.append(dialog);
  const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
  let koAnnounced=false,timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
@@ -495,7 +496,37 @@ export function mountBattleV1Preview(){
   const instruction=make('p',message);if(game.guidedTutorial){instruction.setAttribute('role','status');if(guidedAttempt){instruction.dataset.guidedAttempt=String(guidedAttempt.outcome);instruction.dataset.playerHand=guidedAttempt.playerHand;instruction.dataset.cpuHand=guidedAttempt.cpuHand;}}tip.append(instruction,config.firstPartner?.legacy?button(tr('スキップ','Skip'),()=>finishFirstPartner('skipped')):button(config.developerReplay?tr('ホームへもどる','Back to Home'):tr('あとでつづける','Continue later'),closeForRoute));
   const error=make('small','','soloFirstPartnerError');error.setAttribute('role','status');tip.append(error);return tip;
  }
+ // A modal makes the underlying application tabs inert. Mirror their
+ // actual controls inside the modal, and dispatch the original route only
+ // after the modal's close event has finished battle/audio cleanup.
+ function renderPrepNav(){
+  const show=!game&&phase==='prep';prepNav.hidden=!show;prepNav.replaceChildren();
+  if(!show)return;
+  prepNav.setAttribute('aria-label',tr('メインメニュー','Main menu'));
+  for(const [tab,selector,label] of [
+   ['profile','nav.nav button[data-tab="profile"]',tr('ホーム','Home')],
+   ['battle','nav.nav #mvBattleNav',tr('バトル','Battle')],
+   ['gacha','nav.nav button[data-tab="gacha"]',tr('ガチャ','Gacha')],
+   ['collection','nav.nav button[data-tab="collection"]',tr('カード','Cards')]
+  ]){
+   const original=document.querySelector(selector);
+   const item=button(undefined,()=>{
+    if(tab==='battle'||!valid()||game||phase!=='prep'||!original?.isConnected)return;
+    const owner=accountKey;
+    prepNav.querySelectorAll('button').forEach(b=>{b.disabled=true;});
+    dialog.addEventListener('close',()=>{if(!dialog.open&&owner===walletKey()&&original.isConnected)original.click();},{once:true});
+    closeForRoute();
+   },'soloPrepNavItem');
+   item.dataset.prepTab=tab;item.setAttribute('aria-label',label);
+   const icon=original?.querySelector('b')?.cloneNode(true);
+   if(icon){icon.removeAttribute('id');icon.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));icon.setAttribute('aria-hidden','true');item.append(icon);}
+   item.append(make('span',label));
+   if(tab==='battle')item.setAttribute('aria-current','page');
+   prepNav.append(item);
+  }
+ }
  function render(){
+  renderPrepNav();
   const w=words();dialog.lang=battleCopy[lang()]?lang():'en';dialog.setAttribute('aria-label',w.title);
   body.replaceChildren();body.classList.toggle('mvBattleV1Playing',!!game);dialog.classList.toggle('soloBattleFocus',!!game);dialog.classList.toggle('soloPrepFocus',!game&&phase==='prep');body.dataset.phase=phase;body.dataset.clockPressure='idle';body.dataset.stakes='normal';body.dataset.guidedTutorial=String(game?.guidedTutorial===true);
   const header=make('div',undefined,'mvBattleV1Top');header.append(make('h2',game?tr('ムシバース バトル','MUSHIVERSE BATTLE'):phase==='prep'?tr('バトル準備','Battle setup'):w.title));
