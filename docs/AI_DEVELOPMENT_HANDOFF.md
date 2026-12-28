@@ -100,3 +100,10 @@
 - [署名・配信CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52207643272) 成功。1.0.12（17641）Apple VALID、INTERNAL_ONLY、IN_BETA_TESTING、外部NOT_APPLICABLE、Account Holderのみのグループ割当確認済み。11:09本人の明示再承認後に本人限定配信だけを実行。一般公開・本番DB・16841・ガチャV2未変更。本人iPhoneのインストール・勝利はまだ確認されていない。
 - ガチャV2隔離枝 `dev/rikuto2-card-rarity-gacha-cinema-v2-20261228`、`c7d8d54a57298d34a8cc4230535095e7d7e283b5`、[全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52202926470) 988/988、失敗/スキップ0、[署名無しiOS](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52202566567) 同一Swiftソース合格。[変更19ファイル](https://github.com/zeazzi244-jpg/mushiverse/compare/f387d5b22efb72606629c93061c8f6414c44ccb2...c7d8d54a57298d34a8cc4230535095e7d7e283b5) に抽選・天井・価格・IAP7・残高・購入履歴の差分なし。10連秘匿→順番タップ、SKIP後追加消費なし、レア別タイミング、LR専用演出、Guitar×EDM音響テスト成功。Gemini監査合格（ユーザー報告）。未配信、実機60fps/サイレントスイッチ未確認。本人の新たな承認前に署名branchへ混ぜない。
 - **次の一手**：本人はTestFlight 17641へ上書き更新し、ホーム→詳細設定→「チュートリアルをもう一度遊ぶ」で4ターン必殺技勝利・誤操作救済・カード/コイン/XP不変を確認。初回カード配布・招待報酬の本番スキーマと有効化は未承認につき保留。カードBGM全面刷新も別工程。実機・本番導入の完了をCI成功と混同しない。
+
+
+## 12. 自由選択・効果音改善と配信（2026-12-28 11:58 JST）
+- 本人は17641で4ターン勝利を確認したが、他の手を押しても反応が分かりにくいと指摘。3手自由タップ、正誤問わず採用済み3種SE、誤選択時も両手とRPS結果表示、HP・ターン・資産不変で10秒やり直し。正解4回で必殺技KO、効果音OFFを尊重。
+- `5a9d0a0e0a0a7a77ee9849f510f40a7ef1439573`（`dev/tutorial-guided-victory-20261228` および本人限定署名branch同一）。[隔離CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52209791565)と[再プレイ](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52209791593)全成功、987/987・失敗/スキップ0、400カード×3得意手×2レベルの2400条件、初回と再プレイの実画面タップ・音響検証成功。[署名branch CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52210848923)・[再プレイ](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52210848913)全成功。
+- [署名配信](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52212306035)全成功。1.0.12（17741）Apple VALID / INTERNAL_ONLY / IN_BETA_TESTING / external NOT_APPLICABLE、Account Holder-onlyグループ割当確認。本人iPhone確認は未完了。公開・審査提出・本番DB・資産・IAP7・16841は変更なし、ガチャV2は隔離未配信、年齢指定13+はユーザーの決定で維持。
+- 配信100%（実測）、初回本番導入・本人実機含むチュートリアル全体約95%（推定）。次の一手：本人が17741へ上書き更新、3手タップ・SE・誤操作の結果とHP不変・4回成功の必殺技KOを確認。未承認の本番初回配布・招待導入には触れない。
