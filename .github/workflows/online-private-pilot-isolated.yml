@@ -1,7 +1,7 @@
 name: Online private pilot isolated
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-online-private-pilot-20261228']
+    branches: ['dev/rikuto2-card-rarity-online-private-pilot-20261228', 'dev/rikuto2-card-rarity-online-pilot-external-beta-20261228']
   workflow_dispatch:
 permissions:
   contents: read
