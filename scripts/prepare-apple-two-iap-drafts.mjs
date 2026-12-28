@@ -250,14 +250,42 @@ export async function runDraftRegistration(request,{write=false,resume=false,exp
   if(err)throw err;
   return {baseline,postCount};
 }
+export async function auditKnownDrafts(request,report=console.log){
+ await appVerified(request);
+ const listed=await products(request),candidates=candidateRows(listed);
+ check(candidates.length===2,'ASC_EXPECTED_TWO_DRAFTS');
+ for(const [p,id] of [[PROPOSED[0],'6853069197'],[PROPOSED[1],'6853072561']]){
+   const item=candidates.find(x=>x.id===id&&x.attributes?.productId===p.sku);
+   check(item&&item.attributes?.inAppPurchaseType==='CONSUMABLE'&&DRAFT_STATES.has(item.attributes.state),'ASC_KNOWN_DRAFT_MISMATCH');
+   const s=await schedule(request,id),point=await pricePoint(request,id,p.jpy),a=await availability(request,id);
+   check(s?.base==='JPN'&&s.manual.some(r=>r[1]==='JPN'&&r[2]===point&&Number(r[3])===p.jpy&&r[5]===null),'ASC_KNOWN_DRAFT_PRICE_MISMATCH');
+   check(a===null||(!a.newTerritories&&a.territories.length===0),'ASC_KNOWN_DRAFT_AVAILABILITY');
+   const versions=await rawRows(request,'/v2/inAppPurchases/'+id+'/versions',{'fields[inAppPurchaseVersions]':'state',limit:'200'});
+   const legacy=await rawRows(request,'/v2/inAppPurchases/'+id+'/inAppPurchaseLocalizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+   const info={sku:p.sku,id,jpy:p.jpy,state:item.attributes.state,available:false,versionCount:versions.length,versions:versions.map(v=>({id:v.id,state:v.attributes?.state})),legacyLocales:legacy.length};
+   for(const v of versions){
+     try{
+       const locales=await rawRows(request,'/v1/inAppPurchaseVersions/'+v.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,version',limit:'200'});
+       info.locales=(info.locales??[]).concat(locales.map(l=>({locale:l.attributes?.locale,nameMatches:l.attributes?.name===p.name,descriptionMatches:l.attributes?.description===p.description})));
+     }catch(e){info.localeGetStatus=/^ASC_HTTP_[0-9]{3}$/.test(e.message)?e.message:'ASC_LOCALE_GET_FAILED'}
+   }
+   report('ASC known draft audit: '+JSON.stringify(info));
+ }
+ const baseline=await fingerprint(request,listed);
+ report('ASC known drafts original fingerprint: '+JSON.stringify(baseline));
+ return baseline;
+}
 const safe=/^(?:ASC_[A-Z_]+|ASC_HTTP_[1-5][0-9]{2})$/;
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   try{
+    if(process.argv.includes('--audit-both-known'))await auditKnownDrafts(apiRequest(process.env,false));
+    else {
     const write=process.argv[2]==='--apply-approved-two-drafts';
     const resume=process.argv.includes('--resume-known-24000');
     check(!write||process.env.ASC_DRAFT_WRITE_APPROVAL==='20261228-two-drafts-only','ASC_WRITE_DISABLED');
     const expectedFingerprint=write?JSON.parse(process.env.ASC_EXPECTED_BASELINE_JSON??'null'):null;
     await runDraftRegistration(apiRequest(process.env,write),{write,resume,expectedFingerprint});
+    }
   }catch(error){
     console.error('ASC operation halted: '+(safe.test(error?.message??'')?error.message:'ASC_UNEXPECTED_ERROR'));
     process.exitCode=1;
