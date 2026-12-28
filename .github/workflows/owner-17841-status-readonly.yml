@@ -1,0 +1,42 @@
+name: Owner build 17841 read-only status
+on:
+  push:
+    branches: ['dev/rikuto2-owner-17841-status-readonly-20261228']
+permissions:
+  contents: read
+jobs:
+  read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check exact Apple build without uploading or assigning
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {apple} from './scripts/restore-ios-signing.mjs';
+          import {all,verifyOwnerGroups} from './scripts/check-owner-testflight.mjs';
+          const bundle='com.rikuto.mushiverse', app='6826061606', version='17841';
+          const get=(path,method='GET')=>{if(method!=='GET')throw Error('Read-only check');return apple(path,'GET');};
+          const apps=await all('apps',{'filter[bundleId]':bundle,'fields[apps]':'bundleId'},get);
+          if(apps.length!==1||apps[0].id!==app||apps[0].attributes.bundleId!==bundle)throw Error('Wrong app');
+          const builds=await all('builds',{'filter[app]':app,'filter[version]':version,'fields[builds]':'version,processingState,buildAudienceType,expired'},get);
+          if(builds.length>1)throw Error('Ambiguous build');
+          if(!builds.length){console.log(JSON.stringify({version,visible:false}));process.exit(0);}
+          const b=builds[0];if(b.attributes?.version!==version)throw Error('Wrong build');
+          console.log(JSON.stringify({version,visible:true,processingState:b.attributes.processingState,audience:b.attributes.buildAudienceType,expired:b.attributes.expired}));
+          if(b.attributes.processingState==='VALID'){
+            const beta=await get('builds/'+b.id+'/buildBetaDetail');
+            const groups=await all('builds/'+b.id+'/betaGroups',{'fields[betaGroups]':'isInternalGroup'},get);
+            const owner=await verifyOwnerGroups(get);
+            console.log(JSON.stringify({version,internal:beta.data?.attributes?.internalBuildState,external:beta.data?.attributes?.externalBuildState,groups:groups.length,ownerOnlyAssigned:groups.length>0&&groups.every(g=>g.attributes?.isInternalGroup===true&&owner.safe.includes(g.id))}));
+          }
+          NODE
