@@ -157,6 +157,13 @@ export async function runDraftRegistration(request,{write=false,resume=false,exp
     check(partialAvailability===null||(!partialAvailability.newTerritories&&partialAvailability.territories.length===0),'ASC_NEW_AVAILABILITY_UNEXPECTED');
     const v=await rawRows(request,'/v2/inAppPurchases/'+RESUME_ID+'/versions',{'fields[inAppPurchaseVersions]':'state',limit:'200'});
     const l=await rawRows(request,'/v2/inAppPurchases/'+RESUME_ID+'/inAppPurchaseLocalizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+    const diagnostic={knownDraftId:RESUME_ID,verifiedJpy:15000,availabilityConfigured:false,versionCount:v.length,versions:v.map(x=>({id:x.id,state:x.attributes?.state})),legacyLocaleCount:l.length,legacyLocales:l.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state}))};
+    for(const version of v){
+      const vl=await rawRows(request,'/v1/inAppPurchaseVersions/'+version.id+'/localizations',{'fields[inAppPurchaseLocalizations]':'locale,name,description,state',limit:'200'});
+      diagnostic.versionLocales=(diagnostic.versionLocales??[]).concat(vl.map(x=>({locale:x.attributes?.locale,nameMatches:x.attributes?.name===PROPOSED[0].name,descriptionMatches:x.attributes?.description===PROPOSED[0].description,state:x.attributes?.state})));
+    }
+    report('ASC read-only partial diagnostic: '+JSON.stringify(diagnostic));
+    if(!write)return {diagnostic};
     check(v.length===0&&l.length===0,'ASC_RESUME_METADATA_ALREADY_PRESENT');
   }else check(candidates.length===0,'ASC_DRAFT_ALREADY_EXISTS');
   const baseline=await fingerprint(request,listed);

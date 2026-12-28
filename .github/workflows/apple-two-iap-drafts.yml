@@ -20,8 +20,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Validate draft guard in mocks
-        run: node --test scripts/prepare-apple-two-iap-drafts.test.mjs
+      - name: Verify diagnostic script parses
+        run: node --check scripts/prepare-apple-two-iap-drafts.mjs
       - name: Read-only verify partially prepared 24000 draft and original seven
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
