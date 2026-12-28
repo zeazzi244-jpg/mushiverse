@@ -32,10 +32,22 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             page.clock.run_for(1);expect(film).to_have_attribute("data-effect","gold");expect(film).to_have_attribute("data-new","false")
             assert film.evaluate("e=>getComputedStyle(e).pointerEvents==='none'")
             assert film.locator(".mvCineParticles i").count()==6
+            def expect_v5_art(selector,filename):
+                layer=film.locator(selector)
+                expect(layer).to_be_visible()
+                assert filename in layer.evaluate("e=>getComputedStyle(e).backgroundImage")
+                assert layer.evaluate("""async e=>{
+                    const url=getComputedStyle(e).backgroundImage.slice(5,-2);
+                    const img=new Image();img.src=url;await img.decode();return img.naturalWidth>0;
+                }""")
+            expect_v5_art(".mvV5Mechanism","mech_beetle.svg")
+            expect_v5_art(".mvV5Reserve","reserve_gold.svg")
             page.clock.run_for(150);page.screenshot(path=str(OUT/f"ssr-{width}.png"),animations="allow")
             page.clock.run_for(329);expect(film).to_be_visible()
             expect(cells.nth(1)).to_be_disabled();page.clock.run_for(1);expect(film).not_to_be_visible();expect(cells.nth(1)).to_be_enabled()
             cells.nth(1).tap();page.clock.run_for(1500);expect(film).to_have_attribute("data-effect","legendary");expect(film).to_have_attribute("data-new","true");expect(film.locator(".mvCineBanner")).to_have_text("LR · アルバセラフ")
+            expect_v5_art(".mvV5Mechanism","mech_albaseraph.svg")
+            expect_v5_art(".mvV5Reserve","reserve_rainbow.svg")
             page.clock.run_for(350);page.screenshot(path=str(OUT/f"lr-{width}.png"),animations="allow")
             page.clock.run_for(550);expect(film).to_be_visible();page.clock.run_for(1800);expect(film).not_to_be_visible()
             page.clock.run_for(100);expect(cells.nth(2)).to_be_enabled()
