@@ -53,8 +53,8 @@ export async function preflightBetaMetadata({get=apple,uploadVerified=false,base
 }
 // A future supervised execution may call this only after independent review.
 // Never accepts arbitrary paths, resource IDs, payloads or tester data.
-export async function prepareBetaMetadata({approved=false,contactReuseApproved=false,reviewAccountVerified=false,uploadVerified=false,baseline,request}={}){
- ok(approved===true&&contactReuseApproved===true&&reviewAccountVerified===true&&uploadVerified===true&&typeof baseline==='string'&&typeof request==='function','PREPARATION_NOT_AUTHORIZED');
+export async function prepareBetaMetadata({approved=false,contactReuseApproved=false,dedicatedAccountExistsVerified=false,uploadVerified=false,baseline,request}={}){
+ ok(approved===true&&contactReuseApproved===true&&dedicatedAccountExistsVerified===true&&uploadVerified===true&&typeof baseline==='string'&&typeof request==='function','PREPARATION_NOT_AUTHORIZED');
  const read=p=>request(p,'GET');
  const initial=await auditBetaReview({get:request,uploadVerified});
  safeBefore(initial,baseline);
@@ -87,7 +87,7 @@ export async function prepareBetaMetadata({approved=false,contactReuseApproved=f
  ok(groups.filter(g=>g.id===groupId&&g.attributes?.name===GROUP&&g.attributes?.isInternalGroup===false&&g.attributes?.publicLinkEnabled===false&&g.attributes?.hasAccessToAllBuilds===false).length===1,'NEW_GROUP_ID_NOT_CONFIRMED');
  await request('betaGroups/'+groupId+'/relationships/builds','POST',{data:[{type:'builds',id:BUILD_ID}]});
  a=await protect();ok(a.exactClosedGroup&&a.externalGroupCount===1&&a.externalTesterCount===0&&!a.autoNotify&&!a.alreadySubmitted,'FINAL_EMPTY_GROUP_NOT_CONFIRMED');
- return {prepared:true,build:BUILD,contactComplete:a.contactComplete,appLocalizationCount:a.appLocalizationCount,buildLocalizationCount:a.buildLocalizationCount,autoNotify:false,externalGroupClosed:true,externalTesterCount:0,protectedFingerprint:a.protectedFingerprint,reviewSubmitted:false};
+ return {prepared:true,build:BUILD,dedicatedLoginVerified:false,contactComplete:a.contactComplete,appLocalizationCount:a.appLocalizationCount,buildLocalizationCount:a.buildLocalizationCount,autoNotify:false,externalGroupClosed:true,externalTesterCount:0,protectedFingerprint:a.protectedFingerprint,reviewSubmitted:false};
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  try{

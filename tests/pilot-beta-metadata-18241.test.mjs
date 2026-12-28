@@ -50,7 +50,7 @@ function fixture(options={}){
  };
  const run=async patch=>{
   const before=await auditBetaReview({get:request,uploadVerified:true});
-  return prepareBetaMetadata({approved:true,contactReuseApproved:true,reviewAccountVerified:true,uploadVerified:true,baseline:before.protectedFingerprint,request,...patch});
+  return prepareBetaMetadata({approved:true,contactReuseApproved:true,dedicatedAccountExistsVerified:true,uploadVerified:true,baseline:before.protectedFingerprint,request,...patch});
  };
  return {writes,calls,run};
 }
@@ -58,13 +58,13 @@ test('only exact closed group and localized metadata operations; never transfer 
  const f=fixture(),r=await f.run();
  assert.equal(f.writes.length,8);
  assert.deepEqual(f.writes.map(x=>x[0]),['betaAppReviewDetails/'+reviewId,'betaAppLocalizations','betaAppLocalizations','betaBuildLocalizations','betaBuildLocalizations','buildBetaDetails/'+detailId,'betaGroups','betaGroups/'+groupId+'/relationships/builds']);
- assert.equal(r.prepared,true);assert.equal(r.externalTesterCount,0);assert.equal(r.reviewSubmitted,false);
+ assert.equal(r.prepared,true);assert.equal(r.dedicatedLoginVerified,false);assert.equal(r.externalTesterCount,0);assert.equal(r.reviewSubmitted,false);
  assert.doesNotMatch(JSON.stringify(f.writes),/demoAccountName|demoAccountPassword|betaAppReviewSubmissions|appStoreVersions|betaTesters/);
  assert.doesNotMatch(JSON.stringify(r),/example\.invalid|fixture/);
  assert.equal(Object.keys(LOCALES).length,2);
 });
 test('deny missing authorization, credential proof or changed baseline before mutation',async()=>{
- for(const patch of [{approved:false},{contactReuseApproved:false},{reviewAccountVerified:false},{uploadVerified:false},{baseline:'wrong'}]){
+ for(const patch of [{approved:false},{contactReuseApproved:false},{dedicatedAccountExistsVerified:false},{uploadVerified:false},{baseline:'wrong'}]){
   const f=fixture();await assert.rejects(f.run(patch));assert.equal(f.writes.length,0);
  }
 });
