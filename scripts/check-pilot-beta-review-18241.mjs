@@ -1,0 +1,112 @@
+// Exact 18241 Beta App Review GET-only audit / transition guard.
+// Never performs any Apple write, beta review submission, group mutation or invitation.
+// No credential or contact value is returned, printed or persisted.
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {apple} from './restore-ios-signing.mjs';
+import {all} from './check-owner-testflight.mjs';
+export const APP='6826061606',BUNDLE='com.rikuto.mushiverse',VERSION='1.0.12',BUILD='18241',
+ BUILD_ID='03885c47-8d45-4c3b-9b89-88181fb18d9c',UPLOAD_SHA='c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa',
+ AUDIT_BRANCH='dev/rikuto2-card-rarity-pilot-beta-review-18241-20261228',GROUP='MUSHIVERSE Online Pilot 18241';
+const present=x=>typeof x==='string'&&x.trim().length>0;
+const address=x=>present(x)?x.trim().toLowerCase():null;
+const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+const goodId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]+$/.test(x);
+const requireTrue=(x,msg)=>{if(!x)throw Error(msg)};
+export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=false,expectedBaseline}={}){
+ requireTrue(a?.phase==='audit'&&a.build===BUILD&&a.buildIdMatches&&a.uploadVerified,'UNVERIFIED_UPLOAD');
+ requireTrue(a.reviewState==='READY_FOR_BETA_SUBMISSION'&&!a.alreadySubmitted,'BETA_STATE_NOT_READY');
+ requireTrue(a.exactClosedGroup&&a.externalGroupCount===1&&a.externalTesterCount===0&&!a.autoNotify,'GROUP_OR_NOTIFY_NOT_CLOSED');
+ requireTrue(a.noCandidateAppStoreAttachment&&a.noIndividualAssignments&&a.ownerOnlyInternal,'AUDIENCE_NOT_SAFE');
+ requireTrue(a.contactComplete&&a.localizationsComplete&&a.whatToTestComplete&&a.exportComplianceKnown,'REVIEW_METADATA_INCOMPLETE');
+ // A stored flag/password alone never proves a dedicated reviewer account. Operator must verify ownership and access privately.
+ requireTrue(a.demoRequired===true?(a.demoPresent&&!a.demoMatchesOwner&&approvedDedicatedDemo===true):
+   a.demoRequired===false&&(approvedGuestReview===true||(a.demoPresent&&!a.demoMatchesOwner&&approvedDedicatedDemo===true)),
+   'DEDICATED_REVIEW_ACCESS_UNVERIFIED');
+ requireTrue(typeof expectedBaseline==='string'&&expectedBaseline===a.protectedFingerprint,'PROTECTED_STATE_CHANGED_OR_UNVERIFIED');
+ return {ready:true,build:BUILD,reviewSubmissionPlan:{endpoint:'betaAppReviewSubmissions',method:'POST',
+  body:{data:{type:'betaAppReviewSubmissions',relationships:{build:{data:{type:'builds',id:BUILD_ID}}}}}}};
+}
+export async function auditBetaReview({get=apple,uploadVerified=false,groupName=GROUP}={}){
+ const read=path=>get(path,'GET');
+ const apps=await all('apps',{'filter[bundleId]':BUNDLE,'fields[apps]':'bundleId'},read);
+ requireTrue(apps.length===1&&apps[0].id===APP&&apps[0].attributes?.bundleId===BUNDLE,'APP_IDENTITY');
+ const builds=await all('builds',{'filter[app]':APP,'filter[version]':BUILD,'fields[builds]':'version,processingState,buildAudienceType,expired,usesNonExemptEncryption'},read);
+ requireTrue(builds.length===1&&builds[0].id===BUILD_ID&&builds[0].attributes?.version===BUILD&&builds[0].attributes.processingState==='VALID'&&
+   builds[0].attributes.buildAudienceType==='APP_STORE_ELIGIBLE'&&builds[0].attributes.expired===false,'BUILD_IDENTITY');
+ const pre=(await read('builds/'+BUILD_ID+'/preReleaseVersion')).data;
+ requireTrue(pre?.attributes?.version===VERSION&&pre.attributes.platform==='IOS','MARKETING_VERSION');
+ const beta=(await read('builds/'+BUILD_ID+'/buildBetaDetail')).data?.attributes;
+ requireTrue(typeof beta?.autoNotifyEnabled==='boolean'&&present(beta.externalBuildState),'BETA_DETAIL_UNKNOWN');
+ const holders=(await all('users',{'fields[users]':'username,roles'},read)).filter(x=>x.attributes?.roles?.includes('ACCOUNT_HOLDER'));
+ requireTrue(holders.length===1&&address(holders[0].attributes?.username),'OWNER_IDENTITY');
+ const owner=address(holders[0].attributes.username);
+ const groups=await all('apps/'+APP+'/betaGroups',{'fields[betaGroups]':'name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled,publicLink'},read);
+ requireTrue(groups.length&&new Set(groups.map(g=>g.id)).size===groups.length,'GROUP_LIST');
+ let internal=0,ext=0,externalTesterCount=0,exactClosedGroup=false,ownerOnlyInternal=true;
+ const protectedGroups=[];
+ for(const group of groups){
+  const a=group.attributes;
+  requireTrue(typeof a?.isInternalGroup==='boolean'&&present(a.name),'GROUP_IDENTITY');
+  const testers=await all('betaGroups/'+group.id+'/betaTesters',{'fields[betaTesters]':'email,inviteType'},read);
+  let groupBuilds;
+  try{groupBuilds=await all('betaGroups/'+group.id+'/builds',{'fields[builds]':'version'},read)}
+  catch(e){if(!/HTTP (403|404)$/.test(String(e?.message)))throw e;groupBuilds=await all('betaGroups/'+group.id+'/relationships/builds',{},read)}
+  const ids=sort(groupBuilds.map(b=>b.id));
+  requireTrue(new Set(ids).size===ids.length&&new Set(testers.map(t=>t.id)).size===testers.length,'DUPLICATE_GROUP_RELATIONSHIP');
+  const noPublic=[false,null,undefined].includes(a.publicLinkEnabled)&&![true].includes(a.publicLinkEnabled)&&[null,undefined,''].includes(a.publicLink);
+  if(a.isInternalGroup){
+   internal++;ownerOnlyInternal&&=noPublic&&typeof a.hasAccessToAllBuilds==='boolean'&&testers.length===1&&address(testers[0].attributes?.email)===owner;
+   // Hash identifiers and membership, never expose addresses. Existing internal build associations must remain byte-stable.
+   protectedGroups.push([group.id,a.name,a.isInternalGroup,a.hasAccessToAllBuilds,a.publicLinkEnabled??null,ids,sort(testers.map(t=>[t.id,hash(address(t.attributes?.email)),t.attributes?.inviteType??null]))]);
+  }else{
+   ext++;externalTesterCount+=testers.length;
+   requireTrue(a.name===groupName&&a.publicLinkEnabled===false&&noPublic&&a.hasAccessToAllBuilds===false&&testers.length===0,'UNEXPECTED_EXTERNAL_GROUP_OR_TESTER');
+   requireTrue(ids.length<=1&&ids.every(id=>id===BUILD_ID),'WRONG_EXTERNAL_BUILD');
+   exactClosedGroup=ids.length===1;
+  }
+ }
+ requireTrue(internal>0&&ownerOnlyInternal&&ext<=1,'UNSAFE_OWNER_OR_EXTERNAL_GROUP');
+ const individuals=await all('builds/'+BUILD_ID+'/relationships/individualTesters',{},read);
+ const versions=await all('apps/'+APP+'/appStoreVersions',{'fields[appStoreVersions]':'versionString,platform,appVersionState,appStoreState,releaseType'},read);
+ requireTrue(versions.length,'APP_STORE_VERSIONS');
+ const protectedVersions=[];
+ for(const v of versions.filter(x=>x.attributes?.platform==='IOS')){
+  const attached=await read('appStoreVersions/'+v.id+'/relationships/build');
+  requireTrue(attached?.data===null||(attached?.data?.type==='builds'&&goodId(attached.data.id)),'APP_STORE_ATTACHMENT_UNKNOWN');
+  requireTrue(attached.data?.id!==BUILD_ID,'CANDIDATE_APP_STORE_ATTACHED');
+  protectedVersions.push([v.id,v.attributes.versionString,v.attributes.appVersionState??v.attributes.appStoreState,v.attributes.releaseType??null,attached.data?.id??null]);
+ }
+ const protectedFingerprint=hash([sort(protectedGroups),sort(protectedVersions)]);
+ const linked=(await read('builds/'+BUILD_ID+'/relationships/betaAppReviewSubmission')).data;
+ requireTrue(linked===null||goodId(linked?.id),'BETA_SUBMISSION_UNKNOWN');
+ const appLoc=await all('apps/'+APP+'/betaAppLocalizations',{'fields[betaAppLocalizations]':'locale,description,feedbackEmail'},read);
+ const buildLoc=await all('builds/'+BUILD_ID+'/betaBuildLocalizations',{'fields[betaBuildLocalizations]':'locale,whatsNew'},read);
+ // Read this minimum sensitive response only to test existence; no contact/login/password strings leave the function.
+ let review;
+ try{review=(await read('apps/'+APP+'/betaAppReviewDetail?fields%5BbetaAppReviewDetails%5D=contactFirstName%2CcontactLastName%2CcontactPhone%2CcontactEmail%2CdemoAccountRequired%2CdemoAccountName%2CdemoAccountPassword')).data?.attributes}catch(e){if(!/HTTP 404$/.test(String(e?.message)))throw e;}
+ const localizationsComplete=appLoc.length>0&&appLoc.every(x=>present(x.attributes?.locale)&&present(x.attributes?.description)&&present(x.attributes?.feedbackEmail));
+ const whatToTestComplete=buildLoc.length>0&&buildLoc.every(x=>present(x.attributes?.locale)&&present(x.attributes?.whatsNew));
+ const demoRequired=typeof review?.demoAccountRequired==='boolean'?review.demoAccountRequired:null;
+ return {phase:'audit',build:BUILD,buildIdMatches:true,uploadVerified:uploadVerified===true,
+  reviewState:beta.externalBuildState,autoNotify:beta.autoNotifyEnabled,alreadySubmitted:linked!==null,
+  externalGroupCount:ext,externalTesterCount,exactClosedGroup,ownerOnlyInternal,noIndividualAssignments:individuals.length===0,
+  noCandidateAppStoreAttachment:true,protectedFingerprint,protectedVersionCount:protectedVersions.length,protectedInternalGroupCount:internal,
+  contactComplete:['contactFirstName','contactLastName','contactPhone','contactEmail'].every(k=>present(review?.[k])),
+  localizationsComplete,appLocalizationCount:appLoc.length,whatToTestComplete,buildLocalizationCount:buildLoc.length,
+  demoRequired,demoPresent:present(review?.demoAccountName)&&present(review?.demoAccountPassword),demoMatchesOwner:address(review?.demoAccountName)===owner,
+  exportComplianceKnown:builds[0].attributes.usesNonExemptEncryption===false};
+}
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+ try{
+  requireTrue(process.env.GITHUB_REPOSITORY==='zeazzi244-jpg/mushiverse'&&process.env.GITHUB_REF==='refs/heads/'+AUDIT_BRANCH&&process.env.GITHUB_EVENT_NAME==='push','AUDIT_BRANCH_ONLY');
+  const a=await auditBetaReview({uploadVerified:process.env.PILOT_UPLOAD_VERIFIED==='true'});
+  console.log(JSON.stringify(a));
+  console.log('READ ONLY. No submission, group, invite, app version or review metadata was changed.');
+ }catch(e){
+  const http=String(e?.message).match(/HTTP (\d{3})$/);
+  const category=/^[A-Z_]+$/.test(String(e?.message))?e.message:'AUDIT_UNAVAILABLE';
+  console.error('Beta preflight blocked: '+(http?'HTTP '+http[1]:category));process.exitCode=1;
+ }
+}

@@ -1,0 +1,38 @@
+name: Pilot 18241 Beta Review read-only audit
+on:
+  push:
+    branches: ['dev/rikuto2-card-rarity-pilot-beta-review-18241-20261228']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-card-rarity-pilot-beta-review-18241-20261228' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact already-uploaded 18241 archive
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52275970676})).data;
+            if(run.head_sha!=='c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa'||run.head_branch!=='dev/rikuto2-card-rarity-online-pilot-external-beta-20261228'||run.event!=='workflow_dispatch'||run.run_number!==181||run.run_attempt!==1||run.name!=='iOS signed archive (manual)'||run.status!=='completed'||run.conclusion!=='success')throw Error('Exact upload proof unavailable');
+            const data=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id,filter:'latest',per_page:100})).data;
+            if(data.total_count!==1||data.jobs.length!==1||data.jobs[0].name!=='signed-archive'||data.jobs[0].conclusion!=='success')throw Error('Exact signed job unavailable');
+            for(const name of ['Require exact pilot product, CI and owner-confirmed internal build before external upload','Verify upload-only audience and preserve App Store version attachments before signing','Recheck exact pilot CI and owner-confirmed internal build before export','Recheck upload-only audience and preserved App Store attachments before export','Verify TestFlight processing','Confirm eligible pilot upload without beta review, external assignment or App Store attachment']){
+              if(data.jobs[0].steps.filter(x=>x.name===name&&x.status==='completed'&&x.conclusion==='success').length!==1)throw Error('Missing exact upload proof');
+            }
+            core.exportVariable('PILOT_UPLOAD_VERIFIED','true');
+      - name: GET-only audit of exact build and existence of private review metadata
+        run: node scripts/check-pilot-beta-review-18241.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
