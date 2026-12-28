@@ -153,3 +153,9 @@
 - 次：17941上書き更新（再ログイン・再インストール不要）、ホーム上部プレイヤーLv/XP→通常ストーリーまたはCPU1戦→XP上昇確認。3900は旧収集XPであり直接加算されるわけではない。ユーザー通知済み。一般公開・16841・本番DB・課金/資産・他AIガチャ変更なし。
 
 - 16:13 JST 本人が「ふえたよ」と報告し、17941のホーム上部バトルXP増加を実機確認。コード・CI・本人限定配信・本人実機確認完了（実測）。一般公開・本番の招待報酬ONは別工程。
+
+## 21. V5ガチャ隔離統合候補（2026-12-28 16:38 JST）
+- 16:18本人指示「v5つくろうよ」。別AI `dev/gacha-v5-presentation-20261228` のV2 c7d8d54は保持し、実機確認済み17941 `de3139d` を起点に `dev/rikuto2-card-rarity-gacha-v5-integration-20261228` / `1b398ac7b01a1eb38ed082fc5d7eef8ebc39193b` を作成。V5試作ZIP26項目CRC正常。仮抽選・仮カード・デモ音源は導入せず、提供4種SVGの役物、6色保留/変化、有限役物落下・衝撃波、既存の雷/煙/暗転/逆転等、既存音響グラフ内の単発衝撃SEを安全に統合。カードは正式400種、Guitar×EDM V4既存、NEW2050ms/所持900msの演出時間差、既存の手動開封3秒ゲートは維持。未来カード秘匿、SKIP、離脱、低モーション、資産保護。
+- [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52247317336) 3/3 jobs成功。991/991合格、失敗/skip/cancel0。実ブラウザ320/390/428、400カード、開封/SKIP/音声・所持/未所持時間差、現カードのみ保留、既存資産・ログイン分離合格。録画デモの採用BGM約82.286秒、音声ピーク-5.1dB。試作SVGは商用品質を本人実機で確認予定、物理iPhoneの音量・発熱・滑らかさ等は未確認。既存手動3秒カードゲートは変更しないため総開封時間は共通、演出自体に時間差。
+- 変更10ファイル: assets/gacha/v5/mech_{albaseraph,beetle,logo,stag}.svg、css/gacha-cinematic-cues.css、js/{forest-gacha-audio.js,gacha-cinematic-cues.mjs,gacha-pachinko.mjs}、tests/{gacha-cinematic-cues.test.mjs,gacha-cinematic-mobile.py}。全GitHub readback一致、比較ahead1/behind0、抽選/IAP/天井/価格/残高/購入履歴/XP/チュートリアルのコードなし。本番/他AI/一般公開/16841変更なし。
+- 本人限定配信は未実施。15:36 XP配信とは別のV5配信の明示承認後、現在の17941署名枝に安全にfast-forwardし、署名枝全CI→owner-only TestFlight実機へ。ガチャ演出コードとCIは合格、本人の商用品質評価と実機確認は未完。16:32本人「操作必要になったら言って」につき承認/実機の段階のみ通知。
