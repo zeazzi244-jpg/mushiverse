@@ -169,3 +169,7 @@
 - V5 `1b398ac` 起点の**新規** `dev/rikuto2-card-rarity-full-v5-online-isolated-20261228`、オンライン差分5ファイルを完全一致移植 `4cab654ef4b067030b9adf0b6627fd1dbdafde83`、CI trigger枝名だけ追記、最終 `8c7b0e8f1ecf3fa9b5cf847707a4c9b3c21cb55d`。V5側10ファイルと差分パス重複0、ahead2/behind0、移植5/5 readback一致。
 - [Draft PR #94](https://github.com/zeazzi244-jpg/mushiverse/pull/94) review-only V5 base・未merge。[統合全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52253721268) 3/3、991/991、失敗/取消/skip0、400カードと全実ブラウザ成功。[統合実PG15＋2モバイル](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52253721399) private/ranked/social 3/3成功。CI結果PR本文記録済み。
 - コード・隔離統合検証完了（実測100%）、本番DB/flag/既存資産/課金/署名枝/16841変更なし。実稼働OFF。オンラインの実Realtime本番環境・全400種サーバー所有権・物理iPhone2台・本番適用承認は残。V5の本人限定署名は別作業 #179、オンライン統合版は未配信。本人から追加配信・DB承認がないため待機。
+
+## 24. V5本人限定TestFlight 18041配信（2026-12-28 17:20 JST）
+- `1b398ac7b01a1eb38ed082fc5d7eef8ebc39193b` [署名run #179](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52253526707) job161590146533、08:17:21 UTC EXPORT SUCCEEDED、08:19:54 VALID / INTERNAL_ONLY、08:19:56 IN_BETA_TESTING / external NOT_APPLICABLE、08:20:11 Account Holder-only groupへの割当をApple確認。1.0.12（18041 Apple本人限定配信）。16:48本人配信承認内。989→991/991、失敗/skip/cancel0・全400/全実画面。本人インストールは未確認。
+- 本人操作依頼: TestFlight 18041上書き更新、ガチャ演出・音量・10連手動開封/SKIP、資産を確認。追加課金は不要。V5物理iPhoneの品質評価は本人待ち。オンライン統合PR #94 8c7b0e8は別候補で未配信・本番OFF、一般公開/16841/DB/既存資産/IAP等変更なし。
