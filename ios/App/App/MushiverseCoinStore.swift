@@ -13,6 +13,12 @@ final class MushiverseCoinStore: ObservableObject {
     static let purchasesEnabled = false
 
     static let sandboxProductID = "mushiverse.coins.100"
+    // New packs are deliberately excluded from live StoreKit until an independent release approval.
+    static let largePackReleaseEnabled = false
+    static let plannedLargeCoinAmounts = [
+        "mushiverse.coins.24000": 24000,
+        "mushiverse.coins.48000": 48000
+    ]
     static let productionCoinAmounts = [
         sandboxProductID: 100,
         "mushiverse.coins.500": 500,
@@ -21,7 +27,7 @@ final class MushiverseCoinStore: ObservableObject {
         "mushiverse.coins.2500": 2500,
         "mushiverse.coins.5500": 5500,
         "mushiverse.coins.12000": 12000
-    ]
+    ].merging(largePackReleaseEnabled ? plannedLargeCoinAmounts : [:]) { existing, _ in existing }
     static let productIDs: Set<String> = Set(productionCoinAmounts.keys)
 
     private static func expectedType(_ id: String) -> Product.ProductType? {
@@ -29,7 +35,10 @@ final class MushiverseCoinStore: ObservableObject {
     }
 
     func canOffer(_ productID: String) -> Bool {
-        (Self.purchasesEnabled && Self.productIDs.contains(productID)) ||
+        if Self.plannedLargeCoinAmounts[productID] != nil {
+            return Self.largePackReleaseEnabled && !sandboxPurchasesEnabled && generalProductionProducts.contains(productID)
+        }
+        return (Self.purchasesEnabled && Self.productIDs.contains(productID)) ||
             (sandboxPurchasesEnabled && productID == Self.sandboxProductID) ||
             (ownerPilotAvailable && productID == Self.sandboxProductID) ||
             generalProductionProducts.contains(productID)

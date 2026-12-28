@@ -5,11 +5,17 @@ import UIKit
 struct MushiverseCoinShopView: View {
     @ObservedObject var store: MushiverseCoinStore
     let purchasesEnabled: Bool
+    @State private var pendingLargePack: Product?
+    @State private var confirmLargePack = false
     private let forest = Color(red: 0.07, green: 0.17, blue: 0.13)
     private let gold = Color(red: 0.98, green: 0.84, blue: 0.49)
 
     // English keys share the same translations for buttons and purchase statuses.
     private static let shopTranslations: [String: [String]] = [
+        "Confirm purchase": ["구매 확인","确认购买","確認購買","Confirmar compra","Confirmer l’achat","Kauf bestätigen"],
+        "Cancel": ["취소","取消","取消","Cancelar","Annuler","Abbrechen"],
+        "Continue to Apple confirmation": ["Apple 구매 확인으로 이동","继续前往 Apple 确认","繼續前往 Apple 確認","Continuar a la confirmación de Apple","Continuer vers la confirmation Apple","Weiter zur Apple-Bestätigung"],
+        "Check the total again on Apple's confirmation screen.": ["Apple 확인 화면에서 총액을 다시 확인하세요.","请在 Apple 确认界面再次确认总额。","請在 Apple 確認畫面再次確認總額。","Vuelve a comprobar el importe total en la confirmación de Apple.","Vérifiez à nouveau le total sur l’écran de confirmation Apple.","Prüfe den Gesamtbetrag erneut auf dem Apple-Bestätigungsbildschirm."],
         "Base gacha odds before purchase (per card): SSR 0.1%, SR 1.9%, R 18%, N 79.99–80%, LR 0–0.01%. LR is only available when enabled and in stock (3 worldwide). Each of the 100 regular cards within a rarity is equally likely. Verified guarantees may change base odds. Buying coins does not guarantee a specific card.": ["구매 전 기본 뽑기 확률 (카드당): SSR 0.1%, SR 1.9%, R 18%, N 79.99~80%, LR 0~0.01%. LR은 발행 중이며 재고가 있을 때만 가능 (전 세계 3장). 같은 희귀도의 일반 카드 100종은 등확률. 확인된 보장 발동 시 기본 확률이 달라집니다. 코인 구매는 특정 카드를 보장하지 않습니다.", "购买前基础抽取概率（每张）：SSR 0.1%、SR 1.9%、R 18%、N 79.99–80%、LR 0–0.01%。LR仅开放且有库存时可抽取（全球3张）。同稀有度100种普通卡等概率。已确认的保底生效时基础概率会改变。购买金币不保证获得特定卡片。", "購買前基礎抽取機率（每張）：SSR 0.1%、SR 1.9%、R 18%、N 79.99–80%、LR 0–0.01%。LR僅開放且有庫存時可抽取（全球3張）。同稀有度100種一般卡等機率。已確認的保底生效時基礎機率會改變。購買金幣不保證獲得特定卡片。", "Probabilidades base antes de comprar (por carta): SSR 0,1%, SR 1,9%, R 18%, N 79,99–80%, LR 0–0,01%. LR solo si está habilitada y hay stock (3 en el mundo). Las 100 cartas normales de igual rareza son equiprobables. Las garantías verificadas pueden cambiar la probabilidad base. Comprar monedas no garantiza una carta concreta.", "Chances de base avant achat (par carte) : SSR 0,1 %, SR 1,9 %, R 18 %, N 79,99–80 %, LR 0–0,01 %. LR uniquement si activée et en stock (3 au monde). Les 100 cartes ordinaires de même rareté sont équiprobables. Les garanties vérifiées peuvent modifier les chances de base. Acheter des pièces ne garantit aucune carte précise.", "Grundchancen vor Kauf (pro Karte): SSR 0,1 %, SR 1,9 %, R 18 %, N 79,99–80 %, LR 0–0,01 %. LR nur bei aktiver Ausgabe und Bestand (weltweit 3). Die 100 gewöhnlichen Karten gleicher Seltenheit sind gleich wahrscheinlich. Bestätigte Garantien können Grundchancen ändern. Münzkauf garantiert keine bestimmte Karte."],
         "Open Sandbox refund test": ["샌드박스 환불 테스트 열기", "打开沙盒退款测试", "開啟沙盒退款測試", "Abrir prueba de reembolso en Sandbox", "Ouvrir le test de remboursement Sandbox", "Sandbox-Erstattungstest öffnen"],
         "Sandbox refund request sent.": ["샌드박스 환불 요청을 보냈습니다.", "沙盒退款申请已提交。", "沙盒退款申請已送出。", "Solicitud de reembolso de Sandbox enviada.", "Demande de remboursement Sandbox envoyée.", "Sandbox-Erstattungsanfrage gesendet."],
@@ -158,7 +164,17 @@ struct MushiverseCoinShopView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             Task { await store.retryUnfinishedPurchases() }
         }
-        .onDisappear { store.stop() }
+        .alert(Self.localized("購入金額の確認", "Confirm purchase"), isPresented: $confirmLargePack, presenting: pendingLargePack) { product in
+            Button(Self.localized("キャンセル", "Cancel"), role: .cancel) { pendingLargePack = nil }
+            Button(Self.localized("Appleの購入確認へ", "Continue to Apple confirmation")) {
+                pendingLargePack = nil
+                guard store.canOffer(product.id), store.canPurchase else { return }
+                Task { await store.purchase(product) }
+            }
+        } message: { product in
+            Text("\(MushiverseCoinStore.plannedLargeCoinAmounts[product.id, default: 0].formatted()) \(Self.localized("コイン", "coins")) · \(product.displayPrice)\n\(Self.localized("Appleの確認画面でも合計額をご確認ください。", "Check the total again on Apple's confirmation screen."))")
+        }
+        .onDisappear { pendingLargePack = nil; store.stop() }
     }
 
     private var coinIcon: some View {
@@ -184,7 +200,12 @@ struct MushiverseCoinShopView: View {
             }
             Button(available ? (store.sandboxPurchasesEnabled ? Self.localized("テスト購入", "Test purchase") : Self.localized("購入", "Buy")) : Self.localized("販売準備中", "Coming soon")) {
                 guard let product else { return }
-                Task { await store.purchase(product) }
+                if MushiverseCoinStore.plannedLargeCoinAmounts[product.id] != nil {
+                    pendingLargePack = product
+                    confirmLargePack = true
+                } else {
+                    Task { await store.purchase(product) }
+                }
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

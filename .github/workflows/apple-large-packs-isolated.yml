@@ -1,0 +1,136 @@
+name: Large packs isolated billing QA
+on:
+  push:
+    branches: [dev/rikuto2-card-rarity-large-coin-packs-off-20261228]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check native coin release safety gates
+        run: python3 scripts/check_coin_release_gates.py
+      - name: Build offline web bundle and run release tests
+        run: npm run test:release
+      - name: Type-check Apple Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_dir="$RUNNER_TEMP/mushiverse-edge-check"
+          mkdir -p "$check_dir"
+          npm install --prefix "$check_dir" --ignore-scripts --no-audit --no-fund \
+            @supabase/supabase-js@2.120.0 @apple/app-store-server-library@3.1.0 @types/node@22
+          cp -R supabase/functions "$check_dir/"
+          cd "$check_dir"
+          npm exec --yes --package=deno@2.9.6 -- deno check --node-modules-dir=manual --no-lock \
+            functions/submit-apple-purchase-claim/index.ts \
+            functions/settle-apple-production-coins/index.ts \
+            functions/apple-refund-notifications/index.ts \
+            functions/paid-gacha-wallet/index.ts
+
+  apple-checkout-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated-test-only
+          POSTGRES_DB: apple_checkout_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d apple_checkout_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise the Apple checkout migration on isolated PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for sql in \
+            tests/sql/apple-general-checkout-fixture.sql \
+            supabase/migrations/20261112045500_enforce_verified_apple_coin_credit.sql \
+            supabase/migrations/20261202022000_add_apple_coin_checkout_recovery.sql \
+            tests/sql/apple-general-checkout-recovery.sql \
+            supabase/migrations/20261204042000_prepare_seven_pack_catalog_guard.sql \
+            tests/sql/apple-seven-pack-catalog-guard.sql \
+            supabase/migrations/20261120031622_apple_sandbox_coin_credits_v24.sql \
+            supabase/migrations/20261204050000_track_apple_sandbox_coin_dispositions.sql \
+            tests/sql/apple-sandbox-refund-dispositions.sql \
+            supabase/migrations/20261205043000_reconcile_verified_apple_owner_pilot_refund.sql \
+            tests/sql/apple-owner-pilot-refund-reconciliation.sql \
+            supabase/migrations/20261205050000_apply_signed_apple_coin_refunds.sql \
+            tests/sql/apple-coin-wallet-refunds.sql \
+            supabase/migrations/20261205051000_keep_reconciled_owner_checkout_proof.sql \
+            supabase/migrations/20261205054500_stop_new_apple_checkout_during_refund_hold.sql \
+            tests/sql/apple-reconciled-owner-checkout-proof.sql \
+            supabase/migrations/20261205060000_harden_apple_refund_holds_and_emergency_pause.sql \
+            tests/sql/apple-coin-refund-hold-and-pause.sql \
+            supabase/migrations/20261205063000_settle_net_apple_coins_and_audit_refund_collections.sql \
+            tests/sql/apple-net-checkout-and-refund-operations.sql \
+            tests/sql/apple-staged-six-pack-guard.sql \
+            supabase/migrations/20261206110000_add_opt_in_product_metrics.sql \
+            tests/sql/product-metrics-regression.sql
+          do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 \
+              -U postgres -d apple_checkout_test < "$sql"
+          done
+
+      - name: Verify concurrent refund and reversal processing
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sql() {
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -qAt \
+              -U postgres -d apple_checkout_test "$@"
+          }
+          sql <<'SQL'
+          INSERT INTO auth.users(id) VALUES('10000000-0000-4000-8000-000000000006');
+          INSERT INTO public.apple_iap_events(transaction_id,original_transaction_id,user_id,product_id,environment,purchase_date)
+          VALUES('880000','880000','10000000-0000-4000-8000-000000000006','mushiverse.coins.100','Production',now()-interval '5 minutes');
+          INSERT INTO public.gacha_coin_purchase_credits(transaction_id,user_id,product_id,coins)
+          VALUES('880000','10000000-0000-4000-8000-000000000006','mushiverse.coins.100',100);
+          INSERT INTO public.gacha_coin_wallets(user_id,balance)
+          VALUES('10000000-0000-4000-8000-000000000006',100);
+          SQL
+          refund="SELECT public.apply_verified_apple_coin_refund(user_id,product_id,transaction_id,purchase_date,purchase_date+interval '2 minutes',purchase_date+interval '1 minute',true,100000) FROM public.apple_iap_events WHERE transaction_id='880000'"
+          reversal="SELECT public.apply_verified_apple_coin_refund(user_id,product_id,transaction_id,purchase_date,purchase_date+interval '3 minutes',NULL,false,0) FROM public.apple_iap_events WHERE transaction_id='880000'"
+          balance="SELECT balance FROM public.gacha_coin_wallets WHERE user_id='10000000-0000-4000-8000-000000000006'"
+          (test "$(sql -c "BEGIN; $refund; SELECT pg_sleep(0.4); COMMIT;" | sed -n '1p')" = t) &
+          refund_pid=$!
+          test "$(sql -c "$refund")" = t
+          wait "$refund_pid"
+          test "$(sql -c "$balance")" = 0
+          (test "$(sql -c "$refund")" = t) &
+          refund_pid=$!
+          test "$(sql -c "$reversal")" = t
+          wait "$refund_pid"
+          test "$(sql -c "$reversal")" = t
+          test "$(sql -c "$balance")" = 100
+
+      - name: Exercise staged candidate catalog and net recovery (isolated PostgreSQL only)
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for sql in tests/sql/apple-large-pack-production-shape.sql supabase/candidates/apple-large-pack-off-v1.sql supabase/candidates/apple-large-pack-net-fulfillment-v1.sql tests/sql/apple-large-pack-net-recovery.sql; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d apple_checkout_test < "$sql"
+          done

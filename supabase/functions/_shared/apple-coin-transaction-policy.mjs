@@ -2,6 +2,12 @@
 // Sandbox retains its original three-pack allowlist.
 // This module never verifies signatures and MUST NOT be used as proof of purchase.
 // A trusted Apple certificate-chain/JWS verifier must run before this policy.
+// Candidate amounts only; no Apple product or sales gate has been created.
+export const plannedLargeAppleCoinPacks = Object.freeze({
+  'mushiverse.coins.24000': 24000,
+  'mushiverse.coins.48000': 48000,
+});
+const LARGE_COIN_PACK_RELEASE_READY = false;
 export const appleCoinPacks = Object.freeze({
   'mushiverse.coins.100': 100,
   'mushiverse.coins.500': 500,
@@ -10,6 +16,7 @@ export const appleCoinPacks = Object.freeze({
   'mushiverse.coins.2500': 2500,
   'mushiverse.coins.5500': 5500,
   'mushiverse.coins.12000': 12000,
+  ...(LARGE_COIN_PACK_RELEASE_READY ? plannedLargeAppleCoinPacks : {}),
 });
 
 export function isAppleCoinProduct(productId) {
@@ -33,7 +40,7 @@ export function validateVerifiedAppleCoinTransaction(transaction, expected) {
 // writes a wallet. The server and database release gates remain authoritative.
 export function validateProductionAppleCoinTransaction(transaction, expected) {
   if (expected?.environment !== 'Production') throw new Error('production_environment_required');
-  // All seven configured consumables were confirmed approved in App Store Connect on 2026-11-24.
+  // The seven existing products are active in this policy; candidates remain excluded.
   if (!isAppleCoinProduct(expected.productId)) throw new Error('product_mismatch');
   return validateSignedAppleCoinTransaction(transaction, expected);
 }

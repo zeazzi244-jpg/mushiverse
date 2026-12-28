@@ -203,6 +203,10 @@ Deno.serve(async(req)=>{
     // crediting anything. Keep Xcode/local StoreKit claims rejected.
     if(environment!==null&&environment!=="Sandbox"&&environment!=="Production")
       return json({error:"unsupported_environment"},400);
+    // Candidate high-value SKUs must never enter the legacy or Sandbox claim route.
+    if((productId==="mushiverse.coins.24000"||productId==="mushiverse.coins.48000") &&
+        (environment!=="Production"||typeof body.checkout_token!=="string"))
+      return json({error:"authorized_checkout_required"},403);
     if(body.checkout_token!==undefined){
       if(environment!=="Production"||typeof body.checkout_token!=="string"||!checkoutTokenPattern.test(body.checkout_token))
         return json({error:"invalid_checkout_token"},400);
