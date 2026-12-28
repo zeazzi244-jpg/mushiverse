@@ -1,0 +1,19 @@
+name: Review dedicated public signup settings GET-only
+on:
+  push:
+    branches: ['dev/rikuto2-review-public-signup-preflight-20261228']
+permissions:
+  contents: read
+jobs:
+  public-settings:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-public-signup-preflight-20261228' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/review-public-signup-settings.mjs
