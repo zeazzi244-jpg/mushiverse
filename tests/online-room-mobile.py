@@ -66,6 +66,8 @@ try:
             p.context.close()
             pa,pb=new(A,390,844),new(B,428,926)
             assert ctl('enable')['ok']
+            off=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'create','p_card':1,'p_code':'v3:'+'a'*64}})
+            assert off['data']['ok'] is False
             for p in (pa,pb):
                 p.evaluate("window.dispatchEvent(new Event('online'))")
                 p.wait_for_function("window.onlineRoomAvailable===true")
@@ -185,6 +187,8 @@ try:
             state=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
             assert state['data']['room']['customPassphrase'] is True and state['data']['room']['code'] is None
             assert token not in json.dumps(state,ensure_ascii=False) and canonical not in json.dumps(state,ensure_ascii=False)
+            duplicate=post('/api',{'owner':B,'kind':'lobby','payload':{'p_action':'create','p_card':2,'p_code':token}})
+            assert duplicate['data']=={'ok':False,'reason':'ROOM_UNAVAILABLE'},duplicate
             audit=ctl('passphrase-audit',token=token)
             assert audit=={'keyIsPeppered':True,'hasKey':True,'secretRls':True,'authRead':False,'serviceRead':False,'authRoomRead':False,'legacyBypass':False},audit
             da.locator('#mvOnlineRoomClose').tap()
@@ -202,6 +206,11 @@ try:
                 expect(d.locator('#mvOnlineRoomPassphrase')).to_have_count(0)
             da.locator('#mvOnlineRoomCancel').tap()
             expect(da.locator('#mvOnlineRoomCreate')).to_be_visible()
+            # Custom creates cannot be used as an unlimited phrase-existence oracle.
+            # Deterministically exercise shared rate limit with direct authenticated requests.
+            assert ctl('fill-admission-budget',owner=B)['ok']
+            denied=post('/api',{'owner':B,'kind':'lobby','payload':{'p_action':'create','p_card':2,'p_code':'v3:'+'b'*64}})
+            assert denied['data']=={'ok':False,'reason':'ROOM_UNAVAILABLE'},denied
             summary2=ctl('summary')
             assert summary2['earned']==summary['earned'] and summary2['paid']==summary['paid'] and summary2['follows']==summary['follows'] and summary2['active']==0,summary2
             assert ctl('disable')['ok']

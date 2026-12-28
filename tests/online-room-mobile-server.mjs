@@ -39,6 +39,11 @@ async function control(r){
  if(r.action==='passphrase-enable'){
   await psql('update mushiverse_online_v2.battle_system_config set passphrase_enabled=true');return {ok:true};
  }
+ if(r.action==='fill-admission-budget'){
+  const u=actors[r.owner];assert.ok(u);
+  await psql("insert into mushiverse_online_v2.room_join_attempts(uid,at) select "+q(u)+",clock_timestamp() from generate_series(1,5)");
+  return {ok:true};
+ }
  if(r.action==='passphrase-audit'){
   const token=r.token;assert.match(token,/^v3:[0-9a-f]{64}$/);
   const row=JSON.parse(await psql("select jsonb_build_object('keyIsPeppered',passphrase_key<>decode(substr("+q(token)+",4),'hex'),'hasKey',passphrase_key is not null,'secretRls',(select relrowsecurity from pg_class where oid='mushiverse_online_v2.passphrase_pepper'::regclass),'authRead',has_table_privilege('authenticated','mushiverse_online_v2.passphrase_pepper','SELECT'),'serviceRead',has_table_privilege('service_role','mushiverse_online_v2.passphrase_pepper','SELECT'),'authRoomRead',has_table_privilege('authenticated','mushiverse_online_v2.battle_rooms','SELECT')) from mushiverse_online_v2.battle_rooms where status='waiting' and passphrase_key is not null"));

@@ -73,6 +73,15 @@ begin
  if p_action='create' then
   if p_code is not null then
    if not config.passphrase_enabled or p_code !~ '^v3:[0-9a-f]{64}$' then return '{"ok":false,"reason":"INVALID"}';end if;
+   -- Creation is also an existence probe: share the authenticated admission
+   -- budget with joins, including repeated duplicate custom-phrase creation.
+   delete from mushiverse_online_v2.room_join_attempts where uid=u and at<=t-interval '1 hour';
+   select cooldown_until into until_time from mushiverse_online_v2.room_join_cooldowns where uid=u;
+   if until_time>t then return unavailable;end if;
+   if (select count(*) from mushiverse_online_v2.room_join_attempts where uid=u and at>t-interval '1 minute')>=5
+    or (select count(*) from mushiverse_online_v2.room_join_attempts where uid=u and at>t-interval '1 hour')>=20 then return unavailable;end if;
+   insert into mushiverse_online_v2.room_join_attempts(uid,at) values(u,t);
+   if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
    lookup_key:=mushiverse_online_v2.passphrase_key(p_code);
    if lookup_key is null then return unavailable;end if;
    if exists(select 1 from mushiverse_online_v2.battle_rooms m where m.status='waiting' and m.passphrase_key=lookup_key) then return unavailable;end if;
