@@ -1,7 +1,7 @@
 name: Online unified V2 actual two-mobile UI
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-online-unified-v2-20261226', 'dev/rikuto2-card-rarity-social-integration-20261227', 'dev/rikuto2-card-rarity-onboarding-pilot-20261228']
+    branches: ['dev/rikuto2-card-rarity-online-unified-v2-20261226', 'dev/rikuto2-card-rarity-social-integration-20261227', 'dev/rikuto2-card-rarity-onboarding-pilot-20261228', 'dev/rikuto2-card-rarity-custom-passphrase-20261228']
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,6 +42,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-phase1-bootstrap.sql
           psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_passphrase_v3.sql
       - name: Disposable ranked integration schema
         if: matrix.mode == 'ranked' || matrix.mode == 'social'
         run: |

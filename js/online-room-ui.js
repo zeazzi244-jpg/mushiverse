@@ -7,11 +7,12 @@ const kids=()=>{try{return document.body.classList.contains('mv128Kids')||localS
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
 const labels={rock:['グー','Rock'],scissors:['チョキ','Scissors'],paper:['パー','Paper']};
 let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=false,availableOwner=null,checkEpoch=0,epoch=0,actor=null,busy=false,quietPolling=false,pendingAction=null,bypass=false,poll=null,ticking=null;
+let customAvailable=false,localPhrase=null,customMode=null;
 let room=null,rankState=null,match=null,battleMode=null,screen='menu',joinCode=null,specialTurn=-1,special=false,rendered='',clockAt=0,serverTime=0,networkFailed=false;
 const node=(tag,text,id)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(id)e.id=id;return e};
 function button(label,fn,id){const e=node('button',label,id);e.type='button';e.addEventListener('click',fn);return e}
 const valid=(e,u)=>dialog?.open&&e===epoch&&actor===u&&owner()===u&&!kids();
-function gate(priv,rank,u){privateAvailable=!!priv;rankAvailable=!!rank;available=privateAvailable||rankAvailable;availableOwner=available?u:null;document.dispatchEvent(new CustomEvent('mushiverse:online-room-availability',{detail:{available,privateAvailable,rankAvailable}}))}
+function gate(priv,rank,u,custom=false){customAvailable=!!priv&&custom===true;privateAvailable=!!priv;rankAvailable=!!rank;available=privateAvailable||rankAvailable;availableOwner=available?u:null;document.dispatchEvent(new CustomEvent('mushiverse:online-room-availability',{detail:{available,privateAvailable,rankAvailable}}))}
 async function transport(kind,input,u){
  if(!u||owner()!==u||kids())return null;
  let timer;
@@ -41,11 +42,11 @@ async function check(){
  if(dialog?.open)return;
  const u=owner(),v=++checkEpoch;gate(false,false,u);
  const [r,k]=await Promise.all([lobby('capabilities',null,null,u),rankLobby('capabilities',null,u)]);
- if(v===checkEpoch&&!dialog?.open&&owner()===u&&!kids())gate(r?.ok===true&&r.available===true,k?.ok===true&&k.available===true,u);
+ if(v===checkEpoch&&!dialog?.open&&owner()===u&&!kids())gate(r?.ok===true&&r.available===true,k?.ok===true&&k.available===true,u,r?.customPassphrase);
 }
 function stop(){clearTimeout(poll);clearInterval(ticking);poll=ticking=null}
 function close(){
- epoch++;stop();room=rankState=match=null;battleMode=null;joinCode=null;actor=null;busy=false;quietPolling=false;pendingAction=null;special=false;specialTurn=-1;rendered='';networkFailed=false;screen='menu';body?.replaceChildren();if(note)note.textContent='';if(dialog?.open)dialog.close()
+ epoch++;stop();room=rankState=match=null;battleMode=null;joinCode=null;localPhrase=null;customMode=null;actor=null;busy=false;quietPolling=false;pendingAction=null;special=false;specialTurn=-1;rendered='';networkFailed=false;screen='menu';body?.replaceChildren();if(note)note.textContent='';if(dialog?.open)dialog.close()
 }
 function syncClock(r){const x=Date.parse(r?.serverNow);if(Number.isFinite(x)){clockAt=performance.now();serverTime=x}}
 function seconds(){
@@ -84,7 +85,7 @@ function clearBody(next){
  stop();screen=next;networkFailed=false;rendered='';note.textContent='';body.replaceChildren()
 }
 function renderMenu(){
- clearBody('menu');room=rankState=match=null;battleMode=null;joinCode=null;special=false;specialTurn=-1;
+ clearBody('menu');room=rankState=match=null;battleMode=null;joinCode=null;localPhrase=null;customMode=null;special=false;specialTurn=-1;
  body.append(node('h3',t('バトルをえらぼう','Choose a battle')),
  button(t('CPUバトル','CPU battle'),()=>{close();bypass=true;try{nav.click()}finally{bypass=false}},'mvOnlineRoomCPU'));
  if(privateAvailable)body.append(button(t('合言葉バトル','Room-code battle'),()=>{battleMode='private';void run(loadState)},'mvOnlineRoomEnter'));
@@ -93,12 +94,16 @@ function renderMenu(){
  else body.append(node('p',t('ランクバトルは準備中です。','Ranked battles are in development.')))
 }
 function renderEntry(){
- clearBody('entry');room=match=null;battleMode='private';joinCode=null;
+ clearBody('entry');room=match=null;battleMode='private';joinCode=null;localPhrase=null;customMode=null;
  body.append(node('h3',t('合言葉バトル','Room-code battle')),
  node('p',t('1枚・1対1・10秒じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1, 10-second choices. No entry fee, rewards or rating change.')),
  button(t('部屋を作る','Create room'),()=>void run(f=>loadCards('create',f)),'mvOnlineRoomCreate'),
  button(t('部屋に入る','Join room'),renderCode,'mvOnlineRoomJoin'),
- button(t('もどる','Back'),renderMenu))
+ button(t('もどる','Back'),renderMenu));
+ if(customAvailable){
+  body.insertBefore(button(t('合言葉を決めて部屋を作る','Create with your passphrase'),()=>renderPassphrase('create'),'mvOnlineRoomCreatePassphrase'),body.lastChild);
+  body.insertBefore(button(t('自由な合言葉で部屋に入る','Join using a custom passphrase'),()=>renderPassphrase('join'),'mvOnlineRoomJoinPassphrase'),body.lastChild);
+ }
 }
 function renderCode(){
  clearBody('code');
@@ -106,6 +111,33 @@ function renderCode(){
  input.autocomplete='off';input.autocapitalize='characters';input.spellcheck=false;input.setAttribute('aria-label',t('6文字の合言葉','Six-character room code'));
  const next=button(t('カードを選ぶ','Choose a card'),()=>{const val=input.value.trim().toUpperCase();if(!roomCode.test(val)){note.textContent=t('合言葉は英数字6文字です。','Enter the six-character room code.');return}joinCode=val;void run(f=>loadCards('join',f))},'mvOnlineRoomCodeNext');
  body.append(node('h3',t('合言葉を入力','Enter the room code')),input,next,button(t('もどる','Back'),renderEntry))
+}
+// NFC + trim, case preserved. A SHA-256 token is passed over the bound
+// authenticated RPC; the human phrase stays in this dialog's memory only.
+function normalizedPassphrase(raw){
+ const value=raw.normalize('NFC').trim();
+ return [...value].length>=1&&[...value].length<=64&&!/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/u.test(value)?value:null;
+}
+async function passphraseToken(value){
+ if(!window.crypto?.subtle||typeof TextEncoder==='undefined')throw Error('secure digest unavailable');
+ const hash=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode('mushiverse-private-room-v3:'+value));
+ return 'v3:'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+function renderPassphrase(mode){
+ clearBody('passphrase');joinCode=null;localPhrase=null;customMode=mode;
+ const input=node('input',null,'mvOnlineRoomPassphraseInput');input.type='text';input.maxLength=128;
+ input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;input.setAttribute('aria-label',t('自由な合言葉','Custom passphrase'));
+ const next=button(t('カードを選ぶ','Choose a card'),()=>void run(async f=>{
+  const phrase=normalizedPassphrase(input.value);
+  if(phrase===null){note.textContent=t('1〜64文字で入力してください。制御文字は使えません。','Enter 1–64 characters without control characters.');return}
+  let token;try{token=await passphraseToken(phrase)}catch{if(f())note.textContent=t('安全な合言葉を使えません。','Secure passphrases are unavailable.');return}
+  if(!f())return;
+  joinCode=token;localPhrase=mode==='create'?phrase:null;input.value='';
+  await loadCards(mode,f);
+ }),'mvOnlineRoomPassphraseNext');
+ body.append(node('h3',mode==='create'?t('合言葉を決める','Choose a passphrase'):t('合言葉を入力','Enter a passphrase')),
+ node('p',t('日本語や絵文字も使えます。1〜64文字。大文字・小文字は区別されます。他のパスワードは使わず、長めにしましょう。','Japanese and emoji are allowed, 1–64 characters, case-sensitive. Use a longer unique phrase, not another password.')),
+ input,next,button(t('もどる','Back'),renderEntry));
 }
 function art(parent,name,rarity){
  try{const a=window.mushiverseCardArt?.(name,rarity,true);if(a instanceof HTMLElement)parent.append(a)}catch{}
@@ -120,14 +152,15 @@ async function loadCards(mode,fresh){
   if(!Number.isSafeInteger(p.card_id)||p.card_id<1||p.card_id>100||!['N','R','SR','SSR'].includes(p.rarity)||!Number.isSafeInteger(p.copies)||p.copies<1||p.copies>100)continue;
   const c=window.mushiverseClassicCard?.('mv-classic-'+String(p.card_id).padStart(3,'0'));if(!c?.name)continue;
   const b=button('',()=>void run(async f=>{
-   const out=await (mode==='ranked'?rankLobby('enqueue',p.card_id):lobby(mode,p.card_id,mode==='join'?selectedCode:null));if(!f())return;
-   if(out?.ok!==true)return fail(out);
+   const out=await (mode==='ranked'?rankLobby('enqueue',p.card_id):lobby(mode,p.card_id,mode==='join'||(mode==='create'&&customMode==='create')?selectedCode:null));if(!f())return;
+   if(out?.ok!==true){joinCode=null;localPhrase=null;customMode=null;return fail(out)}
+   joinCode=null;
    if(mode==='ranked')await consumeRank(out,f);else await consumeRoom(out,f);
   }));b.dataset.onlineCard=String(p.card_id);
   art(b,c.name,p.rarity);b.append(node('span',c.name+' · '+p.rarity+' · ×'+p.copies));list.append(b)
  }
  if(!list.children.length)body.append(node('p',t('サーバー確認済みカードがありません。端末保存のみのカードとLRは現在使えません。','No verified cards. Local-only and LR cards are unavailable.')));
- body.append(list,button(t('もどる','Back'),mode==='ranked'?renderRankEntry:mode==='join'?renderCode:renderEntry))
+ body.append(list,button(t('もどる','Back'),mode==='ranked'?renderRankEntry:customMode?()=>renderPassphrase(customMode):mode==='join'?renderCode:renderEntry))
 }
 async function loadState(fresh){
  const r=await lobby('state');if(!fresh())return;
@@ -149,6 +182,24 @@ async function consumeRoom(r,fresh){
   }
   return;
  }
+ if(room.status==='waiting'&&room.customPassphrase===true){
+  const sig=JSON.stringify(room);
+  if(screen!=='waiting'||rendered!==sig){
+   clearBody('waiting');rendered=sig;
+   body.append(node('h3',t('相手を待っています','Waiting for your opponent')),
+     node('p',localPhrase?t('相手にこの合言葉を伝えてね。','Tell your opponent this passphrase.'):t('合言葉は保存していません。作成時に決めた言葉を相手に伝えてね。','The passphrase is not stored; tell your opponent the phrase you chose.')));
+   if(localPhrase){
+    // The app-wide icon converter replaces emoji in decorative labels.
+    // Preserve the exact user-entered phrase (including distinct emoji).
+    const phrase=node('strong',localPhrase,'mvOnlineRoomPassphrase');
+    phrase.dataset.userContent='true';
+    body.append(phrase);
+   }
+   body.append(node('p',t('部屋は15分で期限切れになります。','The room expires in 15 minutes.')),
+     button(t('部屋を取り消す','Cancel room'),()=>void run(cancel),'mvOnlineRoomCancel'));
+  }
+  return;
+ }
  if(room.status==='waiting'&&roomCode.test(room.code)){
   const previous=rendered;const sig=JSON.stringify(room);
   if(screen!=='waiting'||sig!==previous){
@@ -159,7 +210,7 @@ async function consumeRoom(r,fresh){
   }
   return
  }
- if(['ready','playing'].includes(room.status))return loadMatch('status',fresh);
+ if(['ready','playing'].includes(room.status)){localPhrase=null;customMode=null;joinCode=null;return loadMatch('status',fresh);}
  if(room.status==='cancelled')return renderEntry();
  return fail(null)
 }
@@ -357,7 +408,7 @@ async function openAcceptedFriendRoom(event){
  if(request!==checkEpoch||owner()!==u||kids()||dialog?.open||cap?.ok!==true||cap.available!==true)return;
  const r=await lobby('state',null,null,u);
  if(request!==checkEpoch||owner()!==u||kids()||dialog?.open||r?.ok!==true||r.room?.id!==id||r.room?.mode!=='private'||!['ready','playing'].includes(r.room.status))return;
- gate(true,rankAvailable&&availableOwner===u,u);
+ gate(true,rankAvailable&&availableOwner===u,u,cap.customPassphrase);
  epoch++;actor=u;battleMode='private';dialog.showModal();await run(f=>consumeRoom(r,f));
 }
 function mount(){
