@@ -211,3 +211,7 @@
 ## 31. 18141本人実機確認（2026-12-28 19:12 JST）
 - 19:09にTestFlight18141のログイン/バトル画面確認を依頼、19:12 JST 本人「正常」と報告、`ee41a668380603b2280aea65f49a99a4ba43bad4` の同一製品本人内部版18141実機確認済み。オンラインはまだOFFで実対戦は未確認。外部β候補`c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa` / PR#97 のupload-only実行承認を依頼。外部β審査提出、友達への招待、通信gate ON、公開、16841には触れない。
 - 高額2商品は19:02本人がApple下書き登録のみ明示承認、既存7商品不変のGET/ガード専用枝 `audit/rikuto2-apple-iap-drafts-20261228`、preflight52272688409合格。限定登録run52273138455実行中、結果未確認。販売・審査提出・DB/Edge変更なし。
+
+## 32. 高額2商品のApple下書き価格確認・外部βアップロード開始（2026-12-28 19:29 JST）
+- 19:02本人明示承認範囲内で新SKUのみ作成。24,000コイン（ID 6853069197）¥15,000、日本語商品名/説明一致、draft PREPARE_FOR_SUBMISSION、48,000コイン（ID 6853072561）¥30,000、draft version未生成・日本語メタデータ未設定。最新[GET監査](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52275374550)成功、両方availability未設定・未提出、既存7商品/アプリ審査fingerprintは原値一致。外部βアップロードとの競合回避のためApple IAP書込を一時停止。外部β結果後に48kのみ安全にdraft metadata登録再開。販売開始、既存7変更、審査提出、本番DB/Edge変更なし。
+- 19:12本人が友達用外部テスト版upload-onlyを明示承認。19:28に本人18141実機確認proofを入力し、隔離候補c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa (PR#97、997/997、実PG/ブラウザ4/4) を[署名workflow #181](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52275970676)へdispatch、queued確認。Apple処理結果は未確認、Beta App Review・テスター招待・本番通信ON・公開は未実施。署名/Apple VALID、外部β適格性、既存審査関連付けとグループ無変更を確認してから別承認を依頼。
