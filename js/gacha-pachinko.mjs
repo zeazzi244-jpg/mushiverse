@@ -79,7 +79,9 @@ if(typeof window!=='undefined'){
   const banner=document.createElement('div');banner.className='mvCineBanner';
   const particles=document.createElement('div');particles.className='mvCineParticles';
   for(let i=0;i<6;i++){const spark=document.createElement('i');spark.style.setProperty('--i',String(i));particles.append(spark);}
-  film.append(beam,bolt,smoke,particles,banner);stage.append(film);
+  const mechanism=document.createElement('div');mechanism.className='mvV5Mechanism';
+  const reserve=document.createElement('div');reserve.className='mvV5Reserve';
+  film.append(beam,bolt,smoke,particles,mechanism,reserve,banner);stage.append(film);
   const active=()=>allowed()&&overlay.isConnected&&!document.hidden&&document.body.dataset.screen==='gacha';
   const reduced=()=>media?.matches===true||document.body.classList.contains('forceReduce')||document.body.classList.contains('mvGachaEco')||overlay.dataset.motion==='still';
   let current={isNew:false,name:''};
