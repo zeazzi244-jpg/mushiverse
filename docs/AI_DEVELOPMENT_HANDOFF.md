@@ -146,3 +146,8 @@
 ## 19. 17842 本人限定実機確認（2026-12-28 15:52 JST）
 - 本人iPhoneでストーリー1階勝利、結果+20XP、バトルLv12→12をスクショ確認（旧ホームXP3900は収集XP）。通常開発者練習は4ターンVICTORY、HP96/96、CPU HP0/60、両者得意手・強さを確認。本人限定の別入口「初回・招待のテスト」からランダムNカード紹介→勝利→招待テスト画面を本人スクショ確認、15:51本人「うけとれた」、実カード/コイン残高確認依頼後15:52「大丈夫そう」と報告。音量の実機評価・再送防止の本人実測は別。実報酬OFF、一般公開/本番資産未変更。
 - 次版XP候補de3139dの本人限定配信を15:36本人が明示承認。署名枝CI3件全成功、15:49 [署名run #178](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52242492991) 開始。署名/Apple配信結果は確認中、未配信扱い。
+
+## 20. XP版 本人限定TestFlight配信完了（2026-12-28 15:58 JST）
+- `de3139df4d5f37db2aebdfcb9269a0625b12c5e4` 署名枝fast-forward、[署名枝全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52240874506)、[再プレイ](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52240874419)、[native unsigned](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52240874511) 成功。隔離CI 989/989・失敗0、実画面/全400合格。本人15:36配信承認範囲を厳守。
+- [署名run #178](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52242492991) job161554962961 成功（06:55:38 UTC EXPORT SUCCEEDED、06:58:02 VALID、INTERNAL_ONLY、IN_BETA_TESTING、external NOT_APPLICABLE、06:58:06 Account Holder-onlyグループのみ確認）。1.0.12（17941 Apple 本人限定）配信完了、iPhone実機未確認。
+- 次：17941上書き更新（再ログイン・再インストール不要）、ホーム上部プレイヤーLv/XP→通常ストーリーまたはCPU1戦→XP上昇確認。3900は旧収集XPであり直接加算されるわけではない。ユーザー通知済み。一般公開・16841・本番DB・課金/資産・他AIガチャ変更なし。
