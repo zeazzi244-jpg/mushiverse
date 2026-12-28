@@ -1,0 +1,28 @@
+name: Apple JPY price point read-only audit
+on:
+  push:
+    branches: [audit/rikuto2-apple-jpy-price-points-20261228]
+    paths:
+      - '.github/workflows/apple-jpy-price-point-readonly.yml'
+      - 'scripts/inspect-apple-jpy-price-points.mjs'
+      - 'scripts/inspect-apple-jpy-price-points.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/audit/rikuto2-apple-jpy-price-points-20261228' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Mock validation with no credentials
+        run: node --test scripts/inspect-apple-jpy-price-points.test.mjs
+      - name: GET approved reference product price points only
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/inspect-apple-jpy-price-points.mjs
