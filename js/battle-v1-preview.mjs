@@ -324,7 +324,7 @@ export function mountBattleV1Preview(){
   if(comparing){
    const comparison=make('div',undefined,'soloComparison');
    comparison.append(previewCard(selected,w.you,w,assist),previewCard(opponent,boss?'BOSS':tr('あいて','Opponent'),w));
-   body.apped(comparison);
+   body.append(comparison);
    if(opponent){
     const estimate=soloNormalMatchup(selected,opponent,{assist:assist&&config.assistOwned===true,boss});
     const matchup=make('section',undefined,'soloMatchup');
