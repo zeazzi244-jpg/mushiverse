@@ -7,7 +7,7 @@ import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
 import {playKoNarration,stopKoNarration} from './battle-ko-narration.mjs';
 import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled,battleMusicEnabled,battleEffectsEnabled,stopBattleEffects} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup,createGuidedTutorialBattle,guidedTutorialStep,guidedTutorialAttempt,resolveGuidedTutorialRound} from './solo-battle.mjs';
-import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext} from './solo-progress.mjs';
+import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext,playerBattleProgress} from './solo-progress.mjs';
 import {newTutorial,tutorialAction,tutorialSeen,markTutorialSeen} from './solo-tutorial.mjs';
 import {STORY_STAGES,storyStageById,storyStageStatus,storyOpponent,storyRewardPreview,readStoryProgress,settleStoryVictory} from './story-mode.mjs';
 
@@ -15,6 +15,7 @@ import {battleHandArt,battleSoundArt} from './battle-hand-art.js';
 const text=(ja,en,lang)=>lang==='ja'?ja:en;
 const walletKey=()=> 'mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');
 const growthKey=()=> 'mushiverse-solo-growth-v1:'+(window.user?.id?'user:'+window.user.id:'guest');
+window.mushiversePlayerBattleProgress=()=>{try{return playerBattleProgress(window.localStorage,window.user?.id??null);}catch{return null;}};
 function saveWinReward(key){
  if(key!==walletKey())return false;
  try{
