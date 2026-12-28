@@ -175,3 +175,9 @@
 - 本人操作依頼: TestFlight 18041上書き更新、ガチャ演出・音量・10連手動開封/SKIP、資産を確認。追加課金は不要。V5物理iPhoneの品質評価は本人待ち。オンライン統合PR #94 8c7b0e8は別候補で未配信・本番OFF、一般公開/16841/DB/既存資産/IAP等変更なし。
 
 - 17:25 JST 本人「ひらいた」、17:27 JST 本人「かわっている」「いい感じ」。18041のガチャ演出が実機で変わり、本人の好評価を確認。手動10連/SKIP/音量・熱・資産不変の各個別実機確認については未報告（CIでは合格）。
+
+## 25. 本番互換オンラインOFF基盤（2026-12-28 17:50 JST）
+- 本番メタデータread-only：対戦/ランク/social関連の新テーブル・22公開RPC未導入、auth helpers/roles必要欄/receipt等の型互換。auth8登録6確認済、eligible app_metadata 0、existing follows1。個別所有者は不読。サーバー確定receipt 4216 entries: 通常ID1〜100が4215（100種）、LR ID101が1（別枠）。通常400種中300種の権威所有証明は未整備、端末のカードや既存資産は勝手に移行/付与/削除しない。LR戦闘所有は別検証。
+- 専用隔離枝 `dev/rikuto2-card-rarity-online-off-foundation-20261228` / [Draft PR #95](https://github.com/zeazzi244-jpg/mushiverse/pull/95)。実コード `dd27e2b14f383bc49eab2317788439b2b02a2326`、文書修正最新 `e0f61aea1c574caef54d63dd6d8f0dba444328e3`。`supabase/candidates/online_foundation_off_production_v1.sql` blob `0f019cf874faaece96ec3900f637e60f4fa277fb` 156114文字完全一致。単一transaction、5新規schema/28新規table全RLS、22新規公開RPCの全caller EXECUTEを撤去、機能全OFF・既存auth/asset/IAP/購入/紹介/follows未変更。旧PVP/fixture bootstrap除外、衝突・失敗でabort、再適用不可。試験用権限はdisposable fixtureだけ。一切の本番書込は未実施。
+- [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52258923933) 991/991失敗/skip/cancel0、実画面/400全成功。[本番形状PG15＋2モバイル](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52258924187) 3/3合格、OFF/RLS/全RPC閉鎖、保護10fixture指紋不変、権威所有・偽ID拒否・再適用衝突rollback確認。
+- 17:50本人に新規OFF DDLのみ本番導入の明示承認を依頼。承認前は本番読取のみ。承認されてもこのSQLのみ（既存13等保護表の前後全行fingerprint・新規table/RLS/RPC権限/flagを再照合）、公開/配信/課金/資産/Edge/Realtime/auth metadata/実報酬・オンライン有効化は別承認。実iPhone2台・実Realtime・300種＋LRの所有証明、現行課金/紹介と統合の残課題を別途解決。
