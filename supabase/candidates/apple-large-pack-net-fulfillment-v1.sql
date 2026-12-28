@@ -4,9 +4,10 @@
 -- sales, catalog exposure or legacy fulfillment are enabled here.
 BEGIN;
 DO $candidate$
-DECLARE sig text;
-DECLARE def text;
-DECLARE needle text := '(100,300,500,1200,2500,5500,12000)';
+DECLARE
+  sig text;
+  def text;
+  needle text := '(100,300,500,1200,2500,5500,12000)';
 BEGIN
   IF (SELECT count(*) FROM public.apple_coin_pack_catalog WHERE
       (product_id,coins) IN (('mushiverse.coins.24000',24000),('mushiverse.coins.48000',48000)) AND NOT is_sale_enabled) <> 2
