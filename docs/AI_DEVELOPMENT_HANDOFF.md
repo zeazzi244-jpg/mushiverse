@@ -125,3 +125,8 @@
 - 隔離枝 `dev/rikuto2-card-rarity-referral-monthly-20261228` commit `acce4a679372c08cae736f5675f9759e29da8c7d`（8ebe116起点、4ファイル内容完全一致）。月10人（UTC暦月）、前月の履歴再送と当月上限、招待者・被招待者のBAN拒否を実装。既存50+50原子的決済・並列再送・課金/既存資産保護維持。新SQL `supabase/candidates/referral_monthly_guard_v2.sql` は既存候補の関数置換だけで、rolloutの変更を含まない。
 - [全CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52219880186) 3/3ジョブ成功、988/988、失敗0、スキップ0、400カードと全実ブラウザ成功。[招待専用CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52219880132) 実PostgreSQLの同時請求・月跨ぎ・BAN・資産保護および実モバイル成功。
 - 本番の既存基盤はOFFのまま。新upgrade SQL未適用、referral-rewards Edge未登録（read-only一覧確認）、秘密未設定。次は明示承認で月上限SQLと無効状態Edgeのみ準備。HMACを生メールとして保存しない。退会後の不正対策用疑似識別子・報酬履歴の保持期限は正式な利用者向け方針と技術検証が必要。未承認の機能ON/配信、一般公開、既存資産・課金・16841・ガチャV2/V3への変更なし。
+
+## 16. 月上限と招待APIの無効状態準備（2026-12-28 13:31 JST）
+- 本人が「OFFのまま準備を許可」と明示承認。migration `referral_monthly_guard_disabled_20261228` を適用、月10人(UTC)とBAN拒否を含む関数置換を確認。既存の初回・招待rollout双方false、partner/proof/identity/code/claim/ledger/attemptすべて0。SQLの無効RPC確認は `unavailable`。直接client/anon実行不可、service_roleだけ許可。
+- 新Edge `referral-rewards` v1をJWT認証必須で配置。acce4a6のindex.tsとidentity.mjsをread-back完全一致確認。既存21 Edgeのversion/source fingerprintは不変。新規Edge配信状態ACTIVEは配置済みの意味で、報酬機能はDBのOFFにより停止。HMAC秘密・開放時刻・Edge有効化の設定変更なし。実HTTP認証・新規ユーザー実機は未検証。
+- 本番既存資産等13テーブルの前後全行指紋完全一致。課金7商品・審査16841・ガチャV2/V3・既存ユーザーのカード/コイン/購入履歴に影響なし。CI988/988、実ブラウザ・隔離PostgreSQL成功（第15節）。一般公開や新TestFlightの配信は行っていない。次工程は保持/削除方針と互換クライアント、明示承認のもとで安全な本人限定実機試験。実報酬ONは別承認まで禁止。
