@@ -1,7 +1,7 @@
-name: Exact 18241 Beta Review status and authorized owner 18641 18741 18841 and eligible 19041 general review delta GET-only
+name: Exact 18241 Beta Review status with approved owner 19541 delta GET-only
 on:
   push:
-    branches: ['dev/rikuto2-review-beta-status-general-review19041-20261229']
+    branches: ['dev/rikuto2-review-beta-status-owner19541-20261229']
 permissions:
   contents: read
   actions: read
@@ -20,7 +20,7 @@ jobs:
       - name: Existing and exact submission-only regression tests, no real writes
         run: node --test tests/*.test.mjs
   read-only:
-    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-general-review19041-20261229' && github.event_name == 'push'
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-owner19541-20261229' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -63,6 +63,13 @@ jobs:
             const partial=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52499145921})).data;
             if(partial.head_sha!=='994bcb9255af7e08c057a740597fd6303e51707d'||partial.conclusion!=='success'||partial.event!=='push')throw Error('Exact authorized general review attachment audit missing');
             core.exportVariable('GENERAL_REVIEW_ATTACH_VERIFIED','true');
+            const alba=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52513110551})).data;
+            if(alba.head_sha!=='aed5ff6d84c00731a4d206ce531f19d5ac8ed3a4'||alba.head_branch!=='dev/rikuto2-alba-owner-testflight-20261229'||alba.event!=='workflow_dispatch'||alba.run_number!==194||alba.run_attempt!==1)throw Error('Exact 19541 owner upload proof missing');
+            const albaJobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:alba.id})).data.jobs;
+            if(!albaJobs.some(j=>j.name==='signed-archive'&&['Require exact Alba assist mobile and full release validation','Verify the owner-only internal audience before signing','Recheck internal distribution immediately before upload','Verify exact existing general submission and unused internal build number','Export signed IPA for App Store distribution'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success'))))throw Error('19541 signed owner export proof missing');
+            const albaAudit=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52514804509})).data;
+            if(albaAudit.head_sha!=='34fd37d73be41dbe546dc1332e60e52f632f9dd9'||albaAudit.head_branch!=='dev/rikuto2-owner19541-readonly-20261229'||albaAudit.event!=='push'||albaAudit.conclusion!=='success')throw Error('19541 independent GET proof missing');
+            core.exportVariable('OWNER_19541_UPLOAD_VERIFIED','true');
       - name: GET-only exact review status, closed group, no invite
         run: node scripts/check-beta-review-status-18241.mjs
         env:
