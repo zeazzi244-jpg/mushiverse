@@ -296,7 +296,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // Original short impact transient, no sampled music or external media.
-    // Normalize the PCM peak to 0.82, with a fast attack and clean tail.
+    // Normalize the PCM peak to 0.92, with a fast attack and clean tail.
     // Different pitches distinguish each button without layering three sounds.
     private func handWave(_ kind: String) -> Data? {
         if let cached = handWaveCache[kind] { return cached }
@@ -321,7 +321,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
             low = 0.66 * low + 0.34 * white
             let attack = min(1.0, t / 0.0018)
             let fade = min(1.0, (duration - t) / 0.012)
-            let fall = exp(-t / 0.042)
+            let fall = exp(-t / 0.049)
             let metal = sin(2 * Double.pi * (pitch * t - 0.34 * pitch * t * t / duration))
             let body = sin(2 * Double.pi * (162 * t - 310 * t * t))
             let hit = (0.53 * metal + 0.48 * body + 0.62 * (white - low)) * fall
@@ -345,7 +345,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         wave.append(contentsOf: "data".utf8)
         put(UInt32(count * 2))
         for sample in samples {
-            put(Int16((sample / peak * 0.82 * 32767).rounded()))
+            put(Int16((sample / peak * 0.92 * 32767).rounded()))
         }
         handWaveCache[kind] = wave
         return wave
@@ -398,7 +398,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.reject("Hand sound could not start"); return
                 }
                 self.handPlayer = next
-                self.duckPlayer(seconds: 0.24, depth: 0.30)
+                self.duckPlayer(seconds: 0.24, depth: 0.15)
                 call.resolve(["playing": true])
             } catch {
                 self.stopHandPlayer()
