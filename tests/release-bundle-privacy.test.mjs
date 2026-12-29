@@ -15,10 +15,14 @@ test('release bundle contains no private files, source maps or symlinks', () => 
   assert.ok(existsSync('www/js/gacha-pachinko.mjs'),'settled capsule presentation requires its explicit offline module');
   assert.ok(existsSync('www/js/gacha-cinematic-cues.mjs'),'settled cinematic cue planner ships offline');
   assert.ok(existsSync('www/js/developer-tutorial-replay.mjs'),'authorized replay runtime ships offline');
+  assert.ok(existsSync('www/js/home-announcements.mjs'),'official notice runtime ships offline');
+  assert.ok(existsSync('www/js/home-announcement-data.mjs'),'approved notice source ships offline');
+  assert.ok(existsSync('www/js/welcome-reward.mjs'),'welcome receipt UI ships as an explicit offline module');
+  assert.ok(!existsSync('www/supabase/candidates/welcome_reward_100_off_v1.sql'),'server-only reward candidate must never ship');
   const allowed = new Set(['.html','.js','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
   const browserModules = new Set([
     'js/battle-v1-preview.mjs','js/battle-modes-adapter.mjs','js/battle-modes-engine.mjs','js/battle-insect-species.mjs',
-    'js/battle-rps-round.mjs','js/battle-haptics.mjs','js/battle-sfx.mjs','js/battle-ko-narration.mjs','js/battle-special-moves.mjs','js/battle-special-signatures.mjs','js/solo-battle.mjs','js/solo-progress.mjs','js/solo-tutorial.mjs','js/first-partner-tutorial.mjs','js/developer-tutorial-replay.mjs','js/story-home.mjs','js/story-mode.mjs','js/gacha-pachinko.mjs','js/gacha-cinematic-cues.mjs'
+    'js/battle-rps-round.mjs','js/battle-haptics.mjs','js/battle-sfx.mjs','js/battle-ko-narration.mjs','js/battle-special-moves.mjs','js/battle-special-signatures.mjs','js/solo-battle.mjs','js/solo-progress.mjs','js/solo-tutorial.mjs','js/first-partner-tutorial.mjs','js/developer-tutorial-replay.mjs','js/story-home.mjs','js/story-mode.mjs','js/gacha-pachinko.mjs','js/gacha-cinematic-cues.mjs','js/welcome-reward.mjs','js/home-announcements.mjs','js/home-announcement-data.mjs'
   ]);
   const privateName = /(?:^|[._-])(secret|private|backup|credential|credentials)(?:[._-]|$)/i;
   let scanned = 0;
