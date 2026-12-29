@@ -4927,22 +4927,54 @@ function translateControls(){
   for(const option of $(id).options)option.textContent=text(option.value);
  }
 }
-function readCards(){if(window.db&&typeof window.user==='undefined')return [];try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];const owned=window.mushiverseWithFirstPartner?.(cards)??cards;return window.mushiverseDisplayGachaCards?.(owned)??owned}catch{return []}}
+// One read-only ownership projection for card list, Home totals and opted-in ranking.
+function readCollectionOwnership(){
+ const owner=window.user?.id??null,counts=new Map();
+ const waiting=Boolean(window.db)&&(typeof window.user==='undefined'||(typeof authRestorePending!=='undefined'&&authRestorePending));
+ if(waiting)return {owner,cards:[],counts,readable:false,waiting:true};
+ let cards=[],localReadable=false;
+ try{
+  const key='mushiverse-v77-game:'+(owner?'user:'+owner:'guest');
+  const v=JSON.parse(localStorage.getItem(key)||'{}');
+  localReadable=Array.isArray(v?.cards);
+  const local=localReadable?v.cards:[];
+  const owned=window.mushiverseWithFirstPartner?.(local)??local;
+  cards=window.mushiverseDisplayGachaCards?.(owned)??owned;
+  if(!Array.isArray(cards))cards=[];
+ }catch{cards=[];localReadable=false;}
+ for(const card of cards){
+  if(typeof card?.name!=='string'||!card.name)continue;
+  const entry=counts.get(card.name)||{count:0,rarity:card.rarity||'N'};
+  entry.count++;counts.set(card.name,entry);
+ }
+ // Verified loaded receipt counts are owner/epoch scoped by the existing wallet.
+ // Shared and local copies coexist; unique catalogue names are counted once.
+ const walletCounts=owner?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
+ for(const [name,n] of walletCounts){
+  if(typeof name!=='string'||!Number.isSafeInteger(n)||n<1||!speciesNumbers.has(name))continue;
+  const entry=counts.get(name)||{count:0,rarity:species[speciesNumbers.get(name)-1]?.[1]??'N'};
+  entry.count+=n;counts.set(name,entry);
+ }
+ return {owner,cards,counts,readable:localReadable||counts.size>0,waiting:false};
+}
+window.mushiverseCollectionOwnership=readCollectionOwnership;
+function readCards(){return readCollectionOwnership().cards}
+
 let previousCollector;
 let levelCelebration;
 function updateProfileRate(onDraw=false){
  const output=$('mv86CardRate');if(!output)return;
- const cards=readCards();
- const owned=new Set(cards.map(card=>card?.name));
+ const {counts}=readCollectionOwnership();
+ const owned=new Set(counts.keys());
  const found=species.filter(([name])=>owned.has(name)).length;
- $('mv86Posts').textContent=String(cards.length);
+ $('mv86Posts').textContent=String([...counts.values()].reduce((n,c)=>n+c.count,0));
  $('mv86Species').textContent=String(found);
  output.textContent=Math.floor(found*100/(species.length||1))+'%';
  const progress=window.mushiverseCollectionTools.collectorProgress(found,species.length);
  const owner=window.user?.id??null;
  window.mushiverseGameProfileProgress=progress?{...progress,owner}:null;
  const showcase=window.mushiverseCollectorShowcase;
- const data=showcase?.summarize(species,cards,window.mushiverseCollectionTools.readFavorites(localStorage,favoritesKey()));
+ const data=showcase?.summarize(species,[...owned].map(name=>({name})),window.mushiverseCollectionTools.readFavorites(localStorage,favoritesKey()));
  // Keep achievement summaries and progress; the home showcase is intentionally not mounted.
  if(!progress || previousCollector?.owner!==owner)levelCelebration=null;
  if(onDraw && progress && previousCollector?.owner===owner && (data?.achieved??0)>previousCollector.achieved){
@@ -5011,18 +5043,7 @@ function render(){
   }
  },{rootMargin:'180px'}):null;
  const tools=window.mushiverseCollectionTools;
- const cards=readCards();
- const counts=new Map();
- for(const card of cards){
-  if(typeof card?.name!=='string'||!card.name)continue;
-  const entry=counts.get(card.name)||{count:0,rarity:card.rarity||'N'};
-  entry.count++;
-  counts.set(card.name,entry);
- }
- // Same owner-scoped, deduplicated server receipt counts used by the solo
- // battle roster. Local cards are not modified and no claims are generated.
- const walletCounts=window.user?.id?(window.mushiverseDuelCardCounts?.()||new Map()):new Map();
- for(const [name,n] of walletCounts){if(typeof name!=='string'||!Number.isSafeInteger(n)||n<1||!speciesNumbers.has(name))continue;const entry=counts.get(name)||{count:0,rarity:species[speciesNumbers.get(name)-1]?.[1]??'N'};entry.count+=n;counts.set(name,entry);}
+ const {cards,counts}=readCollectionOwnership();
  const displayTotal=[...counts.values()].reduce((sum,entry)=>sum+entry.count,0);
  const favorites=tools.readFavorites(localStorage,favoritesKey());
  const sort=$('mv90Sort').value;
@@ -5035,7 +5056,7 @@ function render(){
   if(showcase){
    const achievement=document.createElement('span');
    achievement.className='mv90Milestone mv90AchievementSummary';
-   achievement.textContent=showcase.catalogueLabel(showcase.summarize(species,cards,favorites),lang);
+   achievement.textContent=showcase.catalogueLabel(showcase.summarize(species,[...counts.keys()].map(name=>({name})),favorites),lang);
    if(achievement.textContent)stats.append(achievement);
   }
   if(levelCelebration && levelCelebration.owner===(window.user?.id??null) && document.body.dataset.screen==='collection'){
@@ -5102,7 +5123,7 @@ function init(){if(!$('mv90WildTab'))return;
   updateProfileRate();
   if(!$('mv90Gacha').hidden)render();
  });
- updateProfileRate();document.addEventListener('mushiverse:first-partner-changed',()=>{updateProfileRate();if(!$('mv90Gacha').hidden)render()});for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('mushiverse:duel-inventory',()=>{if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
+ updateProfileRate();document.addEventListener('mushiverse:first-partner-changed',()=>{updateProfileRate();if(!$('mv90Gacha').hidden)render()});for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('mushiverse:duel-inventory',()=>{updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
@@ -5369,18 +5390,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (()=>{'use strict';
 const catalogueNames=new Set((window.mushiverseGachaCatalogue||[]).map(([name])=>name));
 const legacyNames=new Set(window.mushiverseLegacyGachaNames||[]);
-const TOTAL=catalogueNames.size,KEY='mushiverse-v77-game:';
+const TOTAL=catalogueNames.size;
 const byId=x=>document.getElementById(x);
 const getUser=()=>window.user||null;
-const waitingForOwner=()=>Boolean(window.db)&&typeof window.user==='undefined';
+const waitingForOwner=()=>Boolean(window.db)&&(typeof window.user==='undefined'||(typeof authRestorePending!=='undefined'&&authRestorePending));
 function collection(user=getUser()){
  try{
-  const key=KEY+(user?.id?'user:'+user.id:'guest'),raw=localStorage.getItem(key);
-  const data=JSON.parse(raw||'{}');
-  const wallet=Array.isArray(data?.cards)?data.cards:[];
-  const cards=window.mushiverseDisplayGachaCards?.(wallet)??wallet;
-  const names=new Set(cards.map(card=>card?.name).filter(name=>catalogueNames.has(name)));
-  return {count:names.size,legacy:[...names].filter(name=>legacyNames.has(name)).length,readable:Array.isArray(data?.cards)||names.size>0};
+  const snapshot=window.mushiverseCollectionOwnership?.();
+  if(!snapshot||snapshot.waiting||snapshot.owner!==(user?.id??null)||snapshot.owner!==(getUser()?.id??null))return {count:0,legacy:0,readable:false};
+  const names=new Set([...snapshot.counts.keys()].filter(name=>catalogueNames.has(name)));
+  return {count:names.size,legacy:[...names].filter(name=>legacyNames.has(name)).length,readable:snapshot.readable};
  }catch{return {count:0,legacy:0,readable:false}}
 }
 function percentage(count,total){return total>0?Math.floor(100*count/total):0}
@@ -5498,9 +5517,10 @@ async function leave(){
  if(getUser()?.id!==user.id)return;
  status.textContent=error?'参加の取り消しに失敗しました':'ランキングから参加を取り消しました';if(!error)refresh();
 }
-let syncBusy=false;
+let syncBusy=false,syncPending=false;
 async function syncOptedInRanking(){
- if(syncBusy||!TOTAL||waitingForOwner()||document.body.classList.contains('mv128Kids'))return;
+ if(!TOTAL||waitingForOwner()||document.body.classList.contains('mv128Kids'))return;
+ if(syncBusy){syncPending=true;return;}
  const user=getUser(),db=window.db;
  if(!user?.id||!db?.from)return;
  syncBusy=true;
@@ -5510,16 +5530,21 @@ async function syncOptedInRanking(){
   if(error||!data||getUser()?.id!==user.id)return; // Never enroll a player automatically.
   const stats=collection(user);
   if(!stats.readable)return; // Don't replace a published score when device data is missing.
-  if(data.catalogue_total_species===TOTAL&&data.catalogue_unique_species===stats.count)return;
+  // Receipt history can arrive in pages or time out; never lower an opted-in published score automatically.
+  if(data.catalogue_total_species===TOTAL&&Number.isSafeInteger(data.catalogue_unique_species)&&data.catalogue_unique_species>=stats.count)return;
   const result=await db.from('gacha_collection_leaderboard').update({
    catalogue_unique_species:stats.count,catalogue_total_species:TOTAL,catalogue_updated_at:new Date().toISOString()
   }).eq('user_id',user.id);
-  if(!result.error)await refresh();
- }catch(e){console.warn('Leaderboard sync skipped',e)}finally{syncBusy=false}
+  if(!result.error&&getUser()?.id===user.id)await refresh();
+ }catch(e){console.warn('Leaderboard sync skipped',e)}finally{syncBusy=false;if(syncPending){syncPending=false;queueMicrotask(syncOptedInRanking)}}
 }
 function start(){
  init();
- document.addEventListener('mushiverse:gacha-drawn',()=>{updateSelf();syncOptedInRanking()});
+ const ownershipChanged=()=>{updateSelf();syncOptedInRanking();};
+ document.addEventListener('mushiverse:gacha-drawn',ownershipChanged);
+ document.addEventListener('mushiverse:first-partner-changed',ownershipChanged);
+ window.addEventListener('mushiverse:duel-inventory',ownershipChanged);
+ window.addEventListener('storage',event=>{const owner=getUser()?.id;const key='mushiverse-v77-game:'+(owner?'user:'+owner:'guest');if(event.key===null||event.key===key)ownershipChanged()});
  document.addEventListener('mushiverse:profile-account',()=>{
   const input=byId('mv104Name'),dialog=byId('mv105PublicProfile');if(input)input.value='';if(dialog?.open)dialog.close();
   updateSelf();syncOptedInRanking();if(document.body.dataset?.screen==='gacha')refresh();

@@ -1,7 +1,7 @@
 name: Public candidate four-feature isolated verification
 on:
   push:
-    branches: ['dev/rikuto2-public-update-four-features-20261229', 'dev/rikuto2-public-four-features-hand-volume-v2-20261229', 'dev/rikuto2-public-gacha-v5-combined-20261229']
+    branches: ['dev/rikuto2-public-update-four-features-20261229', 'dev/rikuto2-public-four-features-hand-volume-v2-20261229', 'dev/rikuto2-public-gacha-v5-combined-20261229','dev/rikuto2-ranking-ownership-20261229']
   workflow_dispatch:
 permissions:
   contents: read
@@ -73,6 +73,8 @@ jobs:
         run: python3 tests/pre-draw-odds-mobile.py
       - name: Opt-in gacha collection ranking and account isolation
         run: python3 tests/gacha-collection-ranking-mobile.py
+      - name: Real ranking and collection union 390 to 395 verified receipts
+        run: python3 tests/collection-ranking-ownership-mobile.py
       - name: Rarity art in real battle screen and LR assist
         run: python3 tests/battle-card-rarity-mobile.py
       - name: Actual compact battle preparation A/B and controls at three resolutions
@@ -173,6 +175,8 @@ jobs:
           echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
       - name: Verify compact HUD and 44px targets before longer browser integration
         run: python3 tests/home-legibility-mobile.py
+      - name: Focused ranking collection ownership reproduction
+        run: python3 tests/collection-ranking-ownership-mobile.py
       - name: Actual Home bell and announcement corner at three resolutions
         run: python3 tests/home-announcements-mobile.py
       - uses: actions/upload-artifact@v4
