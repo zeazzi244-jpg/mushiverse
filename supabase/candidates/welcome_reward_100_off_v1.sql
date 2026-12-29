@@ -52,6 +52,7 @@ declare
  t timestamptz;
  day_jst date;
  digest bytea;
+ receipt_owner uuid;
  base jsonb:='{"version":"welcome100-v1","amount":100}';
 begin
  if actor is null or p_action is null or p_action not in ('status','claim')
@@ -78,11 +79,19 @@ begin
  -- Preflight these for BOTH status and claim, keeping repeat/capped calls
  -- away from the singleton lock; all conditions are rechecked after locking.
  digest:=sha256(convert_to(c.pepper::text||':'||lower(btrim(u.email)),'UTF8'));
- if exists(select 1 from mushiverse_welcome.receipts where email_digest=digest)
- then return base||jsonb_build_object('state','ineligible');end if;
+ select r.user_id into receipt_owner from mushiverse_welcome.receipts r
+ where r.user_id=actor or r.email_digest=digest order by (r.user_id=actor) desc limit 1;
+ if found then
+  return base||jsonb_build_object('state',case when receipt_owner=actor then 'received' else 'ineligible' end);
+ end if;
  day_jst:=timezone('Asia/Tokyo',t)::date;
- if (select count(*) from mushiverse_welcome.receipts where award_day=day_jst)>=c.daily_limit
- then return base||jsonb_build_object('state','deferred');end if;
+ if (select count(*) from mushiverse_welcome.receipts where award_day=day_jst)>=c.daily_limit then
+  -- Another session may have settled this same actor just as the daily
+  -- capacity filled. A durable receipt always takes precedence.
+  if exists(select 1 from mushiverse_welcome.receipts where user_id=actor)
+  then return base||jsonb_build_object('state','received');end if;
+  return base||jsonb_build_object('state','deferred');
+ end if;
  if p_action='status' then return base||jsonb_build_object('state','ready');end if;
  -- Claim and operator stop serialize on this singleton; an already-started
  -- transaction completes or rolls back as a unit before STOP takes effect.
