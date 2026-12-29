@@ -63,3 +63,23 @@ html body.mvCompactHeaderLanguageReady[data-game-mode="gacha-battle"] .wrap>head
 #mvHeaderLanguage select{width:100%;min-height:44px;box-sizing:border-box}
 #mvHeaderLanguage span{display:block;margin-bottom:4px}
 #profile #globalSettings .intlSelectRow>label:has(#profileGlobalLanguage){display:none!important}
+
+/* Keep the player HUD compact even with an official notice bell. The three
+   header tools keep their 44px targets; align a lone collection-ranking
+   shortcut alongside XP instead of adding a whole extra row. */
+html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) {
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(104px,44%);column-gap:6px;row-gap:2px;
+}
+html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) :is(.mvCompactBrand,.mv116HudTop) {grid-column:1/-1;min-width:0}
+html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) .mv116HudBottom {grid-column:1;align-self:center;margin:0!important;min-width:0}
+html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) .mvCompactActions {grid-column:2;margin:0!important;min-width:0}
+@media(max-width:390px){
+ html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud .mv116HudTop {
+   display:flex!important;flex-wrap:nowrap!important;gap:4px!important;min-width:0!important;
+ }
+ html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud .mv116HudIdentity {flex:1 1 0!important;min-width:0!important}
+ html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud .mv116HudIdentity small {font-size:10px!important;overflow-wrap:anywhere}
+ html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud .mv116HudCoin {flex:0 1 66%!important;min-width:0!important;margin-inline-start:0!important}
+ html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud .mv116HudCoin .mvShopBalance {gap:2px}
+ html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud .mv116HudCoin :is(.mvRainbowCoin,img) {width:21px!important;height:21px!important}
+}
