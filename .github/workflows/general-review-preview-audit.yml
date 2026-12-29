@@ -1,0 +1,21 @@
+name: General review App Preview asset GET-only audit
+on:
+  push:
+    branches: ['dev/rikuto2-general-review-preview-audit-20261229']
+permissions:
+  contents: read
+jobs:
+  get-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect draft and public app preview delivery states
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/general-review-preview-audit.mjs
