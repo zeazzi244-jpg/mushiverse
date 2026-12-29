@@ -1,0 +1,48 @@
+name: Private pilot lifecycle isolated
+on:
+  push:
+    branches: ['dev/rikuto2-online-pilot-lifecycle-20261229']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Existing full release regression
+        run: npm run test:release
+      - name: Load production-shaped OFF foundation in local disposable PG only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_off_v1.sql
+      - name: Isolated two-account activation, expiry, emergency shutdown and rollback
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/online-pilot-lifecycle-fixture.sql
+      - name: Unchanged existing private pilot tests and protected fixtures
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-pilot-fixture.sql
