@@ -1,0 +1,36 @@
+name: Exact owner 19541 status GET-only
+on:
+  push:
+    branches: ['dev/rikuto2-owner19541-readonly-20261229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-owner19541-readonly-20261229' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact owner upload proof without repeating it
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52513110551})).data;
+            if(run.head_sha!=='aed5ff6d84c00731a4d206ce531f19d5ac8ed3a4'||run.head_branch!=='dev/rikuto2-alba-owner-testflight-20261229'||run.event!=='workflow_dispatch'||run.run_number!==194||run.run_attempt!==1)throw Error('exact owner upload proof missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id})).data.jobs;
+            const j=jobs.find(x=>x.name==='signed-archive');
+            if(!j||!['Require exact Alba assist mobile and full release validation','Verify the owner-only internal audience before signing','Recheck internal distribution immediately before upload','Verify exact existing general submission and unused internal build number','Export signed IPA for App Store distribution'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success')))throw Error('signed owner export proof missing');
+            core.exportVariable('EXACT_OWNER_UPLOAD_PROOF','true');
+      - name: Query exact build GET-only
+        run: node scripts/check-owner19541-get-only.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
