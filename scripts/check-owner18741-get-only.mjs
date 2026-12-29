@@ -14,6 +14,7 @@ try{
  ok(b.attributes?.version==='18741','WRONG_BUILD');
  if(state!=='VALID'){console.log(JSON.stringify({build:'18741',visible:true,buildID:b.id,processingState:state,buildAudienceType:audience??null,writeCount:0}));process.exit(0);}
  ok(audience==='INTERNAL_ONLY'&&b.attributes.expired===false,'UNSAFE_AUDIENCE');
+ console.log(JSON.stringify({build:'18741',visible:true,buildID:b.id,processingState:state,buildAudienceType:audience,assignmentVerified:false,writeCount:0}));
  stage='detail';
  const detail=(await get('builds/'+b.id+'/buildBetaDetail')).data?.attributes;
  stage='owner_groups';
