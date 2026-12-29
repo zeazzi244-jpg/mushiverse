@@ -26,10 +26,16 @@ test('all three manual hand cues select exactly one loud native signal and no We
  const f=await fixture();
  for(const kind of ['rps-rock','rps-scissors','rps-paper']){f.mod.battleSfx(kind);await settle()}
  assert.deepEqual(f.calls.map(x=>x.kind),['rps-rock','rps-scissors','rps-paper']);
- assert.ok(f.calls.every(x=>x.volume>=.9&&x.volume<=1));
+ assert.ok(f.calls.every(x=>x.volume===1));
  assert.ok(f.calls[2].command>f.calls[1].command&&f.calls[1].command>f.calls[0].command);
  assert.equal(f.oscillators.length,0);
  f.mod.stopBattleEffects();await settle();assert.equal(f.stops.length,1);assert.ok(f.stops[0].command>f.calls[2].command);
+});
+test('lower user-selected battle volume remains proportional, not forced to maximum',async()=>{
+ const f=await fixture();
+ f.map.set('mushiverse-battle-volume','0.25');
+ f.mod.battleSfx('rps-paper');await settle();
+ assert.ok(Math.abs(f.calls[0].volume-.335)<1e-9);
 });
 test('global SFX off, local battle mute, hidden document all prohibit native hand cues',async()=>{
  const f=await fixture();
@@ -42,7 +48,7 @@ test('native rejection falls back once to bounded louder web transients',async()
  const f=await fixture({respond:()=>Promise.reject(Error('unavailable'))});
  f.mod.battleSfx('rps-rock');await settle();
  assert.equal(f.calls.length,1);assert.equal(f.oscillators.length,2);
- assert.ok(Math.max(...f.peaks)>=.30&&Math.max(...f.peaks)<=.34);
+ assert.ok(Math.max(...f.peaks)>=.39&&Math.max(...f.peaks)<=.40);
 });
 test('a superseded tap or muted pending native fallback stays silent',async()=>{
  const pending=[];
@@ -55,12 +61,12 @@ test('a superseded tap or muted pending native fallback stays silent',async()=>{
 test('older and nonnative app still play the three distinct WebAudio cues within headroom',async()=>{
  const f=await fixture({native:false});
  for(const kind of ['rps-rock','rps-scissors','rps-paper'])f.mod.battleSfx(kind);
- assert.equal(f.calls.length,0);assert.equal(f.oscillators.length,6);assert.ok(Math.max(...f.peaks)<=.34);
+ assert.equal(f.calls.length,0);assert.equal(f.oscillators.length,6);assert.ok(Math.max(...f.peaks)<=.40);
 });
 test('native plugin has dedicated hand player, command guards, peak limit, duck and interrupt cleanup',()=>{
  const s=readFileSync('ios/App/App/MushiverseBridgeViewController.swift','utf8');
  const b=s.slice(s.indexOf('@objc(MushiverseBattleMusicPlugin)'),s.indexOf('// Dedicated screen BGM.'));
- for(const check of [/CAPPluginMethod\(name: "playHand"/,/CAPPluginMethod\(name: "stopHand"/,/var handPlayer: AVAudioPlayer\?/,/command > self.lastHandCommand/,/AVAudioPlayer\(data: wave\)/,/sample \/ peak \* 0\.82 \* 32767/,/self.duckPlayer\(seconds: 0\.24, depth: 0\.30\)/,/self\?\.stopHandPlayer\(\)/]){
+ for(const check of [/CAPPluginMethod\(name: "playHand"/,/CAPPluginMethod\(name: "stopHand"/,/var handPlayer: AVAudioPlayer\?/,/command > self.lastHandCommand/,/AVAudioPlayer\(data: wave\)/,/sample \/ peak \* 0\.92 \* 32767/,/self.duckPlayer\(seconds: 0\.24, depth: 0\.15\)/,/self\?\.stopHandPlayer\(\)/]){
   assert.match(b,check);
  }
 });

@@ -1,7 +1,7 @@
 name: Public candidate four-feature isolated verification
 on:
   push:
-    branches: ['dev/rikuto2-public-update-four-features-20261229']
+    branches: ['dev/rikuto2-public-update-four-features-20261229', 'dev/rikuto2-public-four-features-hand-volume-v2-20261229']
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,6 +51,8 @@ jobs:
         run: python3 tests/screen-bgm-mobile.py
       - name: Actual initial partner signup tutorial, owner isolation and resume
         run: python3 tests/first-partner-tutorial-mobile.py
+      - name: Existing actual developer tutorial replay with strengthened hand cue
+        run: python3 tests/developer-tutorial-replay-mobile.py
       - name: Compact header actual navigation and account-gated shortcuts
         run: python3 tests/compact-game-header-mobile.py
       - name: Actual home and collection duplicate controls with owner-safe detail training
