@@ -1041,7 +1041,7 @@
         }
         return window.mushiverseOpenBattlePreview(roster,{opponents,assistOwned:hasSeraph,stillOwned,firstPartner,
           storyStageId,canAssist:()=>!!account&&(window.user?.id??null)===account&&window.mushiverseHasDuelSeraph?.()===true,
-           resolveAssist:account&&!firstPartner?()=>window.mushiverseResolveDuelSeraph?.():null,locale,music,difficulty,
+           resolveAssist:account&&!firstPartner&&typeof window.mushiverseResolveDuelSeraph==='function'?()=>window.mushiverseResolveDuelSeraph():null,locale,music,difficulty,
           returnToDeck:()=>{if((window.user?.id??null)===account)openSolo();}});
       }catch{
         entry.textContent=locale()==='ja'?'バトルを開けませんでした。もう一度押してね。':'Could not open battle. Tap to try again.';

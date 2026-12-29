@@ -358,7 +358,7 @@ export function mountBattleV1Preview(){
    }else if(assistStatus==='pending'){
     const status=make('p',tr('アルバセラフの所持情報を確認中…','Checking Alba Seraph ownership…'),'soloNotice');status.setAttribute('role','status');body.append(status);
    }else if(assistStatus==='unknown'){
-    body.append(button(tr('アルバセラフの所持情報を再確認','Recheck Alba Seraph ownership'),refreshAssistProof,'soloBack'));
+    body.append(button(tr('アルバセラフの所持情報を再確認','Recheck Alba Seraph ownership'),refreshAssistProof,'soloAssistRetry'));
    }
    if(!opponent)body.append(make('p',tr('対戦相手を選べませんでした。カードを選び直してね。','No opponent available. Choose another card.'),'soloNotice'));
    const ready=button(tr('③ バトル開始','3. Start battle'),start,'rpsPrimary');ready.disabled=!opponent||!storyAvailable();body.append(ready);

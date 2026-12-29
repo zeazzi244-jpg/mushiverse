@@ -27,7 +27,7 @@ test('normal and story prep connect current account verified resolver, no first-
  assert.match(wallet,/readPage:p=>invoke\(\{action:'unified_status',page:p\}\)/);
  assert.match(wallet,/catalogueCertificates\(rows\).length>0/);
  assert.match(wallet,/albaBattleProof=null; albaBattleRequest=null/);
- assert.match(battle,/resolveAssist:account&&!firstPartner\?/);
+ assert.match(battle,/resolveAssist:account&&!firstPartner&&typeof window\.mushiverseResolveDuelSeraph/);
  assert.match(prep,/verdict==='owned'&&config.canAssist\?\.\(\)===true/);
  assert.match(prep,/assist&&config.canAssist&&!config.canAssist\(\)/);
  assert.match(prep,/if\(assistLookup!==token\|\|config!==token.config\|\|!valid\(\)\)return/);
