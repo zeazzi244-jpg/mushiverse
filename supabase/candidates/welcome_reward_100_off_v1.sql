@@ -48,7 +48,7 @@ language plpgsql security definer set search_path='' as $$
 declare
  actor uuid:=auth.uid();
  c mushiverse_welcome.config%rowtype;
- u auth.users%rowtype;
+ u record;
  t timestamptz;
  day_jst date;
  digest bytea;
@@ -63,7 +63,7 @@ begin
  if not found or not c.enabled or c.starts_at is null then
   return base||jsonb_build_object('state','off');
  end if;
- select * into u from auth.users where id=actor;
+ select created_at,email_confirmed_at,is_anonymous,deleted_at,banned_until,email into u from auth.users where id=actor;
  t:=clock_timestamp();
  if not found or u.created_at is null or u.created_at<c.starts_at or u.created_at>t
  or u.email_confirmed_at is null or u.email_confirmed_at<u.created_at or u.email_confirmed_at>t
@@ -75,22 +75,22 @@ begin
  if exists(select 1 from mushiverse_welcome.receipts where user_id=actor) then
   return base||jsonb_build_object('state','received');
  end if;
- if p_action='status' then
-  digest:=sha256(convert_to(c.pepper::text||':'||lower(btrim(u.email)),'UTF8'));
-  if exists(select 1 from mushiverse_welcome.receipts where email_digest=digest)
-  then return base||jsonb_build_object('state','ineligible');end if;
-  day_jst:=timezone('Asia/Tokyo',t)::date;
-  if (select count(*) from mushiverse_welcome.receipts where award_day=day_jst)>=c.daily_limit
-  then return base||jsonb_build_object('state','deferred');end if;
-  return base||jsonb_build_object('state','ready');
- end if;
+ -- Preflight these for BOTH status and claim, keeping repeat/capped calls
+ -- away from the singleton lock; all conditions are rechecked after locking.
+ digest:=sha256(convert_to(c.pepper::text||':'||lower(btrim(u.email)),'UTF8'));
+ if exists(select 1 from mushiverse_welcome.receipts where email_digest=digest)
+ then return base||jsonb_build_object('state','ineligible');end if;
+ day_jst:=timezone('Asia/Tokyo',t)::date;
+ if (select count(*) from mushiverse_welcome.receipts where award_day=day_jst)>=c.daily_limit
+ then return base||jsonb_build_object('state','deferred');end if;
+ if p_action='status' then return base||jsonb_build_object('state','ready');end if;
  -- Claim and operator stop serialize on this singleton; an already-started
  -- transaction completes or rolls back as a unit before STOP takes effect.
  select * into c from mushiverse_welcome.config where singleton for update;
  if not found or not c.enabled or c.starts_at is null then
   return base||jsonb_build_object('state','off');
  end if;
- select * into u from auth.users where id=actor for share;
+ select created_at,email_confirmed_at,is_anonymous,deleted_at,banned_until,email into u from auth.users where id=actor for share;
  t:=clock_timestamp();
  if not found or u.created_at is null or u.created_at<c.starts_at or u.created_at>t
  or u.email_confirmed_at is null or u.email_confirmed_at<u.created_at or u.email_confirmed_at>t
