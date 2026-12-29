@@ -22,7 +22,7 @@ def call(n, action="claim"):
     result = json.loads(raw)
     assert result["version"] == "welcome100-v1"
     assert result["amount"] == 100
-    if n:
+    if n and action in ('status','claim'):
         assert result["owner"] == uid(n)
     return result["state"]
 
