@@ -5,6 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
+  mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Existing and resume-only regression tests; no real writes
+        run: node --test tests/*.test.mjs
   read-only:
     if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-partial-audit-18241-20261229' && github.event_name == 'push'
     runs-on: ubuntu-latest

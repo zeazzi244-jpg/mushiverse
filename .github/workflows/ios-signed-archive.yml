@@ -38,6 +38,22 @@ on:
         description: 'Exact owner-confirmed internal-only pilot build number'
         type: string
         default: ''
+      pilot_resume_attach:
+        description: 'Only attach 18241 to the exact existing empty closed group; no other writes'
+        type: boolean
+        default: false
+      pilot_resume_expected_sha:
+        description: 'Exact validated resume-only candidate SHA'
+        type: string
+        default: ''
+      pilot_resume_expected_group:
+        description: 'Verified existing external group ID'
+        type: string
+        default: ''
+      pilot_resume_expected_baseline:
+        description: 'Verified preexisting internal group/App Store versions fingerprint'
+        type: string
+        default: ''
   push:
     branches: [main]
     paths:
@@ -331,3 +347,50 @@ jobs:
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/signing-backup.zip" "$RUNNER_TEMP/signing-identity.p12" "$RUNNER_TEMP/signing.pem"
+
+  beta-attach-resume-only:
+    if: github.ref == 'refs/heads/dev/rikuto2-review-beta-partial-audit-18241-20261229' && github.event_name == 'workflow_dispatch' && inputs.pilot_resume_attach == true && inputs.pilot_resume_expected_sha == github.sha && inputs.pilot_resume_expected_group == 'cb853442-17aa-45f3-82a7-cf927b7d9fd8' && inputs.pilot_resume_expected_baseline == 'da958b29fd722b05f486ce3a110428b908f92e41c7dd12e12d36fd75c7fa6973' && inputs.battle_internal != true && inputs.sandbox_refund_internal != true && inputs.net_receipt_internal != true && inputs.review_candidate_upload != true && inputs.online_pilot_external_upload != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: mushiverse-ios-signed-archive
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact resume-only CI and existing upload before limited relationship write
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const branch='dev/rikuto2-review-beta-partial-audit-18241-20261229', workflow='audit-beta-partial-18241.yml';
+            if(context.ref!=='refs/heads/'+branch||context.eventName!=='workflow_dispatch'||!/^[0-9a-f]{40}$/.test(context.sha))throw Error('Unexpected resume identity');
+            const tip=(await github.rest.git.getRef({...context.repo,ref:'heads/'+branch})).data;
+            if(tip.object?.sha!==context.sha)throw Error('Candidate moved');
+            const m=(await github.rest.actions.listWorkflowRuns({...context.repo,workflow_id:workflow,branch,head_sha:context.sha,per_page:100})).data;
+            if(!Array.isArray(m.workflow_runs)||!m.workflow_runs.length||m.total_count!==m.workflow_runs.length)throw Error('Exact CI unavailable');
+            if(m.workflow_runs.some(r=>r.head_sha!==context.sha||r.head_branch!==branch||r.event!=='push'||r.path!=='.github/workflows/'+workflow||r.name!=='Exact 18241 partial metadata state GET-only audit'))throw Error('Unexpected CI identity');
+            const latest=[...m.workflow_runs].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id)[0];
+            if(latest.status!=='completed'||latest.conclusion!=='success')throw Error('Exact candidate CI not successful');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:latest.id,filter:'latest',per_page:100})).data;
+            if(jobs.total_count!==2||jobs.jobs.length!==2||!['mock','read-only'].every(n=>jobs.jobs.filter(j=>j.name===n&&j.status==='completed'&&j.conclusion==='success'&&j.steps.every(s=>s.status==='completed'&&s.conclusion==='success')).length===1))throw Error('Both exact validation jobs required');
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52275970676})).data;
+            if(run.head_sha!=='c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa'||run.head_branch!=='dev/rikuto2-card-rarity-online-pilot-external-beta-20261228'||run.event!=='workflow_dispatch'||run.run_number!==181||run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success')throw Error('Exact 18241 proof unavailable');
+            const previous=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52411354095})).data;
+            if(previous.head_sha!=='c174457743819a4bd71fde4f1549437a1bd7b2bd'||previous.event!=='workflow_dispatch'||previous.status!=='completed'||previous.conclusion!=='failure')throw Error('Expected halted prior operation unavailable');
+            core.exportVariable('PILOT_RESUME_CI_VERIFIED_SHA',context.sha);
+            core.exportVariable('PILOT_UPLOAD_VERIFIED','true');
+      - name: Re-read exact state and attach only 18241 to existing empty closed group
+        run: node scripts/resume-beta-attach-18241.mjs
+        env:
+          PILOT_RESUME_APPROVED: ${{ inputs.pilot_resume_attach && 'true' || 'false' }}
+          PILOT_RESUME_EXPECTED_SHA: ${{ inputs.pilot_resume_expected_sha }}
+          PILOT_RESUME_GROUP: ${{ inputs.pilot_resume_expected_group }}
+          PILOT_APPLE_BASELINE: ${{ inputs.pilot_resume_expected_baseline }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
