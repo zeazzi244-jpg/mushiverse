@@ -1,0 +1,36 @@
+name: Exact owner 18841 status GET-only
+on:
+  push:
+    branches: ['dev/rikuto2-owner18841-readonly-20261229']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-owner18841-readonly-20261229' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact owner upload proof without repeating it
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52481853800})).data;
+            if(run.head_sha!=='a29dcbd7b48398703a53a3dde9e3c92e5b4ab9f2'||run.head_branch!=='dev/rikuto2-card-rarity-internal-20261226'||run.event!=='workflow_dispatch'||run.run_number!==187||run.run_attempt!==1)throw Error('exact owner upload proof missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id})).data.jobs;
+            const j=jobs.find(x=>x.name==='signed-archive');
+            if(!j||!['Verify the owner-only internal audience before signing','Recheck internal distribution immediately before upload','Export signed IPA for App Store distribution'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success')))throw Error('signed owner export proof missing');
+            core.exportVariable('EXACT_OWNER_UPLOAD_PROOF','true');
+      - name: Query exact build GET-only
+        run: node scripts/check-owner18841-get-only.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
