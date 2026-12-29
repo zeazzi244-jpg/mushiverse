@@ -62,6 +62,7 @@ export function mountBattleV1Preview(){
  const prepNav=make('nav',undefined,'soloPrepNav');prepNav.hidden=true;dialog.append(body,prepNav);document.body.append(dialog);
  const duelArtCache=new Map();
  let config={},roster=[],opponents=[],selected=null,opponent=null,game=null,assist=false,phase='prep';
+ let assistStatus='idle',assistLookup=null;
  let koAnnounced=false,timer=null,resultAudioTimer=null,deadline=0,remaining=0,lastTickSeconds=null,impact=null,impactStep=null,impactTiming=null,impactBefore=null,hand=null,cpuHand=null,pendingSkill=false,difficulty=1,played=false,reward=null;
  let storyStage=null,storyAward=null,storyBattleId=null,storySerial=0,openingMatchup=null;
  let introAudio=false,proofPending=null;
@@ -301,7 +302,23 @@ export function mountBattleV1Preview(){
   box.append(values,make('small',tr('必殺技','Special')+'：'+(lang()==='ja'?move.name:move.en),'soloMove'),make('small',(lang()==='ja'?move.effect.ja+' · '+move.effect.jaDetail:move.effect.en+' · '+move.effect.enDetail),'soloEffect'));
   return box;
  }
- function prepare(w){
+ function refreshAssistProof(){
+   if(!valid()||game||config.firstPartner||config.developerReplay||config.assistOwned===true||
+      typeof config.resolveAssist!=='function'||assistStatus==='pending')return;
+   const token={config};assistLookup=token;assistStatus='pending';
+   if(phase==='prep'&&selected)render();
+   Promise.resolve().then(()=>token.config.resolveAssist()).then(done,()=>done('unknown'));
+   function done(verdict){
+    if(assistLookup!==token||config!==token.config||!valid())return;
+    assistLookup=null;
+    const owned=verdict==='owned'&&config.canAssist?.()===true;
+    assistStatus=owned?'owned':verdict==='not-owned'?'not-owned':'unknown';
+    if(owned)config={...config,assistOwned:true};
+    // A match already underway never changes its engine's fixed assist value.
+    if(!game&&phase==='prep'&&selected)render();
+   }
+  }
+  function prepare(w){
   const comparing=!!selected;
   const heading=make('section',undefined,'soloStep');
   heading.append(make('span',comparing?'2 / 3':'1 / 3','soloStepCount'));
@@ -338,6 +355,10 @@ export function mountBattleV1Preview(){
    if(config.assistOwned===true){
     const label=make('label',undefined,'soloAssist');const toggle=make('input');toggle.type='checkbox';toggle.checked=assist;
     toggle.addEventListener('change',()=>{assist=toggle.checked;render();});label.append(toggle,make('span','LR アルバセラフ · '+tr('攻撃×2・防御×3（助っ人）','Attack ×2 · Defense ×3 (assist)')));body.append(label);
+   }else if(assistStatus==='pending'){
+    const status=make('p',tr('アルバセラフの所持情報を確認中…','Checking Alba Seraph ownership…'),'soloNotice');status.setAttribute('role','status');body.append(status);
+   }else if(assistStatus==='unknown'){
+    body.append(button(tr('アルバセラフの所持情報を再確認','Recheck Alba Seraph ownership'),refreshAssistProof,'soloAssistRetry'));
    }
    if(!opponent)body.append(make('p',tr('対戦相手を選べませんでした。カードを選び直してね。','No opponent available. Choose another card.'),'soloNotice'));
    const ready=button(tr('③ バトル開始','3. Start battle'),start,'rpsPrimary');ready.disabled=!opponent||!storyAvailable();body.append(ready);
@@ -766,7 +787,7 @@ export function mountBattleV1Preview(){
  window.mushiverseOpenBattlePreview=(owned=[],options={})=>{
   if(dialog.open)return;
   if(options.developerReplay&&(!authorizedDeveloperReplay(options.developerReplay,window.user?.id)||options.firstPartner||options.storyStageId))return false;
-  cleanup();config=options;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
+  cleanup();config=options;assistStatus='idle';assistLookup=null;roster=validCards(owned).filter(c=>!c.loan);opponents=validCards(options.opponents??options.deck);
   if(!opponents.length)return;
   selected=null;opponent=null;assist=false;demo=false;notice='';search='';sort='power';rosterPage=0;boss=false;progressAward=null;progressFailed=false;progress=readSoloProgress(localStorage,growthKey());
   storyStage=storyStageById(options.storyStageId);storyAward=null;storyBattleId=null;accountKey=walletKey();
@@ -795,7 +816,7 @@ export function mountBattleV1Preview(){
    if(!opponent)return false;
    originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));start();return true;
   }
-  if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic(true);render();dialog.scrollTop=0;return true;
+  if(!tutorialSeen(localStorage,tutorialOwner))phase='tutorial';originScreen=document.body?.dataset?.screen;dialog.showModal();document.dispatchEvent(new Event('mushiverse:battle-audio-open'));startCurrentMusic(true);render();dialog.scrollTop=0;refreshAssistProof();return true;
  };
  // Safe local lesson replay retains the onboarding marker unchanged.
  window.mushiverseReplayBattleLesson=()=>{

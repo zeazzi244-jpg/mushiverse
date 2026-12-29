@@ -1,0 +1,38 @@
+name: Alba assist historic ownership QA (isolated)
+on:
+  push:
+    branches: ['dev/rikuto2-alba-assist-history-20261229']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Full release regression
+        run: npm run test:release
+      - name: Existing native identity and billing guards
+        run: |
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Install isolated mobile browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Real Story 19 and normal battle historical LR assist, owner isolation
+        run: python3 tests/alba-assist-history-mobile.py
