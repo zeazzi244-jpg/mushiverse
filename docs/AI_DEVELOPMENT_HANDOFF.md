@@ -244,3 +244,5 @@
 - 隔離枝 dev/rikuto2-card-rarity-icon-20261229, [PR #105](https://github.com/zeazzi244-jpg/mushiverse/pull/105), 72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3。7ファイルのみ（5 PNG、既存画像ハッシュテスト更新＋マスター検証、仕様記録）。ベースはバトル準備4タブ修正b18ce80。 [CI 52427377187](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52427377187) 実行中。審査中18241は保持、署名・配信・一般公開は未実施。次期ビルドへ反映する。
 
 - 10:51 JST、[CI 52427377187](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52427377187) release/card-front/browser 3/3成功、991/991（失敗/skip/cancel0）、400/400画像とカード情報検証、320/390/428実画面ヘッダー・通常機能回帰成功、iOS構造チェック合格。署名枝 dev/rikuto2-card-rarity-internal-20261226 は ee41a668、候補72fc6ceまで ahead3/behind0、非force FF可能。次期本人限定TestFlight（新公式アイコンと準備4タブのみ変更）の配信承認待ち。18241の友達用β審査には触れない、一般公開なし。
+
+- 11:08 JST、本人が「本人限定TestFlightを進める」を選択。既存本人限定署名枝 dev/rikuto2-card-rarity-internal-20261226 のee41a668を72fc6ceへ非force fast-forward、署名枝の [カード/全回帰CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52430714427) と [開発者チュートリアルCI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52430714673) 進行中。全合格後に既存本人限定署名ワークフロー実行。一般公開・外部18241β審査・本番通信OFFの状態は維持。署名・アップロード未実施。
