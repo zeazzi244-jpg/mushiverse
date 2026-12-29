@@ -267,9 +267,10 @@ function cancelHandCue(){
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(ctx.state!=='running'||document.hidden||!battleEffectsEnabled())return;
   const hand=isHandCue(kind);
-  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*(hand?2.5:2.1);if(!gain)return;
+  const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
+  const cueGain=hand?gain*(2.5/2.1):gain; // Only the hand transient gets the extra boost.
   if(hand){cancelHandCue();duckMusicFor(.24,.15);}
-  const play=options=>tone(ctx,{...options,hand,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(hand ? .40 : .25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
+  const play=options=>tone(ctx,{...options,hand,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(hand ? .40 : .25,(options.volume??.08)*cueGain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});

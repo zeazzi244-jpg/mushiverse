@@ -27,10 +27,18 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             expect(page.locator("#mv86ProfileCard")).to_be_visible()
             expect(page.locator("#mv86AdvancedToggle")).to_be_visible()
             expect(page.locator("#mv128Settings")).to_be_hidden()
-            expect(page.locator("#profile>.mvSectionIntro")).to_be_visible()
+            intro=page.locator("#profile>.mvSectionIntro")
+            expect(intro).to_be_hidden()
+            expect(intro).to_have_attribute("inert","")
+            expect(hud.locator(".mvHeaderMark strong")).to_have_text("MUSHIVERSE")
+            expect(hud.locator(".mvHeaderMark")).to_be_visible()
             assert page.locator("nav.nav button:visible").count()==4
             page.evaluate("window.scrollTo(0,0)")
             b=hud.bounding_box()
+            print("HUD",width,b,hud.evaluate("""e=>Array.from(e.children).map(x=>({cls:x.className,id:x.id,box:x.getBoundingClientRect().toJSON(),display:getComputedStyle(x).display}))"""),flush=True)
+            bell=hud.locator("#mvHomeAnnouncementsOpen")
+            expect(bell).to_be_visible()
+            assert bell.bounding_box()["width"]>=44 and bell.bounding_box()["height"]>=44
             assert b["y"]>=46 and b["height"]<=160 and b["x"]>=0 and b["x"]+b["width"]<=width+1,(width,b)
             assert page.locator("#mv116Hud").evaluate("e=>getComputedStyle(e).position")=="relative"
             plus=page.locator("#mv116CoinsPlus")

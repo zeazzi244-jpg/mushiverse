@@ -11,7 +11,7 @@
     es:'Sonido ambiental', fr:'Ambiance sonore', de:'Hintergrundklang'
   };
   const buttons = [];
-  let enabled = saved(), context, current, buffer, draw = false, battle = false, tutorial = false, pageHidden = false, unlock, retryUnlock;
+  let enabled = saved(), context, current, buffer, draw = false, cinemaMix=null, battle = false, tutorial = false, pageHidden = false, unlock, retryUnlock;
   const gachaTrack = 'assets/audio/mushiverse-gacha-guitar-edm-fusion-v4.mp3';
   let gachaBuffer, gachaLoading, gachaFailure = 0;
   const cardTrack = 'assets/audio/mushiverse-shadow-archive.mp3';
@@ -229,7 +229,7 @@
     if(!wanted()){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
     // A modal battle owns its own exclusive soundtrack and effects.
     if(exclusive()&&(useGacha||useCard)){silence();if(nativeRecord||nativeStopPending)nativeStop(true);return;}
-    const level=exclusive()||(!useGacha&&draw)?0:(useGacha ? .92*gachaLevel()*(draw ? .44 : 1) : useCard ? cardLevel() : .28);
+    const level=exclusive()||(!useGacha&&draw)?0:(useGacha ? .92*gachaLevel()*(draw ? (cinemaMix??.44) : 1) : useCard ? cardLevel() : .28);
     const plugin=mode!=='shared'&&nativeFailureMode!==mode?nativePlugin():null;
     if(nativeBlocked||nativeStopPending)return;
     if(nativeRecord&&(!plugin||nativeRecord.mode!==mode)){nativeStop(exclusive());return;}
@@ -252,7 +252,7 @@
       if(current){
         if(current.level!==level){
           current.gain.gain.cancelScheduledValues(time);
-          current.gain.gain.setTargetAtTime(level,time,draw ? .025 : .07);
+          if(useGacha&&cinemaMix===0)current.gain.gain.setValueAtTime(0,time);else if(useGacha&&cinemaMix===1)current.gain.gain.setValueAtTime(level,time);else current.gain.gain.setTargetAtTime(level,time,draw ? .025 : .07);
           current.level=level;
         }
         return;
@@ -366,7 +366,7 @@
     }
     paint();
     new MutationObserver(() => {
-      if (document.body.dataset.screen !== 'gacha') {draw = false;gachaFailure=0;}
+      if (document.body.dataset.screen !== 'gacha') {draw = false;cinemaMix=null;gachaFailure=0;}
       if (document.body.dataset.screen !== 'collection') cardFailure=0;
       sync();
     }).observe(document.body,{attributes:true,attributeFilter:['data-screen','class']});
@@ -378,8 +378,9 @@
     document.addEventListener('mushiverse:tutorial-audio-open',()=>{tutorial=true;sync();});
     document.addEventListener('mushiverse:tutorial-audio-close',()=>{tutorial=false;sync();});
     document.addEventListener('mushiverse:global-sound-settings',event=>{enabled=saved();paint();if(enabled){if(event?.detail?.gesture&&!exclusive()&&wanted())unlockFromGesture();else foreground();}else{silence();if(nativeRecord||nativeStopPending)nativeStop(true);}});
-    document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; sync(); });
-    document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; sync(); });
+    document.addEventListener('mushiverse:gacha-audio-start',() => { draw = true; cinemaMix=null; sync(); });
+    document.addEventListener('mushiverse:gacha-cinema-mix',event=>{if(!draw||document.body.dataset.screen!=='gacha')return;const phase=event.detail?.phase;cinemaMix=phase==='duck'?.3:phase==='freeze'?0:phase==='impact'?1:null;sync();});
+    document.addEventListener('mushiverse:gacha-audio-close',() => { draw = false; cinemaMix=null; sync(); });
     document.addEventListener('visibilitychange',() => { if (document.hidden) {silence();if(nativeRecord||nativeStopPending)nativeStop(true);} else foreground(); });
     window.addEventListener('pagehide',() => { pageHidden = true; silence();if(nativeRecord||nativeStopPending)nativeStop(true); });
     window.addEventListener('pageshow',() => { pageHidden = false; foreground(); });

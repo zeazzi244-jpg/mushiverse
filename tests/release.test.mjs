@@ -176,7 +176,7 @@ test('gacha machine presents an SSR preview without changing draw probabilities'
   assert.match(html, /#mv101Machine\{max-width:360px/, 'Compact machine layout missing');
 });
 
-test('gacha reveal uses a 3-second tap-to-open sequence without rerolling rewards', () => {
+test('gacha reveal uses a metadata-bound tap-to-open sequence without rerolling rewards', () => {
   const html = readFileSync('index.html', 'utf8');
   const reveal=html.slice(html.indexOf('function showGachaReveal('),html.indexOf('function gachaCrankChoice('));
   assert.match(html, /id="mvGachaMultiStage"/, 'Multi-stage styles missing');
@@ -184,7 +184,7 @@ test('gacha reveal uses a 3-second tap-to-open sequence without rerolling reward
   assert.match(reveal,/function openIndividual\(index\)/);
   assert.match(reveal,/opening\|\|index!==opened\|\|index>=got\.length/, 'A duplicate or future capsule must not advance');
   assert.match(reveal,/cell\.addEventListener\('click',\(\)=>openIndividual\(i\)\)/);
-  assert.match(reveal,/\},3000\);/, 'Each tapped capsule has three seconds to open');
+  assert.match(reveal,/\},timeline\.duration\);/, 'Each tapped capsule uses the 07 duration table');
   assert.doesNotMatch(reveal,/setTimeout\(openIndividual|setInterval\(/, 'Automatic next result forbidden');
   assert.match(reveal,/clearTimeout\(effectTimer\)/, 'Animation timer cleanup missing');
  });
@@ -242,8 +242,8 @@ test('gacha does not expose rarity via initial overlay CSS', () => {
 test('the tapped shell effect precedes card display and next opening always needs input', () => {
   const html = readFileSync('index.html', 'utf8');
   const reveal=html.slice(html.indexOf('function showGachaReveal('),html.indexOf('function gachaCrankChoice('));
-  assert.match(reveal,/effectTimer=setTimeout\(\(\)=>\{[\s\S]*?\},820\);/);
-  assert.match(reveal,/timer=setTimeout\(\(\)=>\{[\s\S]*?\},3000\);/);
+  assert.match(reveal,/effectTimer=setTimeout\(\(\)=>\{[\s\S]*?\},timeline\.disclose\);/);
+  assert.match(reveal,/timer=setTimeout\(\(\)=>\{[\s\S]*?\},timeline\.duration\);/);
   assert.match(reveal,/tenCapsules\[opened\]\.cell\.disabled=false/);
   assert.doesNotMatch(reveal,/setTimeout\(openIndividual|setInterval\(/);
 });
