@@ -27,6 +27,8 @@ test('web bundle contains usable entry point', () => {
 });
 test('shared heading and web icons use the approved iOS icon', () => {
   const approved = 'assets/MUSHIVERSE-AppIcon-1024.png';
+  // Owner-approved 2026-12-29 forest icon; protect the master as well as derivatives.
+  assert.equal(createHash('sha256').update(readFileSync(approved)).digest('hex'), '675897a01f7f4422e1f0e06a64a6ddcd839912c8335caa49a02eb8eaed5ab4a2');
   const bundled = readFileSync(join('www', 'index.html'), 'utf8');
   const heading = bundled.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0];
   assert.ok(heading?.includes('<img src="assets/battle-icon-192.png"'), 'Shared heading uses a different logo');
@@ -38,8 +40,8 @@ test('shared heading and web icons use the approved iOS icon', () => {
   const manifest = JSON.parse(readFileSync('www/app.webmanifest','utf8'));
   assert.equal(manifest.start_url,'./index.html');
   const expectedHashes = {
-    192: 'fcac50d88b3c60cf5d0d20a9c94ecd81c03b32961913f368fd3499e55081b678',
-    512: 'a0c10c914af98e3d1b5aa8590a23cf0a8813e61179f850d813fadc61c253b3b1',
+    192: 'd947a5c3555d951f5f380e990b09b35807d558c66021c6307fa2749beb3c47f1',
+    512: 'c146868f01846b52dca2fe376dafbae9e7f1bd635514f3cd02adb1f33483aa43',
   };
   assert.deepEqual(manifest.icons.map(icon=>icon.sizes),['192x192','512x512']);
   for (const icon of manifest.icons) {
