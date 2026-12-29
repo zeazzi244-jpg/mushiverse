@@ -1,7 +1,7 @@
 name: Battle native iOS unsigned compilation
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226', 'dev/rikuto2-card-rarity-zoom-recovery-next-20261226', 'dev/rikuto2-card-rarity-auth-persistence-next-20261226', 'dev/rikuto2-card-rarity-screen-bgm-next-20261227', 'dev/rikuto2-card-rarity-internal-20261226', 'dev/rikuto2-card-rarity-tutorial-sound-20261228', 'dev/rikuto2-card-rarity-tutorial-replay-sound-20261228', 'dev/rikuto2-card-rarity-auth-update-recovery-20261227']
+    branches: ['dev/rikuto2-card-rarity-prep-ios-audio-20261226', 'dev/rikuto2-card-rarity-zoom-recovery-next-20261226', 'dev/rikuto2-card-rarity-auth-persistence-next-20261226', 'dev/rikuto2-card-rarity-screen-bgm-next-20261227', 'dev/rikuto2-card-rarity-internal-20261226', 'dev/rikuto2-card-rarity-tutorial-sound-20261228', 'dev/rikuto2-card-rarity-tutorial-replay-sound-20261228', 'dev/rikuto2-card-rarity-auth-update-recovery-20261227', 'dev/rikuto2-card-rarity-gacha-cinema-v2-20261228', 'dev/gacha-v5-integration-20261229']
     paths:
       - 'ios/**'
       - 'index.html'

@@ -1,7 +1,7 @@
 name: Card rarity prototype validation
 on:
   push:
-    branches: ['dev/rikuto2-card-rarity-*', 'dev/tutorial-guided-victory-20261228']
+    branches: ['dev/rikuto2-card-rarity-*', 'dev/tutorial-guided-victory-20261228', 'dev/gacha-v5-presentation-20261228', 'dev/gacha-v5-integration-20261229']
   workflow_dispatch:
 permissions:
   contents: read

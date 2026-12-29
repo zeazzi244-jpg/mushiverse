@@ -60,3 +60,76 @@
 @keyframes mvV5Role{0%{opacity:0;transform:translateY(-45%) scale(.9)}22%{opacity:1;transform:translateY(0) scale(1.03)}70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6%)}}
 @keyframes mvV5Wave{0%{opacity:0;transform:scale(.3)}35%{opacity:.65}100%{opacity:0;transform:scale(2.1)}}
 @media(prefers-reduced-motion:reduce){#mv88Reveal .mvV5Reserve,#mv88Reveal .mvV5Role,#mv88Reveal .mvV5Wave{display:none!important}}
+/* Current tapped capsule only; no pre-open metadata. */
+#mv88Reveal[data-opening-index] .mv88Close {position:sticky;bottom:0;margin-left:auto;min-width:44px;min-height:44px;z-index:8}
+#mv88Reveal:not(.mv88Burst) .mvPachinkoOmen[data-phase="blackout"],#mv88Reveal .mvPachinkoOmen[data-phase="freeze"]{background:#000;color:#fff;opacity:1}
+#mv88Reveal .mvPachinkoOmen[data-phase="pulse"]{background:linear-gradient(120deg,#210603,#a71e18,#210603);color:#fff}
+#mv88Reveal .mvGachaCinematic[data-effect="legendary"]{background:radial-gradient(ellipse,#0008,#06020deb);border:2px solid #d4af37}
+@media (min-width:768px){#mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:767px){
+ #mv88Reveal[data-count="10"] .mv88Results{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+ #mv88Reveal[data-count="10"] .mv88Results .mv88Card{min-width:0;padding:3px!important;overflow-wrap:anywhere;font-size:10px}
+ #mv88Reveal[data-count="10"] .mv88Results .mv88Card img{max-width:100%;height:auto}
+ #mv88Reveal[data-count="10"] .mv88Results .mv88Card .mv90CardName{font-size:9px!important;white-space:normal;overflow-wrap:anywhere}
+}
+#mv88Reveal:has(.mv88Results[hidden]) .mv88Close{position:fixed!important;top:max(env(safe-area-inset-top),8px);right:8px;bottom:auto;min-width:44px;min-height:44px;z-index:20}
+@keyframes mvCinemaTop{0%{transform:translateY(0)}100%{transform:translateY(-45%)}}
+@keyframes mvCinemaBottom{0%{transform:translateY(0)}100%{transform:translateY(45%)}}
+@media(prefers-reduced-motion:no-preference){
+ #mv88Reveal[data-motion="full"] :is(.mv88CapsuleCell,.mv88ManualShell)[data-open-state="opening"] .mv88ShellTop{animation:mvCinemaTop calc(var(--open-duration,3000ms) * .8) ease-out both!important}
+ #mv88Reveal[data-motion="full"] :is(.mv88CapsuleCell,.mv88ManualShell)[data-open-state="opening"] .mv88ShellBottom{animation:mvCinemaBottom calc(var(--open-duration,3000ms) * .8) ease-out both!important}
+}
+
+
+#mv88Reveal:is([data-cinema-phase="blackout"],[data-cinema-phase="freeze"])::before{content:"";position:fixed;inset:0;background:#000;z-index:9;pointer-events:none}
+#mv88Reveal[data-cinema-alba="true"][data-cinema-phase="chain"]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:7;background:linear-gradient(38deg,transparent 48%,#ffe29b 49%,#ad7415 50%,transparent 52%),linear-gradient(-38deg,transparent 48%,#fff0ac 49%,#9d6508 50%,transparent 52%);opacity:.7}
+@media(prefers-reduced-motion:reduce){#mv88Reveal::before{display:none!important}}
+
+/* Only the settled, tapped capsule paints this layer. */
+#mv88Reveal .mvV5Mechanism,#mv88Reveal .mvV5Reserve {
+ position:absolute;pointer-events:none;background:var(--v5-art) center/contain no-repeat;
+}
+#mv88Reveal .mvV5Mechanism {
+ inset:7% 5% 20%;--v5-art:url('gacha-v5/mech_logo.svg');
+ animation:mvV5Drop min(360ms,var(--cine-duration)) cubic-bezier(.2,.75,.22,1) both;
+}
+#mv88Reveal .mvV5Reserve {
+ bottom:12%;left:45%;width:10%;aspect-ratio:1;--v5-art:url('gacha-v5/reserve_white.svg');
+}
+#mv88Reveal [data-effect="blue"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_blue.svg')}
+#mv88Reveal [data-effect="purple"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_red.svg')}
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_stag.svg')}
+#mv88Reveal [data-effect="gold"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_gold.svg')}
+#mv88Reveal [data-effect="gold"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_beetle.svg')}
+#mv88Reveal [data-effect="rainbow"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_rainbow.svg')}
+#mv88Reveal [data-effect="rainbow"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_stag.svg')}
+#mv88Reveal [data-effect="legendary"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_rainbow.svg')}
+#mv88Reveal [data-effect="legendary"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_logo.svg')}
+#mv88Reveal [data-effect="normal"][data-new="true"] .mvV5Reserve{--v5-art:url('gacha-v5/reserve_green.svg')}
+#mv88Reveal[data-cinema-alba="true"] .mvV5Mechanism{--v5-art:url('gacha-v5/mech_albaseraph.svg')}
+@keyframes mvV5Drop{from{transform:translateY(-35%) scale(.84);opacity:0}75%{transform:translateY(2%) scale(1.02)}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){#mv88Reveal .mvV5Mechanism{animation:none}}
+/* Two jaws meet on the selected SR capsule. Both halves share one cached image. */
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism{background:none}
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism::before,
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism::after{
+ content:"";position:absolute;inset:0;background:var(--v5-art) center/contain no-repeat;
+ clip-path:inset(0 50% 0 0);--v5-offset:-24%;
+ animation:mvV5Jaw min(320ms,var(--cine-duration)) ease-out both;
+}
+#mv88Reveal [data-effect="purple"] .mvV5Mechanism::after{clip-path:inset(0 0 0 50%);--v5-offset:24%}
+@keyframes mvV5Jaw{from{transform:translateX(var(--v5-offset))}to{transform:none}}
+#mv88Reveal .mvV5Reserve{animation:mvV5Reserve min(380ms,var(--cine-duration)) ease-out both}
+@keyframes mvV5Reserve{from{transform:scale(.65);opacity:.4}70%{transform:scale(1.12)}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #mv88Reveal .mvV5Reserve,#mv88Reveal [data-effect] .mvV5Mechanism::before,#mv88Reveal [data-effect] .mvV5Mechanism::after{animation:none}
+}
+
+#mv88Reveal .mvV5Reserve{top:auto;transform:none}
+#mv88Reveal .mvV5Reserve i{display:none}
+#mv88Reveal [data-shift="green-red"] .mvV5Reserve{animation:mvV5GreenRed 440ms steps(1,end)}
+#mv88Reveal [data-shift="red-gold"] .mvV5Reserve{animation:mvV5RedGold 440ms steps(1,end)}
+@keyframes mvV5GreenRed{from{background-image:url('gacha-v5/reserve_green.svg')}}
+@keyframes mvV5RedGold{from{background-image:url('gacha-v5/reserve_red.svg')}}
+#mv88Reveal [data-new="true"]:not([data-role="stag"]) > .mvV5Mechanism,
+#mv88Reveal [data-role="stag"] > .mvV5Role{display:none}

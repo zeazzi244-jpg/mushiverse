@@ -99,7 +99,7 @@ async def capture(url,scratch):
         await expect(role).to_be_visible(timeout=7000)
         await expect(role).to_have_attribute("data-confirm-tier","SSR")
         await page.wait_for_function("qaGachaAudio.starts.filter(x=>!x.loop&&Math.abs(x.duration-1.776)<.15).length===1",timeout=2500)
-        await asyncio.sleep(.88)
+        await asyncio.sleep(.12)
         await page.screenshot(path=str(OUT/"SSR-confirm-role.png"),animations="allow",scale="css")
         await asyncio.sleep(.92)
         await overlay.locator(".mv88Close").tap();await expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)

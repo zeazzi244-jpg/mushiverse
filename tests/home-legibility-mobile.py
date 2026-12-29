@@ -27,7 +27,11 @@ with ThreadingHTTPServer(("127.0.0.1",0), partial(Quiet,directory="www")) as ser
             expect(page.locator("#mv86ProfileCard")).to_be_visible()
             expect(page.locator("#mv86AdvancedToggle")).to_be_visible()
             expect(page.locator("#mv128Settings")).to_be_hidden()
-            expect(page.locator("#profile>.mvSectionIntro")).to_be_visible()
+            intro=page.locator("#profile>.mvSectionIntro")
+            expect(intro).to_be_hidden()
+            expect(intro).to_have_attribute("inert","")
+            expect(hud.locator(".mvHeaderMark strong")).to_have_text("MUSHIVERSE")
+            expect(hud.locator(".mvHeaderMark")).to_be_visible()
             assert page.locator("nav.nav button:visible").count()==4
             page.evaluate("window.scrollTo(0,0)")
             b=hud.bounding_box()
