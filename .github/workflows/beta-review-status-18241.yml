@@ -1,7 +1,7 @@
-name: Exact 18241 Beta Review status and authorized owner 18641 18741 and 18841 delta GET-only
+name: Exact 18241 Beta Review status and authorized owner 18641 18741 18841 and eligible 19041 delta GET-only
 on:
   push:
-    branches: ['dev/rikuto2-review-beta-status-owner18841-20261229']
+    branches: ['dev/rikuto2-review-beta-status-general19041-20261229']
 permissions:
   contents: read
   actions: read
@@ -20,7 +20,7 @@ jobs:
       - name: Existing and exact submission-only regression tests, no real writes
         run: node --test tests/*.test.mjs
   read-only:
-    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-owner18841-20261229' && github.event_name == 'push'
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-general19041-20261229' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -55,6 +55,11 @@ jobs:
             const audit18841=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52482859009})).data;
             if(audit18841.head_sha!=='aec6729b53a018c8f26b6692ec37a3052e045b1f'||audit18841.head_branch!=='dev/rikuto2-owner18841-readonly-20261229'||audit18841.conclusion!=='success'||audit18841.event!=='push')throw Error('Owner 18841 independent GET proof missing');
             core.exportVariable('OWNER_18841_UPLOAD_VERIFIED','true');
+            const general=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52493667303})).data;
+            if(general.head_sha!=='370e8eabddda14834550f9f9dea0668139c01bc7'||general.head_branch!=='dev/rikuto2-general-candidate-20261229'||general.event!=='workflow_dispatch'||general.run_number!==189||general.run_attempt!==1||general.status!=='completed'||general.conclusion!=='success')throw Error('General upload proof missing');
+            const generalJobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:general.id})).data.jobs;
+            if(!generalJobs.some(j=>j.name==='general-candidate-upload'&&j.conclusion==='success'&&['Check Apple upload-only audience and associations','Export signed IPA for App Store distribution','Verify TestFlight processing','Verify eligible candidate without review or external assignment'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success'))))throw Error('Exact eligible upload-only proof missing');
+            core.exportVariable('GENERAL_19041_UPLOAD_VERIFIED','true');
       - name: GET-only exact review status, closed group, no invite
         run: node scripts/check-beta-review-status-18241.mjs
         env:

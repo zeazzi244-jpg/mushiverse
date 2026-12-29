@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {compareOwner18641Delta,compareOwner18741Delta,compareOwner18841Delta,compareGeneral19041Delta,OWNER_18641_ID,OWNER_18741_ID,OWNER_18841_ID,GENERAL_19041_ID} from '../scripts/audit-beta-partial-18241.mjs';
+const group=ids=>[['g','internal',true,true,null,ids,[['tester','hash','INTERNAL']]]];
+const versions=[['v','1.0.11','READY_FOR_DISTRIBUTION','MANUAL','old']];
+const before=compareOwner18641Delta(group(['old',OWNER_18641_ID]),versions,{approvedUploadVerified:true,ownerOnlyInternal:true});
+const middle=compareOwner18741Delta(group(['old',OWNER_18641_ID,OWNER_18741_ID]),versions,{approved18641:true,approved18741:true,ownerOnlyInternal:true,expectedIntermediate:before.actualProtectedFingerprint});
+const opt={approved18641:true,approved18741:true,approved18841:true,ownerOnlyInternal:true,expectedIntermediate18641:before.actualProtectedFingerprint,expectedIntermediate18741:middle.actualProtectedFingerprint};
+const ids=['old',OWNER_18641_ID,OWNER_18741_ID,OWNER_18841_ID];
+const prior=compareOwner18841Delta(group(ids),versions,opt);
+const latest={...opt,approvedGeneral19041:true,expectedIntermediate:prior.actualProtectedFingerprint};
+test('exact authorized eligible 19041 auto owner relationship removed before unchanged three prior proofs',()=>{const out=compareGeneral19041Delta(group([...ids,GENERAL_19041_ID]),versions,latest);assert.equal(out.protectedFingerprint,before.protectedFingerprint);assert.equal(out.approvedRelationshipCount,4);assert.equal(out.approvedGeneral19041OnlyCandidate,true);});
+test('general delta rejects unapproved, missing or duplicate relation, other relationships, attachment and public audience',()=>{for(const x of [{approvedGeneral19041:false},{externalMemberships19041:1},{expectedIntermediate:'wrong'}])assert.throws(()=>compareGeneral19041Delta(group([...ids,GENERAL_19041_ID]),versions,{...latest,...x}));for(const x of [ids,[...ids,GENERAL_19041_ID,GENERAL_19041_ID],[...ids,GENERAL_19041_ID,'extra']])assert.throws(()=>compareGeneral19041Delta(group(x),versions,latest));assert.throws(()=>compareGeneral19041Delta(group([...ids,GENERAL_19041_ID]),[['v','1.0.12','PREPARE_FOR_SUBMISSION','MANUAL',GENERAL_19041_ID]],latest));});
