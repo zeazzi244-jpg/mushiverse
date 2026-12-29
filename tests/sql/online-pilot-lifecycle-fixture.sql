@@ -54,6 +54,14 @@ BEGIN
  IF (SELECT count(*) FROM mushiverse_online_v2.battle_active_players WHERE room_id=mid)<>2 THEN RAISE EXCEPTION 'not two participants';END IF;
  r:=public.online_pilot_combat_v1(a,'status',mid);
  IF r->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'approved combat status denied'; END IF;
+ -- Initialize a synthetic trusted game only in the disposable fixture so shutdown is tested mid-match.
+ r:=public.online_pilot_combat_v1(a,'initialize',mid,null,null,null,
+   (SELECT revision FROM mushiverse_online_v2.battle_rooms WHERE id=mid),
+   (SELECT jsonb_build_object('turn',0,'player',jsonb_build_array(jsonb_build_object('rarity',a_card->>'rarity','hp',96)),
+      'cpu',jsonb_build_array(jsonb_build_object('rarity',b_card->>'rarity','hp',96)),'history','[]'::jsonb)
+    FROM mushiverse_online_v2.battle_rooms WHERE id=mid));
+ IF r->>'ok' IS DISTINCT FROM 'true' OR (SELECT status FROM mushiverse_online_v2.battle_rooms WHERE id=mid) IS DISTINCT FROM 'playing'
+ THEN RAISE EXCEPTION 'fixture combat initialization failed'; END IF;
  -- Global expiry must fail closed even while RPC grants remain.
  UPDATE mushiverse_online_pilot.config SET expires_at=now()-interval '1 second' WHERE id=1;
  IF public.online_pilot_lobby_v1('state')->>'ok' IS DISTINCT FROM 'false'
@@ -78,6 +86,7 @@ BEGIN
  OR public.online_pilot_combat_v1(a,'hand',mid,1,'rock',false)->>'ok' IS DISTINCT FROM 'false'
  OR public.online_pilot_combat_v1(b,'heartbeat',mid)->>'ok' IS DISTINCT FROM 'false'
  OR (SELECT to_jsonb(m) FROM mushiverse_online_v2.battle_rooms m WHERE id=mid) IS DISTINCT FROM snapshot
+ OR EXISTS(SELECT 1 FROM mushiverse_online_v2.battle_round_picks)
  OR EXISTS(SELECT 1 FROM mushiverse_online_v2.battle_round_results)
  THEN RAISE EXCEPTION 'emergency stop changed existing room or accepted action'; END IF;
 END $exercise$;
