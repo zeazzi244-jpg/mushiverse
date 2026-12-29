@@ -625,7 +625,7 @@ final class MushiverseScreenMusicPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func playRequested(_ request: Request) throws -> TimeInterval {
         if let current = player, current.isPlaying, playingMode == request.mode {
-            current.setVolume(request.volume, fadeDuration: 0.10)
+            current.setVolume(request.volume, fadeDuration: request.volume == 0 || current.volume == 0 ? 0 : 0.10)
             return current.duration
         }
         stopPlayer()
@@ -659,7 +659,7 @@ final class MushiverseScreenMusicPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func play(_ call: CAPPluginCall) {
         guard let mode = call.getString("mode"), tracks[mode] != nil,
-              let volume = call.getDouble("volume"), volume.isFinite, volume > 0, volume <= 1,
+              let volume = call.getDouble("volume"), volume.isFinite, volume >= 0, volume <= 1,
               let command = call.getDouble("command"), command.isFinite, command > 0 else {
             call.reject("Invalid screen music request")
             return

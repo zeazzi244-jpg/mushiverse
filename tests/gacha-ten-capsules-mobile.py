@@ -88,9 +88,9 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                     frames[0].save(OUT/f"rollout-{count}.gif",save_all=True,append_images=frames[1:],duration=110,loop=0)
                     frames[-1].save(OUT/f"rollout-{count}.png")
                 else:
-                    page.clock.run_for(2050 if count==10 else 1350)
+                    page.clock.run_for(2050 if count==10 else 1500)
                 if width==428:
-                    page.clock.run_for(400 if count==10 else 350)
+                    page.clock.run_for(400 if count==10 else 450)
                 expect(overlay).to_have_attribute("data-phase","1")
                 assert tones()==["neutral"]*count
                 for elem in orb.all():
@@ -139,11 +139,13 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert all(c.is_disabled() for c in cells.all())
                 expect(card.locator(".mv88IndividualArt")).to_have_count(0)
                 neutral_from(index-1,count)
-                page.clock.run_for(820)
+                duration=int(overlay.get_attribute('data-opening-duration')); disclosure=int(overlay.get_attribute('data-disclose-at'))
+                assert duration in (450,800,1100,1800,2600,4200)
+                page.clock.run_for(disclosure)
                 assert tones()[index-1]==tier
                 neutral_from(index,count)
                 if shot:
-                    page.clock.run_for(1450)
+                    page.clock.run_for(duration-disclosure-1)
                     # Finish CSS transitions/animations for a geometry
                     # capture while the Javascript card timer remains pending.
                     page.screenshot(path=str(OUT/f"split-{count}-{tier}.png"),animations="disabled")
@@ -151,8 +153,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                     upper=shell.locator(".mv88ShellTop").bounding_box()
                     lower=shell.locator(".mv88ShellBottom").bounding_box()
                     assert upper and lower and upper["y"]+upper["height"]<lower["y"],(upper,lower)
-                    page.clock.run_for(729)
-                else:page.clock.run_for(2179)
+                else:page.clock.run_for(duration-disclosure-1)
                 expect(card.locator(".mv88IndividualArt")).to_have_count(0)
                 page.clock.run_for(1)
                 expect(card).to_have_attribute("data-card-index",str(index))
@@ -162,7 +163,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert len(events)==before_events+2,events[-4:]
                 assert events[-2]["detail"]=={"index":index,"count":count}
                 assert events[-1]["detail"]=={"index":index,"count":count,"rarity":tier}
-                assert events[-1]["at"]-events[-2]["at"]==3000
+                assert events[-1]["at"]-events[-2]["at"]==duration
                 # Old automatic advancing timers must no longer exist.
                 page.clock.fast_forward(12000)
                 expect(card).to_have_attribute("data-card-index",str(index))
@@ -191,7 +192,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             for count in (1,10):
                 show(count,"shared");phase_one(count);ready(count)
                 assert role.count()==0
-                cells.first.tap();page.clock.run_for(820)
+                cells.first.tap();page.clock.run_for(int(overlay.get_attribute('data-disclose-at')))
                 expect(role).to_be_visible()
                 assert tones()==["SSR"]+["neutral"]*(count-1)
                 neutral_from(1,count)
@@ -201,7 +202,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert local()==after and page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==500
             conf=page.evaluate("qaGacha.events.filter(e=>e.type==='mushiverse:gacha-confirmed-high-rarity').map(e=>e.detail)")
             assert conf==[{"rarity":"SSR","count":1},{"rarity":"SSR","count":10}],conf
-            # Reduced motion: static halves, same manual order and 3s guard.
+            # Reduced motion: static halves, same manual order and timing guard.
             page.emulate_media(reduced_motion="reduce")
             page.evaluate("qaGacha.setFunds(0,0)")
             show(10,"legacy");ready(10)
@@ -252,7 +253,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                 assert page.evaluate("qaGacha.wallets['gacha-role-a'].spent")==1850
             assert not errors,errors
             page.close()
-            print(f"Actual capture {width}x{height}: neutral before tap, separated two-half shells, 3-second manual opening/no automatic progression, SSR-specific effect, reduced motion and fixture wallet safety")
+            print(f"Actual capture {width}x{height}: neutral before tap, separated two-half shells, tier/ownership-specific manual opening/no automatic progression, SSR-specific effect, reduced motion and fixture wallet safety")
         browser.close()
 for prefix in ("capsule","ssr","results","rollout","focus-entry"):
     left=Image.open(OUT/f"{prefix}-1.png").convert("RGB")

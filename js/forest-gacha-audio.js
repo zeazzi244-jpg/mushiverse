@@ -16,11 +16,12 @@
   let confirmSource,confirmGain,confirmRequest=false,confirmGeneration=0;
   const inGacha=()=>document.body?.dataset?.screen==='gacha';
   // Prevent delayed phase events from restarting audio after reveal or close.
-  let drawOpen = false;
+  let drawOpen = false, cinemaSilent=false;
   const active = new Set();
   const cleanupBySource = new WeakMap();
 
   function volume() {
+    if(cinemaSilent)return 0;
     try {
       const explicit=localStorage.getItem('mushiverse-global-sfx-enabled-v1');
       if ((explicit??localStorage.getItem('mushiverse-tap-sounds-enabled')) === 'false') return 0;
@@ -187,7 +188,41 @@
     tone(time, hz * 3.98, length * 0.24, level * 0.12);
   }
 
+  const v5Buffers=new WeakMap();
+  function warmV5(ctx){
+    if(v5Buffers.has(ctx)||typeof window.fetch!=='function'||!ctx.decodeAudioData)return;
+    const buffers=new Map();
+    v5Buffers.set(ctx,buffers);
+    for(const name of ['metal','capsule_open','mech_drop','thunder','ssr_fanfare','lr_fanfare']){
+      const url='assets/audio/gacha-v5/'+name+'.wav';
+      Promise.resolve().then(()=>window.fetch(url,{cache:'force-cache'}))
+        .then(response=>{if(!response.ok)throw Error();return response.arrayBuffer();})
+        .then(bytes=>{
+          const header=new DataView(bytes);
+          if(header.byteLength<44||header.getUint32(0)!==0x52494646||
+             header.getUint32(8)!==0x57415645||header.getUint32(4,true)+8!==bytes.byteLength)throw Error();
+          return ctx.decodeAudioData(bytes);
+        })
+        .then(buffer=>{if(ctx===audio&&buffer.duration>0&&buffer.duration<3)buffers.set(name,buffer);})
+        .catch(()=>{}); // The existing synthesized cue is available immediately.
+    }
+  }
+  document.addEventListener('mushiverse:gacha-v5-stage',()=>{
+    if(drawOpen&&inGacha()&&!document.hidden&&volume()&&audio)warmV5(audio);
+  });
+  function v5Cue(name,time,level){
+    const buffer=v5Buffers.get(audio)?.get(name);
+    if(!buffer)return false;
+    const source=audio.createBufferSource(),gain=audio.createGain();
+    source.buffer=buffer;gain.gain.value=level;gain.connect(output);
+    start(source,gain,time,buffer.duration);
+    return true;
+  }
   function crank(time) {
+    const buffers=v5Buffers.get(audio);
+    if(buffers?.has('metal')&&buffers.has('mech_drop')){
+      v5Cue('metal',time,.54);v5Cue('mech_drop',time+.59,.48);return;
+    }
     for (const [index, offset] of [0, 0.07, 0.15, 0.25, 0.35].entries()) {
       noise(time + offset, 920 + index * 110, 0.072, 0.19);
       tone(time + offset, 240 + index * 24, 0.065, 0.15, 'triangle', 125 + index * 14);
@@ -225,7 +260,7 @@
     newCardCues.clear();openedCues.clear();cardCues.clear();pachinkoPulse.clear();pachinkoUpgrade.clear();pachinkoRole.clear();
     // Invalidate any pending resume callback from the previous draw, even if muted.
     turn++;
-    drawOpen = true;
+    drawOpen = true;cinemaSilent=false;
     confirmRequest=false;cancelConfirmation();
     if(!confirmBuffer&&!confirmLoading)confirmUnavailable=false;
     stop();
@@ -321,10 +356,12 @@
     else if(audio&&volume())try{void Promise.resolve(audio.resume()).then(play).catch(()=>{});}catch{}
   }
   document.addEventListener('mushiverse:gacha-capsule-open',({detail})=>manualCue(detail,openedCues,time=>{
+    if(v5Cue('capsule_open',time,.56))return;
     noise(time,880,.19,.26);tone(time,190,.12,.20,'triangle',68);
     noise(time+.19,2400,.10,.19);tone(time+.2,390,.14,.13,'triangle',160);
     noise(time+.39,1250,.13,.14);
   }));
+  document.addEventListener('mushiverse:gacha-cinema-mix',({detail})=>{if(!drawOpen)return;cinemaSilent=detail?.phase==='freeze';if(cinemaSilent){turn++;stop();cancelConfirmation();}});
   document.addEventListener('mushiverse:gacha-pachinko-cue',({detail})=>{
     if(!openedCues.has(detail?.index)||cardCues.has(detail?.index))return;
     // Short original synth effects composed from the supplied Gemini proposal.
@@ -340,6 +377,7 @@
       noise(time+.12,2950,.12,.11);
     });
     else if(detail.phase==='goldHit'||detail.phase==='revival')manualCue(detail,pachinkoUpgrade,time=>{
+      if(v5Cue('thunder',time,.48))return;
       if(detail.phase==='goldHit'){tone(time,587.33,.14,.11,'triangle');tone(time+.07,880,.28,.11,'sine');}
       else{tone(time,440,.1,.09,'sawtooth');tone(time+.08,659.25,.12,.10,'sawtooth');tone(time+.16,1046.5,.45,.12,'triangle');}
     });
@@ -349,6 +387,7 @@
     const rise=levels[detail?.rarity];if(!rise)return;
     manualCue(detail,cardCues,time=>{
       // Rarity-weighted short bass impact belongs to the confirmed card only.
+      if(rise>=4&&v5Cue(rise===5?'lr_fanfare':'ssr_fanfare',time,.50))return;
       const bass=[0,145,112,88,62,44][rise];
       tone(time,bass,.16+rise*.025,.045+rise*.014,'sine',bass*.76);
       noise(time,1600+rise*370,.16,.15+rise*.02);
@@ -377,7 +416,7 @@
     stop();
     if(detail?.manualComplete===true){cancelConfirmation();return;}
     const high=['SSR','LR'].includes(detail?.rarity);
-    if(detail?.skipped===true){cancelConfirmation();if(high)return;}
+    if(detail?.skipped===true){turn++;stop();cancelConfirmation();return;}
     if(high&&(confirmRequest||detail?.confirmedEffect===true))return; // no second high fanfare
     cancelConfirmation();
     const notes = fanfares[detail?.rarity];
@@ -401,6 +440,7 @@
   });
 
   function cancel() {
+    cinemaSilent=false;
     drawOpen = false;
     turn++;
     stop();cancelConfirmation();

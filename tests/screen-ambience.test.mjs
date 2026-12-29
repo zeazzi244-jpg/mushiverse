@@ -398,3 +398,13 @@ test('turning on master from a real Home settings gesture unlocks a previously u
  app.send('mushiverse:global-sound-settings',{detail:{gesture:true}});
  assert.equal(app.created(),1);assert.equal(app.sources.length,1);
 });
+
+test('07 cinema mix ducks only the active gacha loop, freezes at zero and restores without replacing it',async()=>{
+ const app=harness({on:true,media:true});app.go('gacha');app.send('click',{isTrusted:true});await new Promise(setImmediate);
+ const source=app.sources.at(-1);assert.equal(source.buffer,app.decoded);
+ app.send('mushiverse:gacha-audio-start');
+ app.send('mushiverse:gacha-cinema-mix',{detail:{phase:'duck'}});assert.equal(app.levels.at(-1),.92*.55*.3);
+ app.send('mushiverse:gacha-cinema-mix',{detail:{phase:'freeze'}});assert.equal(app.levels.at(-1),0);
+ app.send('mushiverse:gacha-cinema-mix',{detail:{phase:'impact'}});assert.equal(app.levels.at(-1),.92*.55);
+ app.send('mushiverse:gacha-audio-close');assert.equal(app.sources.at(-1),source);assert.equal(app.levels.at(-1),.92*.55);
+});
