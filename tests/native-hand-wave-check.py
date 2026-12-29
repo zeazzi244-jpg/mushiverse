@@ -30,11 +30,12 @@ final class WaveProof {
                 squareSum += Double(sample)*Double(sample)
             }
             let normalized = Double(peak)/32767
-            precondition(normalized >= 0.819 && normalized <= 0.821)
-            precondition(squareSum > 0)
+            precondition(normalized >= 0.919 && normalized <= 0.921)
+            let rms = sqrt(squareSum / Double((bytes.count-44)/2)) / 32767
+            precondition(rms >= 0.145 && rms <= 0.18)
             precondition(bytes[44] == 0 && bytes[45] == 0)
             precondition(handWave(name) == wav)
-            print("PASS native waveform \\(name) peak=\\(normalized) duration=0.19s")
+            print("PASS native waveform \\(name) peak=\\(normalized) rms=\\(rms) duration=0.19s")
             previous.append(wav)
         }
         precondition(handWave("other") == nil)
