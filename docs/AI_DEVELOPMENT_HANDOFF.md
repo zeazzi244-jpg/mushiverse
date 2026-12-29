@@ -267,3 +267,7 @@
 ## 43. 本人18641と友達18241の混在接続互換性（2026-12-29 14:53 JST）
 - 18241審査待ち中、本人18641製品72fc6ceと友達18241署名元c0fa3987を別々にビルド。比較：製品ee41a668→72fc6ceは3コミット、アイコン・準備ナビのみ、オンライン処理共通。隔離枝 dev/rikuto2-online-mixed-builds-20261229 [PR #109](https://github.com/zeazzi244-jpg/mushiverse/pull/109) head 1780877aff5c6e9984a2f237bf57b83ce65db3b2、テスト/CIのみ。
 - [実測CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52459692208) job162285323564、991/991失敗/skip/cancel0、WebKit2独立端末相当・異なる配信元とicon bytes照合・隔離PG15・合言葉・手秘匿・切断復帰・KO・資産fingerprint保持すべて成功。初回実機テストは本人18641を維持し友達は18241を予定（アイコン/準備ナビ差は正常）。Apple審査合格かつ別途の本番2人通信有効化承認後にのみ実2iPhone確認。Apple・DB・IAP・既存資産・公開・署名操作なし。
+
+## 44. じゃんけん3ボタンの大音量・iOSネイティブ効果音修正（2026-12-29 15:07 JST）
+- 本人14:56「このボタンのデュクシが聞こえない」「相当大きくていい」、15:01「効果音も直してから一般版を準備」。18641 72fc6ce起点、隔離枝 dev/rikuto2-loud-hand-sfx-20261229 [Draft PR #110](https://github.com/zeazzi244-jpg/mushiverse/pull/110) head c7a5854c28ef389de30e8a87a43c4edaac828fbd、6ファイル。iOS AVAudioPlayer独立hand playerでWKWebViewの音声再生制限を回避、オリジナル3種の区別できる0.19秒インパクト、PCM peak 0.82（実測0.8200018、clipなし）、既定音量実効0.9375、BGMを0.24秒間0.30倍に抑制、連打/古い要求/消音/背景遷移を止める。WebAudio経路も強化、従来BGM素材・勝負ルール・他画面維持。
+- [CI 52461254627](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52461254627) 2/2合格、997/997 fail/skip/cancel0、WebKit実ボタン native-bridge mock 3種各1回・消音・fixture資産保全、準備3サイズ回帰、Swift waveform実生成/ピーク計測、署名なしiOS simulator BUILD SUCCEEDED。実iPhone音量と聴感未確認。本人限定署名/配信承認後に実機確認、一般向け候補はその後準備（一般公開は別承認）。18241/Apple/DB/資産/課金/他AI枝変更なし。
