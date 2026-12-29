@@ -250,3 +250,5 @@
 ## 39. 新公式アイコン／バトル準備4タブ本人限定18641配信（2026-12-29 11:27 JST）
 - 署名枝72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3、[署名枝CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52430714427) release/card-front/browser3/3、991/991 fail/skip/cancel0、[再プレイCI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52430714673)4/4合格。11:17本人限定フラグだけで [署名#185](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52431880483) 開始、11:25 EXPORT SUCCEEDED、11:27:44 Apple `1.0.12 (18641)` buildID d832ed88-7b0d-4d22-9fe4-11aab37767b8 VALID / INTERNAL_ONLY / IN_BETA_TESTING / external NOT_APPLICABLE、11:27:47 Account Holder-only groupへの限定割当をApple確認。署名成功。本人実機インストール未確認。本人へTestFlight上書き更新、iPhoneホームの新アイコン／ゲーム内ロゴ／準備4タブ・ログイン維持を確認依頼済み。
 - 友達用18241は同日11:26:26 [独立GET監査](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52419381042) WAITING_FOR_REVIEW、外部tester0、公開linkOFF、旧一般審査保護fingerprint一致。18641は本人限定、18241への変更・外部配信・一般公開・本番通信・既存資産／IAP変更なし。
+
+- 12:17 JST、18641の新アイコン・準備4タブ表示を確認依頼したところ本人から「表示されてる」「素晴らしい」と報告。本人実機表示確認済み。ログイン維持等の個別実機テストについては今回追加報告なし。新公式アイコンを後続統合で必ず維持する。
