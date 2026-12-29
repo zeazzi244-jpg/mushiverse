@@ -46,7 +46,9 @@ test('a draw queues a collection achievement only for its owner, never a collect
   let count=9;
   const species=Array.from({length:40},(_,i)=>['species-'+i]);
   const player={user:{id:'first'},mushiverseCollectionTools:{collectorProgress,readFavorites:()=>new Set()},mushiverseCollectorShowcase:{summarize:()=>({achieved:Math.floor(count/10)})}};
-  const ctx={window:player,species,$:()=>({}),localStorage:{},favoritesKey:()=> 'fixture',readCards:()=>species.slice(0,count).map(([name])=>({name}))};
+  const ownership=html.slice(html.indexOf('function readCollectionOwnership(){'),html.indexOf('let previousCollector;'));
+  const ctx={window:player,species,speciesNumbers:new Map(species.map(([name],index)=>[name,index+1])),$:()=>({}),localStorage:{getItem:()=>JSON.stringify({cards:species.slice(0,count).map(([name])=>({name}))})},favoritesKey:()=> 'fixture'};
+  runInNewContext(ownership,ctx);
   runInNewContext(source,ctx);
   const update=draw=>runInNewContext('updateProfileRate('+draw+'); levelCelebration',ctx);
   assert.ok(!update(false));

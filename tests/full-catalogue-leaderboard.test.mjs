@@ -6,8 +6,9 @@ import {runInNewContext} from 'node:vm';
 const html=readFileSync('www/index.html','utf8');
 const ranking=html.match(/<script id="mv104-ranking">([\s\S]+?)<\/script>/u)[1];
 const expose='Object.assign(window,{collection,publish,refresh,syncOptedInRanking});';
+const ownership=html.slice(html.indexOf('function readCollectionOwnership(){'),html.indexOf('let previousCollector;'));
 
-function harness({stored=true,member=true,current=null}={}){
+function harness({stored=true,member=true,current=null,shared=false}={}){
   const names=Array.from({length:400},(_,i)=>'species-'+i);
   const cards=[{id:'classic',name:names[0]},{id:'original',name:names[104]},{id:'original',name:names[104]},
     {id:'not-in-catalogue',name:'unknown'}];
@@ -44,7 +45,15 @@ function harness({stored=true,member=true,current=null}={}){
     addEventListener(event,fn){mock.events.push([event,fn]);},
   };
   const localStorage={getItem(k){assert.equal(k,'mushiverse-v77-game:user:owner');return stored?JSON.stringify({cards}):'{';}};
-  runInNewContext(ranking.replace(/\}\)\(\);\s*$/u,expose+'})();'),{window,document,localStorage,console,Date});
+  const species=window.mushiverseGachaCatalogue;
+  const speciesNumbers=new Map(species.map(([name],index)=>[name,index+1]));
+  if(shared){
+    window.mushiverseWithFirstPartner=local=>[...local,{name:names[99]}];
+    window.mushiverseDuelCardCounts=()=>new Map([[names[0],3],[names[2],2],[names[99],1],['unknown-server',10]]);
+  }
+  const context={window,document,localStorage,console,Date,species,speciesNumbers,queueMicrotask};
+  runInNewContext(ownership,context);
+  runInNewContext(ranking.replace(/\}\)\(\);\s*$/u,expose+'})();'),context);
   return {...window,mock,nodes};
 }
 
@@ -82,7 +91,7 @@ test('old opted-in rows can be refreshed but there is no enrollment or data-eras
   assert.equal(row.catalogue_unique_species,3);
   assert.equal(row.catalogue_total_species,400);
   assert.ok(!('unique_species' in row));
-  for(const opts of [{member:false},{stored:false},{current:{count:3,total:400}}]){
+  for(const opts of [{member:false},{stored:false},{current:{count:3,total:400}},{current:{count:5,total:400}}]){
     const r=harness(opts);
     await r.syncOptedInRanking();
     assert.equal(r.mock.methods.some(([method])=>method==='upsert'||method==='update'),false);
@@ -106,4 +115,10 @@ test('gacha owns one ranking, ties share rank and failed or kid-mode reads never
  const absent=harness({stored:false});
  await absent.publish();
  assert.equal(absent.mock.methods.some(([m])=>m==='upsert'),false);
+});
+
+test('real shared ownership helper unions local, first partner and verified receipt counts only once',async()=>{
+ const r=harness({shared:true});assert.equal(r.collection().count,5);assert.equal(r.collection().legacy,3);
+ await r.publish();const row=r.mock.methods.find(([m])=>m==='upsert')[1];assert.equal(row.catalogue_unique_species,5);assert.equal(row.unique_species,3);
+ const prior=harness({shared:true,current:{count:6,total:400}});await prior.syncOptedInRanking();assert.equal(prior.mock.methods.some(([m])=>m==='update'),false);
 });

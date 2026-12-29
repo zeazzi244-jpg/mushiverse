@@ -74,6 +74,7 @@ test('eight languages show achievements; index refreshes presentation on confirm
   assert.match(head,/<script src="js\/collector-showcase\.js"><\/script>/);
   assert.doesNotMatch(head,/showcase\.renderProfile\(\$\('mv86ProfileCard'\)/);
   assert.match(head,/window\.mushiverseGameProfileProgress=progress/);
-  assert.match(head,/showcase\.catalogueLabel\(showcase\.summarize\(species,cards,favorites\),lang\)/);
+  assert.match(head,/showcase\.catalogueLabel\(showcase\.summarize\(species,\[\.\.\.counts\.keys\(\)\]\.map\(name=>\(\{name\}\)\),favorites\),lang\)/);
+  assert.match(head,/const \{cards,counts\}=readCollectionOwnership\(\)/);
   assert.match(head,/for\(const event of \['mushiverse:gacha-drawn','mushiverse:profile-account'\]\)/);
 });
