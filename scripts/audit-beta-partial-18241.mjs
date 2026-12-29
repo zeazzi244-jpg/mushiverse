@@ -192,7 +192,7 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
      if(approvedGeneralReview){
       const sub=(await read('reviewSubmissions/'+GENERAL_SUBMISSION_ID+'?fields%5BreviewSubmissions%5D=platform%2Cstate')).data;
       requireTrue(sub?.id===GENERAL_SUBMISSION_ID&&sub.attributes?.platform==='IOS'&&['READY_FOR_REVIEW','WAITING_FOR_REVIEW','IN_REVIEW','UNRESOLVED_ISSUES','COMPLETE','CANCELING'].includes(sub.attributes.state),'GENERAL_REVIEW_SUBMISSION_UNKNOWN');
-      const items=await all('reviewSubmissions/'+GENERAL_SUBMISSION_ID+'/items',{'fields[reviewSubmissionItems]':'appStoreVersion'},read);
+      const items=await all('reviewSubmissions/'+GENERAL_SUBMISSION_ID+'/items',{'fields[reviewSubmissionItems]':'appStoreVersion','include':'appStoreVersion'},read);
       const target=protectedVersions.find(v=>v[0]===GENERAL_VERSION_ID);
       requireTrue((target?.[2]==='PREPARE_FOR_SUBMISSION'&&sub.attributes.state==='READY_FOR_REVIEW'&&items.length===0)||(items.length===1&&items[0].relationships?.appStoreVersion?.data?.type==='appStoreVersions'&&items[0].relationships.appStoreVersion.data.id===GENERAL_VERSION_ID),'GENERAL_REVIEW_ITEM_SCOPE_CHANGED');
       owner18641Delta=compareGeneralReviewDelta(protectedGroups,protectedVersions,{...prior4,approvedGeneralReview:true});
