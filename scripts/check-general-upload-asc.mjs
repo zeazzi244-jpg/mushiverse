@@ -24,13 +24,14 @@ async function ownerAudience(read){
  let external=0;
  for(const group of groups){
   const a=group.attributes;
-  if(typeof a?.isInternalGroup!=='boolean'||typeof a.hasAccessToAllBuilds!=='boolean'||![false,null,undefined].includes(a.publicLinkEnabled)||![null,undefined,''].includes(a.publicLink))throw Error('Unknown or public group distribution.');
+  if(typeof a?.isInternalGroup!=='boolean'||![false,null,undefined].includes(a.publicLinkEnabled)||![null,undefined,''].includes(a.publicLink))throw Error('Unknown or public group distribution.');
   const members=await all('betaGroups/'+group.id+'/betaTesters',{'fields[betaTesters]':'email,inviteType'},read);
   if(a.isInternalGroup){
+   if(typeof a.hasAccessToAllBuilds!=='boolean')throw Error('Unknown internal automatic build access.');
    if(members.length!==1||address(members[0].attributes?.email)!==holder)throw Error('Unexpected internal audience.');
   }else{
    external++;
-   if(group.id!==EXTERNAL_GROUP||a.name!=='MUSHIVERSE Online Pilot 18241'||a.publicLinkEnabled!==false||a.hasAccessToAllBuilds||members.length!==0)throw Error('Existing closed friend pilot audience changed.');
+   if(group.id!==EXTERNAL_GROUP||a.name!=='MUSHIVERSE Online Pilot 18241'||a.publicLinkEnabled!==false||![false,null].includes(a.hasAccessToAllBuilds)||members.length!==0)throw Error('Existing closed friend pilot audience changed.');
    const ids=await groupBuilds(group.id,read);
    if(ids.length!==1||ids[0]!==EXTERNAL_BUILD)throw Error('Friend pilot build relationships changed.');
   }
