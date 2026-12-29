@@ -263,3 +263,7 @@
 ## 42. 2人限定通信の起動・緊急停止の隔離検証（2026-12-29 13:09 JST）
 - 本人が次工程を希望、18241審査待ち中の追加検証。本人実機表示確認済18641製品72fc6ce起点の隔離枝 dev/rikuto2-online-pilot-lifecycle-20261229 [Draft PR #108](https://github.com/zeazzi244-jpg/mushiverse/pull/108)、head f75d2fd160b16ef19fe49eeef416934608de33c9、追加2ファイル（SQL隔離fixture、CIのみ）。
 - [CI 52446402777](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52446402777) job162241574090、13:09:26 JST全成功。991/991 fail/skip/cancel0。PG15隔離fixtureで権限付与だけではOFF、2合成アカウントのみ許可、第三者拒否、期限切れ・相手取消が既存対戦中もfail-closed、緊急OFF後の手・heartbeat拒否、既存部屋/結果/資産指紋不変、新RPC権限撤去、DB transaction rollback、従来OFF/RLS・pilot test再実行成功。実2iPhone・本番Edge/通信・有効化はまだ未実施。審査18241、配信、既存資産/課金、本番DBは一切変更なし。
+
+## 43. 本人18641と友達18241の混在接続互換性（2026-12-29 14:53 JST）
+- 18241審査待ち中、本人18641製品72fc6ceと友達18241署名元c0fa3987を別々にビルド。比較：製品ee41a668→72fc6ceは3コミット、アイコン・準備ナビのみ、オンライン処理共通。隔離枝 dev/rikuto2-online-mixed-builds-20261229 [PR #109](https://github.com/zeazzi244-jpg/mushiverse/pull/109) head 1780877aff5c6e9984a2f237bf57b83ce65db3b2、テスト/CIのみ。
+- [実測CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52459692208) job162285323564、991/991失敗/skip/cancel0、WebKit2独立端末相当・異なる配信元とicon bytes照合・隔離PG15・合言葉・手秘匿・切断復帰・KO・資産fingerprint保持すべて成功。初回実機テストは本人18641を維持し友達は18241を予定（アイコン/準備ナビ差は正常）。Apple審査合格かつ別途の本番2人通信有効化承認後にのみ実2iPhone確認。Apple・DB・IAP・既存資産・公開・署名操作なし。
