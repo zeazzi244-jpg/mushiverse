@@ -14,6 +14,19 @@ const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
 const goodId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]+$/.test(x);
 const requireTrue=(x,msg)=>{if(!x)throw Error(msg)};
+
+export const OWNER_18641_ID='d832ed88-7b0d-4d22-9fe4-11aab37767b8';
+// Compare the actual immutable baseline, subtracting ONLY the one independently
+// approved owner-only build relationship. Never rewrite or accept a new baseline.
+export function compareOwner18641Delta(groups,versions,{approvedUploadVerified=false,ownerOnlyInternal=false,externalMemberships=0}={}){
+ requireTrue(approvedUploadVerified===true&&ownerOnlyInternal===true&&externalMemberships===0,'OWNER_18641_DELTA_NOT_AUTHORIZED');
+ requireTrue(groups.length===1&&groups[0][2]===true&&groups[0][6].length===1,'OWNER_18641_GROUP_UNKNOWN');
+ requireTrue(groups[0][5].filter(x=>x===OWNER_18641_ID).length===1,'OWNER_18641_MEMBERSHIP_NOT_EXACT');
+ requireTrue(!versions.some(v=>v[4]===OWNER_18641_ID),'OWNER_18641_APPSTORE_ATTACHMENT');
+ const adjusted=groups.map(g=>g.map((v,i)=>i===5?v.filter(id=>id!==OWNER_18641_ID):v));
+ return {protectedFingerprint:hash([sort(adjusted),sort(versions)]),actualProtectedFingerprint:hash([sort(groups),sort(versions)]),approvedOwner18641OnlyCandidate:true,approvedRelationshipCount:1};
+}
+
 export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=false,demoMetadataVerified=false,expectedBaseline}={}){
  requireTrue(a?.phase==='audit'&&a.build===BUILD&&a.buildIdMatches&&a.uploadVerified,'UNVERIFIED_UPLOAD');
  requireTrue(a.reviewState==='READY_FOR_BETA_SUBMISSION'&&!a.alreadySubmitted,'BETA_STATE_NOT_READY');
@@ -28,7 +41,7 @@ export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=f
  return {ready:true,build:BUILD,reviewSubmissionPlan:{endpoint:'betaAppReviewSubmissions',method:'POST',
   body:{data:{type:'betaAppReviewSubmissions',relationships:{build:{data:{type:'builds',id:BUILD_ID}}}}}}};
 }
-export async function auditBetaReview({get=apple,uploadVerified=false,groupName=GROUP}={}){
+export async function auditBetaReview({get=apple,uploadVerified=false,groupName=GROUP,approvedOwner18641=false}={}){
  const read=path=>get(path,'GET');
  const apps=await all('apps',{'filter[bundleId]':BUNDLE,'fields[apps]':'bundleId'},read);
  requireTrue(apps.length===1&&apps[0].id===APP&&apps[0].attributes?.bundleId===BUNDLE,'APP_IDENTITY');
@@ -44,6 +57,7 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
  const owner=address(holders[0].attributes.username);
  const groups=await all('apps/'+APP+'/betaGroups',{'fields[betaGroups]':'name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled,publicLink'},read);
  requireTrue(groups.length&&new Set(groups.map(g=>g.id)).size===groups.length,'GROUP_LIST');
+ let externalMemberships18641=0;
  let internal=0,ext=0,externalTesterCount=0,exactClosedGroup=false,ownerOnlyInternal=true;
  const externalGroups=[];
  const protectedGroups=[];
@@ -62,7 +76,7 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
    // Hash identifiers and membership, never expose addresses. Existing internal build associations must remain byte-stable.
    protectedGroups.push([group.id,a.name,a.isInternalGroup,a.hasAccessToAllBuilds,a.publicLinkEnabled??null,ids,sort(testers.map(t=>[t.id,hash(address(t.attributes?.email)),t.attributes?.inviteType??null]))]);
   }else{
-   ext++;externalTesterCount+=testers.length;
+   ext++;externalTesterCount+=testers.length;externalMemberships18641+=ids.filter(id=>id===OWNER_18641_ID).length;
    externalGroups.push({id:group.id,name:a.name===groupName?a.name:'UNEXPECTED_NAME',isInternalGroup:a.isInternalGroup,hasAccessToAllBuilds:a.hasAccessToAllBuilds??null,publicLinkEnabled:a.publicLinkEnabled??null,publicLinkPresent:present(a.publicLink),testerCount:testers.length,buildCount:ids.length,hasCandidate:ids.includes(BUILD_ID),otherBuildCount:ids.filter(id=>id!==BUILD_ID).length});
    exactClosedGroup=a.name===groupName&&a.publicLinkEnabled===false&&noPublic&&a.hasAccessToAllBuilds===false&&testers.length===0&&ids.length===1&&ids[0]===BUILD_ID;
   }
@@ -78,7 +92,19 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
   requireTrue(attached.data?.id!==BUILD_ID,'CANDIDATE_APP_STORE_ATTACHED');
   protectedVersions.push([v.id,v.attributes.versionString,v.attributes.appVersionState??v.attributes.appStoreState,v.attributes.releaseType??null,attached.data?.id??null]);
  }
- const protectedFingerprint=hash([sort(protectedGroups),sort(protectedVersions)]);
+ let owner18641Delta=null;
+ if(approvedOwner18641){
+  const b=await all('builds',{'filter[app]':APP,'filter[version]':'18641','fields[builds]':'version,processingState,buildAudienceType,expired'},read);
+  requireTrue(b.length===1&&b[0].id===OWNER_18641_ID&&b[0].attributes?.version==='18641'&&b[0].attributes.processingState==='VALID'&&b[0].attributes.buildAudienceType==='INTERNAL_ONLY'&&b[0].attributes.expired===false,'OWNER_18641_IDENTITY');
+  const p=(await read('builds/'+OWNER_18641_ID+'/preReleaseVersion')).data?.attributes;
+  requireTrue(p?.platform==='IOS'&&p.version===VERSION,'OWNER_18641_VERSION');
+  const beta18641=(await read('builds/'+OWNER_18641_ID+'/buildBetaDetail')).data?.attributes;
+  requireTrue(beta18641?.externalBuildState==='NOT_APPLICABLE'&&beta18641?.internalBuildState==='IN_BETA_TESTING','OWNER_18641_BETA_STATE');
+  const individuals18641=await all('builds/'+OWNER_18641_ID+'/relationships/individualTesters',{},read);
+  requireTrue(individuals18641.length===0,'OWNER_18641_INDIVIDUAL_ASSIGNMENT');
+  owner18641Delta=compareOwner18641Delta(protectedGroups,protectedVersions,{approvedUploadVerified:true,ownerOnlyInternal,externalMemberships:externalMemberships18641});
+ }
+ const protectedFingerprint=owner18641Delta?.protectedFingerprint??hash([sort(protectedGroups),sort(protectedVersions)]);
  const linked=(await read('builds/'+BUILD_ID+'/relationships/betaAppReviewSubmission')).data;
  requireTrue(linked===null||goodId(linked?.id),'BETA_SUBMISSION_UNKNOWN');
  const appLoc=await all('apps/'+APP+'/betaAppLocalizations',{'fields[betaAppLocalizations]':'locale,description,feedbackEmail'},read);
@@ -92,7 +118,7 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
  return {phase:'audit',build:BUILD,buildIdMatches:true,uploadVerified:uploadVerified===true,
   reviewState:beta.externalBuildState,autoNotify:beta.autoNotifyEnabled,alreadySubmitted:linked!==null,
   externalGroupCount:ext,externalTesterCount,externalGroups,exactClosedGroup,ownerOnlyInternal,noIndividualAssignments:individuals.length===0,
-  noCandidateAppStoreAttachment:true,protectedFingerprint,protectedVersionCount:protectedVersions.length,protectedInternalGroupCount:internal,
+  noCandidateAppStoreAttachment:true,protectedFingerprint,...(owner18641Delta??{}),protectedVersionCount:protectedVersions.length,protectedInternalGroupCount:internal,
   contactComplete:['contactFirstName','contactLastName','contactPhone','contactEmail'].every(k=>present(review?.[k])),
   localizationsComplete,appLocalizationCount:appLoc.length,appLocales:appLoc.map(x=>x.attributes?.locale),whatToTestComplete,buildLocalizationCount:buildLoc.length,buildLocales:buildLoc.map(x=>x.attributes?.locale),
   demoRequired,demoCredentialFieldsRead:false,demoDedicatedIdentityVerified:false,

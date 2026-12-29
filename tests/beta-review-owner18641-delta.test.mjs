@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+import {compareOwner18641Delta,OWNER_18641_ID} from '../scripts/audit-beta-partial-18241.mjs';
+const sort=x=>[...x].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+const hash=(g,v)=>createHash('sha256').update(JSON.stringify([sort(g),sort(v)])).digest('hex');
+const groups=[['one','owner',true,false,false,['old1','old2'],[['tester','hash','EMAIL']]]],versions=[['v','1.0.11','READY_FOR_DISTRIBUTION','MANUAL','old-release']];
+const baseline=hash(groups,versions), opts={approvedUploadVerified:true,ownerOnlyInternal:true,externalMemberships:0};
+const add=()=>groups.map(g=>g.map((x,i)=>i===5?sort([...x,OWNER_18641_ID]):x));
+test('subtract only exact separately approved membership proves immutable baseline',()=>{let a=add();let result=compareOwner18641Delta(a,versions,opts);assert.equal(result.protectedFingerprint,baseline);assert.equal(result.actualProtectedFingerprint,hash(a,versions));assert.notEqual(result.actualProtectedFingerprint,baseline);assert.equal(result.approvedRelationshipCount,1)});
+test('missing or double owner relation is not normalized',()=>{assert.throws(()=>compareOwner18641Delta(groups,versions,opts));let g=add();g[0][5].push(OWNER_18641_ID);assert.throws(()=>compareOwner18641Delta(g,versions,opts))});
+test('no owner proof, unexpected external or non-owner membership fails closed',()=>{for(let o of [{approvedUploadVerified:false},{ownerOnlyInternal:false},{externalMemberships:1}])assert.throws(()=>compareOwner18641Delta(add(),versions,{...opts,...o}))});
+test('unapproved additional/deleted internal build still changes fingerprint',()=>{let g=add();g[0][5].push('unexpected');assert.notEqual(compareOwner18641Delta(g,versions,opts).protectedFingerprint,baseline);g=add();g[0][5]=g[0][5].filter(x=>x!=='old1');assert.notEqual(compareOwner18641Delta(g,versions,opts).protectedFingerprint,baseline)});
+test('group property or legacy App Store change still alters baseline',()=>{let g=add();g[0][3]=true;assert.notEqual(compareOwner18641Delta(g,versions,opts).protectedFingerprint,baseline);assert.notEqual(compareOwner18641Delta(add(),versions.map(v=>v.map((x,i)=>i===2?'OTHER':x)),opts).protectedFingerprint,baseline)});
+test('18641 cannot be attached to general release',()=>{assert.throws(()=>compareOwner18641Delta(add(),[['v','1.0.12','REVIEW','MANUAL',OWNER_18641_ID]],opts))});

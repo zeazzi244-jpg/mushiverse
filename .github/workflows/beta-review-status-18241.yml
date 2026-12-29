@@ -1,7 +1,7 @@
-name: Exact 18241 Beta App Review status GET-only
+name: Exact 18241 Beta Review status and authorized owner 18641 delta GET-only
 on:
   push:
-    branches: ['dev/rikuto2-review-beta-status-18241-20261229']
+    branches: ['dev/rikuto2-review-beta-status-owner18641-20261229']
 permissions:
   contents: read
   actions: read
@@ -20,7 +20,7 @@ jobs:
       - name: Existing and exact submission-only regression tests, no real writes
         run: node --test tests/*.test.mjs
   read-only:
-    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-18241-20261229' && github.event_name == 'push'
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-owner18641-20261229' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -38,6 +38,9 @@ jobs:
             const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52275970676})).data;
             if(run.head_sha!=='c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa'||run.head_branch!=='dev/rikuto2-card-rarity-online-pilot-external-beta-20261228'||run.event!=='workflow_dispatch'||run.run_number!==181||run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success')throw Error('Exact upload proof unavailable');
             core.exportVariable('PILOT_UPLOAD_VERIFIED','true');
+            const owner=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52431880483})).data;
+            if(owner.head_sha!=='72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3'||owner.head_branch!=='dev/rikuto2-card-rarity-internal-20261226'||owner.event!=='workflow_dispatch'||owner.run_number!==186||owner.run_attempt!==1||owner.status!=='completed'||owner.conclusion!=='success')throw Error('Exact separately authorized 18641 owner upload proof unavailable');
+            core.exportVariable('OWNER_18641_UPLOAD_VERIFIED','true');
       - name: GET-only exact review status, closed group, no invite
         run: node scripts/check-beta-review-status-18241.mjs
         env:

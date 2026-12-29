@@ -24,9 +24,9 @@ async function contactSource(read){
  ok(matches.length===1&&matches[0].attributes.versionString==='1.0.11','OLD_VERSION_UNVERIFIED');
  return (await read('appStoreVersions/'+matches[0].id+'/appStoreReviewDetail?fields%5BappStoreReviewDetails%5D='+fields)).data?.attributes;
 }
-export async function auditSubmissionReadiness({get=apple,uploadVerified=false}={}){
+export async function auditSubmissionReadiness({get=apple,uploadVerified=false,approvedOwner18641=false}={}){
  const read=p=>get(p,'GET');
- const state=await auditBetaReview({get,uploadVerified});
+ const state=await auditBetaReview({get,uploadVerified,approvedOwner18641});
  const current=(await read('apps/'+APP+'/betaAppReviewDetail?fields%5BbetaAppReviewDetails%5D='+fields+'%2CdemoAccountRequired%2CdemoAccountName')).data?.attributes;
  const old=await contactSource(read);
  const normalized=present(current?.demoAccountName)?current.demoAccountName.trim().toLowerCase():null;
