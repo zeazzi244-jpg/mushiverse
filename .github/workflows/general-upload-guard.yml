@@ -1,0 +1,23 @@
+name: General upload guard validation
+on:
+  push:
+    branches: ['dev/rikuto2-general-candidate-20261229']
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact web product
+        run: npm run build:web
+      - name: All release and guard tests
+        run: npm run test:release
+      - name: Native identity and safety gates
+        run: |
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py
