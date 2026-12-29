@@ -45,18 +45,40 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                     page.route('**/js/home-announcement-data.mjs',replace_fixture)
                 page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('mushiverse-screen-ambience','false');")
                 page.add_init_script(path='tests/fixtures/gacha-confirm-wallet.js')
-                page.goto(url,wait_until='domcontentloaded')
-                page.wait_for_function("document.querySelector('.mvCompactBrand')&&document.querySelector('#mvHomeAnnouncements')&&(!(typeof authRestorePending!=='undefined'&&authRestorePending))")
-                page.locator('nav [data-tab=profile]').tap()
-                page.evaluate("document.documentElement.style.setProperty('--safe-top','47px');document.documentElement.style.setProperty('--safe-bottom','34px')")
+                def ready():
+                    page.wait_for_function("document.querySelector('.mvCompactBrand')&&document.querySelector('#mvHomeAnnouncementsOpen')&&(!(typeof authRestorePending!=='undefined'&&authRestorePending))")
+                    page.locator('nav [data-tab=profile]').tap()
+                    page.evaluate("document.documentElement.style.setProperty('--safe-top','47px');document.documentElement.style.setProperty('--safe-bottom','34px')")
+                page.goto(url,wait_until='domcontentloaded');ready()
                 notice=page.locator('#mvHomeAnnouncements')
                 hud=page.locator('#mv116Hud')
-                expect(notice).to_be_visible();expect(notice.locator('h2')).to_contain_text('お知らせ')
-                expect(notice.locator('.mvHomeAnnouncementsBell')).to_have_text('🛎️')
-                assert page.locator('#mvHomeAnnouncements').count()==1
+                button=hud.locator('#mvHomeAnnouncementsOpen')
+                badge=button.locator('.mvHomeAnnouncementsBadge')
+                profile=hud.locator('[data-mv-header-action="profile"]')
+                expect(button).to_be_visible();expect(button.locator('svg')).to_be_visible()
+                assert button.evaluate('e=>e.nextElementSibling.dataset.mvHeaderAction')=='profile'
+                assert hud.locator('#mvHomeAnnouncementsOpen').count()==1 and notice.count()==1
                 assert page.locator('nav.nav button:visible').count()==4
                 page.evaluate('window.scrollTo(0,0)')
-                h=hud.bounding_box();n=notice.bounding_box()
+                b=button.bounding_box();p=profile.bounding_box();h=hud.bounding_box()
+                assert b['width']>=44 and b['height']>=44 and b['x']+b['width']<=p['x']+1,(width,b,p)
+                assert hud.locator('.mvHeaderTools button:visible').evaluate_all("els=>els.every(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth+1})")
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                expect(notice).to_be_hidden();expect(button).to_have_attribute('aria-expanded','false')
+                if populated:
+                    assert injected
+                    page.evaluate('qaGacha.setup()')
+                    account_before=page.evaluate("JSON.stringify(qaGacha.wallets)")
+                    expect(badge).to_have_text('2');expect(badge).to_be_visible()
+                    expect(button).to_have_attribute('aria-label','お知らせ · 未読 2 件')
+                else:
+                    expect(badge).to_be_hidden();expect(button).to_have_attribute('aria-label','お知らせ')
+                button.tap();expect(notice).to_be_visible();expect(button).to_have_attribute('aria-expanded','true')
+                expect(notice.locator('h2')).to_contain_text('お知らせ')
+                # The legacy icon renderer may convert the bell emoji into SVG.
+                # The visible header bell SVG is the actual access point.
+                expect(notice.locator('.mvHomeAnnouncementsBell')).to_be_visible()
+                n=notice.bounding_box();h=hud.bounding_box()
                 assert n['y']>=h['y']+h['height']-1 and n['x']>=0 and n['x']+n['width']<=width+1,(width,h,n)
                 assert n['y']<height and page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,n)
                 assert notice.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
@@ -68,23 +90,43 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                         const a=luminance(fg),b=luminance(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5
                     })"""),selector
                 if populated:
-                    assert injected
-                    page.evaluate('qaGacha.setup()')
-                    account_before=page.evaluate("JSON.stringify(qaGacha.wallets)")
+                    # Opening the corner alone does not mark any notice read.
+                    expect(badge).to_have_text('2')
                     expect(notice.locator('details')).to_have_count(2)
                     assert notice.locator('details').evaluate_all("rows=>rows.map(e=>e.dataset.noticeId)")==['latest-maintenance','old-update']
                     expect(notice.locator('.mvHomeAnnouncementKind').first).to_have_text('メンテナンス')
                     expect(notice.locator('.mvHomeAnnouncementTitle').first).to_contain_text('<img src=x onerror=alert(1)>')
                     assert notice.locator('img,script,b').count()==0
-                    for summary in notice.locator('summary').all():
-                        assert summary.bounding_box()['height']>=44
+                    for summary in notice.locator('summary').all(): assert summary.bounding_box()['height']>=44
                     summary=notice.locator('summary').first
                     summary.tap();expect(notice.locator('details').first).to_have_attribute('open','')
                     expect(notice.locator('.mvHomeAnnouncementBody').first).to_contain_text('<b>文字のまま表示</b>')
+                    expect(badge).to_have_text('1')
                     assert notice.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
                     summary.tap();expect(notice.locator('details').first).not_to_have_attribute('open','')
                     assert page.evaluate("JSON.stringify(qaGacha.wallets)")==account_before
                     page.screenshot(path=str(OUT/f'home-notices-populated-{width}.png'),animations='disabled')
+                    # Reload restores only this account's read IDs. Other accounts
+                    # get their own independent badge and storage key.
+                    page.reload(wait_until='domcontentloaded');ready();page.evaluate('qaGacha.setup()')
+                    expect(badge).to_have_text('1');expect(notice).to_be_hidden()
+                    page.evaluate("qaGacha.switchOwner('gacha-role-b')")
+                    expect(badge).to_have_text('2');expect(notice).to_be_hidden()
+                    button.tap();expect(notice).to_be_visible()
+                    notice.locator('summary').last.tap();expect(badge).to_have_text('1')
+                    page.evaluate("qaGacha.switchOwner('gacha-role-a')")
+                    expect(notice).to_be_hidden();expect(badge).to_have_text('1')
+                    button.tap();expect(notice).to_be_visible()
+                    notice.locator('summary').last.tap();expect(badge).to_be_hidden()
+                    # A and B have distinct IDs; no guest storage or wallet writes.
+                    assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-home-notice-read-v1:user:gacha-role-a'))")==['latest-maintenance','old-update']
+                    assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-home-notice-read-v1:user:gacha-role-b'))")==['old-update']
+                    assert page.evaluate("localStorage.getItem('mushiverse-home-notice-read-v1:guest')") is None
+                    page.evaluate("qaGacha.switchOwner('gacha-role-b')")
+                    expect(badge).to_have_text('1')
+                    page.evaluate("qaGacha.switchOwner('gacha-role-a')")
+                    expect(badge).to_be_hidden()
+                    button.tap();expect(notice).to_be_visible()
                 else:
                     expect(notice.locator('.mvHomeAnnouncementsEmpty')).to_have_text('現在、お知らせはありません。')
                     expect(notice.locator('details')).to_have_count(0)
@@ -100,13 +142,16 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                 for tab in ('gacha','collection'):
                     page.locator(f'nav [data-tab={tab}]').tap()
                     expect(notice).to_be_hidden();expect(notice).to_have_attribute('inert','')
-                page.locator('nav [data-tab=profile]').tap();expect(notice).to_be_visible()
+                    expect(button).to_be_hidden()
+                page.locator('nav [data-tab=profile]').tap()
+                expect(button).to_be_visible();expect(notice).to_be_hidden()
+                button.tap();expect(notice).to_be_visible()
                 assert page.locator('#mvHomeAnnouncements').count()==1
                 assert page.locator('nav.nav button:visible').count()==4
                 if populated:
                     assert page.evaluate("JSON.stringify(qaGacha.wallets)")==account_before
                     assert page.evaluate("qaGacha.actions.every(x=>x.action!=='unified_draw')")
                 page.close()
-            print(f'{width}x{height}: empty, published fixture, expansion, language, contrast, safe bounds, tabs and unchanged wallet verified.')
+            print(f'{width}x{height}: left-of-profile bell, 44px target, empty, 2→1→0 unread, reload and owner isolation, language, contrast, safe bounds, tabs and unchanged wallet verified.')
         browser.close()
 print('PASS: actual Home notices in six isolated mobile cases; no live account, publishing or production requests.')
