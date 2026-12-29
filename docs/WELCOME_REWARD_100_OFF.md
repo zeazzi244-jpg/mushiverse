@@ -1,0 +1,17 @@
+# Welcome 100 free Mushi Coins candidate (OFF)
+
+**Not deployed. No production data, grants, Apple or distribution operations.**
+Owner request: 新規ユーザーに100コインプレゼント🎁 (2026-12-29 JST).
+
+- Confirmed new account after a future explicit campaign start; each receives exactly 100 earned/free coins on first online Home view. Existing accounts, anonymous users, unconfirmed email, banned/deleted users receive none. Invitation 50-coin and login bonus remain unchanged.
+- Source of truth is the server receipt, not a device flag or client amount. The public RPC wrapper is SECURITY INVOKER; internal fixed-argument SECURITY DEFINER in non-exposed schema verifies auth.uid(), current auth.users row, date and identity. Private tables have RLS and zero caller table privileges. Both RPCs/schemas have zero API caller access by default. No edge function or secrets required.
+- Atomic unique user + salted normalized-email receipt and additive earned wallet update. Repeated or simultaneous requests and a missing response cannot create duplicate grants. Passwords, user metadata and payment records are never read. Receipt does not prevent account deletion, and a pseudonymous anti-duplicate digest is retained to prevent the same verified email collecting again. Before rollout confirm retention/privacy policy reflects this. Email aliases/new email accounts cannot prove one person; conservative maximum 100 grants/day (JST), deferred eligible accounts retry later; do not promise permanent unlimited reward volume. No third-party services or new costs.
+- Home panel only appears for a server-confirmed eligible/received/deferred state. If the API is absent/off, it is silent; store-bought balances, cards, LR, IAP7, odds, pity and existing ledger are unchanged. Existing wallet reader refreshes on confirmed receipt; no local coin addition.
+
+## Separate approval gates (not authorization to execute)
+
+1. Read-only inspect exact production prerequisites, affected privileges, RLS, original protected fingerprints and schema, existing receipts; apply only the exact reviewed candidate OFF after explicit approval, verify zero receipts/permissions and all protected tables unchanged. Do not add to automatically applied migrations.
+2. Separate owner approval to activate the 100-free-coin rollout. As an operator, within one transaction, lock the singleton and require it is fresh OFF, starts_at null and receipt count zero. Set starts_at to server clock_timestamp() and enabled=true, grant authenticated USAGE on internal schema and EXECUTE on its checked function and the public wrapper only; keep anon/service_role/direct-table privileges revoked. Do not backdate or recreate the pepper. Never manually set existing balances or grant accounts via this mechanism.
+3. Check exact authenticated test-account scope before actual new account verification; activate only after review and policy. Rollback/stop: atomically lock singleton, set enabled=false then revoke both function grants and schema USAGE from authenticated; keep receipts and balances intact. Re-enable only with fresh approval, keeping the original starts_at and receipts. Do not reset the cutoff or grant records. Current client tested in fixture, physical iPhone/backend verification after separate approval.
+
+Tests: full existing release regression, real disposable PostgreSQL (12 concurrent sessions, idempotent retries, protected fingerprints, rollback), actual home entry via three mobile widths (mock server only).

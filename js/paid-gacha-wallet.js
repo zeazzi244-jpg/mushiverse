@@ -907,6 +907,11 @@
 
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
   else mount();
+  // Welcome reward is server-settled, so only refresh the verified wallet.
+  document.addEventListener('mushiverse:welcome-reward-credited',()=>{
+    if(busy)refreshAfterSwitch=true;
+    else void refresh();
+  });
   document.addEventListener('mushiverse:shop-closed',()=>{
     if (busy) refreshAfterSwitch=true;
     else void refresh();
