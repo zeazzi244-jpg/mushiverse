@@ -1,7 +1,7 @@
-name: Exact 18241 Beta Review status and authorized owner 18641 delta GET-only
+name: Exact 18241 Beta Review status and authorized owner 18641 and 18741 delta GET-only
 on:
   push:
-    branches: ['dev/rikuto2-review-beta-status-owner18641-20261229']
+    branches: ['dev/rikuto2-review-beta-status-owner18741-20261229']
 permissions:
   contents: read
   actions: read
@@ -20,7 +20,7 @@ jobs:
       - name: Existing and exact submission-only regression tests, no real writes
         run: node --test tests/*.test.mjs
   read-only:
-    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-owner18641-20261229' && github.event_name == 'push'
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-owner18741-20261229' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -41,6 +41,13 @@ jobs:
             const owner=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52431880483})).data;
             if(owner.head_sha!=='72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3'||owner.head_branch!=='dev/rikuto2-card-rarity-internal-20261226'||owner.event!=='workflow_dispatch'||owner.run_number!==185||owner.run_attempt!==1||owner.status!=='completed'||owner.conclusion!=='success')throw Error('Exact separately authorized 18641 owner upload proof unavailable');
             core.exportVariable('OWNER_18641_UPLOAD_VERIFIED','true');
+            const next=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52464639293})).data;
+            if(next.head_sha!=='a5a519990df3be8b60d1e46eb7b1657f07da3b68'||next.head_branch!=='dev/rikuto2-card-rarity-internal-20261226'||next.event!=='workflow_dispatch'||next.run_number!==186||next.run_attempt!==1)throw Error('Exact separately authorized 18741 upload proof unavailable');
+            const nextJobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:next.id})).data.jobs;
+            if(!nextJobs.some(j=>j.name==='signed-archive'&&['Verify the owner-only internal audience before signing','Export signed IPA for App Store distribution'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success'))))throw Error('Owner upload proof unavailable');
+            const audit=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52469292314})).data;
+            if(audit.head_sha!=='a1bf61649fe082cdf73cbafc9ce4646ccfbf3eb8'||audit.head_branch!=='dev/rikuto2-owner18741-readonly-20261229'||audit.conclusion!=='success'||audit.event!=='push')throw Error('Owner 18741 independent GET proof missing');
+            core.exportVariable('OWNER_18741_UPLOAD_VERIFIED','true');
       - name: GET-only exact review status, closed group, no invite
         run: node scripts/check-beta-review-status-18241.mjs
         env:
