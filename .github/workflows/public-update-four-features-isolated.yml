@@ -1,0 +1,346 @@
+name: Public candidate four-feature isolated verification
+on:
+  push:
+    branches: ['dev/rikuto2-public-update-four-features-20261229']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Complete release regression suite
+        run: npm run test:release
+      - name: Native identity and safety gates
+        if: always()
+        run: |
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Prepare Japanese font for actual screenshot labels
+        run: |
+          if [[ -z "$(fc-list :lang=ja family)" ]]; then
+            timeout 40s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 update -qq && timeout 70s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 install -y -qq fonts-noto-cjk || true
+            timeout 25s fc-cache -f || true
+          fi
+          locale=en
+          if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
+          echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
+          echo "Screenshot language: $locale"
+      - name: Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions
+        run: python3 tests/screen-bgm-mobile.py
+      - name: Actual initial partner signup tutorial, owner isolation and resume
+        run: python3 tests/first-partner-tutorial-mobile.py
+      - name: Compact header actual navigation and account-gated shortcuts
+        run: python3 tests/compact-game-header-mobile.py
+      - name: Actual home and collection duplicate controls with owner-safe detail training
+        run: python3 tests/home-card-dedup-mobile.py
+      - name: Two independent friends duel mobile sessions
+        run: python3 tests/friend-duel-mobile.py
+      - name: Mutual friends mobile dialog and availability
+        run: python3 tests/mutual-friends-mobile.py
+      - name: Referral tutorial contract and owner-safe Home entry
+        run: python3 tests/referral-rewards-mobile.py
+      - name: Social V2 auth, private friend and invitation UI, isolated mock
+        run: python3 tests/social-v2-mobile.py
+      - name: Home recent acquisitions and account isolation
+        run: python3 tests/home-recent-cards-mobile.py
+      - name: Pre-draw odds disclosure in actual cabinet
+        run: python3 tests/pre-draw-odds-mobile.py
+      - name: Opt-in gacha collection ranking and account isolation
+        run: python3 tests/gacha-collection-ranking-mobile.py
+      - name: Rarity art in real battle screen and LR assist
+        run: python3 tests/battle-card-rarity-mobile.py
+      - name: Actual compact battle preparation A/B and controls at three resolutions
+        run: python3 tests/battle-prep-compact-mobile.py
+      - name: Actual 2D battle art motion and cut-in at three resolutions
+        run: python3 tests/battle-2d-effects-mobile.py
+      - name: Actual owner-safe card battle and contact integrity
+        run: python3 tests/battle-arcade-integrity-mobile.py
+      - name: Actual 2D battle and read-only training request no WebGL
+        run: python3 tests/battle-2d-runtime-no-webgl-mobile.py
+      - name: Real preparation soundtrack and exclusive audio transitions
+        run: python3 tests/battle-selection-music-mobile.py
+      - name: Approved boss soundtrack decode and lifecycle
+        run: python3 tests/battle-boss-music-mobile.py
+      - name: Approved KO narration decode and actual 2D combat lifecycle
+        run: python3 tests/battle-ko-narration-mobile.py
+      - name: Actual close duel recording with real 3-second pressure
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/battle-arcade-demo-mobile.py
+      - name: Existing battle mobile smoke (320,390,428)
+        if: always()
+        run: python3 tests/battle-first-mobile.py
+      - name: Existing wallet isolation and balances
+        if: always()
+        run: |
+          python3 tests/coin-wallet-display-mobile.py
+          python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Actual distinct single and ten capsule presentation
+        if: always()
+        run: python3 tests/gacha-ten-capsules-mobile.py
+      - name: Actual settled capsule cinematic effect and motion fallback
+        if: always()
+        run: python3 tests/gacha-pachinko-mobile.py
+      - name: Actual current-card cinematic gold and legendary effect
+        if: always()
+        run: python3 tests/gacha-cinematic-mobile.py
+      - name: Actual gacha role on local and server confirmed results
+        if: always()
+        run: python3 tests/gacha-confirm-role-mobile.py
+      - name: Existing gacha mobile and mechanical control regressions
+        if: always()
+        run: |
+          python3 tests/gacha-scarab-mobile.py
+          python3 tests/gacha-draw-mobile.py
+          python3 tests/gacha-crank-mobile.py
+      - name: Actual SSR and LR role with approved gacha audio recording
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/gacha-confirm-demo-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-rarity-preview
+          path: rarity-artifacts/
+          if-no-files-found: warn
+          retention-days: 3
+
+  card-front:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Install isolated browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          if [[ -z "$(fc-list :lang=ja family)" ]]; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
+      - name: All 400 approved card faces, exact artwork, mobile zoom and settled duplicates
+        run: python3 tests/card-front-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-front-preview
+          path: card-front-artifacts/
+          if-no-files-found: warn
+          retention-days: 3
+
+  home-notices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Isolated mobile browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Actual Home bell and announcement corner at three resolutions
+        run: python3 tests/home-announcements-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-announcement-preview
+          path: rarity-artifacts/home-notices-*.png
+          if-no-files-found: warn
+          retention-days: 3
+
+  loud-sfx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          python3 -m playwright install --with-deps webkit
+      - name: Actual three hand taps and mute in WebKit with mock native bridge
+        run: python3 tests/loud-hand-mobile.py
+      - name: Existing compact mobile preparation screens
+        run: |
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/battle-prep-compact-mobile.py
+  unsigned-ios:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Render exact original native hand waveform and measure peaks
+        run: python3 tests/native-hand-wave-check.py
+      - name: Build approved web assets and sync iOS
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:web
+          node scripts/verify-web.mjs
+          npx cap sync ios
+          npm run ios:check
+      - name: Unsigned simulator Swift compile only
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 100
+
+  welcome-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Real home browser entry
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/welcome-reward-mobile.py
+  disposable-pg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Production-shaped disposable fixture and candidate OFF only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/welcome-reward-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/welcome_reward_100_off_v1.sql
+      - name: Verify actual SQL and concurrency without production services
+        run: python3 tests/welcome-reward-postgres.py
+
+  referral-mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build:web
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python tests/referral-rewards-mobile.py
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" REFERRAL_PROTOCOL=2 python tests/referral-rewards-mobile.py
+  referral-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: fixture
+      PGUSER: fixture
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/referral-100-predecessor-fixture.sql
+      - run: psql -X -v ON_ERROR_STOP=1 -f supabase/candidates/referral_rewards_100_off_v2.sql
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/referral-100-fixture.sql
+      - run: python3 tests/referral-100-concurrency.py
+
+  integrated-rewards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGDATABASE: fixture
+      PGUSER: fixture
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Disposable shared production-shaped fixture
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/referral-100-predecessor-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -c "alter table auth.users add column deleted_at timestamptz"
+          psql -X -v ON_ERROR_STOP=1 -c "create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid'"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/candidates/referral_rewards_100_off_v2.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/candidates/welcome_reward_100_off_v1.sql
+      - name: Concurrent independent +100 bonuses and protected assets
+        run: python3 tests/integrated-rewards-concurrency.py

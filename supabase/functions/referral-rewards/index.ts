@@ -27,6 +27,7 @@ Deno.serve(async(request:Request)=>{
  const openAt=Deno.env.get("MUSHIVERSE_REFERRAL_OPEN_AT"),secret=Deno.env.get("MUSHIVERSE_REFERRAL_IDENTITY_KEY");
  const opens=Date.parse(openAt??"");
  const enabled=Deno.env.get("MUSHIVERSE_REFERRAL_REWARDS_ENABLED")==="true";
+ const enabled100=Deno.env.get("MUSHIVERSE_REFERRAL_100_ENABLED")==="true";
  // Fail closed until explicit production rollout, a stable dedicated HMAC secret,
  // approved retention/abuse policy, and deployed private RPC are all ready.
  if(!enabled||!url||!anon||!service||!Number.isFinite(opens)||Date.now()<opens||!secret||! /^[0-9a-f]{64}$/i.test(secret))
@@ -41,21 +42,28 @@ Deno.serve(async(request:Request)=>{
   const action=input.action;
   if(action!=="status"&&action!=="get_code"&&action!=="claim")return respond({ok:false,reason:"invalid_request"},400);
   const keys=Object.keys(input);
+  const v2=input.protocol===2;
+  if(keys.includes("protocol")&&!v2)return respond({ok:false,reason:"invalid_request"},400);
   const code=action==="claim"&&typeof input.code==="string"?input.code.trim().toUpperCase():null;
-  if(action==="claim"?keys.some(k=>k!=="action"&&k!=="code")||!code||!codePattern.test(code):keys.some(k=>k!=="action"))
+  const allowed=v2?keys.filter(k=>k!=="protocol"):keys;
+  if(action==="claim"?(v2?allowed.some(k=>k!=="action"&&k!=="code"):keys.some(k=>k!=="action"&&k!=="code"))||!code||!codePattern.test(code):allowed.some(k=>k!=="action"))
    return respond({ok:false,reason:"invalid_request"},400);
+  // Old app versions never receive 100 behind their 50-only UI. The hint
+  // is not a promise of payout: the negotiated status must pass DB gates.
+  if(enabled100&&!v2)return respond({ok:false,reason:"upgrade_required",protocol:2});
+  if(v2&&!enabled100)return respond({ok:false,reason:"unavailable"});
   const subject=await referralSubject(user.email,secret);
   if(!subject)return respond({ok:false,reason:"verification_required"},403);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error:rpcError}=await admin.rpc("referral_rewards_v1",{p_user_id:user.id,p_action:action,p_code:code,p_open_at:new Date(opens).toISOString(),p_subject:subject});
+  const {data,error:rpcError}=await admin.rpc(v2?"referral_rewards_100":"referral_rewards_v1",{p_user_id:user.id,p_action:action,p_code:code,p_open_at:new Date(opens).toISOString(),p_subject:subject});
   if(rpcError||!data||typeof data.ok!=="boolean")return respond({ok:false,reason:"unavailable"},503);
   if(data.ok===false)return respond({ok:false,reason:validReasons.has(data.reason)?data.reason:"unavailable"});
   // Return only the caller's own code/status or validated receipt. No IDs,
   // identities, balance or arbitrary data returned from the service RPC.
   if(action==="status"&&typeof data.eligible==="boolean"&&typeof data.claimed==="boolean"&&(data.code===null||typeof data.code==="string"&&codePattern.test(data.code)))
-   return respond({ok:true,eligible:data.eligible,claimed:data.claimed,code:data.code});
+   return v2?(data.offer_reward===100?respond({ok:true,eligible:data.eligible,claimed:data.claimed,code:data.code,offerReward:100,protocol:2}):respond({ok:false,reason:"unavailable"},503)):respond({ok:true,eligible:data.eligible,claimed:data.claimed,code:data.code});
   if(action==="get_code"&&typeof data.code==="string"&&codePattern.test(data.code))return respond({ok:true,code:data.code});
-  if(action==="claim"&&data.claimed===true&&data.reward===50&&typeof data.replayed==="boolean")return respond({ok:true,claimed:true,replayed:data.replayed,reward:50});
+  if(action==="claim"&&data.claimed===true&&typeof data.replayed==="boolean"&&(v2?(data.reward===100||data.replayed===true&&data.reward===50):data.reward===50))return respond({ok:true,claimed:true,replayed:data.replayed,reward:data.reward});
   return respond({ok:false,reason:"unavailable"},503);
  }catch{return respond({ok:false,reason:"unavailable"},503);}
 });

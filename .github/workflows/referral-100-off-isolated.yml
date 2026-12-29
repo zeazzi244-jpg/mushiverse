@@ -1,0 +1,57 @@
+name: Referral 100 OFF isolated verification
+on:
+  push:
+    branches: [dev/rikuto2-referral-100-off-20261229]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run test:release
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci && npm run build:web
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: |
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" python tests/referral-rewards-mobile.py
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" REFERRAL_PROTOCOL=2 python tests/referral-rewards-mobile.py
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: fixture
+      PGUSER: fixture
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/referral-100-predecessor-fixture.sql
+      - run: psql -X -v ON_ERROR_STOP=1 -f supabase/candidates/referral_rewards_100_off_v2.sql
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/referral-100-fixture.sql
+      - run: python3 tests/referral-100-concurrency.py

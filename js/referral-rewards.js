@@ -14,6 +14,7 @@ const button=(id,label,fn)=>{const e=make('button',id,label);e.type='button';e.a
 const normal=raw=>{let value=String(raw??'').trim().toUpperCase();if(/^[0-9A-F]{20}$/.test(value))value='MV-'+value;return CODE.test(value)?value:null};
 const reasonText=reason=>({
  unavailable:t('招待機能は現在利用できません。あとで再確認できます。','Referrals are not available currently. Try again later.'),
+ upgrade_required:t('アプリを更新してから招待機能をご利用ください。','Update the app to use referrals.'),
  social_v2_active:t('招待コードはホームの招待メニューで入力できます。','Enter your invitation code from the Home invite menu.'),
  verification_required:t('ログインとメール確認が必要です。','Sign in and verify your email first.'),
  verification_changed:t('メールが変更されたため招待機能を確認できません。','Referral identity needs review after an email change.'),
@@ -27,10 +28,10 @@ const reasonText=reason=>({
  inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.'),
  inviter_monthly_limit:t('招待者は今月の招待報酬の上限（10人）に達しました。来月再確認してください。','The inviter has reached this month’s limit of 10 rewards. Try next month.')
 }[reason]??t('通信できません。あとで再確認してください。','Unable to connect. Try again later.'));
-let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false,closing=false;
+let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false,closing=false,protocol=1;
 function unavailable(reason='unavailable'){return {ok:false,reason}}
 function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
-async function request(action,code,id){
+async function request(action,code,id,requestedProtocol=1){
  if(!id||owner()!==id||kids())return unavailable('verification_required');
  // Keep the existing mutually exclusive Social V2 / legacy reward route.
  // Never call the legacy reward endpoint when V2 owns this account.
@@ -44,8 +45,17 @@ async function request(action,code,id){
    const {data,error}=await client.auth.getSession(),session=data?.session;
    if(error||!session?.access_token||session.user?.id!==id||owner()!==id)return unavailable('verification_required');
    const body=action==='claim'?{action,code}:{action};
-   const {data:result,error:failure}=await client.functions.invoke('referral-rewards',{body,headers:{Authorization:'Bearer '+session.access_token}});
+   const invoke=payload=>client.functions.invoke('referral-rewards',{body:payload,headers:{Authorization:'Bearer '+session.access_token}});
+   const first=await invoke(requestedProtocol===2?{...body,protocol:2}:body);
    if(owner()!==id)return unavailable();
+   let {data:result,error:failure}=first;
+   // Only negotiate on a read-only status. Never retry a claim with another
+   // protocol/amount, even on errors. Older servers remain 50-compatible.
+   if(action==='status'&&requestedProtocol===1&&!failure&&result?.ok===false&&result.reason==='upgrade_required'&&result.protocol===2){
+    ({data:result,error:failure}=await invoke({action,protocol:2}));
+    if(owner()!==id)return unavailable();
+    if(!failure&&result?.ok===true&&(result.protocol!==2||result.offerReward!==100))return unavailable();
+   }
    if(failure||!result||typeof result.ok!=='boolean')return unavailable();
    return result;
   })();
@@ -61,12 +71,14 @@ function paintControls(){
 function setBusy(value){busy=value;paintControls()}
 function setStatus(value){msg.textContent=value}
 function resetState(){
- active=false;eligible=false;busy=false;entry.value='';ownCode.textContent='';setStatus('');paintControls()
+ active=false;eligible=false;busy=false;protocol=1;entry.value='';ownCode.textContent='';setStatus('');paintControls()
 }
-function usable(result){return result.ok===true&&typeof result.eligible==='boolean'&&typeof result.claimed==='boolean'}
+function usable(result){return result.ok===true&&typeof result.eligible==='boolean'&&typeof result.claimed==='boolean'&&((result.protocol===2&&result.offerReward===100)||(result.protocol===undefined&&result.offerReward===undefined))}
 function applyStatus(result){
  active=usable(result);
+ protocol=active&&result.protocol===2?2:1;
  eligible=active&&result.eligible&&!result.claimed;
+ description.textContent=active?(protocol===2?t('招待コードを入力すると、条件を満たした場合に双方へ100無料ムシコインを付与します。あとでホームからも入力できます。','Eligible referrals grant 100 free Mushi Coins to each person. You can also enter a code later from Home.'):t('招待コードを入力すると、条件を満たした場合に双方へ50無料ムシコインを付与します。今はスキップして、あとでホームから入力できます。','Eligible referrals grant 50 free Mushi Coins to each person. You can skip and enter a code later from Home.')):t('招待報酬の利用状況を確認します。今はスキップして、あとでホームから入力できます。','Check referral reward availability. You can skip and enter a code later from Home.');
  if(active){
   ownCode.textContent=typeof result.code==='string'&&CODE.test(result.code)?result.code:'';
   if(result.claimed)setStatus(t('招待報酬は受け取り済みです。','Referral reward already received.'));
@@ -86,7 +98,7 @@ function show(id,from,result){
  if(!dialog||owner()!==id||kids()||dialog.open||document.querySelector('dialog[open]:not(#mvReferralDialog)'))return false;
  openOwner=id;origin=from;closing=false;epoch++;resetState();
  heading.textContent=t('友達招待ボーナス！','Friend referral bonus!');
- description.textContent=t('招待コードを入力すると、条件を満たした場合に双方へ50無料ムシコインを付与します。今はスキップして、あとでホームから入力できます。','Eligible referrals grant 50 free Mushi Coins to each person. You can skip and enter a code later from Home.');
+ description.textContent=t('招待報酬の利用状況を確認します。今はスキップして、あとでホームから入力できます。','Check referral reward availability. You can skip and enter a code later from Home.');
  skip.textContent=from==='first'?t('あとで入力する','Enter later'):t('閉じる','Close');
  makeCode.hidden=copy.hidden=ownCode.hidden=from==='first';
  try{if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}
@@ -151,12 +163,13 @@ async function submit(event){
  event.preventDefault();const id=openOwner,version=epoch,value=normal(entry.value);
  if(!valid(id,version)||busy||!eligible||!value)return;
  setBusy(true);setStatus(t('確認しています…','Checking…'));
- const result=await request('claim',value,id);
+ const chosenProtocol=protocol;
+ const result=await request('claim',value,id,chosenProtocol);
  if(!valid(id,version))return;
  setBusy(false);
- if(result.ok===true&&result.claimed===true&&result.reward===50&&typeof result.replayed==='boolean'){
+ if(result.ok===true&&result.claimed===true&&(result.reward===50||result.reward===100)&&typeof result.replayed==='boolean'&&(chosenProtocol===2?(result.reward===100||result.replayed===true&&result.reward===50):result.reward===50)){
   eligible=false;entry.value='';
-  setStatus(result.replayed?t('すでに受け取り済みです。追加付与はありません。','Already received. No extra credit.'):t('50無料ムシコインを受け取りました！招待者にも50付与されました。','50 free Mushi Coins received! Your inviter received 50 too.'));
+  setStatus(result.replayed?t('すでに受け取り済みです。追加付与はありません。','Already received. No extra credit.'):t(`${result.reward}無料ムシコインを受け取りました！招待者にも${result.reward}付与されました。`,`${result.reward} free Mushi Coins received! Your inviter received ${result.reward} too.`));
   skip.textContent=t('ホームへ','Go to Home');paintControls();
   // Read the authoritative earned/paid wallet anew. Never alter it locally.
   document.dispatchEvent(new Event('mushiverse:shop-closed'));
@@ -165,7 +178,7 @@ async function submit(event){
 async function own(){
  const id=openOwner,version=epoch;if(!valid(id,version)||busy||!active)return;
  setBusy(true);setStatus(t('自分のコードを確認しています…','Checking your code…'));
- const data=await request('get_code',null,id);
+ const data=await request('get_code',null,id,protocol);
  if(!valid(id,version))return;
  setBusy(false);
  if(data.ok===true&&typeof data.code==='string'&&CODE.test(data.code)){ownCode.textContent=data.code;setStatus(t('自分の招待コードです。','Your referral code.'));}else setStatus(reasonText(data.reason));

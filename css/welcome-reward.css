@@ -1,0 +1,5 @@
+#mvWelcomeGift{display:block;box-sizing:border-box;margin:12px 0;padding:13px 14px;border:1px solid #d8ba65;border-radius:13px;background:#17392b;color:#fff5d9;overflow-wrap:anywhere}
+#mvWelcomeGift h3{font-size:16px;line-height:1.4;margin:0 0 6px;color:#ffe4a0}
+#mvWelcomeGift p{font-size:14px;line-height:1.55;margin:0;color:#fff5d9}
+#mvWelcomeGift button{min-height:44px;margin:10px 0 0;color:#fff5d9;background:#295942;border:1px solid #93b19a;border-radius:9px;padding:8px 15px}
+#mvWelcomeGift button[hidden]{display:none!important}
