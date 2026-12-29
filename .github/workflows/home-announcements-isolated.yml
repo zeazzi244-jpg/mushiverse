@@ -47,8 +47,6 @@ jobs:
           if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
           echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
           echo "Screenshot language: $locale"
-      - name: Actual Home announcements empty and published fixture at three resolutions
-        run: python3 tests/home-announcements-mobile.py
       - name: Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions
         run: python3 tests/screen-bgm-mobile.py
       - name: Actual initial partner signup tutorial, owner isolation and resume
@@ -151,5 +149,30 @@ jobs:
         with:
           name: card-front-preview
           path: card-front-artifacts/
+          if-no-files-found: warn
+          retention-days: 3
+
+  home-notices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Isolated mobile browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Actual Home bell and announcement corner at three resolutions
+        run: python3 tests/home-announcements-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-announcement-preview
+          path: rarity-artifacts/home-notices-*.png
           if-no-files-found: warn
           retention-days: 3
