@@ -132,12 +132,14 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                     expect(notice.locator('details')).to_have_count(0)
                     assert n['height']<=130,(width,n)
                     page.screenshot(path=str(OUT/f'home-notices-empty-{width}.png'),animations='disabled')
-                page.evaluate("setGlobalLanguage('en')")
+                hud.locator('[data-mv-header-action="settings"]').tap()
+                language=page.locator('#mv128Settings #globalLanguage');expect(language).to_be_visible()
+                language.select_option('en')
                 expect(notice.locator('h2')).to_contain_text('News')
                 if populated:
                     expect(notice.locator('.mvHomeAnnouncementTitle').first).to_have_text('Fixture notice')
                 else: expect(notice.locator('.mvHomeAnnouncementsEmpty')).to_have_text('There are no announcements right now.')
-                page.evaluate("setGlobalLanguage('ja')")
+                language.select_option('ja')
                 expect(notice.locator('h2')).to_contain_text('お知らせ')
                 for tab in ('gacha','collection'):
                     page.locator(f'nav [data-tab={tab}]').tap()
