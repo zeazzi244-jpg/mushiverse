@@ -46,7 +46,10 @@ try:
     with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
         Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
         with sync_playwright() as pw:
-            browser=pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+            engine=environ.get('ONLINE_BROWSER_ENGINE','chromium')
+            assert engine in ('chromium','webkit'),engine
+            browser=pw.webkit.launch() if engine=='webkit' else pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+            print('Online private mobile browser engine: '+engine,flush=True)
             def configure(page,uid):
                 page.goto(url,wait_until='domcontentloaded')
                 page.wait_for_function("document.querySelector('#mvOnlineRoomDialog')&&window.mushiverseGachaCatalogue?.length===400")
