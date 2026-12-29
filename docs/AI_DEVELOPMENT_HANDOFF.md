@@ -255,3 +255,7 @@
 
 ## 40. 18241継続審査監査・18641差分厳密確認（2026-12-29 12:30 JST）
 - 18641追加後、旧GET監査 52419381042 attempt4 が `PROTECTED_STATE_CHANGED` でfail-closed。別候補3835cf0437a52106e047893fcd0a2579f28ab72c [CI](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52441430300) 2/2、1017/1017 fail/skip/cancel0。実Apple GET 12:30:56、18241 WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW、invitationReady=false、現fingerprint 2f47ad95410d16d298a3a43a7e880f5efece2fbf2a2cf3c067e2123dce6e0ee3。承認済18641の正確な本人限定group関係1件のみ除外して旧fingerprint da958b29fd722b05f486ce3a110428b908f92e41c7dd12e12d36fd75c7fa6973 完全一致。approvedOwner18641Only=true、tester0、公開linkOFF、自動通知OFF、個別割当なし、一般審査attachmentなし、Apple書込0。基準値リセットせず、新監査のGET-only job162225197834を使い継続。承認後のみ指定友人1名招待。通信OFF・一般公開・資産・課金非操作。
+
+## 41. iPhone系WebKit通信対戦追加検証（2026-12-29 13:05 JST）
+- 18241 Beta App Review待ち中、本人実機表示確認済18641製品72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3起点の隔離枝 `dev/rikuto2-online-webkit-20261229` [Draft PR #107](https://github.com/zeazzi244-jpg/mushiverse/pull/107) head `212c68d262256426ad84a8d1eff571df4cb1a37d`。2ファイルのみ（既存2モバイルテストにWebKit engine選択追加、独立workflow）。Chromium既定と既存全シナリオを維持、製品コード・資産・Apple・本番DB/Edge/flag/配信非変更。
+- [CI 52445303883](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52445303883) job162238012796、全回帰991/991、失敗/skip/cancel0、PG15隔離fixture既定OFF/RLS/権限・owner/peer/期限・self/outsider拒否合格。WebKit 2モバイル実画面（320/390/428）、未公開手・合言葉・切断復帰/再起動/再試行、KO・資産fingerprint一致まで成功。iPhone実機2台・実Supabase/Edge通信は未確認、一般公開・通信ON・追加配信なし。本人に報告済。
