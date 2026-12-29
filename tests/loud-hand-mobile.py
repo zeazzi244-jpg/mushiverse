@@ -47,7 +47,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             else:
                 page.wait_for_function('window.handCues.length===1')
                 cue=page.evaluate('window.handCues[0]')
-                assert cue['kind']=='rps-'+hand and .9<=cue['volume']<=1,cue
+                assert cue['kind']=='rps-'+hand and cue['volume']==1,cue
                 page.wait_for_timeout(300)
                 assert page.evaluate('window.handCues.length')==1
             assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:hand-fixture')).coins") ==70
