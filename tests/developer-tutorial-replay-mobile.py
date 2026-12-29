@@ -28,7 +28,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
               AudioContext.prototype.createOscillator=function(){
                 const osc=create.call(this),set=osc.frequency.setValueAtTime.bind(osc.frequency);
                 let hz=0;osc.frequency.setValueAtTime=(f,t)=>{hz=f;qaHandTones.push([osc.type,f]);return set(f,t);};
-                const connect=osc.connect.bind(osc);osc.connect=(gain,...args)=>{if([310,860,430].includes(hz))qaHandPeaks.push([hz,gain.qaPeak]);return connect(gain,...args);};
+                const connect=osc.connect.bind(osc);osc.connect=(gain,...args)=>{if([430,980,650].includes(hz))qaHandPeaks.push([hz,gain.qaPeak]);return connect(gain,...args);};
                 return osc;
               };
             })()""")
@@ -119,7 +119,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                         wrong.tap(timeout=5000)
                         expect(battle.locator('[data-guided-attempt]')).to_have_attribute('data-player-hand','scissors')
                         page.clock.run_for(100)
-                        assert not page.evaluate("qaHandTones.some(([t,f])=>f===860||f===990)")
+                        assert not page.evaluate("qaHandTones.some(([t,f])=>f===980||f===660)")
                         page.evaluate("localStorage.setItem('mushiverse-global-sfx-enabled-v1','true');document.dispatchEvent(new Event('mushiverse:global-sound-settings'))")
                     for value in ['rock','scissors','paper']:
                         expect(battle.locator('[data-hand='+value+']')).to_be_enabled()
@@ -136,7 +136,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                         expect(battle.locator(".mvBattleV1TopStatus")).to_contain_text(str(round+1))
                         expect(guide).to_be_enabled()
                         page.clock.run_for(100)
-                        assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=310,scissors=860,paper=430)[value]),(value,page.evaluate("qaHandTones"))
+                        assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=430,scissors=980,paper=650)[value]),(value,page.evaluate("qaHandTones"))
                     page.clock.run_for(10000)
                     expect(battle.locator("#mvBattleV1ChoiceTimer")).to_contain_text("10")
                     expect(guide).to_be_enabled()
@@ -144,9 +144,9 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                     page.evaluate("qaHandTones=[];qaHandPeaks=[]")
                     guide.tap(timeout=5000)
                     page.clock.run_for(100)
-                    assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=310,scissors=860,paper=430)[target])
+                    assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=430,scissors=980,paper=650)[target])
                     # At the default 75% setting: ~2.1x the former peak, with the existing .25 cap.
-                    assert page.evaluate("v=>qaHandPeaks.some(([hz,peak])=>hz===v&&peak>=.19&&peak<=.25)",arg=dict(rock=310,scissors=860,paper=430)[target]),page.evaluate("qaHandPeaks")
+                    assert page.evaluate("v=>qaHandPeaks.some(([hz,peak])=>hz===v&&peak>=.30&&peak<=.34)",arg=dict(rock=430,scissors=980,paper=650)[target]),page.evaluate("qaHandPeaks")
                     expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
                     page.clock.run_for(2400)
                 expect(battle.locator(".rpsResult")).to_be_visible()
