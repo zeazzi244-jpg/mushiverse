@@ -16,6 +16,7 @@ export async function apple(path,method='GET',data,fetcher=fetch) {
 export function signingRefAllowed(env=process.env){
  const ref=env.GITHUB_REF;
  if(ref==='refs/heads/dev/rikuto2-general-candidate-20261229')return generalMode(env,{proof:true});
+ if(ref==='refs/heads/dev/rikuto2-alba-owner-testflight-20261229')return env.GITHUB_EVENT_NAME==='workflow_dispatch'&&env.GITHUB_RUN_ATTEMPT==='1'&&env.TESTFLIGHT_INTERNAL==='true'&&env.REVIEW_CANDIDATE==='false'&&env.NET_RECEIPT_INTERNAL==='false'&&env.SANDBOX_REFUND_INTERNAL==='false'&&env.REQUESTED_CANDIDATE_VERSION===''&&/^[a-f0-9]{40}$/.test(env.GITHUB_SHA??'')&&env.ALBA_OWNER_GUARD_SHA===env.GITHUB_SHA;
  if(ref==='refs/heads/main')return true;
  const internal=env.TESTFLIGHT_INTERNAL==='true' && env.REVIEW_CANDIDATE!=='true' && env.NET_RECEIPT_INTERNAL!=='true' && env.SANDBOX_REFUND_INTERNAL!=='true';
  if(ref==='refs/heads/dev/battle-first-navigation'||ref==='refs/heads/dev/battle-rebuild-v2-20261222')return internal;

@@ -1,7 +1,7 @@
 name: Alba assist historic ownership QA (isolated)
 on:
   push:
-    branches: ['dev/rikuto2-alba-assist-history-20261229']
+    branches: ['dev/rikuto2-alba-assist-history-20261229','dev/rikuto2-alba-owner-testflight-20261229']
 permissions:
   contents: read
 jobs:
