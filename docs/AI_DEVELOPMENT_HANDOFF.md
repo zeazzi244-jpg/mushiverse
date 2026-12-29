@@ -323,3 +323,8 @@
 ## 57. 18841署名完了・友達18241監査更新（2026-12-29 17:38 JST）
 - 署名#187 run52481853800 最終 SUCCESS、export/Apple processing/owner confirmation成功、独立GET併用で18841配信済。本人に実機依頼済、再upload・公開なし。
 - [CI52483217058](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52483217058) exact 41683a3c9349d8401a66eb4d6ea37267e3c6af7a 2/2、1023/1023 fail/skip0。17:37:53 GET 18241 WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW、invitationReady false、actualFingerprint149709dbda782907a88c8e5006dddf287fc634bdd3da10d9c1ac393b13c78651。18841/18741/18641のexact3 owner関係以外を除外せず各中間/原指紋一致、3 approved flags true/関係数3、tester0/linkOFF/autoNotify false、individual/一般審査attachmentなし、write0。既存hourly監視を新GET job162362726326へ更新済。審査結果未変化、招待・本番通信・報酬ON/一般公開なし。
+
+## 58. 18841本人検証・収集ランキング不一致修正（2026-12-29 17:57 JST）
+- 本人17:52 TestFlight画像で図鑑395/400・総11230、ランキング自身390/400・公開390/400の差を報告。17:53「よろしく頼む」「他の項目はOK」＝18841の音量、V5、ベル/ホーム他は本人合格、収集差のみ残り。実コード原因：ranking collection(user)が端末raw walletのみ、図鑑renderは初回相棒+現アカウントepoch/履歴検証済mushiverseDuelCardCountsの名前を併合。カード消去なし・ランキング数値の不一致。
+- [Draft PR117](https://github.com/zeazzi244-jpg/mushiverse/pull/117) isolated dev/rikuto2-ranking-ownership-20261229 exact **29a4556cdfb602b8af8fd7b82eb34c7805406ac1** base18841 a29dcbd7、index.html共通readCollectionOwnership（端末/初回相棒/verified receipt count union、図鑑/ホーム/実績/ランキング共通）、auth UID/待機・他owner隔離維持、duel-inventory/相棒/ストレージのイベントで即再集計。既存opt-inのみ同期、未参加auto登録なし、未取得履歴で自動減少禁止、同時syncの再要求保持。コイン、カード、購入履歴、抽選/確率、IAP、DB/Apple書込なし。
+- [CI52486091240](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52486091240) 早期home-notices job162372335488 PASS: 実画面端末390＋サーバー5→395、相棒1→396、ランキング/図鑑/ホーム一致、重複ID/名前除去、未参加/他アカウント/取得障害の降格なし、コイン/カード不変、HUD/ベル合格。本人へ修正再現合格を報告済。全11CI待ち、新exact版の本人限定配信はまだ未承認/未実行。一般版はランキング実機確認＋別途承認後。
