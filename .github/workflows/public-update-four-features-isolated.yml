@@ -339,6 +339,8 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/referral-100-predecessor-fixture.sql
           psql -X -v ON_ERROR_STOP=1 -c "alter table auth.users add column deleted_at timestamptz"
+          # Fixture-only schema parity must be established before taking the protected baseline.
+          psql -X -v ON_ERROR_STOP=1 -c "update referral_fixture.audit set fingerprint=referral_fixture.protected()"
           psql -X -v ON_ERROR_STOP=1 -c "create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid'"
           psql -X -v ON_ERROR_STOP=1 -f supabase/candidates/referral_rewards_100_off_v2.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/candidates/welcome_reward_100_off_v1.sql
