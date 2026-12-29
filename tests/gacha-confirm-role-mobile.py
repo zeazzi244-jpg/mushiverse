@@ -43,10 +43,10 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             wait_source(btn,source);before=count();draw(btn)
             expect(overlay).to_be_visible();expect(role).to_have_count(0)
             assert count()==before
-            page.clock.run_for(1750 if n==10 else 1050)
+            page.clock.run_for(1400)
             expect(overlay.locator('.mv88CapsuleCell').first).to_be_enabled()
             assert count()==before
-            overlay.locator('.mv88CapsuleCell').first.evaluate('e=>e.click()');page.clock.run_for(820)
+            overlay.locator('.mv88CapsuleCell').first.evaluate('e=>e.click()');page.clock.run_for(int(overlay.get_attribute('data-disclose-at')))
             expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","SSR")
             expect(role.locator(".mvConfirmWing")).to_have_count(2)
             expect(overlay.locator(".mv88Phase")).to_contain_text("SSR確定")
@@ -62,14 +62,14 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         assert wallet()["spent"]==0 and count()==2
         # A real lower rarity can reach phase3 but never trigger mechanical confirmation.
         page.evaluate("Math.random=()=>.99");draw(single);expect(overlay).to_be_visible()
-        page.clock.run_for(1050);overlay.locator('.mv88CapsuleCell').first.evaluate('e=>e.click()');page.clock.run_for(820);expect(role).to_have_count(0);assert count()==2
+        page.clock.run_for(1400);overlay.locator('.mv88CapsuleCell').first.evaluate('e=>e.click()');page.clock.run_for(int(overlay.get_attribute('data-disclose-at')));expect(role).to_have_count(0);assert count()==2
         close_ssr()
         # Skip before actual confirmed phase: awarded SSR still appears once.
         page.evaluate("Math.random=()=>0");draw(single);expect(overlay).to_be_visible()
         expect(role).to_have_count(0);close_ssr();page.clock.run_for(15000);assert count()==2
         # OS reduced motion: real awarded SSR, no mechanical animation.
         page.emulate_media(reduced_motion="reduce");draw(single);expect(overlay).to_be_visible()
-        expect(role).to_have_count(0);overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(3000);overlay.locator(".mv88Close").evaluate("e=>e.click()")
+        expect(role).to_have_count(0);overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(4500);overlay.locator(".mv88Close").evaluate("e=>e.click()")
         expect(overlay.locator(".mv88Card-SSR")).to_have_count(1);close_ssr();assert count()==2
         page.emulate_media(reduced_motion="no-preference")
         # Shared earned and purchased balances each exercise the real server entry.
@@ -85,23 +85,23 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         def fresh_lr(btn,n,expected_serial):
             wait_source(btn,"shared");before=count();draw(btn)
             expect(overlay).to_be_visible();expect(alba).to_have_count(0)
-            page.clock.run_for(1750 if n==10 else 1050)
+            page.clock.run_for(1400)
             cells=overlay.locator(".mv88CapsuleCell")
             expect(cells).to_have_count(n)
             assert cells.locator(".mv88CapsuleOrb").evaluate_all("els=>els.every(e=>e.dataset.capsuleTone==='neutral')")
             assert count()==before
-            cells.first.evaluate("e=>e.click()");page.clock.run_for(820)
+            cells.first.evaluate("e=>e.click()");page.clock.run_for(int(overlay.get_attribute('data-disclose-at')))
             expect(role).to_be_visible();expect(role).to_have_attribute("data-confirm-tier","LR")
             expect(cells.first.locator(".mv88CapsuleOrb")).to_have_attribute("data-capsule-tone","LR")
             assert "251, 216, 247" in cells.first.locator(".mv88ShellTop").evaluate("e=>getComputedStyle(e).backgroundImage")
             assert conf()[-1]=={"rarity":"LR","count":n} and count()==before+1
-            page.clock.run_for(2180)
+            page.clock.run_for(2700)
             card=overlay.locator(".mv88IndividualCard")
             expect(card).to_have_attribute("data-card-index","1")
             expect(card).to_have_attribute("data-tier","LR")
             expect(card.locator(".mv88LegendSerial")).to_contain_text(expected_serial)
             for index in range(2,n+1):
-                cells.nth(index-1).evaluate("e=>e.click()");page.clock.run_for(3000)
+                cells.nth(index-1).evaluate("e=>e.click()");page.clock.run_for(4500)
                 expect(card).to_have_attribute("data-card-index",str(index))
             overlay.locator(".mv88Close").evaluate("e=>e.click()")
             expect(overlay.locator(".mv88Card")).to_have_count(n)
@@ -114,7 +114,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         # Replayed and recovered SSR may show the actual card, not the cinematic/sting.
         page.evaluate("qaGacha.rarity='SSR';qaGacha.replayNext=true");funds(100,0)
         wait_source(single,"shared");before=count();audio_before=event_count("mushiverse:gacha-audio-start")
-        draw(single);expect(overlay).to_be_visible();expect(overlay).to_have_attribute("data-presentation-mode","recovered");overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(3000);overlay.locator(".mv88Close").evaluate("e=>e.click()")
+        draw(single);expect(overlay).to_be_visible();expect(overlay).to_have_attribute("data-presentation-mode","recovered");overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(4500);overlay.locator(".mv88Close").evaluate("e=>e.click()")
         expect(overlay.locator(".mv88Card-SSR")).to_have_count(1);expect(role).to_have_count(0)
         assert overlay.locator(".mv88Card-SSR").first.evaluate("e=>getComputedStyle(e).animationName")=="none"
         assert count()==before and event_count("mushiverse:gacha-audio-start")==audio_before
@@ -125,7 +125,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         retry=page.locator("#mvPaidCoinRetry");expect(retry).to_be_visible(timeout=6000)
         expect(overlay).to_have_count(0);assert wallet()["spent"]==spent+50
         retry.evaluate("e=>e.click()");expect(overlay).to_be_visible(timeout=6000)
-        overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(3000);overlay.locator(".mv88Close").evaluate("e=>e.click()");expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)
+        overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(4500);overlay.locator(".mv88Close").evaluate("e=>e.click()");expect(overlay.locator(".mv88Card-SSR")).to_have_count(1)
         expect(role).to_have_count(0);assert wallet()["spent"]==spent+50 and count()==before
         assert event_count("mushiverse:gacha-audio-start")==audio_before
         requests=page.evaluate("qaGacha.actions.filter(x=>['unified_draw','unified_receipt'].includes(x.action)).slice(-2)")
@@ -135,7 +135,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
         # Recovered LR-containing ten-draw: exactly ten actual awards, serial retained, no fresh cue.
         page.evaluate("qaGacha.rarity='LR';qaGacha.replayNext=true");funds(500,0)
         wait_source(ten,"shared");spent=wallet()["spent"];new_before=event_count("mushiverse:gacha-new-card")
-        draw(ten);expect(overlay).to_have_attribute("data-presentation-mode","recovered");overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(3000)
+        draw(ten);expect(overlay).to_have_attribute("data-presentation-mode","recovered");overlay.locator(".mv88CapsuleCell").first.evaluate("e=>e.click()");page.clock.run_for(4500)
         card=overlay.locator(".mv88IndividualCard")
         expect(card).to_have_attribute("data-card-index","1")
         expect(card).to_have_attribute("data-new","false")
