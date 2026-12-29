@@ -311,3 +311,7 @@
 ## 54. 統合版本人限定TestFlightの承認（2026-12-29 17:11 JST）
 - 本人がa29dcbd7b48398703a53a3dde9e3c92e5b4ab9f2の本人限定TestFlight許可（17:11、全11CI合格後の選択）。既存専用署名枝 dev/rikuto2-card-rarity-internal-20261226 をa5a5199からexact a29dcbdへ非force FF。署名枝CI 52479262496 release/card-front合格、browser待ち、replay CI52479262454 / referral52479262485 / unsigned-ios52479262690 全成功。17:14時点、GitHubの署名workflowフォーム準備（専用branch, battle_internalのみON、他全OFF、version空）、**未実行**。ブラウザCI完全合格後1回だけdispatch、既存の重複runを確認すること。#186は最終処理step失敗でも18741の独立Apple GETは配信確認済み、再uploadしない。
 - 今回は一般配信候補の実機用（V5・音量強化、お知らせ/コンパクト、報酬OFF）。一般審査/本番配信・報酬Edge/有効化・友達18241変更なし。新ビルドのApple独立GETで本人のみを検証してから本人へ更新指示、後続は本人実機確認。
+
+## 55. 本人限定署名run #187 実行開始（2026-12-29 17時台 JST）
+- 署名枝exact a29dcbd、CI52479262496 3/3全成功（browser全step合格）、replay/referral/unsigned独立CI合格。既存署名run重複0を照合してGitHub正規UIでbattle_internalのみON、sandbox/net/review全OFF、version空、対象本人限定branchを確認し1回dispatch。 [run52481853800](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52481853800) #187、job162358144034 archive実行中、attempt1なら18841。本人へ開始通知済。再dispatch禁止。Appleの独立GET専用候補aec6729b53a018c8f26b6692ec37a3052e045b1f（署名run/head/branch/attempt/export・owner前後の証明必須）は準備済、export成功後に新枝dev/rikuto2-owner18841-readonly-20261229を作成し、実Apple VALID/INTERNAL_ONLY/IN_BETA_TESTING・安全なowner group1個・individual0を確認してから配信完了通知。
+- 18241は独立GET run52469743735 job162358337150、17:29:27 JST WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW、invitationReady false・旧fingerprint厳密一致・公開linkOFF・tester0・書込0。新18841の実Apple GET確定後は3つ目の承認済owner関係のみを慎重に差し引く新監査へ移行する。一般版審査・公開・実報酬有効化・友人招待なし。既存資産/課金設定不変。
