@@ -18,6 +18,8 @@
   let recentConfirmedNames=new Set();
   let refreshAfterSwitch = false;
   let stockRequest;
+  // Current-session proof, independent of collection pagination.
+  let albaBattleProof=null, albaBattleRequest=null;
   // A missing receipt may be submitted again only via the matching priced
   // button. Preserve the original ID in case the first request arrives late.
   let missingReceipt=null;
@@ -25,6 +27,7 @@
     pending?.id===missingReceipt.id && pending.count===count && count===missingReceipt.count;
   function resetAccountView() {
     stockRequest=null;
+    albaBattleProof=null; albaBattleRequest=null;
     starterOffer=null;
     recentConfirmedNames.clear();
     missingReceipt=null;
@@ -197,7 +200,36 @@
     }catch{complete=false}
     return {names,complete,localCounts};
   }
-  window.mushiverseHasDuelSeraph=()=>catalogueCertificates(duelHistory()).length>0;
+  const currentAlbaProof=()=>albaBattleProof?.verdict==='owned'&&
+    account===albaBattleProof.owner&&isCurrent(albaBattleProof.owner,albaBattleProof.epoch);
+  window.mushiverseHasDuelSeraph=()=>catalogueCertificates(duelHistory()).length>0||currentAlbaProof()===true;
+  // Read only; do not reset the displayed history, balance or receipt ledger.
+  window.mushiverseResolveDuelSeraph=async()=>{
+    const owner=window.user?.id, epoch=accountEpoch;
+    const localCurrent=()=>!!owner&&account===owner&&isCurrent(owner,epoch);
+    if(!localCurrent()||(await sessionUser())?.id!==owner||!localCurrent())return 'unknown';
+    if(window.mushiverseHasDuelSeraph())return 'owned';
+    if(statusKnown&&!hasMore)return 'not-owned';
+    const head=draws[0]?.draw_id??null;
+    if(albaBattleProof?.owner===owner&&albaBattleProof.epoch===epoch&&albaBattleProof.verdict==='not-owned'&&
+       albaBattleProof.head===head&&Date.now()-albaBattleProof.at<30000)return 'not-owned';
+    if(albaBattleRequest?.owner===owner&&albaBattleRequest.epoch===epoch)return albaBattleRequest.promise;
+    const req={owner,epoch,promise:null};albaBattleRequest=req;
+    const current=async()=>localCurrent()&&albaBattleRequest===req&&
+      (await sessionUser())?.id===owner&&localCurrent()&&albaBattleRequest===req;
+    req.promise=(async()=>{
+      try{
+        const {scanAlbaHistory}=await import('./alba-battle-ownership.mjs');
+        const verdict=await scanAlbaHistory({current,readPage:p=>invoke({action:'unified_status',page:p}),
+          hasProof:rows=>catalogueCertificates(rows).length>0});
+        if(!(await current()))return 'unknown';
+        if(verdict==='owned'||verdict==='not-owned')albaBattleProof={owner,epoch,verdict,head,at:Date.now()};
+        return verdict;
+      }catch{return 'unknown';}
+      finally{if(albaBattleRequest===req)albaBattleRequest=null;}
+    })();
+    return req.promise;
+  };
   window.mushiverseDuelCards=()=>{
     const cards=new Map(), tiers=['N','R','SR','SSR'];
     for(const row of duelHistory()){
@@ -702,7 +734,7 @@
       return;
     }
     if(!isCurrent(user.id,epoch)) return;
-    if(account !== user.id) { starterOffer=null; recentConfirmedNames.clear(); missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
+    if(account !== user.id) { albaBattleProof=null; albaBattleRequest=null; starterOffer=null; recentConfirmedNames.clear(); missingReceipt=null; account=user.id; balance=0; freeBalance=0; paidBalance=0; paidAvailable=false; statusKnown=false; bonusClaimed=false; bonusDay=0; draws=[]; drawsEnabled=false; refundHeld=false; page=0; reset=true; }
     busy=true; render();
     try {
       const requestPage=reset?0:page+1;
@@ -802,6 +834,7 @@
           receipt.results.length!==pending.count || !Number.isSafeInteger(receipt.balance) || !Number.isSafeInteger(receipt.free_balance) || !Number.isSafeInteger(receipt.paid_balance) || receipt.free_balance<0 || receipt.paid_balance<0 || receipt.balance!==receipt.free_balance+receipt.paid_balance)
         throw Error('抽選結果の確認に失敗しました。同じ抽選IDで再確認してください。');
       // Always recover from the server ledger, never fabricate paid cards locally.
+      if(albaBattleProof?.verdict==='not-owned')albaBattleProof=null;
       pendingSave(null);
       balance=receipt.balance;freeBalance=receipt.free_balance;paidBalance=receipt.paid_balance;
       try {
