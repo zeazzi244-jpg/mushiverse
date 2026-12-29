@@ -7,7 +7,7 @@ let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
 const MAX_RARITY_VOICES=6;
 let musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
 let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPending=false,lastFailure=0;
-let nativeMusic=null,nativeCommand=0;
+let nativeMusic=null,nativeCommand=0,nativeHandPlugin=null,handCueEpoch=0;
 // Every mode points to the exact approved asset, not a procedural substitute.
 const TRACKS=Object.freeze({
  intro:{url:new URL('../assets/audio/mushiverse-iron-vault.mp3',import.meta.url),bytes:1281546,duration:53.333333,level:.34},
@@ -21,7 +21,7 @@ function mediaSession(){
 }
 // The iOS app can play its bundled music independently of WKWebView's
 // autoplay, local-scheme fetch and WebAudio decode restrictions. The exact
-// same assets are used by the web path; sound effects still use WebAudio.
+// same assets are used by the web path. Hand taps also have a native transient path.
 function nativeMusicPlugin(){
  try{
   const cap=window.Capacitor;
@@ -75,7 +75,7 @@ export function battleMusicEnabled(){return musicVolume()>0;}
 export function battleEffectsEnabled(){return effectsVolume()>0;}
 export function battleAudioEnabled(){return battleMusicEnabled()||battleEffectsEnabled();}
 export function setBattleAudioEnabled(enabled){
- if(!enabled)stopBattleMusic();
+ if(!enabled){stopBattleMusic();stopBattleEffects();}
  try{
   const storage=window.localStorage;
   if(!storage)return;
@@ -139,12 +139,37 @@ function tone(ctx,{frequency=220,end=frequency,duration=.12,type='triangle',volu
   osc.start(start);osc.stop(start+duration+.02);
   osc.onended=()=>{voices.delete(osc);musicVoices.delete(osc);rarityVoices.delete(osc);tensionVoices.delete(osc);handVoices.delete(osc);osc.disconnect();gain.disconnect();};
 }
+const isHandCue=kind=>kind==='rps-rock'||kind==='rps-scissors'||kind==='rps-paper';
+function cancelNativeHandCue(){
+ handCueEpoch++;
+ const plugin=nativeHandPlugin;nativeHandPlugin=null;
+ if(plugin)optionalNativeCall(plugin,'stopHand',{command:nextNativeCommand()});
+}
 export function battleSfx(kind,offset=0,level=1,rarity=null){
-  if(!battleEffectsEnabled())return;
+  if(!battleEffectsEnabled()||document.hidden)return;
+  const hand=isHandCue(kind),ticket=hand?++handCueEpoch:null;
+  const fresh=()=>!document.hidden&&battleEffectsEnabled()&&(!hand||ticket===handCueEpoch);
+  if(hand&&offset===0){
+   const plugin=nativeMusicPlugin();
+   if(typeof plugin?.playHand==='function'){
+    nativeHandPlugin=plugin;
+    // Use the native playback session on iOS instead of depending on a
+    // WKWebView AudioContext that may be suspended by the device.
+    const fallback=()=>{if(fresh())playWebSfx(kind,offset,level,rarity,ticket);};
+    try{
+     void Promise.resolve(plugin.playHand({kind,volume:Math.min(1,effectsVolume()*1.25*Math.max(0,Number.isFinite(level)?level:1)),command:nextNativeCommand()}))
+      .then(result=>{if(result?.playing!==true&&result?.superseded!==true)fallback();},fallback);
+     return;
+    }catch{fallback();return;}
+   }
+  }
+  playWebSfx(kind,offset,level,rarity,ticket);
+}
+function playWebSfx(kind,offset,level,rarity,handTicket){
   const ctx=getContext();if(!ctx)return;
   const requestedGeneration=generation,requestedTensionGeneration=tensionGeneration;
   const isTension=typeof kind==='string'&&kind.startsWith('tension-');
-  const stale=()=>requestedGeneration!==generation||(isTension&&requestedTensionGeneration!==tensionGeneration);
+  const stale=()=>requestedGeneration!==generation||(isTension&&requestedTensionGeneration!==tensionGeneration)||(handTicket!==null&&handTicket!==handCueEpoch);
   if(ctx.state!=='running'){
     try{void Promise.resolve(ctx.resume()).then(()=>{
       if(!stale()&&!document.hidden){playSound(ctx,kind,offset,level,rarity);return;}
@@ -242,15 +267,15 @@ function cancelHandCue(){
 function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(ctx.state!=='running'||document.hidden||!battleEffectsEnabled())return;
   const gain=Math.min(2.5,Math.max(0,Number.isFinite(level)?level:1))*volume()*2.1;if(!gain)return;
-  const hand=kind==='rps-rock'||kind==='rps-scissors'||kind==='rps-paper';
-  if(hand){cancelHandCue();duckMusicFor(.20,.5);}
-  const play=options=>tone(ctx,{...options,hand,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(.25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
+  const hand=isHandCue(kind);
+  if(hand){cancelHandCue();duckMusicFor(.24,.30);}
+  const play=options=>tone(ctx,{...options,hand,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(hand ? .34 : .25,(options.volume??.08)*gain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
-    else if(kind==='rps-rock'){play({frequency:310,end:160,duration:.095,type:'square',volume:.137});play({frequency:130,end:75,duration:.12,volume:.095,delay:.035});}
-    else if(kind==='rps-scissors'){play({frequency:860,end:490,duration:.07,type:'triangle',volume:.126});play({frequency:990,end:620,duration:.08,type:'triangle',volume:.095,delay:.075});}
-    else if(kind==='rps-paper'){play({frequency:430,end:730,duration:.11,type:'sine',volume:.126});play({frequency:710,end:850,duration:.095,type:'triangle',volume:.074,delay:.065});}
+    else if(kind==='rps-rock'){play({frequency:430,end:105,duration:.12,type:'square',volume:.24,attack:.002,pluck:true});play({frequency:190,end:70,duration:.14,type:'triangle',volume:.20,delay:.028,attack:.003});}
+    else if(kind==='rps-scissors'){play({frequency:980,end:235,duration:.095,type:'sawtooth',volume:.24,attack:.002,pluck:true});play({frequency:660,end:185,duration:.115,type:'triangle',volume:.21,delay:.034,attack:.002});}
+    else if(kind==='rps-paper'){play({frequency:650,end:135,duration:.10,type:'square',volume:.23,attack:.002,pluck:true});play({frequency:320,end:160,duration:.13,type:'triangle',volume:.20,delay:.036,attack:.002});}
     else if(kind==='battle-start'){play({frequency:260,end:390,duration:.18,volume:.05});play({frequency:520,end:780,duration:.21,volume:.055,delay:.14});}
     else if(kind==='countdown'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
     else if(kind==='tension-clock-normal'){play({frequency:145,end:62,duration:.17,type:'triangle',volume:.09});play({frequency:85,end:42,duration:.12,type:'sawtooth',volume:.042,delay:.025});}
@@ -395,12 +420,12 @@ export function stopBattleMusic(){
  for(const osc of musicVoices){try{osc.stop()}catch{}voices.delete(osc)}musicVoices.clear();
 }
 export function stopBattleEffects(){
- generation++;cancelBattleTension();cancelHandCue();
+ generation++;cancelBattleTension();cancelHandCue();cancelNativeHandCue();
  for(const osc of [...voices]){if(musicVoices.has(osc))continue;try{osc.stop()}catch{}voices.delete(osc);}
  rarityVoices.clear();
 }
 export function stopBattleSfx({suspend=true,keepSelection=false}={}){
-  generation++;cancelBattleTension();cancelHandCue();
+  generation++;cancelBattleTension();cancelHandCue();cancelNativeHandCue();
   const preserve=keepSelection&&musicMode==='selection';
   if(!preserve)stopBattleMusic();
   // Cancel pending scheduled notes before suspending: muted sounds must not
