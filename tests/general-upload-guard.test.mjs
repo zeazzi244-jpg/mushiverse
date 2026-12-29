@@ -27,9 +27,9 @@ test('guard verifies exact diff and no skipped checks',()=>{
  assert.throws(()=>verifyJobs([{...j,head_sha:base}],run,['test']));
 });
 const OWNER='e3577b68-55a1-47a6-a234-e2e23ebd839b',PILOT='03885c47-8d45-4c3b-9b89-88181fb18d9c',EXT='cb853442-17aa-45f3-82a7-cf927b7d9fd8',NEW='new-build',APP='6826061606';
-function fixture({post=false,extra=false,publicLink=false,attached=false}={}){
+function fixture({post=false,extra=false,publicLink=false,attached=false,externalAll=null}={}){
  let reads=0;
- const groups=[{id:'internal',attributes:{name:'Owner',isInternalGroup:true,hasAccessToAllBuilds:true,publicLinkEnabled:false}},{id:EXT,attributes:{name:'MUSHIVERSE Online Pilot 18241',isInternalGroup:false,hasAccessToAllBuilds:false,publicLinkEnabled:publicLink}}];
+ const groups=[{id:'internal',attributes:{name:'Owner',isInternalGroup:true,hasAccessToAllBuilds:true,publicLinkEnabled:false}},{id:EXT,attributes:{name:'MUSHIVERSE Online Pilot 18241',isInternalGroup:false,hasAccessToAllBuilds:externalAll,publicLinkEnabled:publicLink}}];
  const get=async(path,method)=>{assert.equal(method,'GET');reads++;const [p,q]=path.split('?');const query=new URLSearchParams(q),list=data=>({data});
  if(p==='apps')return list([{id:APP,attributes:{bundleId:'com.rikuto.mushiverse'}}]);
  if(p==='users')return list([{id:'holder',attributes:{roles:['ACCOUNT_HOLDER'],username:'owner@example.test'}}]);
@@ -57,6 +57,6 @@ test('general ASC GET-only, existing closed pilot stays separate and exact owner
  const post=await verifyGeneralASC({env,mode:'post',get:fixture({post:true}).get});
  assert.equal(post.buildAudience,'APP_STORE_ELIGIBLE');
  assert.equal(post.reviewedBuildAttached,false);
- for(const broken of [{extra:true},{publicLink:true},{attached:true}])await assert.rejects(verifyGeneralASC({env,mode:'post',get:fixture({post:true,...broken}).get}));
+ for(const broken of [{extra:true},{publicLink:true},{attached:true},{externalAll:true}])await assert.rejects(verifyGeneralASC({env,mode:'post',get:fixture({post:true,...broken}).get}));
  await assert.rejects(verifyGeneralASC({env:{...env,GENERAL_ASC_GROUPS_SHA:'bad'},mode:'post',get:fixture({post:true}).get}));
 });
