@@ -20,10 +20,16 @@ try{
  stage='owner_groups';
  const {safe}=await verifyOwnerGroups(get);
  stage='assigned_groups';
- const groups=await all('builds/'+b.id+'/betaGroups',{'fields[betaGroups]':'isInternalGroup'},get);
- ok(groups.every(g=>g.attributes?.isInternalGroup===true&&safe.includes(g.id)),'UNSAFE_GROUP');
+ const allGroups=await all('apps/6826061606/betaGroups',{'fields[betaGroups]':'isInternalGroup,hasAccessToAllBuilds'},get);
+ const groups=[];
+ for(const g of allGroups){
+   let membership;
+   try{membership=await all('betaGroups/'+g.id+'/builds',{'fields[builds]':'version'},get);}
+   catch(e){if(!/HTTP (403|404)$/.test(String(e?.message)))throw e;membership=await all('betaGroups/'+g.id+'/relationships/builds',{},get);}
+   if(membership.some(x=>x.id===b.id)){ok(g.attributes?.isInternalGroup===true&&safe.includes(g.id),'UNSAFE_GROUP');groups.push(g);}
+ }
  stage='individual';
- const individual=await all('builds/'+b.id+'/individualTesters',{},get);
+ const individual=await all('builds/'+b.id+'/relationships/individualTesters',{},get);
  ok(individual.length===0,'UNEXPECTED_INDIVIDUAL');
  console.log(JSON.stringify({build:'18741',visible:true,buildID:b.id,processingState:state,buildAudienceType:audience,internalBuildState:detail?.internalBuildState,externalBuildState:detail?.externalBuildState,ownerOnlyAssigned:groups.length>0,ownerOnlyGroupCount:groups.length,individualCount:individual.length,writeCount:0}));
 }catch(e){const code=String(e?.message??'').match(/HTTP (\d{3})$/);console.error('Exact owner read-only probe blocked at '+stage+': '+(code?'HTTP '+code[1]:/^[A-Z_]+$/.test(String(e?.message))?e.message:'API_OR_UNKNOWN'));process.exitCode=1}
