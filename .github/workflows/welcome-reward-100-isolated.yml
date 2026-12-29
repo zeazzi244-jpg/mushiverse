@@ -1,0 +1,54 @@
+name: Welcome reward 100 isolated QA
+on:
+  push:
+    branches: ['dev/rikuto2-welcome-100-off-20261229']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-and-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Existing full release regression plus welcome tests
+        run: npm run test:release
+      - name: Real home browser entry
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/welcome-reward-mobile.py
+  disposable-pg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Production-shaped disposable fixture and candidate OFF only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/welcome-reward-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/welcome_reward_100_off_v1.sql
+      - name: Verify actual SQL and concurrency without production services
+        run: python3 tests/welcome-reward-postgres.py
