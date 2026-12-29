@@ -2,6 +2,10 @@ name: iOS signed archive (manual)
 on:
   workflow_dispatch:
     inputs:
+      general_preview_repair:
+        description: 'Remove only failed draft preview and submit existing 19041 review, manual release'
+        type: boolean
+        default: false
       general_review_resume:
         description: 'Resume exact 19041 existing review draft, no new draft or release'
         type: boolean
@@ -578,6 +582,48 @@ jobs:
       - name: Resume exact existing review item, no new draft or release
         env:
           RESUME_REVIEW_APPROVED: ${{ inputs.general_review_resume && 'true' || 'false' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/resume-general-19041.mjs
+
+  repair-failed-preview-and-review-19041:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general-review-preview-repair-19041-20261229' && github.event_name == 'workflow_dispatch' && inputs.general_preview_repair == true && inputs.general_review_resume != true && inputs.general_review_submit != true && inputs.general_candidate_upload != true && inputs.review_candidate_upload != true && inputs.battle_internal != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true && inputs.review_candidate_version == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    concurrency:
+      group: mushiverse-general-review-19041
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact partial submission audit and guard
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const branch='dev/rikuto2-general-review-preview-repair-19041-20261229';
+            const ref=(await github.rest.git.getRef({...context.repo,ref:'heads/'+branch})).data;
+            if(ref.object?.sha!==context.sha||process.env.GITHUB_RUN_ATTEMPT!=='1')throw Error('Unexpected resume identity');
+            const audit=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52499145921})).data;
+            if(audit.head_sha!=='994bcb9255af7e08c057a740597fd6303e51707d'||audit.conclusion!=='success')throw Error('Exact empty partial draft audit missing');
+            const first=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52498092415})).data;
+            if(first.head_sha!=='6311227965b32e561c9115dcf8f5aded6cb57f0e'||first.conclusion!=='failure'||first.run_number!==190)throw Error('Prior exact attempt not proven');
+            const prior=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52500278213})).data;
+            if(prior.head_sha!=='e4e36ed778759d211d35704a3d1f83ca4fb31fc8'||prior.conclusion!=='failure'||prior.run_number!==191)throw Error('Prior failed item diagnostic proof missing');
+            const preview=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52500627297})).data;
+            if(preview.head_sha!=='a2792ccd23b4bdaaf21d4af56aa3afa1e564d8b7'||preview.conclusion!=='success')throw Error('Exact failed draft preview audit missing');
+            const history=(await github.rest.actions.listWorkflowRuns({...context.repo,workflow_id:'general-review-preview-repair-guard.yml',branch,head_sha:context.sha,per_page:100})).data;
+            if(history.total_count!==1||history.workflow_runs.length!==1||history.workflow_runs[0].status!=='completed'||history.workflow_runs[0].conclusion!=='success')throw Error('Exact recovery mock tests incomplete');
+            core.exportVariable('RESUME_REVIEW_GUARD_SHA',context.sha);
+      - name: Remove only failed preview and resume exact general review
+        env:
+          RESUME_REVIEW_APPROVED: ${{ inputs.general_preview_repair && 'true' || 'false' }}
+          PREVIEW_REPAIR_APPROVED: ${{ inputs.general_preview_repair && 'true' || 'false' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
