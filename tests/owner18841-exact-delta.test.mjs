@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {compareOwner18641Delta,compareOwner18741Delta,compareOwner18841Delta,OWNER_18641_ID,OWNER_18741_ID,OWNER_18841_ID} from '../scripts/audit-beta-partial-18241.mjs';
+const group=ids=>[['g','internal',true,false,null,ids,[['tester','hash','INTERNAL']]]];
+const versions=[['v','1.0.11','READY_FOR_DISTRIBUTION','MANUAL','old']];
+const before=compareOwner18641Delta(group(['old',OWNER_18641_ID]),versions,{approvedUploadVerified:true,ownerOnlyInternal:true});
+const middle=compareOwner18741Delta(group(['old',OWNER_18641_ID,OWNER_18741_ID]),versions,{approved18641:true,approved18741:true,ownerOnlyInternal:true,expectedIntermediate:before.actualProtectedFingerprint});
+const opt={approved18641:true,approved18741:true,approved18841:true,ownerOnlyInternal:true,expectedIntermediate18641:before.actualProtectedFingerprint,expectedIntermediate18741:middle.actualProtectedFingerprint};
+const ids=['old',OWNER_18641_ID,OWNER_18741_ID,OWNER_18841_ID];
+test('exact three independently approved owner relationships and both intermediate proofs',()=>{const out=compareOwner18841Delta(group(ids),versions,opt);assert.equal(out.protectedFingerprint,before.protectedFingerprint);assert.equal(out.approvedRelationshipCount,3);assert.equal(out.approvedOwner18841OnlyCandidate,true)});
+test('other relationship, missing or duplicate 18841 or changed prior relationship fails closed',()=>{for(const rows of [[...ids,'extra'],ids.slice(0,-1),[...ids,OWNER_18841_ID],ids.filter(x=>x!==OWNER_18741_ID)])assert.throws(()=>compareOwner18841Delta(group(rows),versions,opt));});
+test('any unauthorized owner or external membership, changed intermediate or appStore assignment fails closed',()=>{for(const o of [{approved18841:false},{approved18741:false},{approved18641:false},{ownerOnlyInternal:false},{externalMemberships18841:1},{externalMemberships18741:1},{externalMemberships18641:1},{expectedIntermediate18741:'wrong'},{expectedIntermediate18641:'wrong'}])assert.throws(()=>compareOwner18841Delta(group(ids),versions,{...opt,...o}));assert.throws(()=>compareOwner18841Delta(group(ids),[['v','1.0.12','PREPARE_FOR_SUBMISSION','MANUAL',OWNER_18841_ID]],opt));});
