@@ -1,0 +1,53 @@
+name: Loud hand cue native and WebKit verification
+on:
+  push:
+    branches: ['dev/rikuto2-loud-hand-sfx-20261229']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-and-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Existing entire regression plus native hand route checks
+        run: npm run test:release
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          python3 -m playwright install --with-deps webkit
+      - name: Actual three hand taps and mute in WebKit with mock native bridge
+        run: python3 tests/loud-hand-mobile.py
+      - name: Existing compact mobile preparation screens
+        run: |
+          export CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          python3 tests/battle-prep-compact-mobile.py
+  unsigned-ios:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Render exact original native hand waveform and measure peaks
+        run: python3 tests/native-hand-wave-check.py
+      - name: Build approved web assets and sync iOS
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:web
+          node scripts/verify-web.mjs
+          npx cap sync ios
+          npm run ios:check
+      - name: Unsigned simulator Swift compile only
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 100
