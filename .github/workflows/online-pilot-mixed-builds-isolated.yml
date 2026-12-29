@@ -1,0 +1,79 @@
+name: Mixed owner and friend build compatibility
+on:
+  push:
+    branches: ['dev/rikuto2-online-mixed-builds-20261229']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  off-and-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pilot]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Existing full release regression and build actual mobile app
+        run: npm run test:release
+      - name: Checkout exact 18241 signed-upload source separately
+        uses: actions/checkout@v5
+        with:
+          ref: c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa
+          path: friend-source
+          persist-credentials: false
+      - name: Build friend web runtime without signing or deployment
+        working-directory: friend-source
+        run: |
+          test "$(git rev-parse HEAD)" = c0fa3987aa2bda7a6ee6b2026dd5d835ddc199aa
+          npm run build:web
+      - name: Actual production-shaped schema in disposable PG only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          if psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql >/tmp/online-off-replay.log 2>&1; then
+            echo "ERROR: replay unexpectedly succeeded"; exit 1
+          fi
+          grep -F 'ONLINE_OFF_PREFLIGHT' /tmp/online-off-replay.log
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+      - name: Restore caller grants in disposable fixture ONLY
+        run: |
+          if [ "${{ matrix.mode }}" = pilot ]; then
+            psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_off_v1.sql
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-pilot-fixture.sql
+          else
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-fixture-activation.sql
+          fi
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          python3 -m playwright install --with-deps webkit
+      - name: Existing two-mobile full-path tests without old PVP tables
+        run: |
+          ONLINE_PILOT_FIXTURE=1 ONLINE_BROWSER_ENGINE=webkit ONLINE_FRIEND_WWW=friend-source/www python3 tests/online-room-mobile.py
+      - name: Confirm protected fixture unchanged after UI tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "do \$\$begin if fixture_audit.protected_fingerprints() is distinct from (select fingerprints from fixture_audit.snapshot) then raise exception 'protected rows changed';end if;end\$\$;"

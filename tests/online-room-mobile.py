@@ -1,5 +1,7 @@
 """Actual app UI, two independent mobile browsers, isolated real PostgreSQL + trusted candidate controller."""
 from functools import partial
+from contextlib import ExitStack
+from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from os import environ
 from threading import Thread
@@ -43,20 +45,38 @@ try:
             if self.path!='/online-room-api':self.send_error(404);return
             r=post('/api',json.loads(self.rfile.read(int(self.headers['Content-Length']))))
             raw=json.dumps(r).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
-    with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
+    with ExitStack() as stack:
+        server=stack.enter_context(ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')))
         Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
+        friend_dir=environ.get('ONLINE_FRIEND_WWW')
+        friend_url=url
+        if friend_dir:
+            owner_icon=Path('www/assets/battle-icon-192.png').read_bytes()
+            friend_icon=Path(friend_dir,'assets/battle-icon-192.png').read_bytes()
+            assert owner_icon!=friend_icon, 'mixed build test requires distinct source bundles'
+            friend_server=stack.enter_context(ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=friend_dir)))
+            Thread(target=friend_server.serve_forever,daemon=True).start()
+            friend_url=f'http://127.0.0.1:{friend_server.server_port}/'
+            assert friend_url!=url
+            print('Mixed build origins: distinct owner/friend icon bytes and loopback ports',flush=True)
+        def origin(uid):return friend_url if uid==B else url
         with sync_playwright() as pw:
             engine=environ.get('ONLINE_BROWSER_ENGINE','chromium')
             assert engine in ('chromium','webkit'),engine
             browser=pw.webkit.launch() if engine=='webkit' else pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
             print('Online private mobile browser engine: '+engine,flush=True)
             def configure(page,uid):
-                page.goto(url,wait_until='domcontentloaded')
+                page.goto(origin(uid),wait_until='domcontentloaded')
+                assert page.url.startswith(origin(uid))
+                if friend_dir:
+                    served=page.request.get(origin(uid)+'assets/battle-icon-192.png')
+                    assert served.ok and served.body()==(friend_icon if uid==B else owner_icon), 'wrong version served'
                 page.wait_for_function("document.querySelector('#mvOnlineRoomDialog')&&window.mushiverseGachaCatalogue?.length===400")
                 page.evaluate(SETUP.replace("name!=='battle_private_lobby_v2'&&","").replace("service==='online-private-duel'||","") if environ.get('ONLINE_PILOT_FIXTURE')=='1' else SETUP.replace("&&name!=='online_pilot_lobby_v1'",""),uid)
             def new(uid,width=390,height=844):
                 context=browser.new_context(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
-                page=context.new_page();page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+                page=context.new_page();allowed_origin=origin(uid)
+                page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(allowed_origin) else r.abort())
                 page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('mushiverse-screen-ambience','false')")
                 page.add_init_script(path='tests/fixtures/gacha-confirm-wallet.js')
                 configure(page,uid);return page
