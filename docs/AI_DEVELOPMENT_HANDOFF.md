@@ -242,3 +242,5 @@
 ## 38. 新公式アイコンの採用（2026-12-29 10:40 JST）
 - 本人が指定した森・茶色カブトムシと黒クワガタ・背後5色カード・金色枠・MUSHIVERSE／ムシバース文字の画像を新公式アイコンとする。旧雷アイコンへ戻さない。原画像1254×1254、比率/画風を維持して1024/512/192px RGB PNGに形式変換し、iOS AppIcon・起動画面・Webアイコン・共通ヘッダーへ統一。新マスターPNG SHA256 `675897a01f7f4422e1f0e06a64a6ddcd839912c8335caa49a02eb8eaed5ab4a2`。詳細と派生ハッシュは [公式アイコン記録](https://github.com/zeazzi244-jpg/mushiverse/blob/dev/rikuto2-card-rarity-icon-20261229/docs/OFFICIAL_APP_ICON_20261229.md)。
 - 隔離枝 dev/rikuto2-card-rarity-icon-20261229, [PR #105](https://github.com/zeazzi244-jpg/mushiverse/pull/105), 72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3。7ファイルのみ（5 PNG、既存画像ハッシュテスト更新＋マスター検証、仕様記録）。ベースはバトル準備4タブ修正b18ce80。 [CI 52427377187](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52427377187) 実行中。審査中18241は保持、署名・配信・一般公開は未実施。次期ビルドへ反映する。
+
+- 10:51 JST、[CI 52427377187](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52427377187) release/card-front/browser 3/3成功、991/991（失敗/skip/cancel0）、400/400画像とカード情報検証、320/390/428実画面ヘッダー・通常機能回帰成功、iOS構造チェック合格。署名枝 dev/rikuto2-card-rarity-internal-20261226 は ee41a668、候補72fc6ceまで ahead3/behind0、非force FF可能。次期本人限定TestFlight（新公式アイコンと準備4タブのみ変更）の配信承認待ち。18241の友達用β審査には触れない、一般公開なし。
