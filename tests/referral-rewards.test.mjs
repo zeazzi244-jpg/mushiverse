@@ -34,7 +34,7 @@ test('client preserves assets, sends only code/action, refreshes server wallet a
  assert.match(ui,/mushiverse:first-tutorial-complete/);assert.match(ui,/mushiverse-referral-offer-v1:user:/);
  assert.match(ui,/session\.user\?\.id!==id/);assert.match(ui,/owner\(\)!==id/);
  assert.match(ui,/action==='claim'\?\{action,code\}:\{action\}/);
- assert.match(ui,/result\.claimed===true&&result\.reward===50/);
+ assert.match(ui,/result\.claimed===true&&\(result\.reward===50\|\|result\.reward===100\)/);assert.match(ui,/chosenProtocol===2\?\(result\.reward===100\|\|result\.replayed===true&&result\.reward===50\):result\.reward===50/);
  assert.doesNotMatch(ui,/localStorage\.setItem\([^\n]*(wallet|gacha|coin)/i);
  assert.match(ui,/mushiverse:shop-closed/);
  assert.match(read('www/index.html'),/js\/referral-rewards\.js/);

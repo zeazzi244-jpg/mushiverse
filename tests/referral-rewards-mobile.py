@@ -6,9 +6,10 @@ from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
+protocol=int(environ.get('REFERRAL_PROTOCOL','1'))
 FIXTURE="""()=>{
  qaGacha.setup();const raw=window.db.functions.invoke;
- const q=window.qaReferral={events:[],claimed:false,fail:false,hold:false,release:null,stage:{'gacha-role-a':'invite','gacha-role-b':'invite'}};
+ const q=window.qaReferral={protocol:TEST_PROTOCOL,events:[],claimed:false,fail:false,hold:false,release:null,stage:{'gacha-role-a':'invite','gacha-role-b':'invite'}};
  const priorPartner=window.mushiverseFirstPartnerState;
  window.mushiverseFirstPartnerState=id=>window.user?.id===id&&q.stage[id]?{stage:q.stage[id]}:priorPartner?.(id);
  window.mushiverseFinishInvite=async id=>{if(window.user?.id!==id||q.stage[id]!=='invite')return false;q.stage[id]='home';return true;};
@@ -16,21 +17,22 @@ FIXTURE="""()=>{
    if(service!=='referral-rewards')return raw(service,request);
    const {body,headers}=request;
    if(headers?.Authorization!=='Bearer fixture-only')throw Error('fixture token missing');
-   if(Object.keys(body).some(k=>k!=='action'&&k!=='code'))throw Error('unexpected user payload');
+   if(Object.keys(body).some(k=>k!=='action'&&k!=='code'&&!(q.protocol===2&&k==='protocol')))throw Error('unexpected user payload');
    q.events.push({owner:window.user?.id,body});
    if(q.fail)return{error:'offline'};
-   if(body.action==='status')return {data:{ok:true,eligible:!q.claimed,claimed:q.claimed,code:null}};
+   if(q.protocol===2&&body.protocol!==2){if(body.action==='status'&&body.protocol===undefined)return {data:{ok:false,reason:'upgrade_required',protocol:2}};throw Error('expected protocol 2');}
+   if(body.action==='status')return {data:{ok:true,eligible:!q.claimed,claimed:q.claimed,code:null,...(q.protocol===2?{protocol:2,offerReward:100}:{})}};
    if(body.action==='get_code')return {data:{ok:true,code:'MV-FFFFFFFFFFFFFFFFFFFF'}};
    if(body.action==='claim'){
      if(q.hold){await new Promise(resolve=>{q.release=resolve;});q.release=null;}
      if(body.code==='MV-11111111111111111111')return{data:{ok:false,reason:'self_referral'}};
      if(body.code==='MV-22222222222222222222')return{data:{ok:false,reason:'invalid_code'}};
-     const replay=q.claimed;q.claimed=true;return{data:{ok:true,claimed:true,replayed:replay,reward:50}};
+     const replay=q.claimed;q.claimed=true;return{data:{ok:true,claimed:true,replayed:replay,reward:q.protocol===2?100:50}};
    }
    throw Error('unknown action');
  };
  document.dispatchEvent(new Event('mushiverse:profile-account'));
-}"""
+}""".replace('TEST_PROTOCOL',str(protocol))
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
     Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
     with sync_playwright() as pw:
@@ -56,6 +58,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:first-tutorial-complete',{detail:{owner:'gacha-role-a'}}))")
         expect(dialog).to_be_visible();expect(status).to_contain_text('招待コードを入力できます')
         expect(confirm).to_be_disabled()
+        expect(dialog.locator('#mvReferralDescription')).to_contain_text('双方へ'+('100' if protocol==2 else '50')+'無料ムシコイン')
         assert dialog.evaluate("e=>e.getBoundingClientRect().width<=innerWidth")
         dialog.locator('#mvReferralSkip').tap();expect(dialog).to_be_hidden()
         assert page.evaluate("qaReferral.events.every(e=>e.body.action==='status')")
@@ -65,7 +68,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
         entry.fill('MV-11111111111111111111');expect(confirm).to_be_enabled();confirm.tap()
         expect(status).to_contain_text('自分の招待コード')
         entry.fill('MV-22222222222222222222');confirm.tap();expect(status).to_contain_text('見つかりません')
-        entry.fill('MV-ABCDEF0123456789ABCD');confirm.tap();expect(status).to_contain_text('50無料ムシコインを受け取りました')
+        entry.fill('MV-ABCDEF0123456789ABCD');confirm.tap();expect(status).to_contain_text(('100' if protocol==2 else '50')+'無料ムシコインを受け取りました')
         expect(confirm).to_be_disabled()
         assert page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-a')")==prior
         dialog.locator('#mvReferralSkip').tap()
