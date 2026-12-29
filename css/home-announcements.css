@@ -56,3 +56,23 @@ html body[data-game-mode="gacha-battle"][data-screen="profile"] .wrap>#mvHomeAnn
  html body[data-game-mode="gacha-battle"][data-screen="profile"] .wrap>#mvHomeAnnouncements:not([hidden]){padding:8px 10px!important}
  #mvHomeAnnouncements .mvHomeAnnouncementKind{max-width:135px}
 }
+
+/* Official notice bell is a peer of the existing Profile/settings controls. */
+html body[data-game-mode="gacha-battle"] #mv116Hud #mvHomeAnnouncementsOpen{
+ position:relative;width:44px;min-width:44px;height:44px;min-height:44px;flex:none;
+}
+html body[data-game-mode="gacha-battle"] #mv116Hud #mvHomeAnnouncementsOpen[hidden],
+html body[data-game-mode="gacha-battle"]:not([data-screen="profile"]) #mv116Hud #mvHomeAnnouncementsOpen{
+ display:none!important;
+}
+#mv116Hud #mvHomeAnnouncementsOpen .mvHomeAnnouncementsBadge{
+ position:absolute;top:1px;right:1px;display:block;min-width:15px;max-width:26px;
+ border:1px solid #fff0c8;border-radius:12px;background:#a82e2e;color:#fff;
+ padding:2px 4px;font:800 11px/1 system-ui,-apple-system,sans-serif;text-align:center;
+}
+#mv116Hud #mvHomeAnnouncementsOpen .mvHomeAnnouncementsBadge[hidden]{display:none!important}
+#mv116Hud #mvHomeAnnouncementsOpen[aria-expanded="true"]{outline:1px solid #d0b86a;outline-offset:-2px}
+#mvHomeAnnouncements .mvHomeAnnouncement[data-unread="true"]{border-color:#c7a851}
+#mvHomeAnnouncements .mvHomeAnnouncement[data-unread="true"] .mvHomeAnnouncementTitle::before{
+ content:'';display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#f6ce72;vertical-align:.12em;
+}
