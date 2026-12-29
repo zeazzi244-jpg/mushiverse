@@ -68,6 +68,19 @@ export function compareGeneral19041Delta(groups,versions,{approvedGeneral19041=f
  requireTrue(prior.actualProtectedFingerprint===expectedIntermediate,'GENERAL_19041_INTERMEDIATE_MISMATCH');
  return {...prior,actualProtectedFingerprint:hash([sort(groups),sort(versions)]),approvedGeneral19041OnlyCandidate:true,approvedRelationshipCount:4};
 }
+export const GENERAL_VERSION_ID='ad159757-29ff-4e8d-8d7e-cce53e4ab776';
+export const GENERAL_SUBMISSION_ID='1a544437-3792-4e93-a401-0116fe2fb3b3';
+export const AFTER_GENERAL_19041_FINGERPRINT='1c867a62f5cf7fdb4fc74b559265f832ea57fe7ceb27a000450d7837d45742b2';
+const permittedReviewStates=new Set(['PREPARE_FOR_SUBMISSION','READY_FOR_REVIEW','WAITING_FOR_REVIEW','IN_REVIEW','PENDING_DEVELOPER_RELEASE','REJECTED','METADATA_REJECTED','INVALID_BINARY','DEVELOPER_REJECTED']);
+export function compareGeneralReviewDelta(groups,versions,{approvedGeneralReview=false,expectedIntermediateReview=AFTER_GENERAL_19041_FINGERPRINT,...priorOptions}={}){
+ requireTrue(approvedGeneralReview===true,'GENERAL_REVIEW_DELTA_NOT_AUTHORIZED');
+ const targets=versions.filter(v=>v[0]===GENERAL_VERSION_ID);
+ requireTrue(targets.length===1&&targets[0][1]===VERSION&&permittedReviewStates.has(targets[0][2])&&targets[0][3]==='MANUAL'&&targets[0][4]===GENERAL_19041_ID,'GENERAL_REVIEW_VERSION_NOT_EXACT');
+ const adjusted=versions.map(v=>v[0]===GENERAL_VERSION_ID?[GENERAL_VERSION_ID,VERSION,'PREPARE_FOR_SUBMISSION','MANUAL',null]:v);
+ const prior=compareGeneral19041Delta(groups,adjusted,priorOptions);
+ requireTrue(prior.actualProtectedFingerprint===expectedIntermediateReview,'GENERAL_REVIEW_INTERMEDIATE_MISMATCH');
+ return {...prior,actualProtectedFingerprint:hash([sort(groups),sort(versions)]),approvedGeneralReviewOnly:true,generalVersionState:targets[0][2]};
+}
 export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=false,demoMetadataVerified=false,expectedBaseline}={}){
  requireTrue(a?.phase==='audit'&&a.build===BUILD&&a.buildIdMatches&&a.uploadVerified,'UNVERIFIED_UPLOAD');
  requireTrue(a.reviewState==='READY_FOR_BETA_SUBMISSION'&&!a.alreadySubmitted,'BETA_STATE_NOT_READY');
@@ -82,7 +95,7 @@ export function assertReady(a,{approvedDedicatedDemo=false,approvedGuestReview=f
  return {ready:true,build:BUILD,reviewSubmissionPlan:{endpoint:'betaAppReviewSubmissions',method:'POST',
   body:{data:{type:'betaAppReviewSubmissions',relationships:{build:{data:{type:'builds',id:BUILD_ID}}}}}}};
 }
-export async function auditBetaReview({get=apple,uploadVerified=false,groupName=GROUP,approvedOwner18641=false,approvedOwner18741=false,approvedOwner18841=false,approvedGeneral19041=false}={}){
+export async function auditBetaReview({get=apple,uploadVerified=false,groupName=GROUP,approvedOwner18641=false,approvedOwner18741=false,approvedOwner18841=false,approvedGeneral19041=false,approvedGeneralReview=false}={}){
  const read=path=>get(path,'GET');
  const apps=await all('apps',{'filter[bundleId]':BUNDLE,'fields[apps]':'bundleId'},read);
  requireTrue(apps.length===1&&apps[0].id===APP&&apps[0].attributes?.bundleId===BUNDLE,'APP_IDENTITY');
@@ -137,6 +150,7 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
  requireTrue(!approvedOwner18741||approvedOwner18641,'OWNER_18741_WITHOUT_PREVIOUS_PROOF');
  requireTrue(!approvedOwner18841||approvedOwner18741,'OWNER_18841_WITHOUT_PREVIOUS_PROOF');
  requireTrue(!approvedGeneral19041||approvedOwner18841,'GENERAL_19041_WITHOUT_PREVIOUS_PROOF');
+ requireTrue(!approvedGeneralReview||approvedGeneral19041,'GENERAL_REVIEW_WITHOUT_UPLOAD_PROOF');
  if(approvedOwner18641){
   const b=await all('builds',{'filter[app]':APP,'filter[version]':'18641','fields[builds]':'version,processingState,buildAudienceType,expired'},read);
   requireTrue(b.length===1&&b[0].id===OWNER_18641_ID&&b[0].attributes?.version==='18641'&&b[0].attributes.processingState==='VALID'&&b[0].attributes.buildAudienceType==='INTERNAL_ONLY'&&b[0].attributes.expired===false,'OWNER_18641_IDENTITY');
@@ -174,7 +188,15 @@ export async function auditBetaReview({get=apple,uploadVerified=false,groupName=
      requireTrue(d4?.externalBuildState==='READY_FOR_BETA_SUBMISSION'&&d4?.internalBuildState==='IN_BETA_TESTING','GENERAL_19041_BETA_STATE');
      requireTrue((await all('builds/'+GENERAL_19041_ID+'/relationships/individualTesters',{},read)).length===0,'GENERAL_19041_INDIVIDUAL_ASSIGNMENT');
      requireTrue((await read('builds/'+GENERAL_19041_ID+'/relationships/betaAppReviewSubmission')).data===null,'GENERAL_19041_BETA_REVIEW_ATTACHMENT');
-     owner18641Delta=compareGeneral19041Delta(protectedGroups,protectedVersions,{...prior,approvedGeneral19041:true,externalMemberships19041});
+     const prior4={...prior,approvedGeneral19041:true,externalMemberships19041};
+     if(approvedGeneralReview){
+      const sub=(await read('reviewSubmissions/'+GENERAL_SUBMISSION_ID+'?fields%5BreviewSubmissions%5D=platform%2Cstate')).data;
+      requireTrue(sub?.id===GENERAL_SUBMISSION_ID&&sub.attributes?.platform==='IOS'&&['READY_FOR_REVIEW','WAITING_FOR_REVIEW','IN_REVIEW','UNRESOLVED_ISSUES','COMPLETE','CANCELING'].includes(sub.attributes.state),'GENERAL_REVIEW_SUBMISSION_UNKNOWN');
+      const items=await all('reviewSubmissions/'+GENERAL_SUBMISSION_ID+'/items',{'fields[reviewSubmissionItems]':'appStoreVersion'},read);
+      const target=protectedVersions.find(v=>v[0]===GENERAL_VERSION_ID);
+      requireTrue((target?.[2]==='PREPARE_FOR_SUBMISSION'&&sub.attributes.state==='READY_FOR_REVIEW'&&items.length===0)||(items.length===1&&items[0].relationships?.appStoreVersion?.data?.type==='appStoreVersions'&&items[0].relationships.appStoreVersion.data.id===GENERAL_VERSION_ID),'GENERAL_REVIEW_ITEM_SCOPE_CHANGED');
+      owner18641Delta=compareGeneralReviewDelta(protectedGroups,protectedVersions,{...prior4,approvedGeneralReview:true});
+     }else owner18641Delta=compareGeneral19041Delta(protectedGroups,protectedVersions,prior4);
     }else owner18641Delta=compareOwner18841Delta(protectedGroups,protectedVersions,prior);
    }else owner18641Delta=compareOwner18741Delta(protectedGroups,protectedVersions,{approved18641:true,approved18741:true,ownerOnlyInternal,externalMemberships18641,externalMemberships18741});
   }else owner18641Delta=compareOwner18641Delta(protectedGroups,protectedVersions,{approvedUploadVerified:true,ownerOnlyInternal,externalMemberships:externalMemberships18641});

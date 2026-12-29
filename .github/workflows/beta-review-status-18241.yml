@@ -1,7 +1,7 @@
-name: Exact 18241 Beta Review status and authorized owner 18641 18741 18841 and eligible 19041 delta GET-only
+name: Exact 18241 Beta Review status and authorized owner 18641 18741 18841 and eligible 19041 general review delta GET-only
 on:
   push:
-    branches: ['dev/rikuto2-review-beta-status-general19041-20261229']
+    branches: ['dev/rikuto2-review-beta-status-general-review19041-20261229']
 permissions:
   contents: read
   actions: read
@@ -20,7 +20,7 @@ jobs:
       - name: Existing and exact submission-only regression tests, no real writes
         run: node --test tests/*.test.mjs
   read-only:
-    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-general19041-20261229' && github.event_name == 'push'
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-review-beta-status-general-review19041-20261229' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -60,6 +60,9 @@ jobs:
             const generalJobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:general.id})).data.jobs;
             if(!generalJobs.some(j=>j.name==='general-candidate-upload'&&j.conclusion==='success'&&['Check Apple upload-only audience and associations','Export signed IPA for App Store distribution','Verify TestFlight processing','Verify eligible candidate without review or external assignment'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success'))))throw Error('Exact eligible upload-only proof missing');
             core.exportVariable('GENERAL_19041_UPLOAD_VERIFIED','true');
+            const partial=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52499145921})).data;
+            if(partial.head_sha!=='994bcb9255af7e08c057a740597fd6303e51707d'||partial.conclusion!=='success'||partial.event!=='push')throw Error('Exact authorized general review attachment audit missing');
+            core.exportVariable('GENERAL_REVIEW_ATTACH_VERIFIED','true');
       - name: GET-only exact review status, closed group, no invite
         run: node scripts/check-beta-review-status-18241.mjs
         env:
