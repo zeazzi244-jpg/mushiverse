@@ -224,7 +224,9 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "duck", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "playHand", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopHand", returnType: CAPPluginReturnPromise)
     ]
     private struct Track {
         let file: String
@@ -243,6 +245,9 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
     // never start again after a later mute, route close or mode transition.
     private var lastCommand: Double = 0
     private var player: AVAudioPlayer?
+    private var handPlayer: AVAudioPlayer?
+    private var lastHandCommand: Double = 0
+    private var handWaveCache: [String: Data] = [:]
     private var playingMode: String?
     private var baseVolume: Float = 0
     private var duckDepth: Float = 1
@@ -252,21 +257,23 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
     override func load() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification,
-            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer(); self?.stopHandPlayer() })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
             object: nil, queue: .main) { [weak self] event in
             guard let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   raw == AVAudioSession.InterruptionType.began.rawValue else { return }
             self?.stopPlayer()
+            self?.stopHandPlayer()
         })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
-            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer(); self?.stopHandPlayer() })
     }
 
     deinit {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         restoreTask?.cancel()
         player?.stop()
+        handPlayer?.stop()
     }
 
     private func stopPlayer() {
@@ -280,6 +287,137 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         duckDepth = 1
         // Do not deactivate the shared AVAudioSession. Home, gacha, other
         // battle effects and KO narration may still be using it.
+    }
+
+
+    private func stopHandPlayer() {
+        handPlayer?.stop()
+        handPlayer = nil
+    }
+
+    // Original short impact transient, no sampled music or external media.
+    // Normalize the PCM peak to 0.82, with a fast attack and clean tail.
+    // Different pitches distinguish each button without layering three sounds.
+    private func handWave(_ kind: String) -> Data? {
+        if let cached = handWaveCache[kind] { return cached }
+        let pitch: Double
+        switch kind {
+        case "rps-rock": pitch = 390
+        case "rps-scissors": pitch = 820
+        case "rps-paper": pitch = 560
+        default: return nil
+        }
+        let rate = 44100, count = 8379
+        let duration = Double(count) / Double(rate)
+        var seed = UInt32(15485863 + Int(pitch))
+        var low = 0.0
+        var samples: [Double] = []
+        samples.reserveCapacity(count)
+        var peak = 0.0
+        for i in 0..<count {
+            let t = Double(i) / Double(rate)
+            seed = seed &* 1664525 &+ 1013904223
+            let white = Double(seed >> 8) / 8388607.5 - 1
+            low = 0.66 * low + 0.34 * white
+            let attack = min(1.0, t / 0.0018)
+            let fade = min(1.0, (duration - t) / 0.012)
+            let fall = exp(-t / 0.042)
+            let metal = sin(2 * Double.pi * (pitch * t - 0.34 * pitch * t * t / duration))
+            let body = sin(2 * Double.pi * (162 * t - 310 * t * t))
+            let hit = (0.53 * metal + 0.48 * body + 0.62 * (white - low)) * fall
+            let tailT = max(0.0, t - 0.036)
+            let tail = t > 0.036 ? 0.44 * sin(2 * Double.pi * (pitch * 0.45 * tailT - 110 * tailT * tailT)) * exp(-tailT / 0.032) * min(1.0, tailT / 0.002) : 0
+            let value = (hit + tail) * attack * fade
+            samples.append(value)
+            peak = max(peak, abs(value))
+        }
+        guard peak.isFinite, peak > 0 else { return nil }
+        var wave = Data()
+        func put<T: FixedWidthInteger>(_ value: T) {
+            var little = value.littleEndian
+            Swift.withUnsafeBytes(of: &little) { wave.append(contentsOf: $0) }
+        }
+        wave.append(contentsOf: "RIFF".utf8)
+        put(UInt32(36 + count * 2))
+        wave.append(contentsOf: "WAVEfmt ".utf8)
+        put(UInt32(16)); put(UInt16(1)); put(UInt16(1))
+        put(UInt32(rate)); put(UInt32(rate * 2)); put(UInt16(2)); put(UInt16(16))
+        wave.append(contentsOf: "data".utf8)
+        put(UInt32(count * 2))
+        for sample in samples {
+            put(Int16((sample / peak * 0.82 * 32767).rounded()))
+        }
+        handWaveCache[kind] = wave
+        return wave
+    }
+
+    private func duckPlayer(seconds: Double, depth: Double) {
+        guard let current = player, current.isPlaying else { return }
+        restoreTask?.cancel()
+        duckDepth = Float(depth)
+        current.setVolume(baseVolume * duckDepth, fadeDuration: 0.012)
+        let task = DispatchWorkItem { [weak self, weak current] in
+            guard let self, let current, self.player === current else { return }
+            self.duckDepth = 1
+            current.setVolume(self.baseVolume, fadeDuration: 0.065)
+            self.restoreTask = nil
+        }
+        restoreTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: task)
+    }
+
+    @objc func playHand(_ call: CAPPluginCall) {
+        guard let kind = call.getString("kind"), ["rps-rock", "rps-scissors", "rps-paper"].contains(kind),
+              let volume = call.getDouble("volume"), volume.isFinite, volume > 0, volume <= 1,
+              let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid hand sound request")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { call.reject("Hand sound unavailable"); return }
+            guard command > self.lastHandCommand else {
+                call.resolve(["playing": false, "superseded": true]); return
+            }
+            self.lastHandCommand = command
+            self.stopHandPlayer()
+            guard UIApplication.shared.applicationState == .active else {
+                call.resolve(["playing": false, "superseded": true]); return
+            }
+            do {
+                guard let wave = self.handWave(kind) else { call.reject("Hand sound unavailable"); return }
+                let session = AVAudioSession.sharedInstance()
+                if session.category != .playback || session.mode != .default || !session.categoryOptions.contains(.mixWithOthers) {
+                    try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                }
+                try session.setActive(true)
+                let next = try AVAudioPlayer(data: wave)
+                next.volume = Float(volume)
+                next.numberOfLoops = 0
+                guard next.prepareToPlay(), next.play(), next.isPlaying else {
+                    next.stop()
+                    call.reject("Hand sound could not start"); return
+                }
+                self.handPlayer = next
+                self.duckPlayer(seconds: 0.24, depth: 0.30)
+                call.resolve(["playing": true])
+            } catch {
+                self.stopHandPlayer()
+                call.reject("Hand sound playback unavailable")
+            }
+        }
+    }
+
+    @objc func stopHand(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid hand sound stop"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, command > self.lastHandCommand {
+                self.lastHandCommand = command
+                self.stopHandPlayer()
+            }
+            call.resolve()
+        }
     }
 
     @objc func play(_ call: CAPPluginCall) {
