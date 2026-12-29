@@ -259,3 +259,7 @@
 ## 41. iPhone系WebKit通信対戦追加検証（2026-12-29 13:05 JST）
 - 18241 Beta App Review待ち中、本人実機表示確認済18641製品72fc6ce6de4dbf326c2e9c66d5ddd5cca58c6dc3起点の隔離枝 `dev/rikuto2-online-webkit-20261229` [Draft PR #107](https://github.com/zeazzi244-jpg/mushiverse/pull/107) head `212c68d262256426ad84a8d1eff571df4cb1a37d`。2ファイルのみ（既存2モバイルテストにWebKit engine選択追加、独立workflow）。Chromium既定と既存全シナリオを維持、製品コード・資産・Apple・本番DB/Edge/flag/配信非変更。
 - [CI 52445303883](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52445303883) job162238012796、全回帰991/991、失敗/skip/cancel0、PG15隔離fixture既定OFF/RLS/権限・owner/peer/期限・self/outsider拒否合格。WebKit 2モバイル実画面（320/390/428）、未公開手・合言葉・切断復帰/再起動/再試行、KO・資産fingerprint一致まで成功。iPhone実機2台・実Supabase/Edge通信は未確認、一般公開・通信ON・追加配信なし。本人に報告済。
+
+## 42. 2人限定通信の起動・緊急停止の隔離検証（2026-12-29 13:09 JST）
+- 本人が次工程を希望、18241審査待ち中の追加検証。本人実機表示確認済18641製品72fc6ce起点の隔離枝 dev/rikuto2-online-pilot-lifecycle-20261229 [Draft PR #108](https://github.com/zeazzi244-jpg/mushiverse/pull/108)、head f75d2fd160b16ef19fe49eeef416934608de33c9、追加2ファイル（SQL隔離fixture、CIのみ）。
+- [CI 52446402777](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52446402777) job162241574090、13:09:26 JST全成功。991/991 fail/skip/cancel0。PG15隔離fixtureで権限付与だけではOFF、2合成アカウントのみ許可、第三者拒否、期限切れ・相手取消が既存対戦中もfail-closed、緊急OFF後の手・heartbeat拒否、既存部屋/結果/資産指紋不変、新RPC権限撤去、DB transaction rollback、従来OFF/RLS・pilot test再実行成功。実2iPhone・本番Edge/通信・有効化はまだ未実施。審査18241、配信、既存資産/課金、本番DBは一切変更なし。
