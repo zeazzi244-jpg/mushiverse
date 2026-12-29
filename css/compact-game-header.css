@@ -68,9 +68,10 @@ html body.mvCompactHeaderLanguageReady[data-game-mode="gacha-battle"] .wrap>head
    header tools keep their 44px targets; align a lone collection-ranking
    shortcut alongside XP instead of adding a whole extra row. */
 html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) {
- display:grid!important;grid-template-columns:minmax(0,1fr) minmax(104px,44%);column-gap:6px;row-gap:2px;
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(104px,44%);column-gap:6px;row-gap:1px;padding-block:4px!important;
 }
 html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) :is(.mvCompactBrand,.mv116HudTop) {grid-column:1/-1;min-width:0}
+html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) .mvCompactBrand {margin-bottom:0!important;padding-bottom:0!important}
 html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) .mv116HudBottom {grid-column:1;align-self:center;margin:0!important;min-width:0}
 html body[data-game-mode="gacha-battle"][data-screen="profile"] #mv116Hud:has(.mvCompactActions > [data-mv-header-action="ranking"]:not([hidden])):not(:has(.mvCompactActions > :not([hidden]):not([data-mv-header-action="ranking"]))) .mvCompactActions {grid-column:2;margin:0!important;min-width:0}
 @media(max-width:390px){
