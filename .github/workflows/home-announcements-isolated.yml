@@ -1,0 +1,155 @@
+name: Home announcements isolated validation
+on:
+  push:
+    branches: ['dev/rikuto2-home-announcements-20261229']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Complete release regression suite
+        run: node --test tests/*.test.mjs
+      - name: Native identity and safety gates
+        if: always()
+        run: |
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build offline iPhone web bundle
+        run: npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Prepare Japanese font for actual screenshot labels
+        run: |
+          if [[ -z "$(fc-list :lang=ja family)" ]]; then
+            timeout 40s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 update -qq && timeout 70s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 install -y -qq fonts-noto-cjk || true
+            timeout 25s fc-cache -f || true
+          fi
+          locale=en
+          if [[ -n "$(fc-list :lang=ja family)" ]]; then locale=ja; fi
+          echo "RARITY_CAPTURE_LOCALE=$locale" >> "$GITHUB_ENV"
+          echo "Screenshot language: $locale"
+      - name: Actual Home announcements empty and published fixture at three resolutions
+        run: python3 tests/home-announcements-mobile.py
+      - name: Actual Guitar × EDM V4 and card BGM lifecycle at three resolutions
+        run: python3 tests/screen-bgm-mobile.py
+      - name: Actual initial partner signup tutorial, owner isolation and resume
+        run: python3 tests/first-partner-tutorial-mobile.py
+      - name: Compact header actual navigation and account-gated shortcuts
+        run: python3 tests/compact-game-header-mobile.py
+      - name: Actual home and collection duplicate controls with owner-safe detail training
+        run: python3 tests/home-card-dedup-mobile.py
+      - name: Two independent friends duel mobile sessions
+        run: python3 tests/friend-duel-mobile.py
+      - name: Mutual friends mobile dialog and availability
+        run: python3 tests/mutual-friends-mobile.py
+      - name: Referral tutorial contract and owner-safe Home entry
+        run: python3 tests/referral-rewards-mobile.py
+      - name: Social V2 auth, private friend and invitation UI, isolated mock
+        run: python3 tests/social-v2-mobile.py
+      - name: Home recent acquisitions and account isolation
+        run: python3 tests/home-recent-cards-mobile.py
+      - name: Pre-draw odds disclosure in actual cabinet
+        run: python3 tests/pre-draw-odds-mobile.py
+      - name: Opt-in gacha collection ranking and account isolation
+        run: python3 tests/gacha-collection-ranking-mobile.py
+      - name: Rarity art in real battle screen and LR assist
+        run: python3 tests/battle-card-rarity-mobile.py
+      - name: Actual compact battle preparation A/B and controls at three resolutions
+        run: python3 tests/battle-prep-compact-mobile.py
+      - name: Actual 2D battle art motion and cut-in at three resolutions
+        run: python3 tests/battle-2d-effects-mobile.py
+      - name: Actual owner-safe card battle and contact integrity
+        run: python3 tests/battle-arcade-integrity-mobile.py
+      - name: Actual 2D battle and read-only training request no WebGL
+        run: python3 tests/battle-2d-runtime-no-webgl-mobile.py
+      - name: Real preparation soundtrack and exclusive audio transitions
+        run: python3 tests/battle-selection-music-mobile.py
+      - name: Approved boss soundtrack decode and lifecycle
+        run: python3 tests/battle-boss-music-mobile.py
+      - name: Approved KO narration decode and actual 2D combat lifecycle
+        run: python3 tests/battle-ko-narration-mobile.py
+      - name: Actual close duel recording with real 3-second pressure
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/battle-arcade-demo-mobile.py
+      - name: Existing battle mobile smoke (320,390,428)
+        if: always()
+        run: python3 tests/battle-first-mobile.py
+      - name: Existing wallet isolation and balances
+        if: always()
+        run: |
+          python3 tests/coin-wallet-display-mobile.py
+          python3 tests/wallet-owner-isolation-e2e-mobile.py
+      - name: Actual distinct single and ten capsule presentation
+        if: always()
+        run: python3 tests/gacha-ten-capsules-mobile.py
+      - name: Actual settled capsule cinematic effect and motion fallback
+        if: always()
+        run: python3 tests/gacha-pachinko-mobile.py
+      - name: Actual current-card cinematic gold and legendary effect
+        if: always()
+        run: python3 tests/gacha-cinematic-mobile.py
+      - name: Actual gacha role on local and server confirmed results
+        if: always()
+        run: python3 tests/gacha-confirm-role-mobile.py
+      - name: Existing gacha mobile and mechanical control regressions
+        if: always()
+        run: |
+          python3 tests/gacha-scarab-mobile.py
+          python3 tests/gacha-draw-mobile.py
+          python3 tests/gacha-crank-mobile.py
+      - name: Actual SSR and LR role with approved gacha audio recording
+        if: always()
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          python3 tests/gacha-confirm-demo-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-rarity-preview
+          path: rarity-artifacts/
+          if-no-files-found: warn
+          retention-days: 3
+
+  card-front:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Install isolated browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          if [[ -z "$(fc-list :lang=ja family)" ]]; then sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; fi
+      - name: All 400 approved card faces, exact artwork, mobile zoom and settled duplicates
+        run: python3 tests/card-front-mobile.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: card-front-preview
+          path: card-front-artifacts/
+          if-no-files-found: warn
+          retention-days: 3
