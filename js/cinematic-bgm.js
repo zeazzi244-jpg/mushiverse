@@ -47,6 +47,20 @@ function switchTo(next){
  beat();timer=setInterval(beat,60000/themes[next].tempo/2);
 }
 function sync(){const next=detect();const controls=document.getElementById('mvCinematicMusicControls');if(controls)controls.hidden=next==='none';switchTo(next);if(ctx&&master)master.gain.setTargetAtTime(settings.muted||document.hidden?0:settings.volume,ctx.currentTime,.06)}
+// iOS WKWebView suspends Web Audio when another app takes focus. The existing
+// timer keeps running but beat() silently returns until the context is resumed.
+let resumePending=false;
+function resumeOnForeground(){
+ if(document.hidden||!started||!ctx||ctx.state==='closed'||resumePending)return;
+ if(ctx.state==='running'){sync();return}
+ resumePending=true;
+ try{
+  Promise.resolve(ctx.resume()).then(()=>{
+   if(!document.hidden&&ctx.state==='running')sync();
+  }).catch(()=>{/* iOS may require a fresh user gesture; retry on interaction. */})
+   .finally(()=>{resumePending=false});
+ }catch{resumePending=false}
+}
 function unlock(){
  if(started)return;
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
@@ -62,7 +76,10 @@ function init(){
  mute.addEventListener('click',()=>{settings.muted=!settings.muted;persist();unlock();paint();sync()});paint();
  document.addEventListener('pointerdown',e=>{if(e.target.closest('button,a,input,[role="button"]'))unlock()},{capture:true});
  document.addEventListener('click',e=>{const nav=e.target.closest('nav.nav button');if(nav){requested=nav.id==='mvBattleNav'?'battle':nav.dataset.tab==='gacha'?'gacha':'none';queueMicrotask(sync)}},{capture:true});
- document.addEventListener('visibilitychange',sync);
+ document.addEventListener('visibilitychange',()=>{sync();if(!document.hidden)resumeOnForeground()});
+ window.addEventListener('pageshow',resumeOnForeground);
+ window.addEventListener('focus',resumeOnForeground);
+ document.addEventListener('pointerdown',resumeOnForeground,{capture:true});
  const observer=new MutationObserver(()=>{if(!document.hidden)sync()});
  observer.observe(document.querySelector('main')||document.body,{subtree:true,attributes:true,attributeFilter:['class','aria-expanded']});
  setInterval(sync,1500);sync();
