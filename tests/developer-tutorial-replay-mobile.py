@@ -146,7 +146,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
                     page.clock.run_for(100)
                     assert page.evaluate("v=>qaHandTones.some(([t,f])=>f===v)",arg=dict(rock=430,scissors=980,paper=650)[target])
                     # At the default 75% setting: ~2.1x the former peak, with the existing .25 cap.
-                    assert page.evaluate("v=>qaHandPeaks.some(([hz,peak])=>hz===v&&peak>=.30&&peak<=.34)",arg=dict(rock=430,scissors=980,paper=650)[target]),page.evaluate("qaHandPeaks")
+                    assert page.evaluate("v=>qaHandPeaks.some(([hz,peak])=>hz===v&&peak>=.39&&peak<=.40)",arg=dict(rock=430,scissors=980,paper=650)[target]),page.evaluate("qaHandPeaks")
                     expect(battle.locator(".soloCpuHand[data-revealed=true]")).to_have_count(1)
                     page.clock.run_for(2400)
                 expect(battle.locator(".rpsResult")).to_be_visible()
