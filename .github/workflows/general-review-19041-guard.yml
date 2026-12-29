@@ -1,0 +1,21 @@
+name: Exact general 19041 review submission guard validation
+on:
+  push:
+    branches: ['dev/rikuto2-general-review-submit-19041-20261229']
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: All release and submission guard tests
+        run: npm run test:release
+      - name: Native identity and safety gates
+        run: |
+          npm run ios:check
+          python3 scripts/check_coin_release_gates.py

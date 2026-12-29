@@ -2,6 +2,10 @@ name: iOS signed archive (manual)
 on:
   workflow_dispatch:
     inputs:
+      general_review_submit:
+        description: 'Submit exact 19041 for general App Review, manual release only'
+        type: boolean
+        default: false
       general_candidate_upload:
         description: 'Owner approved direct general candidate upload only, no review submission or release'
         type: boolean
@@ -495,3 +499,45 @@ jobs:
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/signing-backup.zip" "$RUNNER_TEMP/signing-identity.p12" "$RUNNER_TEMP/signing.pem"
+
+  general-review-submit-19041:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general-review-submit-19041-20261229' && github.event_name == 'workflow_dispatch' && inputs.general_review_submit == true && inputs.general_candidate_upload != true && inputs.review_candidate_upload != true && inputs.battle_internal != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true && inputs.review_candidate_version == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: mushiverse-general-review-19041
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm exact review submission guard CI and eligible build upload
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const branch='dev/rikuto2-general-review-submit-19041-20261229';
+            if(context.ref!=='refs/heads/'+branch||context.eventName!=='workflow_dispatch'||process.env.GITHUB_RUN_ATTEMPT!=='1')throw Error('Unexpected review submission identity');
+            const ref=(await github.rest.git.getRef({...context.repo,ref:'heads/'+branch})).data;
+            if(ref.object?.sha!==context.sha)throw Error('Review guard head changed');
+            const upload=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52493667303})).data;
+            if(upload.head_sha!=='370e8eabddda14834550f9f9dea0668139c01bc7'||upload.status!=='completed'||upload.conclusion!=='success'||upload.run_number!==189||upload.run_attempt!==1||upload.event!=='workflow_dispatch')throw Error('Exact eligible build upload not proven');
+            const audit=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52496383701})).data;
+            if(audit.head_sha!=='930080c4edd87350b3fd4eed382d4bc20dd062ad'||audit.conclusion!=='success')throw Error('Exact readiness audit not proven');
+            const history=(await github.rest.actions.listWorkflowRuns({...context.repo,workflow_id:'general-review-19041-guard.yml',branch,head_sha:context.sha,per_page:100})).data;
+            if(history.total_count!==1||history.workflow_runs.length!==1)throw Error('Exact review guard CI missing');
+            const run=history.workflow_runs[0];
+            if(run.head_sha!==context.sha||run.head_branch!==branch||run.event!=='push'||run.status!=='completed'||run.conclusion!=='success')throw Error('Review guard CI unsuccessful');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id,filter:'latest',per_page:100})).data.jobs;
+            if(jobs.length!==1||jobs[0].name!=='guard'||jobs[0].conclusion!=='success'||jobs[0].steps.some(s=>s.conclusion!=='success')||!jobs[0].steps.some(s=>s.name==='All release and submission guard tests'&&s.conclusion==='success'))throw Error('Review guard tests incomplete');
+            core.exportVariable('GENERAL_REVIEW_GUARD_SHA',context.sha);
+      - name: Submit exact 19041 to Apple review with manual release
+        env:
+          GENERAL_REVIEW_APPROVED: ${{ inputs.general_review_submit && 'true' || 'false' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/submit-general-19041.mjs
