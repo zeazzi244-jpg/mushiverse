@@ -701,7 +701,22 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <div class="mvMarketContent"></div>
 </details><script src="js/card-market.js"></script>
 </div></section>
-<section id="profile"><div class="mvSectionIntro" hidden inert><span class="mvSectionKicker">MUSHIVERSE · CARD BATTLE</span><h1>昆虫カードで、頂点を目指せ。</h1><p>集めて、育てて、戦おう。</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.getElementById('mvBattleNav')?.click()">⚔️ バトル</button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('nav [data-tab=gacha]')?.click()">ガチャ</button></div></div><button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
+<section id="profile"><div class="mvSectionIntro" hidden inert><span class="mvSectionKicker">MUSHIVERSE · CARD BATTLE</span><h1>昆虫カードで、頂点を目指せ。</h1><p>集めて、育てて、戦おう。</p><div class="mvAdventureActions"><button type="button" class="mvAdventurePrimary" onclick="document.getElementById('mvBattleNav')?.click()">⚔️ バトル</button><button type="button" class="mvAdventureSecondary" onclick="document.querySelector('nav [data-tab=gacha]')?.click()">ガチャ</button></div></div><details id="mvKuromuGuide" lang="ja">
+ <summary class="mvKuromuSummary">
+  <img class="mvKuromuAvatar" src="assets/navigator/kuromu-dj.jpeg" width="76" height="84" alt="" decoding="async">
+  <span class="mvKuromuSummaryText"><span class="mvKuromuKicker" data-kuromu-copy="role">公式ナビゲーター</span><strong data-kuromu-copy="name">クロム</strong><span data-kuromu-copy="invite">クロムに会う</span></span><span class="mvKuromuChevron" aria-hidden="true">›</span>
+ </summary>
+ <div class="mvKuromuBody">
+  <img class="mvKuromuPortrait" src="assets/navigator/kuromu-dj.jpeg" width="756" height="1344" alt="" loading="lazy" decoding="async">
+  <p data-kuromu-copy="greeting">やっほー！ クロムだよ。虫たちを集めて、育てて、一緒に冒険しよう！</p>
+  <p class="mvKuromuTips" data-kuromu-copy="tip">カードの得意な手を覚えて、バトルで使ってみてね。</p>
+  <div class="mvKuromuActions">
+   <button type="button" data-kuromu-go="battle" data-kuromu-copy="battle">バトルへ</button>
+   <button type="button" data-kuromu-go="gacha" data-kuromu-copy="gacha">ガチャへ</button>
+   <button type="button" data-kuromu-go="cards" data-kuromu-copy="cards">カードを見る</button>
+  </div>
+ </div>
+</details><button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button><section id="mvMembershipStatus" class="panel" aria-label="現在の会員プラン" style="margin:16px 0;padding:20px;border:2px solid #c9ddc5;border-radius:18px;background:#f5fbef;color:#214934">
 <h2 style="margin:0 0 10px">💎 現在の会員プラン</h2>
 <p id="mvMembershipLabel" role="status" aria-live="polite">会員状態を確認中…</p>
 <button type="button" id="mvMembershipRefresh" style="background:#246044;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px">🔄 会員状態を再確認</button>
@@ -4621,7 +4636,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .nav{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:2px!important;padding-left:3px!important;padding-right:3px!important}
 .nav button{min-width:0!important;padding:7px 1px!important;font-size:10px!important;letter-spacing:-.5px!important}
 .nav button b{font-size:22px!important;display:block!important;margin-bottom:3px}
-#profile:not(.mv86Expanded)>:not(:is(h1,#mv86ProfileCard,#mv86AdvancedToggle,#mvMembershipStatus,.mvSectionIntro,#mvStoryHome)){display:none!important}
+#profile:not(.mv86Expanded)>:not(:is(h1,#mv86ProfileCard,#mv86AdvancedToggle,#mvMembershipStatus,.mvSectionIntro,#mvStoryHome,#mvKuromuGuide)){display:none!important}
 #profile #mv86ProfileCard{display:block!important;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 4px 18px #25432b1a;margin:10px 0 16px}
 #mv86Cover{height:160px;background:linear-gradient(135deg,#176c54,#81b966);background-size:cover;background-position:center;position:relative}
 #mv86CoverButton{position:absolute;right:10px;bottom:10px;border:0;border-radius:20px;padding:9px 12px;background:#ffffffed;color:#1b513a;font-weight:700}
@@ -5979,7 +5994,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 html body[data-game-mode="gacha-battle"] main > :is(#home,#post,#map),
 html body[data-game-mode="gacha-battle"] #collection > :is(.mv90Tabs,#mv90Wild),
 html body[data-game-mode="gacha-battle"] #mv90CardNotice,
-html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvStoryHome,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
+html body[data-game-mode="gacha-battle"] #profile > :not(.mvSectionIntro,#mvStoryHome,#mvKuromuGuide,#mv86ProfileCard,#mv86AdvancedToggle,#mv128Settings,#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes),
 html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 /* Keep the home intro as a non-rendered insertion anchor for profile/recent/story. */
@@ -5987,4 +6002,4 @@ html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro[hidden],
 html body[data-game-mode="gacha-battle"] #collection :is(#mvDuelOpen,#mvTrainingOpen){display:none!important}
 #mv90Dialog .mv90TrainingAction{display:block;width:100%;min-height:44px;margin:7px 0;padding:8px 10px;border:1px solid #b9a66b;border-radius:9px;background:#173d2c;color:#fff4d8;font-weight:800}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><link rel="stylesheet" href="css/gacha-pachinko.css"><link rel="stylesheet" href="css/gacha-cinematic-cues.css"><script type="module" src="js/gacha-pachinko.mjs"></script><link rel="stylesheet" href="css/home-legibility-hotfix.css"><script src="js/pre-draw-odds.js" defer></script><link rel="stylesheet" href="css/social-v2.css"><script src="js/social-v2.js" defer></script><link rel="stylesheet" href="css/referral-rewards.css"><script src="js/referral-rewards.js" defer></script><link rel="stylesheet" href="css/mutual-friends.css"><script src="js/mutual-friends.js" defer></script><link rel="stylesheet" href="css/friend-duel-ui.css"><script src="js/friend-duel-ui.js" defer></script><link rel="stylesheet" href="css/compact-game-header.css"><script src="js/compact-game-header.js" defer></script><link rel="stylesheet" href="css/online-room-ui.css"><script src="js/online-room-ui.js" defer></script><link rel="stylesheet" href="css/welcome-reward.css"><script type="module" src="js/welcome-reward.mjs"></script><link rel="stylesheet" href="css/home-announcements.css"><script type="module" src="js/home-announcements.mjs"></script></body></html>
+</style><link rel="stylesheet" href="css/gacha-pachinko.css"><link rel="stylesheet" href="css/gacha-cinematic-cues.css"><script type="module" src="js/gacha-pachinko.mjs"></script><link rel="stylesheet" href="css/home-legibility-hotfix.css"><script src="js/pre-draw-odds.js" defer></script><link rel="stylesheet" href="css/social-v2.css"><script src="js/social-v2.js" defer></script><link rel="stylesheet" href="css/referral-rewards.css"><script src="js/referral-rewards.js" defer></script><link rel="stylesheet" href="css/mutual-friends.css"><script src="js/mutual-friends.js" defer></script><link rel="stylesheet" href="css/friend-duel-ui.css"><script src="js/friend-duel-ui.js" defer></script><link rel="stylesheet" href="css/compact-game-header.css"><script src="js/compact-game-header.js" defer></script><link rel="stylesheet" href="css/online-room-ui.css"><script src="js/online-room-ui.js" defer></script><link rel="stylesheet" href="css/welcome-reward.css"><script type="module" src="js/welcome-reward.mjs"></script><link rel="stylesheet" href="css/home-announcements.css"><script type="module" src="js/home-announcements.mjs"></script><link rel="stylesheet" href="css/kuromu-navigator.css"><script src="js/kuromu-voice.js" defer></script><script type="module" src="js/kuromu-navigator.js"></script></body></html>

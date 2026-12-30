@@ -1,0 +1,42 @@
+/* Official navigator: compact, opt-in, no new navigation tab. */
+#profile > #mvKuromuGuide {
+  box-sizing:border-box; margin:0 0 10px; padding:0; overflow:hidden;
+  border:1px solid #a58ac8; border-radius:14px; color:#f6edff;
+  background:#20182f;
+}
+#profile #mvKuromuGuide > summary {
+  display:grid; grid-template-columns:76px minmax(0,1fr) 18px;
+  gap:11px; min-height:84px; padding:0 12px 0 0; align-items:center;
+  color:#f6edff; background:#20182f; cursor:pointer; list-style:none;
+}
+#mvKuromuGuide > summary::-webkit-details-marker{display:none}
+#mvKuromuGuide > summary::marker{content:""}
+#profile #mvKuromuGuide .mvKuromuAvatar {
+  display:block; width:76px; height:84px; object-fit:cover; object-position:50% 18%;
+  border-radius:13px 0 0 13px; margin:0;
+}
+#mvKuromuGuide .mvKuromuSummaryText{display:grid;gap:3px;min-width:0;line-height:1.35;overflow-wrap:anywhere}
+#mvKuromuGuide .mvKuromuKicker{color:#d8bfef;font-size:12px;font-weight:700}
+#mvKuromuGuide .mvKuromuSummaryText strong{font-size:18px;color:#fff}
+#mvKuromuGuide .mvKuromuSummaryText [data-kuromu-copy=invite]{font-size:13px;color:#f6edff}
+#mvKuromuGuide .mvKuromuChevron{font-size:28px;color:#f2daff;text-align:center}
+#mvKuromuGuide[open] .mvKuromuChevron{transform:rotate(90deg)}
+#profile #mvKuromuGuide .mvKuromuBody{padding:12px;border-top:1px solid #655477}
+#profile #mvKuromuGuide .mvKuromuPortrait{
+ display:block;width:min(100%,280px);height:auto;aspect-ratio:4/5;
+ object-fit:cover;object-position:50% 0%;margin:0 auto 12px;border-radius:10px;
+}
+#profile #mvKuromuGuide p{color:#f7efff!important;font-size:14px;line-height:1.55;margin:0 0 10px}
+#profile #mvKuromuGuide .mvKuromuTips{background:#342744;padding:9px;border-radius:8px}
+#mvKuromuGuide .mvKuromuActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mvKuromuGuide .mvKuromuActions button{
+ min-height:44px; margin:0!important; padding:7px 4px!important; border:1px solid #9c83c2!important;
+ border-radius:9px; background:#46335d!important; color:#fff!important; font-size:12px; font-weight:700;
+}
+#mvKuromuGuide :is(summary,button):focus-visible{outline:2px solid #ffe1a0;outline-offset:-3px}
+@media(max-width:340px){#profile #mvKuromuGuide > summary{grid-template-columns:68px minmax(0,1fr) 15px;gap:8px}#profile #mvKuromuGuide .mvKuromuAvatar{width:68px}}
+
+#mvKuromuGuide .mvKuromuVoiceControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mvKuromuGuide .mvKuromuVoiceControls button{min-height:44px;margin:0!important;padding:7px 4px!important;border:1px solid #9c83c2!important;border-radius:9px;background:#46335d!important;color:#fff!important;font-size:12px;font-weight:700}
+#mvKuromuGuide .mvKuromuVoiceCredit{grid-column:1/-1;font-size:10px;line-height:1.4;opacity:.85}
+#mvKuromuGuide .mvKuromuVoiceCredit a{color:#dec9ff!important;text-decoration:underline}

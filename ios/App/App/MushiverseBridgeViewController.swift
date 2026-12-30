@@ -25,6 +25,7 @@ final class MushiverseBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
         bridge?.registerPluginInstance(MushiverseBattleMusicPlugin())
         bridge?.registerPluginInstance(MushiverseScreenMusicPlugin())
+        bridge?.registerPluginInstance(MushiverseKuromuVoicePlugin())
         bridge?.registerPluginInstance(MushiverseAuthStoragePlugin())
         if let scrollView = webView?.scrollView {
             installViewportRecovery(on: scrollView)
@@ -211,6 +212,9 @@ final class MushiverseHapticsPlugin: CAPPlugin, CAPBridgedPlugin {
 private enum MushiverseNativeMusicGate {
     static var battleActive = false
     static var stopScreen: (() -> Void)?
+    // Independent voice attenuation: short janken/impact ducks must not cancel it.
+    static var battleVoiceActive = false
+    static var updateBattleVoiceMix: (() -> Void)?
 }
 
 // Only the four owner-approved bundled battle tracks are allowed. AVAudioPlayer
@@ -225,6 +229,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "duck", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "voiceMix", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playHand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopHand", returnType: CAPPluginReturnPromise)
     ]
@@ -253,11 +258,19 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
     private var duckDepth: Float = 1
     private var restoreTask: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
+    private var fallbackVoiceActive = false
+    private var lastVoiceMixCommand: Double = 0
+    private var voiceDepth: Float { (MushiverseNativeMusicGate.battleVoiceActive || fallbackVoiceActive) ? 0.15 : 1 }
+    private var mixedVolume: Float { baseVolume * min(duckDepth, voiceDepth) }
 
     override func load() {
+        MushiverseNativeMusicGate.updateBattleVoiceMix = { [weak self] in
+            guard let self else { return }
+            self.player?.setVolume(self.mixedVolume, fadeDuration: 0.035)
+        }
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification,
-            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer(); self?.stopHandPlayer() })
+            object: nil, queue: .main) { [weak self] _ in self?.fallbackVoiceActive = false; self?.stopPlayer(); self?.stopHandPlayer() })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
             object: nil, queue: .main) { [weak self] event in
             guard let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
@@ -355,11 +368,11 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let current = player, current.isPlaying else { return }
         restoreTask?.cancel()
         duckDepth = Float(depth)
-        current.setVolume(baseVolume * duckDepth, fadeDuration: 0.012)
+        current.setVolume(mixedVolume, fadeDuration: 0.012)
         let task = DispatchWorkItem { [weak self, weak current] in
             guard let self, let current, self.player === current else { return }
             self.duckDepth = 1
-            current.setVolume(self.baseVolume, fadeDuration: 0.065)
+            current.setVolume(self.mixedVolume, fadeDuration: 0.065)
             self.restoreTask = nil
         }
         restoreTask = task
@@ -444,7 +457,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
             if let current = self.player, self.playingMode == mode, current.isPlaying {
                 if abs(targetVolume - self.baseVolume) > 0.001 {
                     self.baseVolume = targetVolume
-                    current.volume = targetVolume * self.duckDepth
+                    current.volume = self.mixedVolume
                 }
                 call.resolve(["playing": true, "mode": mode, "duration": current.duration])
                 return
@@ -469,7 +482,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
                     return
                 }
                 next.numberOfLoops = -1
-                next.volume = targetVolume
+                next.volume = targetVolume * self.voiceDepth
                 guard next.prepareToPlay(), next.play(), next.isPlaying else {
                     next.stop()
                     call.reject("Battle music could not start")
@@ -512,15 +525,29 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
             if let self, self.lastCommand == command, let current = self.player, current.isPlaying {
                 self.restoreTask?.cancel()
                 self.duckDepth = Float(depth)
-                current.setVolume(self.baseVolume * self.duckDepth, fadeDuration: 0.018)
+                current.setVolume(self.mixedVolume, fadeDuration: 0.018)
                 let task = DispatchWorkItem { [weak self, weak current] in
                     guard let self, let current, self.player === current else { return }
                     self.duckDepth = 1
-                    current.setVolume(self.baseVolume, fadeDuration: 0.065)
+                    current.setVolume(self.mixedVolume, fadeDuration: 0.065)
                     self.restoreTask = nil
                 }
                 self.restoreTask = task
                 DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: task)
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func voiceMix(_ call: CAPPluginCall) {
+        guard let active = call.getBool("active"), let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid voice mix"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, command > self.lastVoiceMixCommand {
+                self.lastVoiceMixCommand = command
+                self.fallbackVoiceActive = active
+                self.player?.setVolume(self.mixedVolume, fadeDuration: 0.035)
             }
             call.resolve()
         }
@@ -536,7 +563,7 @@ final class MushiverseBattleMusicPlugin: CAPPlugin, CAPBridgedPlugin {
                 self.restoreTask?.cancel()
                 self.restoreTask = nil
                 self.duckDepth = 1
-                self.player?.setVolume(self.baseVolume, fadeDuration: 0.025)
+                self.player?.setVolume(self.mixedVolume, fadeDuration: 0.025)
             }
             call.resolve()
         }
@@ -865,6 +892,114 @@ final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
             // Replace the credential atomically with a tombstone, not a recoverable backup.
             try self.write(Data([0]), key: key)
             return [:]
+        }
+    }
+}
+
+
+// One independent, optional character voice channel. Fixed, local and
+// one-shot only. Never changes the active BGM or existing effects.
+@objc(MushiverseKuromuVoicePlugin)
+final class MushiverseKuromuVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerDelegate {
+    let identifier = "MushiverseKuromuVoicePlugin"
+    let jsName = "MushiverseKuromuVoice"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+    ]
+    private struct Clip { let file: String; let bytes: Int; let duration: TimeInterval }
+    private let clips: [String: Clip] = [
+        "battle_start": Clip(file: "kuromu-battle_start.mp3", bytes: 29895, duration: 2.448),
+        "special": Clip(file: "kuromu-special.mp3", bytes: 25282, duration: 2.064),
+        "victory": Clip(file: "kuromu-victory.mp3", bytes: 23842, duration: 1.944),
+        "gacha": Clip(file: "kuromu-gacha.mp3", bytes: 23840, duration: 1.944),
+        "ssr": Clip(file: "kuromu-ssr.mp3", bytes: 26142, duration: 2.136),
+        "lr": Clip(file: "kuromu-lr.mp3", bytes: 44285, duration: 3.648)
+    ]
+    private var player: AVAudioPlayer?
+    private var lastCommand: Double = 0
+    private var observers: [NSObjectProtocol] = []
+    override func load() {
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
+            object: nil, queue: .main) { [weak self] event in
+            guard let self, let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+            if raw == AVAudioSession.InterruptionType.began.rawValue { self.stopPlayer() }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+    }
+    deinit { observers.forEach { NotificationCenter.default.removeObserver($0) }; player?.stop() }
+    private var ownsBattleMix = false
+    private func setBattleMix(_ active: Bool) {
+        guard ownsBattleMix != active else { return }
+        ownsBattleMix = active
+        MushiverseNativeMusicGate.battleVoiceActive = active
+        MushiverseNativeMusicGate.updateBattleVoiceMix?()
+    }
+    private func stopPlayer() { player?.stop(); player = nil; setBattleMix(false) }
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        DispatchQueue.main.async { [weak self, weak player] in
+            guard let self, let player, self.player === player else { return }
+            self.stopPlayer()
+        }
+    }
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        audioPlayerDidFinishPlaying(player, successfully: false)
+    }
+    @objc func play(_ call: CAPPluginCall) {
+        guard let cue = call.getString("cue"), let clip = clips[cue],
+              let scope = call.getString("scope"), ["home", "battle", "online", "gacha"].contains(scope),
+              let volume = call.getDouble("volume"), volume.isFinite, volume > 0, volume <= 1,
+              let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid Kuromu voice request"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { call.reject("Voice unavailable"); return }
+            guard command > self.lastCommand else { call.resolve(["playing": false, "reason": "stale"]); return }
+            self.lastCommand = command
+            self.stopPlayer()
+            // A missing/late interruption-ended notification must not latch
+            // this channel off. Only a fresh cue on the active app may try
+            // to acquire the audio session; iOS still decides whether to allow it.
+            guard UIApplication.shared.applicationState == .active else {
+                call.resolve(["playing": false, "reason": "inactive"]); return
+            }
+            do {
+                guard let url = Bundle.main.url(forResource: clip.file, withExtension: nil,
+                    subdirectory: "public/assets/audio/kuromu"),
+                      let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size == clip.bytes else { call.reject("Bundled voice unavailable"); return }
+                let session = AVAudioSession.sharedInstance()
+                if session.category != .playback || session.mode != .default || !session.categoryOptions.contains(.mixWithOthers) {
+                    try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                }
+                try session.setActive(true)
+                let next = try AVAudioPlayer(contentsOf: url)
+                guard abs(next.duration - clip.duration) < 0.15 else {
+                    call.reject("Voice duration mismatch"); return
+                }
+                next.numberOfLoops = 0
+                next.volume = Float(volume)
+                next.delegate = self
+                self.player = next
+                self.setBattleMix(scope == "battle" || scope == "online")
+                guard next.prepareToPlay(), next.play(), next.isPlaying else {
+                    self.stopPlayer(); call.reject("Voice playback unavailable"); return
+                }
+                call.resolve(["playing": true, "duration": next.duration])
+            } catch { self.stopPlayer(); call.reject("Voice playback unavailable") }
+        }
+    }
+    @objc func stop(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid voice stop"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, command > self.lastCommand { self.lastCommand = command; self.stopPlayer() }
+            call.resolve()
         }
     }
 }
