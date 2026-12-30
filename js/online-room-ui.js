@@ -7,7 +7,7 @@ const kids=()=>{try{return document.body.classList.contains('mv128Kids')||localS
 const ja=()=>typeof globalPreferredLanguage!=='function'||globalPreferredLanguage()==='ja',t=(a,b)=>ja()?a:b;
 const labels={rock:['グー','Rock'],scissors:['チョキ','Scissors'],paper:['パー','Paper']};
 let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=false,availableOwner=null,checkEpoch=0,epoch=0,actor=null,busy=false,quietPolling=false,pendingAction=null,bypass=false,poll=null,ticking=null;
-let customAvailable=false,localPhrase=null,customMode=null,pilotOwner=null;
+let publicAvailable=false,customAvailable=false,localPhrase=null,customMode=null,pilotOwner=null;
 let room=null,rankState=null,match=null,battleMode=null,screen='menu',joinCode=null,specialTurn=-1,special=false,rendered='',clockAt=0,serverTime=0,networkFailed=false;
 const node=(tag,text,id)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(id)e.id=id;return e};
 function copyRoomKey(label,value){
@@ -51,10 +51,10 @@ const friendRematch=mid=>transport('friendRematch',{p_previous:mid},actor);
 const combat=(payload)=>transport(battleMode==='ranked'?'rankCombat':pilotOwner===actor?'pilotCombat':'combat',payload,actor);
 async function check(){
  if(dialog?.open)return;
- const u=owner(),v=++checkEpoch;gate(false,false,u);pilotOwner=null;
+ const u=owner(),v=++checkEpoch;gate(false,false,u);pilotOwner=null;publicAvailable=false;
  const p=await transport('pilotLobby',{p_action:'capabilities',p_card:null,p_code:null},u);
  if(v!==checkEpoch||dialog?.open||owner()!==u||kids())return;
- if(p?.pilot===true){pilotOwner=u;gate(p?.ok===true&&p.available===true,false,u,p.customPassphrase);return}
+ if(p?.pilot===true){publicAvailable=p.publicRooms===true;pilotOwner=u;gate(p?.ok===true&&p.available===true,false,u,p.customPassphrase);return}
  const [r,k]=await Promise.all([lobby('capabilities',null,null,u),rankLobby('capabilities',null,u)]);
  if(v===checkEpoch&&!dialog?.open&&owner()===u&&!kids())gate(r?.ok===true&&r.available===true,k?.ok===true&&k.available===true,u,r?.customPassphrase);
 }
@@ -144,10 +144,26 @@ function renderEntry(){
  button(t('部屋を作る','Create room'),()=>void run(f=>loadCards('create',f)),'mvOnlineRoomCreate'),
  button(t('部屋に入る','Join room'),renderCode,'mvOnlineRoomJoin'),
  button(t('もどる','Back'),renderMenu));
+ if(publicAvailable&&pilotOwner===actor){
+  body.insertBefore(button(t('公開ルームを作る','Create public room'),()=>void run(f=>loadCards('public-create',f)),'mvPublicCreate'),body.lastChild);
+  body.insertBefore(button(t('公開ルーム一覧','Browse public rooms'),()=>void run(showPublicRooms),'mvPublicBrowse'),body.lastChild);
+ }
  if(customAvailable){
   body.insertBefore(button(t('合言葉を決めて部屋を作る','Create with your passphrase'),()=>renderPassphrase('create'),'mvOnlineRoomCreatePassphrase'),body.lastChild);
   body.insertBefore(button(t('自由な合言葉で部屋に入る','Join using a custom passphrase'),()=>renderPassphrase('join'),'mvOnlineRoomJoinPassphrase'),body.lastChild);
  }
+}
+async function showPublicRooms(fresh){
+ const result=await lobby('public-list');if(!fresh())return;
+ if(result?.ok!==true||!Array.isArray(result.rooms))return fail(result);
+ clearBody('directory');
+ body.append(node('h3',t('公開ルーム一覧','Public rooms')));
+ const ids=result.rooms.filter(id=>typeof id==='string'&&uuid.test(id));
+ if(!ids.length)body.append(node('p',t('募集中の部屋はありません。','No rooms are waiting.')));
+ for(const id of ids)body.append(button(t('参加する','Join')+' · '+id.slice(0,8),()=>{
+  joinCode=id;void run(f=>loadCards('public-join',f));
+ }));
+ body.append(button(t('更新','Refresh'),()=>void run(showPublicRooms)),button(t('もどる','Back'),renderEntry));
 }
 function renderCode(){
  clearBody('code');
@@ -197,7 +213,7 @@ async function loadCards(mode,fresh){
   if(!Number.isSafeInteger(p.card_id)||p.card_id<1||p.card_id>100||!['N','R','SR','SSR'].includes(p.rarity)||!Number.isSafeInteger(p.copies)||p.copies<1||p.copies>100)continue;
   const c=window.mushiverseClassicCard?.('mv-classic-'+String(p.card_id).padStart(3,'0'));if(!c?.name)continue;
   const b=button('',()=>void run(async f=>{
-   const out=await (mode==='ranked'?rankLobby('enqueue',p.card_id):lobby(mode,p.card_id,mode==='join'||(mode==='create'&&customMode==='create')?selectedCode:null));if(!f())return;
+   const out=await (mode==='ranked'?rankLobby('enqueue',p.card_id):lobby(mode,p.card_id,mode==='public-join'||mode==='join'||(mode==='create'&&customMode==='create')?selectedCode:null));if(!f())return;
    if(out?.ok!==true){joinCode=null;localPhrase=null;customMode=null;return fail(out)}
    joinCode=null;
    if(mode==='ranked')await consumeRank(out,f);else await consumeRoom(out,f);
