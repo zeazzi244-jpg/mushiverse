@@ -69,7 +69,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
             assert page.evaluate("qaSocialV2.calls.length") == 0, 'RPC called before auth restoration'
             expect(dialog).to_be_hidden(); page.evaluate("qaSocialV2.login(qaSocialV2.a)")
             friend=header.locator('[data-mv-header-friends]')
-            expect(friend).to_be_visible(timeout=15000);friend.tap()
+            expect(friend).to_be_visible(timeout=15000)
+            profile_entry=page.locator('#mv86ProfileBody #mvProfileFriendsEntry')
+            expect(profile_entry).to_have_text('フレンド (0)')
+            profile_entry.tap()
             visible(dialog,'#mvSocialV2FriendCode');expect(dialog.locator('#mvSocialV2FriendCode')).to_have_text('ABCD2345')
             page.wait_for_function("document.querySelector('#mvSocialV2Refresh')&&!document.querySelector('#mvSocialV2Refresh').disabled")
             assert page.evaluate("document.querySelectorAll('dialog[open]').length") == 1

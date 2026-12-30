@@ -1,0 +1,17 @@
+name: Profile friends mobile validation
+on:
+  push:
+    branches: ['dev/profile-friend-entry-20261230']
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run test:release
+      - run: python3 -m pip install playwright==1.62.0
+      - run: CHROMIUM="$(command -v google-chrome)" python3 tests/social-v2-mobile.py
