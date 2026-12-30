@@ -1,0 +1,80 @@
+name: Exact build-pair private battle rehearsal
+on:
+  push:
+    branches: ['dev/rikuto2-pilot-build-pair-qa-20261230']
+permissions:
+  contents: read
+jobs:
+  pair:
+    strategy:
+      fail-fast: false
+      matrix:
+        owner: ['19641','19741','19841']
+        mode: [ordinary,special]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+      ONLINE_PILOT_FIXTURE: '1'
+      ONLINE_READY_FIXTURE: '1'
+      ONLINE_ROUND_PAUSE_FIXTURE: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build exact owner and tester source, not the test branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.owner }}" in
+            19641) owner=812fce8e7b49da806b97d9fd1422bbf0dc4be5dc ;;
+            19741) owner=d2eb9123250ba0cd628780ee9c946eeec72cbd68 ;;
+            19841) owner=3a53120c02d5bbd213091ef0bca6661edd8a5696 ;;
+            *) exit 1 ;;
+          esac
+          friend=812fce8e7b49da806b97d9fd1422bbf0dc4be5dc
+          git worktree add --detach "$RUNNER_TEMP/owner" "$owner"
+          git worktree add --detach "$RUNNER_TEMP/friend" "$friend"
+          test "$(git -C "$RUNNER_TEMP/owner" rev-parse HEAD)" = "$owner"
+          test "$(git -C "$RUNNER_TEMP/friend" rev-parse HEAD)" = "$friend"
+          (cd "$RUNNER_TEMP/owner"; npm run build:web)
+          (cd "$RUNNER_TEMP/friend"; npm run build:web)
+          printf 'MIX_OWNER_DIR=%s\nMIX_FRIEND_DIR=%s\nMIX_OWNER_BUILD=%s\nMIX_FRIEND_BUILD=19641\n' "$RUNNER_TEMP/owner/www" "$RUNNER_TEMP/friend/www" "${{ matrix.owner }}" >> "$GITHUB_ENV"
+          echo "EXACT_PRODUCT_PAIR $owner $friend"
+      - name: Prepare disposable fixture with exact 19641 ready and special backend
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_off_v1.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_ready_off_v2.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-pilot-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-ready-fixture.sql
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Exact browser-pair test, separate origins, no production access
+        run: python3 tests/online-pair-${{ matrix.mode }}.py
+      - name: Confirm asset and purchase-protection fingerprints
+        if: always()
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "do \$\$begin if fixture_audit.protected_fingerprints() is distinct from (select fingerprints from fixture_audit.snapshot) then raise exception 'protected rows changed';end if;end\$\$;"
