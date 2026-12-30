@@ -100,3 +100,9 @@ export const classicNames=Object.freeze([
   "黒州鎧顎グラディ",
   "断月分顎マンドラ"
 ]);
+
+// Existing immutable classic catalogue rarity by card ID. Kept independent of receipts.
+export function classicRarityForId(id){
+ if(!Number.isSafeInteger(id)||id<1||id>classicNames.length)throw Error('invalid card ID');
+ return id<=40?'N':id<=70?'R':id<=90?'SR':'SSR';
+}

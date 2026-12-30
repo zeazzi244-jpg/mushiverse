@@ -4,20 +4,27 @@
     N:{hp:100,atk:20,def:8}, R:{hp:125,atk:26,def:10}, SR:{hp:155,atk:34,def:13},
     SSR:{hp:190,atk:44,def:17}, LR:{hp:260,atk:65,def:25}
   }).map(([rarity,stats])=>[rarity,Object.freeze(stats)])));
-  function level(card){return card.rarity==='LR'?1:Math.min(100,Math.max(1,Number.isSafeInteger(card.copies)?card.copies:1))}
+  const maxGain=Object.freeze({N:28,R:35,SR:45,SSR:71,LR:0});
+  function level(card){return displayRarity(card)==='LR'?1:Math.min(100,Math.max(1,Number.isSafeInteger(card.copies)?card.copies:1))}
   function fighter(card){
-    const base=tiers[card.rarity]??tiers.N,lv=level(card),ratio=(lv-1)/99;
-    return {name:card.name,rarity:card.rarity,level:lv,hp:base.hp+Math.round(base.hp*.30*ratio),atk:base.atk+Math.round(base.atk*.25*ratio),def:base.def+Math.round(base.def*.20*ratio)};
+    const tier=displayRarity(card),lv=level(card);
+    const actual=window.mushiverseSoloStats?.(card);
+    if(actual)return {name:card.name,rarity:tier,level:actual.level,hp:actual.hp,atk:actual.attack,def:actual.defense};
+    const base=tiers[tier],values=[base.hp,base.atk,base.def],ratio=(lv-1)/99;
+    const gain=Math.round(maxGain[tier]*(1-Math.pow(1-ratio,1.35)));
+    const weights=[Math.round(values[0]*.30),Math.round(values[1]*.25),Math.round(values[2]*.20)],total=weights.reduce((a,b)=>a+b,0),added=[0,0,0];
+    for(let i=1;i<=gain;i++){let k=0;for(let j=1;j<3;j++)if(weights[j]*i-added[j]*total>weights[k]*i-added[k]*total)k=j;added[k]++}
+    return {name:card.name,rarity:tier,level:lv,hp:values[0]+added[0],atk:values[1]+added[1],def:values[2]+added[2]};
   }
-  // Display-only power scale: N Lv.1 = 130, SSR Lv.100 = 300. No combat stats change.
+  // Shared power scale: immutable species tier with owner-approved growth caps.
   function strengthFromStats(s){
     const points=s.hp+s.atk+s.def;
     return Math.max(0,Math.min(300,Math.round((130+(points-128)*170/194)/5)*5));
   }
   function strength(card){return strengthFromStats(fighter(card));}
   function assist(card){return card.name==='創世の白蝶・アルバセラフ'&&card.rarity==='LR'}
-  // A species' catalogue rarity is identity, not its acquired combat budget.
-  // Never mutate the server receipt, combat rarity, stats, growth or probability.
+  // Catalogue identity now sets the authorized combat cap as well.
+  // Historical receipts remain unchanged, including acquired rarity and copies.
   function displayRarity(card){
     const key=card?.name??card?.id;
     const classic=window.mushiverseClassicCard?.(key);
@@ -25,11 +32,11 @@
     const baseRarity=classic?.rarity??(Array.isArray(catalogue)?catalogue.find(row=>Array.isArray(row)&&row[0]===key)?.[1]:undefined);
     const valid=t=>Object.prototype.hasOwnProperty.call(tiers,t);
     if(key==='創世の白蝶・アルバセラフ'&&card?.rarity==='LR')return 'LR';
-    return valid(baseRarity)?baseRarity:valid(card?.rarity)?card.rarity:'N';
+    return valid(baseRarity)?baseRarity:valid(card?.baseRarity)?card.baseRarity:valid(card?.rarity)?card.rarity:'N';
   }
   function collectionCombatCard(card,owned){
     if(!owned||owned.name!==card.name||!Object.prototype.hasOwnProperty.call(tiers,owned.rarity)||!Number.isSafeInteger(owned.copies)||owned.copies<1)return {...card};
-    return {...card,rarity:owned.rarity,copies:owned.copies,stats:Array.isArray(owned.stats)?owned.stats.slice():card.stats};
+    return {...card,baseRarity:displayRarity(card),rarity:owned.rarity,copies:owned.copies,stats:Array.isArray(owned.stats)?owned.stats.slice():card.stats};
   }
   window.mushiverseCardDisplayRarity=displayRarity;
   window.mushiverseCollectionCombatCard=collectionCombatCard;

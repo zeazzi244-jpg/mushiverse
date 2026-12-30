@@ -1,12 +1,12 @@
 // Supabase Edge trusted controller. Raw pending picks never leave this module.
 import {createSoloBattle,resolveSoloRound} from '../../../js/solo-battle.mjs';
-import {classicNames} from '../friend-duel/catalogue.mjs';
+import {classicNames,classicRarityForId} from '../friend-duel/catalogue.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hands=new Set(['rock','scissors','paper']);
 const reason=(reason='unavailable')=>({ok:false,reason});
 function card(s){
  if(!Number.isSafeInteger(s?.card_id)||s.card_id<1||s.card_id>100||!['N','R','SR','SSR'].includes(s.rarity)||!Number.isSafeInteger(s.copies)||s.copies<1||s.copies>100)throw Error('invalid proof');
- return {name:classicNames[s.card_id-1],rarity:s.rarity,copies:s.copies};
+ return {name:classicNames[s.card_id-1],rarity:s.rarity,baseRarity:classicRarityForId(s.card_id),copies:s.copies};
 }
 function view(m,uid,serverNow,readyCheck=null,roundStartsAt=null){
  const a=m.a===uid;if(!a&&m.b!==uid)return reason();

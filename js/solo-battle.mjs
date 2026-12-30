@@ -7,6 +7,34 @@ export const READY_MS=2000;
 export const BATTLE_MS=1000;
 const base=Object.freeze({N:[100,20,8],R:[125,26,10],SR:[155,34,13],SSR:[190,44,17],LR:[260,65,25]});
 const tiers=['N','R','SR','SSR'];
+// Owner-approved species caps. These are raw stat-budget gains at Lv.100,
+// selected so the existing rounded power scale caps at N155/R190/SR235/SSR300.
+// Early duplicate growth is slightly faster; all power remains monotonic.
+const maxGain=Object.freeze({N:28,R:35,SR:45,SSR:71,LR:0});
+export const SPECIES_POWER_CAPS=Object.freeze({N:155,R:190,SR:235,SSR:300,LR:300});
+export function fixedCombatRarity(card,catalogue=globalThis.window){
+ const key=card?.name??card?.id, known=catalogue?.mushiverseCardDisplayRarity?.(card)
+   ??catalogue?.mushiverseClassicCard?.(key)?.rarity
+   ??(Array.isArray(catalogue?.mushiverseGachaCatalogue)?catalogue.mushiverseGachaCatalogue.find(row=>row[0]===key)?.[1]:undefined);
+ const valid=t=>Object.hasOwn(base,t);
+ if(key===SERAPH&&card?.rarity==='LR')return 'LR';
+ // baseRarity is supplied by the trusted Edge adapter using a fixed card ID.
+ return valid(known)?known:valid(card?.baseRarity)?card.baseRarity:valid(card?.rarity)?card.rarity:'N';
+}
+function statGrowth(tier,level){
+ const values=base[tier],ratio=(level-1)/99;
+ const gain=Math.round(maxGain[tier]*(1-Math.pow(1-ratio,1.35)));
+ const weights=[Math.round(values[0]*.30),Math.round(values[1]*.25),Math.round(values[2]*.20)];
+ const total=weights.reduce((a,b)=>a+b,0),added=[0,0,0];
+ // Allocate each gained point once using cumulative proportional deficits.
+ // No individual base stat loses a point at a later duplicate level.
+ for(let i=1;i<=gain;i++){
+  let k=0;for(let j=1;j<3;j++)if(weights[j]*i-added[j]*total>weights[k]*i-added[k]*total)k=j;
+  added[k]++;
+ }
+ return values.map((v,i)=>v+added[i]);
+}
+
 export const isAssist=c=>c?.name===SERAPH&&c?.rarity==='LR';
 const copies=c=>Number.isSafeInteger(c?.copies)?Math.max(1,c.copies):1;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -30,9 +58,9 @@ export function soloProfile(card){
  return {...style,effect:{...effect,magnitude,jaDetail:suffix[0]+' '+(effect.key==='burst'?'+':effect.key==='shield'?'−':'')+magnitude+'%',enDetail:suffix[1]+' '+(effect.key==='burst'?'+':effect.key==='shield'?'−':'')+magnitude+'%'},variation};
 }
 export function soloCardStats(card){
- const [hp,attack,defense]=base[card?.rarity]??base.N;
- const level=card?.rarity==='LR'?1:Math.min(100,copies(card)),ratio=(level-1)/99;
- const basic={hp:hp+Math.round(hp*.30*ratio),attack:attack+Math.round(attack*.25*ratio),defense:defense+Math.round(defense*.20*ratio),level};
+ const tier=fixedCombatRarity(card),level=tier==='LR'?1:Math.min(100,copies(card));
+ const [hp,attack,defense]=statGrowth(tier,level);
+ const basic={hp,attack,defense,level};
  const profile=soloProfile(card);
  // Redistribute the rarity/level budget; same rarity and level still have equal displayed total power.
  let attackDelta=0,defenseDelta=0;
@@ -41,7 +69,7 @@ export function soloCardStats(card){
  else{attackDelta=profile.variation-1;defenseDelta=1-(profile.variation%3)}
  const result={...basic,hp:basic.hp-attackDelta-defenseDelta,attack:basic.attack+attackDelta,defense:basic.defense+defenseDelta};
  const points=result.hp+result.attack+result.defense;
- return {...result,power:clamp(Math.round((130+(points-128)*170/194)/5)*5,0,300)};
+ return {...result,power:clamp(Math.round((130+(points-128)*170/194)/5)*5,0,SPECIES_POWER_CAPS[tier])};
 }
 export function soloMove(card,catalogue=globalThis.window){
  const name=String(card?.name??card?.id??'');
@@ -54,11 +82,11 @@ export function chooseSoloOpponent(card,opponents,{boss=false,difficulty=1,rando
  const available=opponents.filter(c=>c&&!isAssist(c)&&c.name!==card.name);
  const pool=available.length?available:opponents.filter(c=>c&&!isAssist(c));
  if(!pool.length)return null;
- const rank=Math.max(0,tiers.indexOf(card.rarity));
+ const rank=Math.max(0,tiers.indexOf(fixedCombatRarity(card)));
  const target=clamp(rank+(boss?1:difficulty===0?-1:difficulty===3?1:0),0,3);
- const exact=pool.filter(c=>tiers.indexOf(c.rarity)===target);
- const minDistance=Math.min(...pool.map(c=>Math.abs(tiers.indexOf(c.rarity)-target)));
- const choices=exact.length?exact:pool.filter(c=>Math.abs(tiers.indexOf(c.rarity)-target)===minDistance);
+ const exact=pool.filter(c=>tiers.indexOf(fixedCombatRarity(c))===target);
+ const minDistance=Math.min(...pool.map(c=>Math.abs(tiers.indexOf(fixedCombatRarity(c))-target)));
+ const choices=exact.length?exact:pool.filter(c=>Math.abs(tiers.indexOf(fixedCombatRarity(c))-target)===minDistance);
  const selected=choices[Math.min(choices.length-1,Math.floor(clamp(Number(random())||0,0,.999999)*choices.length))];
  return {...selected,copies:boss?clamp(copies(card)+25,1,100):1,boss};
 }

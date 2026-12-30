@@ -22,7 +22,7 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             snapshot=page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-a')")
             name=page.evaluate("mushiverseClassicCards[26].name")
             expected=page.evaluate("""name=>{const c=mushiverseOwnedBattleCards().find(x=>x.name===name);if(c.rarity!=='SSR'||c.copies!==45)throw Error('fixture invalid');return mushiverseSoloStats(c)}""",name)
-            assert expected['power']==265
+            assert expected['power']==145
             page.locator('nav [data-tab="collection"]').tap()
             page.locator("#mv90Search").fill("No.027")
             tile=page.locator("#mv90CardList .mv90Tile")
@@ -31,25 +31,25 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             expect(face).to_have_attribute("data-card-rarity","N")
             expect(face).to_have_attribute("data-level","45")
             expect(face.locator(".mvCardFaceTier")).to_have_text("N")
-            expect(face.locator(".mvCardFacePower b")).to_have_text("265")
+            expect(face.locator(".mvCardFacePower b")).to_have_text("145")
             for label,key in (("HP","hp"),("攻撃","attack"),("防御","defense")):
                 expect(face.locator(".soloCollectionPanel")).to_contain_text(label+" "+str(expected[key]))
             tile.tap()
             detail=page.locator("#mv90Dialog")
             expect(detail.locator(".mvCardFaceTier")).to_have_text("N")
-            expect(detail.locator(".mvCardFacePower b")).to_have_text("265")
+            expect(detail.locator(".mvCardFacePower b")).to_have_text("145")
             detail.locator(".mv90Close").tap()
             page.locator("#mvBattleNav").tap()
             d=page.locator(".mvBattleV1Dialog")
             row=d.locator(".soloRosterRow").filter(has_text=name).first
             expect(row).to_have_attribute("data-rarity","N")
             expect(row.locator(".soloRosterMeta")).to_contain_text("N · Lv.45")
-            expect(row.locator(".soloPower")).to_contain_text("265")
+            expect(row.locator(".soloPower")).to_contain_text("145")
             row.tap()
             expect(d.locator(".soloCompareCardFrame").first.locator(".soloRarityBadge")).to_have_text("N")
-            expect(d.locator(".soloCompare").first.locator(".soloPower")).to_contain_text("265")
+            expect(d.locator(".soloCompare").first.locator(".soloPower")).to_contain_text("145")
             assert page.evaluate("localStorage.getItem('mushiverse-v77-game:user:gacha-role-a')")==snapshot
             assert page.evaluate("name=>mushiverseOwnedBattleCards().find(x=>x.name===name).rarity",name)=="SSR"
             page.close()
         browser.close()
-print("Fixed N identity plus verified SSR power, collection/detail/CPU roster and preview across 2 widths; ownership unchanged.")
+print("Fixed N identity plus capped N power despite historical SSR receipt, collection/detail/CPU roster and preview across 2 widths; ownership unchanged.")
