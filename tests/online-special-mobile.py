@@ -156,6 +156,12 @@ try:
             expect(db.locator('#mvOnlineRoomSpecialResult')).to_have_text('あなたの必殺技 発動！')
             expect(da.locator('#mvOnlineRoundReveal [data-seat="opponent"]')).to_have_attribute('data-hand','paper')
             expect(db.locator('#mvOnlineRoundReveal [data-seat="opponent"]')).to_have_attribute('data-hand','rock')
+            for duel,hands in ((da,['rock','paper']),(db,['paper','rock'])):
+                badges=duel.locator('#mvOnlineRoomStage .mvOnlinePlayedHand')
+                expect(badges).to_have_count(2)
+                for index,hand in enumerate(hands):
+                    expect(badges.nth(index)).to_be_visible()
+                    expect(badges.nth(index)).to_have_attribute('data-hand',hand)
             gauge(da,100);gauge(db,0)
             expect(sp(da)).to_be_enabled();expect(sp(db)).to_be_disabled()
             # A wins: its retained full charge can now fire, without a hand/seat reversal.

@@ -272,6 +272,12 @@ function playSound(ctx,kind,offset=0,level=1,rarity=null){
   if(hand){cancelHandCue();duckMusicFor(.24,.15);}
   const play=options=>tone(ctx,{...options,hand,tension:typeof kind==='string'&&kind.startsWith('tension-'),volume:Math.min(hand ? .40 : .25,(options.volume??.08)*cueGain),delay:(options.delay||0)+Math.max(0,offset)});
   try{
+    if(kind==='hp-drain'){
+      for(const [i,delay] of [.035,.099,.162,.229,.301,.382].entries()){
+        play({frequency:445-i*29,end:142-i*8,duration:.078,type:'triangle',volume:.105-i*.006,attack:.003,delay});
+      }
+      return;
+    }
     if(kind==='card-appear'){rarityAccent(ctx,kind,rarity,offset,gain);return;}
     if(kind==='select')play({frequency:530,end:690,duration:.085,volume:.035});
     else if(kind==='rps-rock'){play({frequency:430,end:105,duration:.12,type:'square',volume:.24,attack:.002,pluck:true});play({frequency:190,end:70,duration:.14,type:'triangle',volume:.20,delay:.028,attack:.003});}

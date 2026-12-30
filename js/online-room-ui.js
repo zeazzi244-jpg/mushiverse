@@ -262,7 +262,10 @@ function fighter(card,title){
  e.append(node('strong',card.id+' · '+card.rarity));
  const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
  const bar=node('progress');bar.max=Math.max(1,Number(card.maxHp)||1);bar.value=Math.max(0,Number(card.hp)||0);
- bar.setAttribute('aria-label',title+' HP');e.append(bar,node('b','HP '+bar.value+' / '+bar.max));
+ bar.setAttribute('aria-label',title+' HP');const track=node('div');track.className='mvOnlineHpTrack';
+ const ratio=bar.value/bar.max;
+ track.dataset.health=ratio<=.25?'low':ratio<=.5?'mid':'high';
+ track.append(bar);e.append(track,node('b','HP '+bar.value+' / '+bar.max));
  art(e,card.id,card.rarity);
  const gauge=Number.isFinite(card.gauge)?Math.max(0,Math.min(100,card.gauge)):0;
  const gaugeText=node('p',t('必殺技 ','Special ')+gauge+'%');
@@ -270,8 +273,8 @@ function fighter(card,title){
  e.append(gaugeText);return e
 }
 // Only resolved server history may reveal a hand. Never render pending opponent picks.
+const icons={rock:'✊',scissors:'✌️',paper:'✋'};
 function roundReveal(own,foe,rr,seatA){
- const icons={rock:'✊',scissors:'✌️',paper:'✋'};
  if(!Object.hasOwn(icons,own)||!Object.hasOwn(icons,foe)||![0,1,-1].includes(rr.outcome))return null;
  const row=node('div',null,'mvOnlineRoundReveal');
  const choice=(title,key,role)=>{const el=node('div');el.className='mvOnlineRoundChoice';el.dataset.hand=key;el.dataset.seat=role;
@@ -295,30 +298,49 @@ function showOnlineImpact(previous,current,stage){
  const side=dealt?'opponent':'own',before=previous[side],after=current[side];
  if(!before||!after||before.id!==after.id||!Number.isFinite(before.hp)||!Number.isFinite(after.hp)||before.hp<=after.hp)return;
  const attacker=stage.children[dealt?0:1],defender=stage.children[dealt?1:0];
- attacker.dataset.strike=dealt?'right':'left';
- defender.dataset.impact=after.hp===0?'ko':'hit';
- const damage=node('strong','−'+(before.hp-after.hp));
- damage.className='mvOnlineDamage';damage.setAttribute('aria-hidden','true');defender.append(damage);
- if(round.skillUsed)stage.dataset.special='true';
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const bar=defender.querySelector('progress');
- if(bar&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const start=performance.now(),duration=460;
-  function frame(now){
-   if(!bar.isConnected||document.hidden){bar.value=after.hp;return}
-   const t=Math.min(1,Math.max(0,(now-start)/duration));
-   bar.value=after.hp+(before.hp-after.hp)*(1-t)*(1-t);
-   if(t<1)requestAnimationFrame(frame);
+ function contact(){
+  if(!stage.isConnected||document.hidden){if(bar)bar.value=after.hp;return}
+  if(bar){
+   const loss=node('span');loss.className='mvOnlineHpLoss';loss.setAttribute('aria-hidden','true');
+   const end=Math.min(bar.max,Math.max(0,after.hp));
+   loss.style.left=(100*end/bar.max)+'%';
+   loss.style.width=(100*(Math.min(bar.max,before.hp)-end)/bar.max)+'%';
+   bar.parentElement.prepend(loss);
   }
-  bar.value=before.hp;
-  bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp);
-  requestAnimationFrame(frame);
- }
- void loadOnlineEffects().then(fx=>{
-  if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
-   fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
+  defender.dataset.impact=after.hp===0?'ko':'hit';
+  const damage=node('strong','−'+(before.hp-after.hp));
+  damage.className='mvOnlineDamage';damage.setAttribute('aria-hidden','true');defender.append(damage);
+  if(round.skillUsed)stage.dataset.special='true';
+  if(bar&&!reduced){
+   const start=performance.now(),duration=460;
+   function frame(now){
+    if(!bar.isConnected||document.hidden){bar.value=after.hp;return}
+    const t=Math.min(1,Math.max(0,(now-start)/duration));
+    bar.value=after.hp+(before.hp-after.hp)*(1-t)*(1-t);
+    if(t<1)requestAnimationFrame(frame);
+   }
+   bar.value=before.hp;
+   bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp);
+   requestAnimationFrame(frame);
+  }
+  void loadOnlineEffects().then(fx=>{
+   if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
+    fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
+    fx.battleSfx('hp-drain');
    if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
-  }
- }).catch(()=>{});
+   }
+  }).catch(()=>{});
+ }
+ if(reduced){contact();return}
+ // Show both confirmed hands before the lunge. Contact lands near its apex.
+ if(bar){bar.value=before.hp;bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp)}
+ setTimeout(()=>{
+  if(!stage.isConnected||document.hidden){if(bar)bar.value=after.hp;return}
+  attacker.dataset.strike=dealt?'right':'left';
+  setTimeout(contact,120);
+ },280);
 }
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
@@ -357,7 +379,14 @@ function renderMatch(){
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
  showOnlineImpact(prev,m,stage);
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
-  const reveal=roundReveal(own,foe,rr,a);if(reveal)body.append(reveal);
+  const reveal=roundReveal(own,foe,rr,a);if(reveal){
+   body.append(reveal);
+   for(const [index,hand] of [own,foe].entries()){
+    const badge=node('span',t('第'+rr.turn+'手','Turn '+rr.turn)+' · '+icons[hand]+' '+labels[hand][ja()?0:1]);
+    badge.className='mvOnlinePlayedHand';badge.dataset.hand=hand;
+    stage.children[index].append(badge);
+   }
+  }
   const result=node('div',t('ターン ','Turn ')+rr.turn+' · '+(labels[own]?.[ja()?0:1]??'')+' × '+(labels[foe]?.[ja()?0:1]??'')+' · '+t('ダメージ ','Damage ')+rr.damage,'mvOnlineRoomResult');
   if(rr.outcome===1||rr.outcome===-1){
    const hitOpponent=(rr.outcome===1)===a;
