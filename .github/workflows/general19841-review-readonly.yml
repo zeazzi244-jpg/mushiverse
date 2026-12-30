@@ -1,0 +1,36 @@
+name: General 19841 exact App Review status GET-only
+on:
+  push:
+    branches: ['dev/rikuto2-general19841-review-readonly-20261230']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general19841-review-readonly-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const base='66fa4dbcddb4999f619c4a2f1e3bbd228fa397cc';
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            if(diff.behind_by!==0||diff.ahead_by!==1||diff.merge_base_commit?.sha!==base||JSON.stringify(diff.files.map(x=>x.filename).sort())!==JSON.stringify(['.github/workflows/general19841-review-readonly.yml','scripts/check-general19841-review-status.mjs'].sort())||diff.files.some(x=>x.status!=='added'))throw Error('Unexpected read-only scope');
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52670577472})).data;
+            if(run.head_sha!==base||run.status!=='completed'||run.conclusion!=='success'||run.run_attempt!==1)throw Error('Exact prior submission not proved');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id})).data.jobs;
+            if(jobs.length!==1||jobs[0].id!==163000628044||jobs[0].conclusion!=='success'||!jobs[0].steps.some(s=>s.name==='Verify exact existing item and submit once'&&s.conclusion==='success'))throw Error('Original submission proof missing');
+            core.exportVariable('EXACT_SUBMITTED_PROOF','true');
+      - run: node scripts/check-general19841-review-status.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}

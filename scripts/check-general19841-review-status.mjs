@@ -1,0 +1,24 @@
+import {apple} from './restore-ios-signing.mjs';
+import {all} from './check-owner-testflight.mjs';
+import {createHash} from 'node:crypto';
+const APP='6826061606',VERSION='0bc0ef11-5d80-4944-88b8-503794be553e',BUILD='650b439c-ed13-4fc7-86ef-b49bad7fc974',SID='bdb526c1-4fc7-4289-8039-b8b6f81633b5',ITEM='YmRiNTI2YzEtNGZjNy00Mjg5LTgwMzktYjhiNmY4MTYzM2I1fDZ8ODk5Mjk5NTc2',OLD='ad159757-29ff-4e8d-8d7e-cce53e4ab776',BASEHASH='d191446777317b20b594d03c8c37dc0601c2fbedd0a549a213f64df95e945d1f';
+const ok=(v,m)=>{if(!v)throw Error(m)};
+ok(process.env.GITHUB_REPOSITORY==='zeazzi244-jpg/mushiverse'&&process.env.GITHUB_REF==='refs/heads/dev/rikuto2-general19841-review-readonly-20261230'&&process.env.EXACT_SUBMITTED_PROOF==='true','Read-only guard missing');
+const read=p=>apple(p,'GET'),data=async p=>(await read(p)).data,list=(p,q={})=>all(p,q,read),f=(type,...cols)=>({['fields['+type+']']:cols.join(',')});
+const b=await data('builds/'+BUILD+'?fields%5Bbuilds%5D=version%2CprocessingState%2CbuildAudienceType%2Cexpired');
+ok(b.id===BUILD&&b.attributes.version==='19841'&&b.attributes.processingState==='VALID'&&b.attributes.buildAudienceType==='APP_STORE_ELIGIBLE','Exact general build changed');
+const version=await data('appStoreVersions/'+VERSION+'?fields%5BappStoreVersions%5D=versionString%2Cplatform%2CappVersionState%2CappStoreState%2CreleaseType');
+const state=version.attributes.appVersionState??version.attributes.appStoreState;
+ok(version.id===VERSION&&version.attributes.versionString==='1.0.13'&&version.attributes.platform==='IOS'&&version.attributes.releaseType==='MANUAL','Original manual version mismatch');
+const attach=await data('appStoreVersions/'+VERSION+'/relationships/build');
+ok(attach?.type==='builds'&&attach.id===BUILD,'Attached build mismatch');
+const q=await read('reviewSubmissions/'+SID+'/items?include=appStoreVersion&fields%5BappStoreVersions%5D=versionString%2Cplatform%2CappVersionState%2CreleaseType&fields%5BreviewSubmissionItems%5D=state%2CappStoreVersion&limit=200');
+ok(!q.links?.next&&q.data?.length===1&&q.data[0].id===ITEM&&q.data[0].relationships?.appStoreVersion?.data?.id===VERSION&&q.included?.length===1&&q.included[0].id===VERSION&&q.included[0].attributes.releaseType==='MANUAL','Exact single review item changed');
+const sub=await data('reviewSubmissions/'+SID+'?include=appStoreVersionForReview%2Citems&fields%5BreviewSubmissions%5D=platform%2Cstate%2CappStoreVersionForReview%2Citems&fields%5BappStoreVersions%5D=versionString%2Cplatform%2CappVersionState%2CreleaseType&fields%5BreviewSubmissionItems%5D=state%2CappStoreVersion');
+ok(sub.id===SID&&sub.attributes.platform==='IOS'&&sub.relationships?.appStoreVersionForReview?.data?.id===VERSION&&sub.relationships?.items?.data?.length===1&&sub.relationships.items.data[0].id===ITEM,'Exact review submission changed');
+const rows=await list('apps/'+APP+'/appStoreVersions',f('appStoreVersions','versionString','platform','appVersionState','appStoreState','releaseType'));
+let published=false,old=[];
+for(const v of rows.filter(x=>x.attributes.platform==='IOS')){const a=v.attributes,link=await data('appStoreVersions/'+v.id+'/relationships/build');if(v.id===VERSION){ok(link?.id===BUILD&&a.releaseType==='MANUAL','Target relationship changed');published=['READY_FOR_DISTRIBUTION','READY_FOR_SALE'].includes(a.appVersionState??a.appStoreState);continue}old.push([v.id,a.versionString,a.appVersionState??a.appStoreState,a.releaseType??null,link?.id??null])}
+const oldHash=createHash('sha256').update(JSON.stringify(old.sort((a,b)=>a[0].localeCompare(b[0])))).digest('hex');
+ok(published||oldHash===BASEHASH,'Unexpected existing version change before release');
+console.log(JSON.stringify({version:'1.0.13',build:'19841',versionId:VERSION,submission:SID,versionState:state,includedVersionState:q.included[0].attributes.appVersionState,submissionState:sub.attributes.state,itemState:q.data[0].attributes?.state,manualRelease:true,approvedForManualRelease:state==='PENDING_DEVELOPER_RELEASE'&&q.data[0].attributes?.state==='APPROVED',published,oldVersionsUnchanged:oldHash===BASEHASH,writes:0}));
