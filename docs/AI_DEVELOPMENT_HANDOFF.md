@@ -523,3 +523,11 @@
 ## 101. クロム音声復帰修正版 20141 本人実機確認（2026-12-30 19:56 JST）
 - 19:54 本人がストーリーでの確認を希望。同CPU対戦経路の開始/必殺/勝利ボイス確認を案内。19:56「声の確認ができた」、開始・必殺技・勝利時の3つともと確認したところ「きこえた」と回答。本人の実機聴取確認を完了として記録。長時間連続利用・ガチャ/オンライン・別機種での物理確認は未報告。確定製品はPR133 d74ec7365bdf772990defe089ed7bdcb1a50c84c、署名済み20141。
 - 次の一般版にはこの確定製品のクロムDボイスと復帰修正を引き継ぐ。現行一般19841と限定ベータ19641の審査を維持し、署名・一般審査提出・公開は別途本人承認を待つ。20141 INTERNAL_ONLYは一般審査にそのまま使用不可。本番フラグ/資産/購入/カード/コイン/確率/天井/IAP7は変更なし。
+
+## 102. 一般版1.0.13（19841）公開確認・限定19641保留（2026-12-31 08:22 JST）
+- 12/30 23:22:45 JST 独立GET-only run52734890768 job163328115624：一般19841 PENDING_DEVELOPER_RELEASE、submission COMPLETE、item APPROVED、manualGeneral true。限定19641 APPROVED/BETA_APPROVED、招待・公開リンク・本番設定変更なし、writes0。本人12/31 07:28「今は一般公開だけ進める」、限定対戦招待は保留。
+- 本人12/31 07:30「配信準備完了になった」。[独立GET-only確認](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52671756576) job163616977811 07:31:33、19841 READY_FOR_DISTRIBUTION、submission COMPLETE、item APPROVED、published true、oldVersionsUnchanged true、writes0。本人08:22 App Storeの1.0.13表示も確認。署名済み20141は本人限定のまま。限定19641審査承認済・招待保留。
+
+## 103. クロム入り1.0.14一般版候補を準備（2026-12-31 08:24 JST）
+- 本人08:22:54「進めて」と承認。公開19841製品 c1ae286e0af0893d1b8b7ece857c6be5bfd8b139 の子孫、実機確認済み20141の製品 d74ec7365bdf772990defe089ed7bdcb1a50c84c を使用。隔離枝 dev/rikuto2-kuromu-general-1.0.14-20261231 exact **6087e80a28a60797441aeaeea20d55747e59008d** [draft PR134](https://github.com/zeazzi244-jpg/mushiverse/pull/134)。d74ec736との差分は Xcode MARKETING_VERSION 1.0.14の2行および隔離CI新規のみ。
+- [隔離CI run52861543271](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52861543271) 全7ジョブ実行中（全回帰、クロム音声/ガチャ実画面、カード/固定レア、歓迎/通知/招待/チュートリアル、PG隔離オンライン2種、署名なしiOS）。未完了のため合格とは未判定。終了後にログ確認、一般版署名・審査提出は別途本人承認。公開中の1.0.13、既存カード/コイン/購入/IAP7/確率/天井、BGM/SE、正式アイコン・4タブ、本番DB・課金/報酬/オンライン設定の変更なし。限定19641の招待・公開リンクOFF維持。
