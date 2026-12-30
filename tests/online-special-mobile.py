@@ -130,6 +130,10 @@ try:
                         expect(d.locator('[data-online-hand="rock"]')).to_be_enabled(timeout=8000)
                         expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り')
                 for d in (da,db):gauge(d,turn*10)
+                if turn==1:
+                    for duel in (da,db):
+                        for hand,color in {'rock':'rgb(236, 119, 110)','scissors':'rgb(245, 207, 82)','paper':'rgb(121, 185, 255)'}.items():
+                            assert duel.locator('[data-online-hand="'+hand+'"]').evaluate("e=>getComputedStyle(e).borderBottomColor")==color,hand
             for idx,d in enumerate((da,db)):
                 expect(sp(d)).to_be_enabled()
                 expect(sp(d)).to_contain_text('必殺技 OK')
@@ -162,12 +166,15 @@ try:
                 for index,hand in enumerate(hands):
                     expect(badges.nth(index)).to_be_visible()
                     expect(badges.nth(index)).to_have_attribute('data-hand',hand)
+                    assert badges.nth(index).evaluate("e=>getComputedStyle(e).borderBottomColor")=={'rock':'rgb(236, 119, 110)','scissors':'rgb(245, 207, 82)','paper':'rgb(121, 185, 255)'}[hand]
             gauge(da,100);gauge(db,0)
             expect(sp(da)).to_be_enabled();expect(sp(db)).to_be_disabled()
             # A wins: its retained full charge can now fire, without a hand/seat reversal.
             sp(da).tap();move(da,'rock');move(db,'scissors');result(13)
             expect(da.locator('#mvOnlineRoomSpecialResult')).to_have_text('あなたの必殺技 発動！')
             expect(db.locator('#mvOnlineRoomSpecialResult')).to_have_text('あいての必殺技 発動！')
+            expect(db.locator('#mvOnlineRoomStage .mvOnlinePlayedHand').first).to_have_attribute('data-hand','scissors')
+            assert db.locator('#mvOnlineRoomStage .mvOnlinePlayedHand').first.evaluate("e=>getComputedStyle(e).borderBottomColor")=='rgb(245, 207, 82)'
             gauge(da,0);gauge(db,15)
             expect(sp(da)).to_be_disabled();expect(sp(db)).to_be_disabled()
             da.locator('#mvOnlineRoomCancel').tap()
