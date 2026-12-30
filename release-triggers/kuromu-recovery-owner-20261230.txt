@@ -1,0 +1,1 @@
+Owner authorized Kuromu repeat-playback recovery fix, internal-only TestFlight 2026-12-30 19:41 JST. Exact product d74ec7365bdf772990defe089ed7bdcb1a50c84c. General review unchanged, no external distribution. One signed upload, read-only pre/post proof required.
