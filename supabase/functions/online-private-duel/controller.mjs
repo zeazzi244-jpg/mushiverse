@@ -8,11 +8,12 @@ function card(s){
  if(!Number.isSafeInteger(s?.card_id)||s.card_id<1||s.card_id>100||!['N','R','SR','SSR'].includes(s.rarity)||!Number.isSafeInteger(s.copies)||s.copies<1||s.copies>100)throw Error('invalid proof');
  return {name:classicNames[s.card_id-1],rarity:s.rarity,copies:s.copies};
 }
-function view(m,uid,serverNow,readyCheck=null){
+function view(m,uid,serverNow,readyCheck=null,roundStartsAt=null){
  const a=m.a===uid;if(!a&&m.b!==uid)return reason();
  const g=m.game??(readyCheck?createSoloBattle(card(m.a_card),card(m.b_card)):null);
  return {ok:true,serverNow,match:{id:m.id,mode:'private',seat:a?'a':'b',phase:m.status,turn:m.attempt_no-1,resolvedTurns:m.turn,revision:m.revision,
   deadline:m.status==='playing'?m.round_deadline:null,
+  ...(m.status==='playing'&&typeof roundStartsAt==='string'&&Number.isFinite(Date.parse(roundStartsAt))?{roundStartsAt}:{}),
   ...(readyCheck?{readyCheck:{selfReady:a?readyCheck.a_ready:readyCheck.b_ready,opponentReady:a?readyCheck.b_ready:readyCheck.a_ready,startsAt:readyCheck.starts_at}}:{}),
   reconnectDeadline:m.status==='playing'?m.reconnect_deadline:null,awaitingReconnect:m.status==='playing'&&m.paused_for!==null?(m.paused_for===uid?'you':'opponent'):null,
   selected:!!(a?m.a_hand:m.b_hand),opponentSelected:!!(a?m.b_hand:m.a_hand),
@@ -44,8 +45,8 @@ export async function privateDuel(rpc,uid,input,{readyHandshake=false}={}){
    }else if(m.status==='playing'&&!m.paused_for&&m.a_hand&&m.b_hand){
     const game=resolveSoloRound(m.game,m.a_hand,m.b_hand,{special:m.a_special===true,cpuSkill:m.b_special===true});
     r=await call('settle',{p_revision:m.revision,p_game:game});
-   }else return view(m,uid,r.server_now);
+   }else return view(m,uid,r.server_now,null,readyHandshake?r.round_starts_at:null);
   }
-  return r?.ok&&r.match&&(!readyHandshake||r.match.status!=='ready')?view(r.match,uid,r.server_now):reason();
+  return r?.ok&&r.match&&(!readyHandshake||r.match.status!=='ready')?view(r.match,uid,r.server_now,null,readyHandshake?r.round_starts_at:null):reason();
  }catch{return reason()}
 }

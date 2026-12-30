@@ -104,10 +104,31 @@ try:
                 expect(d.locator('#mvOnlineRoomSpecialHint')).to_contain_text('じゃんけんに勝つと発動')
                 assert sp(d).evaluate('b=>b.getBoundingClientRect().height>=44')
                 gauge(d,0)
+            if environ.get('ONLINE_ROUND_PAUSE_FIXTURE')=='1':
+                first=ctl('round-timing');assert first['choiceSeconds']==30 and first['pendingPicks']==0,first
             # Ten real tied rounds reach full gauge on both devices, without altering HP.
             initial=[d.locator('#mvOnlineRoomStage progress').evaluate_all('es=>es.map(e=>e.value)') for d in (da,db)]
             for turn in range(1,11):
-                move(da,'rock');move(db,'rock');result(turn);no_special()
+                move(da,'rock')
+                if turn==1:
+                    for d in (da,db):expect(d.locator('#mvOnlineRoundReveal')).to_have_count(0)
+                move(db,'rock');result(turn);no_special()
+                if turn==1 and environ.get('ONLINE_ROUND_PAUSE_FIXTURE')=='1':
+                    for d in (da,db):
+                        expect(d.locator('#mvOnlineRoundReveal [data-seat="self"]')).to_have_attribute('data-hand','rock')
+                        expect(d.locator('#mvOnlineRoundReveal [data-seat="opponent"]')).to_have_attribute('data-hand','rock')
+                        expect(d.locator('#mvOnlineRoomClock')).to_contain_text('次のターンまで')
+                        expect(d.locator('[data-online-hand="rock"]')).to_be_disabled()
+                    timing=ctl('round-timing')
+                    assert timing['choiceSeconds']==30 and timing['resultSecondsLeft']>0 and timing['pendingPicks']==0,timing
+                    state=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
+                    mid=state['data']['room']['id']
+                    early=post('/api',{'owner':A,'kind':'combat','payload':{'action':'hand','match':mid,'turn':1,'hand':'paper','special':False}})
+                    assert early['data']['ok'] and not early['data']['match']['selected'],early
+                    assert ctl('round-timing')['pendingPicks']==0
+                    for d in (da,db):
+                        expect(d.locator('[data-online-hand="rock"]')).to_be_enabled(timeout=8000)
+                        expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り')
                 for d in (da,db):gauge(d,turn*10)
             for idx,d in enumerate((da,db)):
                 expect(sp(d)).to_be_enabled()
@@ -133,6 +154,8 @@ try:
             move(da,'rock');move(db,'paper');result(12)
             expect(da.locator('#mvOnlineRoomSpecialResult')).to_have_text('あいての必殺技 発動！')
             expect(db.locator('#mvOnlineRoomSpecialResult')).to_have_text('あなたの必殺技 発動！')
+            expect(da.locator('#mvOnlineRoundReveal [data-seat="opponent"]')).to_have_attribute('data-hand','paper')
+            expect(db.locator('#mvOnlineRoundReveal [data-seat="opponent"]')).to_have_attribute('data-hand','rock')
             gauge(da,100);gauge(db,0)
             expect(sp(da)).to_be_enabled();expect(sp(db)).to_be_disabled()
             # A wins: its retained full charge can now fire, without a hand/seat reversal.

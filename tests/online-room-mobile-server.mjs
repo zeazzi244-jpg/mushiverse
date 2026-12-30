@@ -74,6 +74,9 @@ async function control(r){
   await psql("update mushiverse_online_v2.battle_rooms set b_last_seen=clock_timestamp()-interval '6 seconds',round_deadline=clock_timestamp()-interval '1 second' where status='playing'");
   return {ok:true}
  }
+ if(r.action==='round-timing'&&readyHandshake){
+  return JSON.parse(await psql("select jsonb_build_object('choiceSeconds',extract(epoch from r.round_deadline-c.round_starts_at),'resultSecondsLeft',greatest(0,extract(epoch from c.round_starts_at-clock_timestamp())),'pendingPicks',(select count(*) from mushiverse_online_v2.battle_round_picks p where p.match_id=r.id and p.round_no=r.attempt_no)) from mushiverse_online_v2.battle_rooms r join mushiverse_online_pilot.ready_checks c on c.match_id=r.id where r.status='playing'"));
+ }
  if(r.action==='summary')return {ok:true,earned:Number(await psql('select count(*) from public.gacha_earned_draws')),paid:Number(await psql('select count(*) from public.gacha_paid_draws')),follows:Number(await psql('select count(*) from public.user_follows')),active:Number(await psql('select count(*) from mushiverse_online_v2.battle_active_players')),results:Number(await psql('select count(*) from mushiverse_online_v2.battle_round_results'))};
  throw Error('invalid control')
 }
