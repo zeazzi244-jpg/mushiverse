@@ -35,3 +35,8 @@ html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mvKuro
 }
 #mvKuromuGuide :is(summary,button):focus-visible{outline:2px solid #ffe1a0;outline-offset:-3px}
 @media(max-width:340px){#profile #mvKuromuGuide > summary{grid-template-columns:68px minmax(0,1fr) 15px;gap:8px}#profile #mvKuromuGuide .mvKuromuAvatar{width:68px}}
+
+#mvKuromuGuide .mvKuromuVoiceControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px}
+html body[data-screen="profile"][data-game-mode="gacha-battle"] #profile #mvKuromuGuide .mvKuromuVoiceControls button{min-height:44px;margin:0!important;padding:7px 4px!important;border:1px solid #9c83c2!important;border-radius:9px;background:#46335d!important;color:#fff!important;font-size:12px;font-weight:700}
+#mvKuromuGuide .mvKuromuVoiceCredit{grid-column:1/-1;font-size:10px;line-height:1.4;opacity:.85}
+#mvKuromuGuide .mvKuromuVoiceCredit a{color:#dec9ff!important;text-decoration:underline}

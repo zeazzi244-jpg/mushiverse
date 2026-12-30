@@ -1,0 +1,3 @@
+# Kuromu voice (official D)
+
+Six original MUSHIVERSE dialogue clips synthesized locally using Kokoro-82M v1.0 (hexgrad), Japanese voice jf_alpha, Apache-2.0 model and voice. Model: https://huggingface.co/hexgrad/Kokoro-82M ; ONNX: https://github.com/thewh1teagle/kokoro-onnx ; style vector: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX ; license: https://www.apache.org/licenses/LICENSE-2.0 . No model, training data, or voice packs redistributed. No voice cloning, no remote runtime calls, no new subscription. Original dialogue and slower speech only. User selected D on 2026-12-30 15:43 JST. Six cue SHA256 and durations in assets/audio/kuromu/manifest.json. Existing BGM, SE, KO narration and economy are protected.

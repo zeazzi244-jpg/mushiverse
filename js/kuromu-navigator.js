@@ -15,9 +15,23 @@ function mount(){
  const guide=document.getElementById('mvKuromuGuide');
  if(!guide||guide.dataset.bound==='true'||document.body?.dataset.gameMode!=='gacha-battle')return;
  guide.dataset.bound='true';
+ const controls=document.createElement('div');controls.className='mvKuromuVoiceControls';
+ const toggle=document.createElement('button');toggle.type='button';toggle.id='mvKuromuVoiceToggle';
+ const preview=document.createElement('button');preview.type='button';preview.id='mvKuromuVoicePreview';
+ const credit=document.createElement('small');credit.className='mvKuromuVoiceCredit';
+ const author=document.createElement('span');author.textContent='Synthetic voice: Kokoro-82M v1.0 / jf_alpha (hexgrad, tempo adjusted). ';
+ const license=document.createElement('a');license.href='https://huggingface.co/hexgrad/Kokoro-82M';license.textContent='Apache-2.0';license.target='_blank';license.rel='noopener noreferrer';credit.append(author,license);
+ controls.append(toggle,preview,credit);guide.querySelector('.mvKuromuBody')?.append(controls);
+ toggle.addEventListener('click',()=>{const voice=window.mushiverseKuromuVoice;if(!voice)return;voice.setEnabled(!voice.enabled());render()});
+ preview.addEventListener('click',()=>window.mushiverseKuromuVoice?.play('battle_start','home'));
+ guide.addEventListener('toggle',()=>{if(!guide.open)window.mushiverseKuromuVoice?.stop('home')});
+ document.addEventListener('mushiverse:kuromu-voice-settings',()=>render());
  function render(){
   const locale=window.globalPreferredLanguage?.()||document.documentElement.lang||'ja';
   const lang=Object.hasOwn(COPIES,locale)?locale:'en';guide.lang=lang;
+  const isJa=lang==='ja',on=window.mushiverseKuromuVoice?.enabled()!==false;
+  toggle.textContent=isJa?'クロムのボイス '+(on?'ON':'OFF'):'Kuromu voice '+(on?'ON':'OFF');toggle.setAttribute('aria-pressed',String(on));
+  preview.textContent=isJa?'ボイス試聴':'Preview voice';preview.disabled=!on;
   const values=COPIES[lang];
   keys.forEach((key,index)=>{const el=guide.querySelector('[data-kuromu-copy="'+key+'"]');if(el)el.textContent=values[index];});
  }

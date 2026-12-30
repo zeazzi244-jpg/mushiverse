@@ -1,0 +1,92 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url));
+const source=read('js/kuromu-voice.js').toString();
+function fixture({native=false}={}){
+ const handlers={},winHandlers={},values=new Map(),played=[],stopped=[],timers=new Map();let seq=0;
+ const doc={hidden:false,body:{dataset:{screen:'gacha'}},guide:{open:true},dialogs:new Set(['battle','online']),
+  getElementById:id=>id==='mvKuromuGuide'?doc.guide:null,
+  querySelector:selector=>doc.dialogs.has(selector.includes('Online')?'online':'battle')?{}:null,
+  addEventListener:(n,f)=>{(handlers[n]??=[]).push(f)},dispatchEvent:e=>{for(const f of handlers[e.type]??[])f(e)}};
+ class Audio {
+  constructor(url){this.url=url;}
+  addEventListener(){}
+  play(){played.push({file:this.url,volume:this.volume});return Promise.resolve();}
+  pause(){stopped.push({file:this.url});}
+ }
+ const ls={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v))};
+ const win={addEventListener:(n,f)=>{(winHandlers[n]??=[]).push(f)}};
+ if(native)win.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{MushiverseKuromuVoice:{
+  play:p=>{played.push(p);return Promise.resolve({playing:true,duration:1})},
+  stop:p=>{stopped.push(p);return Promise.resolve()}
+ }}};
+ const ctx={window:win,document:doc,localStorage:ls,Audio,Event:class{constructor(type){this.type=type}},setTimeout:(f,ms)=>{const id=++seq;timers.set(id,{f,ms});return id},clearTimeout:id=>timers.delete(id),Date};
+ vm.runInNewContext(source,ctx);
+ const event=(type,detail)=>doc.dispatchEvent({type,detail});
+ const advance=()=>{const jobs=[...timers];for(const [id,j] of jobs){if(timers.delete(id))j.f()}};
+ const cue=()=>played.map(x=>x.cue??x.file.split('/').at(-1).replace('kuromu-','').replace('.mp3',''));
+ return {api:win.mushiverseKuromuVoice,doc,values,played,stopped,event,advance,cue};
+}
+test('only confirmed opened capsules announce rare cards once, never a hidden capsule or summary',()=>{
+ const x=fixture();x.event('mushiverse:gacha-audio-start');
+ assert.deepEqual(x.cue(),['gacha']);
+ x.event('mushiverse:gacha-confirmed-high-rarity',{rarity:'SSR',count:10});
+ assert.deepEqual(x.cue(),['gacha']);
+ x.event('mushiverse:gacha-capsule-card',{rarity:'SSR',index:1,count:10});
+ x.event('mushiverse:gacha-capsule-card',{rarity:'SSR',index:1,count:10});
+ x.event('mushiverse:gacha-capsule-card',{rarity:'N',index:2,count:10});
+ x.event('mushiverse:gacha-capsule-card',{rarity:'LR',index:3,count:10});
+ assert.deepEqual(x.cue(),['gacha','ssr','lr']);
+ x.event('mushiverse:rarity-reveal',{rarity:'LR',count:10,manualComplete:true});
+ assert.deepEqual(x.cue(),['gacha','ssr','lr']);
+ x.event('mushiverse:gacha-audio-close');
+ x.event('mushiverse:gacha-capsule-card',{rarity:'LR',index:4,count:10});
+ assert.deepEqual(x.cue(),['gacha','ssr','lr']);assert.ok(x.stopped.length>=3);
+});
+test('skip, freeze, route, hidden, mute, and account switches stop optional voice',()=>{
+ const x=fixture();
+ x.event('mushiverse:gacha-audio-start');x.event('mushiverse:gacha-cinema-mix',{phase:'freeze'});assert.equal(x.stopped.length,1);
+ x.event('mushiverse:rarity-reveal',{rarity:'LR',skipped:true});assert.deepEqual(x.cue(),['gacha']);
+ x.event('mushiverse:gacha-audio-start');x.doc.hidden=true;x.event('visibilitychange');assert.equal(x.api.play('gacha','gacha'),false);
+ x.doc.hidden=false;x.doc.body.dataset.screen='profile';x.values.set('mushiverse-global-sfx-enabled-v1','false');assert.equal(x.api.play('battle_start','home'),false);
+ x.values.set('mushiverse-global-sfx-enabled-v1','true');x.values.set('mushiverse-global-bgm-enabled-v1','false');assert.equal(x.api.play('battle_start','home'),true);
+ x.api.setEnabled(false);assert.equal(x.api.play('battle_start','home'),false);x.api.setEnabled(true);
+ x.doc.guide.open=false;assert.equal(x.api.play('battle_start','home'),false);
+ x.event('mushiverse:profile-account');assert.ok(x.stopped.length>=3);
+});
+test('native voice commands are serialized; delayed voice cannot restart after close or mute',async()=>{
+ const x=fixture({native:true});x.doc.body.dataset.screen='collection';x.api.play('battle_start','battle');await Promise.resolve();
+ x.api.play('special','battle');await Promise.resolve();
+ assert.deepEqual(x.cue(),['battle_start','special']);
+ assert.ok(x.played[0].command<x.stopped[0].command&&x.stopped[0].command<x.played[1].command);
+ x.api.play('victory','battle',{delay:2400,guard:()=>true});x.event('mushiverse:battle-audio-close');x.advance();
+ assert.deepEqual(x.cue(),['battle_start','special']);
+ x.values.set('mushiverse-battle-mute','true');assert.equal(x.api.play('special','battle'),false);
+ x.values.set('mushiverse-battle-mute','false');x.api.play('victory','online',{delay:750,guard:()=>false});x.advance();assert.deepEqual(x.cue(),['battle_start','special']);
+});
+test('source hooks use confirmed battle transitions, not input guesses; and retain KO narration',()=>{
+ const cpu=read('js/battle-v1-preview.mjs').toString(),online=read('js/online-room-ui.js').toString();
+ assert.match(cpu,/play\('battle_start','battle'\)/);assert.match(cpu,/impact\.skillUsed&&impact\.outcome===1&&audio&&battleEffectsEnabled/);
+ assert.match(cpu,/playKoNarration\(\{boss:game\.boss===true,enabled:audio\}\)/);
+ assert.match(cpu,/play\('victory','battle',\{delay:2400,guard:.*!isKoNarrationPlaying\(\)/);
+ assert.match(online,/current\.phase==='finished'&&current\.finishReason==='ko'/);
+ assert.match(online,/ownUsed&&m\.phase==='playing'&&prev\?\.phase==='playing'&&prev\.id===m\.id&&prev\.lastRound\?\.turn!==rr\.turn/);assert.match(online,/play\('special','online'\)/);
+ assert.match(online,/m\.phase==='playing'&&prev\?\.phase==='ready'/);
+});
+test('only approved six local assets are included, exact bytes in published web bundle',()=>{
+ const manifest=JSON.parse(read('assets/audio/kuromu/manifest.json'));
+ assert.equal(manifest.version,'D');
+ assert.equal(Object.keys(manifest.clips).length,6);
+ const swift=read('ios/App/App/MushiverseBridgeViewController.swift').toString();
+ for(const [cue,c] of Object.entries(manifest.clips)){
+   const raw=read('assets/audio/kuromu/'+c.name);
+   assert.equal(raw.length,c.bytes);assert.equal(createHash('sha256').update(raw).digest('hex'),c.sha256);
+   assert.deepEqual(read('www/assets/audio/kuromu/'+c.name),raw);
+   assert.ok(swift.includes('"'+cue+'": Clip(file: "'+c.name+'", bytes: '+c.bytes+', duration:'));
+ }
+ assert.ok(read('www/index.html').toString().includes('js/kuromu-voice.js'));
+ assert.match(swift,/registerPluginInstance\(MushiverseKuromuVoicePlugin\(\)\)/);
+});

@@ -4,7 +4,7 @@ import {chooseCpuHand} from './battle-modes-adapter.mjs';
 import {battleCopy} from './battle-rps-copy.js';
 import {animateArcadeBeat,arcadeBeatTiming,quietMotion} from './battle-motion.js';
 import {battleHaptic,stopBattleHaptics} from './battle-haptics.mjs';
-import {playKoNarration,stopKoNarration} from './battle-ko-narration.mjs';
+import {playKoNarration,stopKoNarration,isKoNarrationPlaying} from './battle-ko-narration.mjs';
 import {battleSfx,battleCardSfx,battleCountdownSfx,battleWindupSfx,battleContactSfx,cancelBattleTension,stopBattleSfx,startBattleMusic,stopBattleMusic,battleAudioEnabled,setBattleAudioEnabled,battleMusicEnabled,battleEffectsEnabled,stopBattleEffects} from './battle-sfx.mjs';
 import {SERAPH,SOLO_TURN_MS,READY_MS,BATTLE_MS,isAssist,soloCardStats,soloProfile,soloMove,chooseSoloOpponent,createSoloBattle,lockSoloHand,resolveSoloRound,soloNormalMatchup,createGuidedTutorialBattle,guidedTutorialStep,guidedTutorialAttempt,resolveGuidedTutorialRound} from './solo-battle.mjs';
 import {readSoloProgress,awardSoloProgress,practiceLevel,xpToNext,playerBattleProgress} from './solo-progress.mjs';
@@ -77,7 +77,7 @@ export function mountBattleV1Preview(){
  const stopClock=()=>{clearTimeout(timer);timer=null;deadline=0;};
  // Use elapsed monotonic time: manual/NTP clock adjustments must not alter a turn.
  const now=()=>globalThis.performance.now();
- function stopAudio(suspend=true,keepSelection=false){stopKoNarration();stopBattleSfx({suspend,keepSelection});}
+ function stopAudio(suspend=true,keepSelection=false){window.mushiverseKuromuVoice?.stop('battle');stopKoNarration();stopBattleSfx({suspend,keepSelection});}
  // The first-card intro borrows the archived, owner-approved IRON VAULT
  // dark EDM asset. The READY explanation uses DARK METAL × EDM, then
  // the normal/crisis/result battle lifecycle switches tracks and effects.
@@ -190,7 +190,10 @@ export function mountBattleV1Preview(){
    // The rules have already settled. Announce only the final visible KO,
    // once per match, never a reveal-only animation or an ordinary hit.
    if(impact.knockout&&game.winner&&!koAnnounced){
+    window.mushiverseKuromuVoice?.stop('battle');
     koAnnounced=true;playKoNarration({boss:game.boss===true,enabled:audio});
+   }else if(impact.skillUsed&&impact.outcome===1&&audio&&battleEffectsEnabled()){
+    window.mushiverseKuromuVoice?.play('special','battle');
    }
   }
   enter('impact',impactTiming[step]);
@@ -198,7 +201,7 @@ export function mountBattleV1Preview(){
  function advance(){
   stopClock();
   if(!valid()||document.hidden)return;
-  if(phase==='ready'){if(audio){startBattleMusic(undefined,{boss:game.boss===true});battleSfx('select');}enter('battle',BATTLE_MS);return;}
+  if(phase==='ready'){if(audio){startBattleMusic(undefined,{boss:game.boss===true});battleSfx('select');if(battleEffectsEnabled())window.mushiverseKuromuVoice?.play('battle_start','battle');}enter('battle',BATTLE_MS);return;}
   if(phase==='battle'){enter('play',SOLO_TURN_MS);return;}
   if(phase==='play'){resolve();return;}
   if(phase==='impact'){
@@ -208,6 +211,7 @@ export function mountBattleV1Preview(){
    if(game.winner){
     phase='result';stopBattleMusic();if(audio)try{battleSfx(game.winner==='player'?'win':'loss');}catch{}
     render();resultAudioTimer=setTimeout(()=>{resultAudioTimer=null;if(phase==='result')stopBattleSfx();},1100);
+    if(game.winner==='player'&&audio&&battleEffectsEnabled())window.mushiverseKuromuVoice?.play('victory','battle',{delay:2400,guard:()=>valid()&&phase==='result'&&!isKoNarrationPlaying()});
    }else enter('play',SOLO_TURN_MS);
   }
  }

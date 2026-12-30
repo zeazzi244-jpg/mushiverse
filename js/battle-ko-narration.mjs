@@ -3,6 +3,7 @@
 const normal=new URL('../assets/audio/mushiverse_ko_narrator_high_rise_v2.wav',import.meta.url);
 const bossVoice=new URL('../assets/audio/mushiverse_boss_ko_narrator_high_rise_v2.wav',import.meta.url);
 let active=null,generation=0;
+export function isKoNarrationPlaying(){return active!==null;}
 
 export function stopKoNarration(){
  generation++;
