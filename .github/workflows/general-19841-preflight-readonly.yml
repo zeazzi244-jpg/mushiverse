@@ -1,0 +1,32 @@
+name: General 19841 submission state read-only
+on:
+  push:
+    branches: ['dev/rikuto2-general-19841-preflight-readonly-20261230']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general-19841-preflight-readonly-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const base='72024571659d1896bd4b78034920d25a95af46ab';
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            if(diff.behind_by!==0||diff.ahead_by!==1||diff.merge_base_commit?.sha!==base||JSON.stringify(diff.files.map(x=>x.filename).sort())!==JSON.stringify(['.github/workflows/general-19841-preflight-readonly.yml','scripts/read-general-19841-state.mjs'].sort())||diff.files.some(x=>x.status!=='added'))throw Error('Unexpected scope');
+            core.exportVariable('EXACT_READ_ONLY','true');
+      - run: node scripts/read-general-19841-state.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}

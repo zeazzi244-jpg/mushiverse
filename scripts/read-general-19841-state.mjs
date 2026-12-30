@@ -1,0 +1,14 @@
+import {apple} from './restore-ios-signing.mjs';
+import {all} from './check-owner-testflight.mjs';
+const APP='6826061606',BUILD='650b439c-ed13-4fc7-86ef-b49bad7fc974',OLD='ad159757-29ff-4e8d-8d7e-cce53e4ab776';
+if(process.env.GITHUB_REPOSITORY!=='zeazzi244-jpg/mushiverse'||process.env.GITHUB_REF!=='refs/heads/dev/rikuto2-general-19841-preflight-readonly-20261230'||process.env.EXACT_READ_ONLY!=='true')throw Error('Unauthorized status mode');
+const read=p=>apple(p,'GET'),data=async p=>(await read(p)).data,list=(p,q={})=>all(p,q,read),f=(type,...cols)=>({['fields['+type+']']:cols.join(',')});
+const build=await data('builds/'+BUILD+'?fields%5Bbuilds%5D=version%2CprocessingState%2CbuildAudienceType%2Cexpired');
+if(build.attributes.version!=='19841'||build.attributes.processingState!=='VALID'||build.attributes.buildAudienceType!=='APP_STORE_ELIGIBLE')throw Error('Expected eligible build not verified');
+const subs=await list('apps/'+APP+'/reviewSubmissions',f('reviewSubmissions','platform','state','submittedDate'));
+const versions=await list('apps/'+APP+'/appStoreVersions',f('appStoreVersions','versionString','platform','appStoreState','appVersionState','releaseType'));
+const rows=[];for(const v of versions.filter(v=>v.attributes.platform==='IOS')){const link=await data('appStoreVersions/'+v.id+'/relationships/build'); rows.push({id:v.id,number:v.attributes.versionString,state:v.attributes.appVersionState??v.attributes.appStoreState,release:v.attributes.releaseType,build:link?.id??null})}
+const reviews=[];for(const s of subs.filter(s=>s.attributes.platform==='IOS')){const item=await list('reviewSubmissions/'+s.id+'/items',f('reviewSubmissionItems','appStoreVersion','state'));reviews.push({id:s.id,state:s.attributes.state,items:item.map(x=>({id:x.id,state:x.attributes?.state??null,version:x.relationships?.appStoreVersion?.data?.id??null}))})}
+const locs=await list('appStoreVersions/'+OLD+'/appStoreVersionLocalizations',f('appStoreVersionLocalizations','locale','description','keywords','supportUrl'));
+const detail=await data('appStoreVersions/'+OLD+'/appStoreReviewDetail?fields%5BappStoreReviewDetails%5D=contactFirstName%2CcontactLastName%2CcontactEmail%2CcontactPhone%2CdemoAccountRequired%2CdemoAccountName%2CdemoAccountPassword');
+console.log(JSON.stringify({build:BUILD,versions:rows,reviewSubmissions:reviews,localizations:locs.map(x=>({locale:x.attributes.locale,complete:['description','keywords','supportUrl'].every(k=>!!x.attributes[k])})),reviewAccess:detail?.attributes.demoAccountRequired===true&&['contactFirstName','contactLastName','contactEmail','contactPhone','demoAccountName','demoAccountPassword'].every(k=>!!detail.attributes[k]),writeCount:0}));
