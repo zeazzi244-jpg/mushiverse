@@ -317,6 +317,12 @@ function renderMatch(){
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
   const reveal=roundReveal(own,foe,rr,a);if(reveal)body.append(reveal);
   const result=node('div',t('ターン ','Turn ')+rr.turn+' · '+(labels[own]?.[ja()?0:1]??'')+' × '+(labels[foe]?.[ja()?0:1]??'')+' · '+t('ダメージ ','Damage ')+rr.damage,'mvOnlineRoomResult');
+  if(rr.outcome===1||rr.outcome===-1){
+   const hitOpponent=(rr.outcome===1)===a;
+   const target=hitOpponent?m.opponent:m.own;
+   result.append(node('strong',' · '+(hitOpponent?t('あいてが被弾','Opponent hit'):t('あなたが被弾','You were hit'))+
+    (Number.isInteger(target?.hp)&&Number.isInteger(target?.maxHp)?' · HP '+target.hp+' / '+target.maxHp:'')));
+  }
   result.setAttribute('role','status');body.append(result);
   if(rr.skillUsed===true&&(rr.outcome===1||rr.outcome===-1)){
    const ownUsed=(rr.outcome===1)===a;
