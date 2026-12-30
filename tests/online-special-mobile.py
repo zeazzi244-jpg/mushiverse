@@ -104,6 +104,8 @@ try:
                 expect(d.locator('#mvOnlineRoomSpecialHint')).to_contain_text('じゃんけんに勝つと発動')
                 assert sp(d).evaluate('b=>b.getBoundingClientRect().height>=44')
                 gauge(d,0)
+            if environ.get('ONLINE_ROUND_PAUSE_FIXTURE')=='1':
+                first=ctl('round-timing');assert first['choiceSeconds']==30 and first['pendingPicks']==0,first
             # Ten real tied rounds reach full gauge on both devices, without altering HP.
             initial=[d.locator('#mvOnlineRoomStage progress').evaluate_all('es=>es.map(e=>e.value)') for d in (da,db)]
             for turn in range(1,11):
@@ -118,7 +120,7 @@ try:
                         expect(d.locator('#mvOnlineRoomClock')).to_contain_text('次のターンまで')
                         expect(d.locator('[data-online-hand="rock"]')).to_be_disabled()
                     timing=ctl('round-timing')
-                    assert timing['choiceSeconds']==10 and timing['resultSecondsLeft']>0 and timing['pendingPicks']==0,timing
+                    assert timing['choiceSeconds']==30 and timing['resultSecondsLeft']>0 and timing['pendingPicks']==0,timing
                     state=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
                     mid=state['data']['room']['id']
                     early=post('/api',{'owner':A,'kind':'combat','payload':{'action':'hand','match':mid,'turn':1,'hand':'paper','special':False}})

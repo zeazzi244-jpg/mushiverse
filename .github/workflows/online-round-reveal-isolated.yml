@@ -64,7 +64,7 @@ jobs:
           echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
       - name: Existing two-mobile full-path tests without old PVP tables
         run: |
-          case "${{ matrix.mode }}" in pilot-special) ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-special-mobile.py ;; pilot) ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 python3 tests/online-room-mobile.py ;; private) python3 tests/online-room-mobile.py ;; ranked) python3 tests/online-ranked-mobile.py ;; social) python3 tests/social-online-real-mobile.py ;; esac
+          case "${{ matrix.mode }}" in pilot-special) ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-special-mobile.py ;; pilot) ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-room-mobile.py ;; private) python3 tests/online-room-mobile.py ;; ranked) python3 tests/online-ranked-mobile.py ;; social) python3 tests/social-online-real-mobile.py ;; esac
       - name: Confirm protected fixture unchanged after UI tests
         run: |
           psql -v ON_ERROR_STOP=1 -c "do \$\$begin if fixture_audit.protected_fingerprints() is distinct from (select fingerprints from fixture_audit.snapshot) then raise exception 'protected rows changed';end if;end\$\$;"

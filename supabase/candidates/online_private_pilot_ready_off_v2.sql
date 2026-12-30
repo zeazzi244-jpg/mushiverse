@@ -26,7 +26,7 @@ revoke all on table mushiverse_online_pilot.ready_checks from public,anon,authen
 create or replace function public.online_pilot_combat_v1(p_uid uuid,p_action text,p_match uuid,p_turn integer default null,p_hand text default null,
  p_special boolean default null,p_revision integer default null,p_game jsonb default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare r mushiverse_online_v2.battle_rooms%rowtype; ready mushiverse_online_pilot.ready_checks%rowtype; result jsonb; act text:=p_action; t timestamptz; prior_turn int;
+declare r mushiverse_online_v2.battle_rooms%rowtype; ready mushiverse_online_pilot.ready_checks%rowtype; result jsonb; act text:=p_action; t timestamptz; prior_turn int; prior_attempt int; prior_status text; prior_paused uuid;
  denied constant jsonb:='{"ok":false,"reason":"unavailable"}';
  invalid constant jsonb:='{"ok":false,"reason":"invalid"}';
 begin
@@ -36,7 +36,7 @@ begin
  -- consume holds the shared xact lock; core also holds it. All ready transitions and initialize are serialized.
  select * into r from mushiverse_online_v2.battle_rooms where id=p_match and mode='private' and p_uid in(a,b) for update;
  if not found or r.b is null or not mushiverse_online_pilot.pair_allowed(r.a,r.b) then return denied;end if;
- t:=clock_timestamp();prior_turn:=r.turn;
+ t:=clock_timestamp();prior_turn:=r.turn;prior_attempt:=r.attempt_no;prior_status:=r.status;prior_paused:=r.paused_for;
  if p_action='hand' and r.status='playing' then
    select * into ready from mushiverse_online_pilot.ready_checks where match_id=r.id;
    if found and ready.round_starts_at is not null and t<ready.round_starts_at then act:='status';end if;
@@ -66,14 +66,28 @@ begin
    end if;
    result:=result||jsonb_build_object('server_now',clock_timestamp(),'ready_check',jsonb_build_object('a_ready',ready.a_ready,'b_ready',ready.b_ready,'starts_at',ready.starts_at));
  end if;
+ -- The existing core supplies ten seconds. Only genuine initialization, recovered
+ -- reconnect, or newly settled non-terminal pilot rounds receive the extra 20 seconds.
+ -- These changes are inside the same transaction and never extend a duplicate request.
+ if result->'match'->>'status'='playing' and (
+   (p_action='initialize' and prior_status='ready') or
+   (p_action in('status','heartbeat') and prior_status='playing' and prior_paused is not null
+    and result->'match'->>'paused_for' is null and (result->'match'->>'attempt_no')::int=prior_attempt+1)
+ ) then
+   update mushiverse_online_v2.battle_rooms set round_deadline=round_deadline+interval '20 seconds'
+   where id=p_match and status='playing' returning * into r;
+   update mushiverse_online_pilot.ready_checks set round_starts_at=r.round_deadline-interval '30 seconds' where match_id=r.id;
+   if not found then raise exception 'READY_ROUND_WITHOUT_HANDSHAKE';end if;
+   result:=result||jsonb_build_object('match',mushiverse_online_v2.internal_match(r),'server_now',clock_timestamp());
+ end if;
  -- Only a newly settled, non-terminal round earns one result-display interval.
- -- Duplicate/late settle retries cannot extend the clock. The next 10 seconds
+ -- Duplicate/late settle retries cannot extend the clock. The next 30 seconds
  -- begin after the three seconds of result display, on the authoritative server.
  if p_action='settle' and result->'match'->>'status'='playing' and
   (result->'match'->>'turn')::int=prior_turn+1 then
-   update mushiverse_online_v2.battle_rooms set round_deadline=round_deadline+interval '3 seconds'
+   update mushiverse_online_v2.battle_rooms set round_deadline=round_deadline+interval '23 seconds'
    where id=p_match and turn=prior_turn+1 and status='playing' returning * into r;
-   update mushiverse_online_pilot.ready_checks set round_starts_at=r.round_deadline-interval '10 seconds'
+   update mushiverse_online_pilot.ready_checks set round_starts_at=r.round_deadline-interval '30 seconds'
    where match_id=r.id returning * into ready;
    if not found then raise exception 'READY_ROUND_WITHOUT_HANDSHAKE';end if;
    result:=result||jsonb_build_object('match',mushiverse_online_v2.internal_match(r),'server_now',clock_timestamp());
@@ -83,6 +97,6 @@ begin
    if found then result:=result||jsonb_build_object('round_starts_at',ready.round_starts_at);end if;
  end if;
  return result;
-end$;
+end$$;
 revoke all on function public.online_pilot_combat_v1(uuid,text,uuid,integer,text,boolean,integer,jsonb) from public,anon,authenticated,service_role;
 commit;

@@ -125,7 +125,7 @@ function renderMenu(){
 function renderEntry(){
  clearBody('entry');room=match=null;battleMode='private';joinCode=null;localPhrase=null;customMode=null;
  body.append(node('h3',t('合言葉バトル','Room-code battle')),
- node('p',t('1枚・1対1・10秒じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1, 10-second choices. No entry fee, rewards or rating change.')),
+ node('p',pilotOwner===actor?t('1枚・1対1じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1. No entry fee, rewards or rating change.'):t('1枚・1対1・10秒じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1, 10-second choices. No entry fee, rewards or rating change.')),
  ...(pilotOwner===actor?[node('p',t('本人・許可済みテスター限定。サーバー確認済みの100種のカードのみ使えます。ほかのカードは失われません。','Owner and approved testers only. Server-proven cards from 100 classic species only; other cards are unchanged.'))]:[]),
  button(t('部屋を作る','Create room'),()=>void run(f=>loadCards('create',f)),'mvOnlineRoomCreate'),
  button(t('部屋に入る','Join room'),renderCode,'mvOnlineRoomJoin'),
@@ -295,7 +295,7 @@ function renderMatch(){
   if(check.selfReady&&check.opponentReady&&Number.isFinite(Date.parse(check.startsAt))){
    const count=node('h2','', 'mvOnlineReadyCountdown');count.setAttribute('aria-live','polite');body.append(count);updateTimer();ticking=setInterval(updateTimer,125);
   }else{
-   body.append(node('p',t('2人とも準備OKになったら、3秒後にバトル開始！','After both players are ready, the battle starts in three seconds.')));
+   body.append(node('p',t('2人とも準備OKになったら、3秒後にバトル開始！ 手を選ぶ時間は30秒。','After both players are ready, the battle starts in three seconds! You have 30 seconds to choose a hand.')));
    const ready=button(check.selfReady?t('あいてを待っています','Waiting for opponent'):t('準備OK！','Ready!'),()=>void run(f=>{if(match?.id!==m.id||match.phase!=='ready'||match.readyCheck?.selfReady)return;return loadMatch('ready',f)}),'mvOnlineReadyConfirm');
    if(check.selfReady){ready.dataset.unavailable='true';ready.disabled=true}body.append(ready);
   }

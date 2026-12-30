@@ -158,6 +158,8 @@ try:
             db=enter(pb);expect(db.locator('#mvOnlineRoomStage')).to_be_visible()
             expect(da.locator('[data-online-hand="rock"]')).to_be_enabled()
             expect(db.locator('[data-online-hand="scissors"]')).to_be_enabled()
+            if environ.get('ONLINE_ROUND_PAUSE_FIXTURE')=='1':
+                recovered=ctl('round-timing');assert recovered['choiceSeconds']==30 and recovered['pendingPicks']==0,recovered
             expect(da.locator('#mvOnlineRoomResult')).to_have_count(0)
             # Connection loss leaves retry UI; no locally fabricated outcome.
             assert ctl('offline',owner=A)['ok']
