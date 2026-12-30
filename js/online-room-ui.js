@@ -57,18 +57,39 @@ function seconds(){
  return Number.isFinite(d)?Math.max(0,Math.ceil((d-serverTime-(performance.now()-clockAt))/1000)):null
 }
 function setBusy(on,quiet=false){busy=on;quietPolling=on&&quiet;for(const e of body.querySelectorAll('button,input'))e.disabled=(on&&!quiet)||e.dataset.unavailable==='true';updateTimer()}
+// The server owns the gauge/round result. Arming is only a local preference
+// for this attempt; selecting a hand sends that preference, never a damage claim.
+function specialGauge(m){return Number.isFinite(m?.own?.gauge)?Math.max(0,Math.min(100,m.own.gauge)):0}
+function canArmSpecial(m){
+ return m?.phase==='playing'&&specialGauge(m)>=100&&!m.selected&&!m.awaitingReconnect&&!networkFailed&&seconds()>0&&(!busy||quietPolling);
+}
+function syncSpecialControl(){
+ const sp=body.querySelector('#mvOnlineRoomSpecial');if(!sp||!match)return;
+ const gauge=specialGauge(match),ready=gauge>=100;
+ if(!ready)special=false;
+ sp.disabled=!canArmSpecial(match);
+ sp.dataset.ready=String(ready);sp.setAttribute('aria-pressed',String(special));
+ const label=special?t('必殺技 選択中！','Special armed!'):ready?t('必殺技 OK！','Special ready!'):t('必殺技 チャージ中 ','Special charging ')+gauge+'%';
+ if(sp.textContent!==label)sp.textContent=label;
+}
 function updateTimer(){
  if(screen!=='match'||!match)return;
+ if(match.phase==='ready'&&match.readyCheck){
+  const c=body.querySelector('#mvOnlineReadyCountdown'),d=Date.parse(match.readyCheck.startsAt);
+  if(c&&Number.isFinite(d)){const left=Math.max(0,Math.ceil((d-(serverTime+performance.now()-clockAt))/1000));const label=left?String(left):'BATTLE!';if(c.textContent!==label)c.textContent=label;}
+  return
+ }
  const sec=seconds(),c=body.querySelector('#mvOnlineRoomClock');
  if(c)c.textContent=sec===null?'':(match.awaitingReconnect?t('復帰猶予 ','Reconnect '):t('残り ','Time '))+sec+t(' 秒','s');
- for(const b of body.querySelectorAll('[data-online-hand],#mvOnlineRoomSpecial'))b.disabled=(busy&&!quietPolling)||networkFailed||!!match.selected||!!match.awaitingReconnect||sec===null||sec<=0;
+ for(const b of body.querySelectorAll('[data-online-hand]'))b.disabled=(busy&&!quietPolling)||networkFailed||!!match.selected||!!match.awaitingReconnect||sec===null||sec<=0;
+ syncSpecialControl();
  const claim=body.querySelector('#mvOnlineRoomClaim');if(claim)claim.disabled=(busy&&!quietPolling)||networkFailed||sec===null||sec>0;
 }
 function schedule(){
  clearTimeout(poll);if(!dialog.open||document.hidden||networkFailed)return;
  if(screen==='waiting')poll=setTimeout(()=>void run(loadState,true),1200);
  else if(screen==='rankqueue')poll=setTimeout(()=>void run(loadRankState,true),1800);
- else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f),true),1200)
+ else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f),true),match.phase==='ready'&&match.readyCheck?.selfReady?500:1200)
 }
 async function run(fn,quiet=false){
  if(!valid(epoch,actor))return;
@@ -226,7 +247,11 @@ function fighter(card,title){
  const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
  const bar=node('progress');bar.max=Math.max(1,Number(card.maxHp)||1);bar.value=Math.max(0,Number(card.hp)||0);
  bar.setAttribute('aria-label',title+' HP');e.append(bar,node('b','HP '+bar.value+' / '+bar.max));
- art(e,card.id,card.rarity);e.append(node('p',t('必殺技 ','Special ')+Math.max(0,Number(card.gauge)||0)+'%'));return e
+ art(e,card.id,card.rarity);
+ const gauge=Number.isFinite(card.gauge)?Math.max(0,Math.min(100,card.gauge)):0;
+ const gaugeText=node('p',t('必殺技 ','Special ')+gauge+'%');
+ gaugeText.className='mvOnlineRoomSpecialGauge';gaugeText.dataset.onlineSpecialGauge=String(gauge);gaugeText.dataset.ready=String(gauge>=100);
+ e.append(gaugeText);return e
 }
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
@@ -246,11 +271,29 @@ function renderMatch(){
  if(m.phase==='expired'||m.phase==='cancelled'){
   body.append(node('h2',t('無効試合（勝敗なし）','No contest'),'mvOnlineRoomEnd'),button(t('もどる','Back'),battleMode==='ranked'?renderRankEntry:renderEntry));return
  }
+ if(m.phase==='ready'&&m.readyCheck&&battleMode==='private'){
+  const check=m.readyCheck;
+  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
+  const state=node('p',t('あなた：','You: ')+(check.selfReady?t('準備OK','Ready'):t('準備中','Not ready'))+' / '+t('あいて：','Opponent: ')+(check.opponentReady?t('準備OK','Ready'):t('準備中','Not ready')),'mvOnlineReadyStatus');state.setAttribute('role','status');body.append(state);
+  if(check.selfReady&&check.opponentReady&&Number.isFinite(Date.parse(check.startsAt))){
+   const count=node('h2','', 'mvOnlineReadyCountdown');count.setAttribute('aria-live','polite');body.append(count);updateTimer();ticking=setInterval(updateTimer,125);
+  }else{
+   body.append(node('p',t('2人とも準備OKになったら、3秒後にバトル開始！','After both players are ready, the battle starts in three seconds.')));
+   const ready=button(check.selfReady?t('あいてを待っています','Waiting for opponent'):t('準備OK！','Ready!'),()=>void run(f=>{if(match?.id!==m.id||match.phase!=='ready'||match.readyCheck?.selfReady)return;return loadMatch('ready',f)}),'mvOnlineReadyConfirm');
+   if(check.selfReady){ready.dataset.unavailable='true';ready.disabled=true}body.append(ready);
+  }
+  body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));return
+ }
  if(m.phase!=='playing'&&m.phase!=='finished'){body.append(node('p',t('対戦を準備中です。','Preparing the battle.')));return}
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
   const result=node('div',t('ターン ','Turn ')+rr.turn+' · '+(labels[own]?.[ja()?0:1]??'')+' × '+(labels[foe]?.[ja()?0:1]??'')+' · '+t('ダメージ ','Damage ')+rr.damage,'mvOnlineRoomResult');
-  result.setAttribute('role','status');body.append(result)
+  result.setAttribute('role','status');body.append(result);
+  if(rr.skillUsed===true&&(rr.outcome===1||rr.outcome===-1)){
+   const ownUsed=(rr.outcome===1)===a;
+   const effect=node('p',ownUsed?t('あなたの必殺技 発動！','Your special activated!'):t('あいての必殺技 発動！','Opponent special activated!'),'mvOnlineRoomSpecialResult');
+   effect.setAttribute('role','status');body.append(effect)
+  }
  }
  if(m.phase==='finished'){
   const won=m.winner==='you';
@@ -273,10 +316,15 @@ function renderMatch(){
  }else{
   body.append(node('p',m.selected?t('あなたの手は確定済み','Your choice is locked'):t('手を選んでね','Choose your hand'),'mvOnlineRoomLock'),
    node('p',m.opponentSelected?t('あいて：選択済み（非公開）','Opponent locked (hidden)'):t('あいて：選択中','Opponent choosing'),'mvOnlineRoomOpponent'));
-  const sp=button(t('必殺技を選ぶ','Select special'),()=>{special=!special;sp.setAttribute('aria-pressed',String(special))},'mvOnlineRoomSpecial');
-  sp.setAttribute('aria-pressed',String(special));sp.hidden=(m.own?.gauge??0)<100;body.append(sp);
+  const sp=button('',()=>{
+   if(match?.id!==m.id||match.turn!==m.turn||!canArmSpecial(match))return;
+   special=!special;syncSpecialControl()
+  },'mvOnlineRoomSpecial');
+  sp.setAttribute('aria-describedby','mvOnlineRoomSpecialHint');body.append(sp);
+  body.append(node('p',t('100%になったら必殺技を押してから手を選ぶ。じゃんけんに勝つと発動！','At 100%, tap Special, then choose a hand. Win the round to activate it!'),'mvOnlineRoomSpecialHint'));
+  syncSpecialControl();
   const controls=node('div',null,'mvOnlineRoomHands');
-  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;const chosenSpecial=special;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
+  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
  }
  if(battleMode==='private')body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));
  else body.append(node('p',t('対戦中に閉じても復帰できますが、切断猶予後は不戦敗になることがあります。','Closing during a battle allows reconnect, but a disconnect may be forfeited after the grace period.')));

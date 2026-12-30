@@ -19,3 +19,12 @@ body.mv128Kids #mvOnlineRoomDialog{display:none!important}
 #mvOnlineRankRows,#mvOnlineRankHistoryRows,#mvOnlineRankRewardRows{padding-left:24px;overflow-wrap:anywhere}
 #mvOnlineRankRows li,#mvOnlineRankHistoryRows li,#mvOnlineRankRewardRows li{padding:8px 0;border-bottom:1px solid #365d49}
 #mvOnlineRankQueueStatus,#mvOnlineRankOwn{color:#ffe39c}
+
+/* Special remains visible while charging; active/armed states are distinct. */
+#mvOnlineRoomDialog #mvOnlineRoomSpecial{min-height:52px;margin-bottom:4px;border:2px solid #9ba99b;font-size:1.12rem;background:#26372e;color:#fff5dd}
+#mvOnlineRoomDialog #mvOnlineRoomSpecial:disabled[data-ready="false"]{opacity:1;color:#e3eadf;border-color:#7d9080;background:#22332a}
+#mvOnlineRoomDialog #mvOnlineRoomSpecial[data-ready="true"]{background:linear-gradient(#ffe19a,#e6a543);border-color:#fff1b9;color:#30210a;box-shadow:0 0 8px #f5bd6170}
+#mvOnlineRoomDialog #mvOnlineRoomSpecial[aria-pressed="true"]{background:linear-gradient(#8debb1,#39a16e);border-color:#dcffe7;color:#052c15;box-shadow:0 0 8px #67db9b90}
+#mvOnlineRoomSpecialHint{margin:2px 0 10px;color:#fff5dd;text-align:center;font-size:.88rem;line-height:1.35}
+.mvOnlineRoomFighter .mvOnlineRoomSpecialGauge{padding:3px;border:1px solid #698675;border-radius:8px;font-weight:700}
+.mvOnlineRoomFighter .mvOnlineRoomSpecialGauge[data-ready="true"],#mvOnlineRoomSpecialResult{padding:6px;border:1px solid #ffe19a;border-radius:8px;background:#4b3517;color:#ffefb6;font-weight:800;text-align:center;margin:4px 0}
