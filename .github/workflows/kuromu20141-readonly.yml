@@ -1,0 +1,33 @@
+name: Kuromu 20141 owner and existing review read-only
+on:
+  push:
+    branches: ['dev/rikuto2-kuromu20141-readonly-20261230']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact upload and processing proof only
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52733225751})).data;
+            if(run.head_sha!=='319bbd010d1211b39cafd7a84b00a6e48e75e433'||run.head_branch!=='dev/rikuto2-kuromu-recovery-owner-testflight-20261230'||run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success')throw Error('Upload identity missing');
+            const j=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:163207860667})).data;
+            if(j.head_sha!==run.head_sha||j.run_id!==run.id||!['Export signed IPA for App Store distribution','Verify TestFlight processing','Verify internal-only candidate without review or external assignment'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success')))throw Error('Upload and Apple processing proof missing');
+            core.exportVariable('KUROMU_UPLOAD_PROOF','true');
+      - name: GET-only owner and review state
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+        run: node scripts/check-kuromu20141-status.mjs
