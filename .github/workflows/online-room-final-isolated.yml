@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v5
         if: matrix.mode == 'mixed'
         with:
-          ref: 812fce8e7b49da806b97d9fd1422bbf0dc4be5dc
+          ref: c1ae286e0af0893d1b8b7ece857c6be5bfd8b139
           path: friend-source
           persist-credentials: false
       - if: matrix.mode == 'mixed'
