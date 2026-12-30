@@ -4,12 +4,18 @@ create table mushiverse_online_pilot.listed_rooms(
  room_id uuid primary key references mushiverse_online_v2.battle_rooms(id) on delete cascade
 );
 revoke all on mushiverse_online_pilot.listed_rooms from public,anon,authenticated,service_role;
+create function mushiverse_online_pilot.directory_enabled() returns boolean
+language sql stable set search_path='' as $select false$;
+revoke all on function mushiverse_online_pilot.directory_enabled() from public,anon,authenticated,service_role;
 alter function public.online_pilot_lobby_v1(text,integer,text) set schema mushiverse_online_pilot;
 revoke all on function mushiverse_online_pilot.online_pilot_lobby_v1(text,integer,text) from public,anon,authenticated,service_role;
 create function public.online_pilot_lobby_v1(p_action text,p_card integer default null,p_code text default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare result jsonb; secret text; u uuid:=auth.uid();
 begin
+ if p_action in ('public-list','public-create','public-join') and not mushiverse_online_pilot.directory_enabled() then
+  return '{"ok":false,"reason":"UNAVAILABLE"}';
+ end if;
  if p_action='public-list' then
   if p_card is not null or p_code is not null or not mushiverse_online_pilot.consume(u) then return '{"ok":false}';end if;
   select coalesce(jsonb_agg(x.id order by x.expires_at,x.id),'[]') into result from
@@ -33,7 +39,7 @@ begin
   return result;
  end if;
  result:=mushiverse_online_pilot.online_pilot_lobby_v1(p_action,p_card,p_code);
- if p_action='capabilities' and result->>'available'='true' then result:=result||'{"publicRooms":true}'::jsonb;end if;
+ if p_action='capabilities' and result->>'available'='true' and mushiverse_online_pilot.directory_enabled() then result:=result||'{"publicRooms":true}'::jsonb;end if;
  return result;
 end$$;
 revoke all on function public.online_pilot_lobby_v1(text,integer,text) from public,anon,authenticated,service_role;
