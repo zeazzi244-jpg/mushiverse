@@ -183,6 +183,9 @@ try:
             expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
             assert da.locator('#mvOnlineRoomStage [data-battle-preferred-hand]').count()==2
             assert da.locator('#mvOnlineRoomStage [data-battle-power]').count()==2
+            # Both clients show the KO immediately and finish the 460 ms HP animation.
+            for player,index in ((pa,1),(pb,0)):
+                player.wait_for_function("i=>document.querySelectorAll('#mvOnlineRoomStage progress')[i]?.value===0",arg=index,timeout=1800)
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
             summary=ctl('summary');assert summary['active']==0 and summary['results']>0
@@ -203,6 +206,10 @@ try:
             da.locator('#mvOnlineRoomPassphraseNext').tap()
             da.locator('[data-online-card="1"]').tap()
             expect(da.locator('#mvOnlineRoomPassphrase')).to_have_text(canonical)
+            pa.context.grant_permissions(['clipboard-read','clipboard-write'],origin=url.rstrip('/'))
+            da.locator('#mvOnlineRoomCopy').tap()
+            copied=pa.evaluate("navigator.clipboard.readText()")
+            assert copied==canonical
             expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
             state=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
             assert state['data']['room']['customPassphrase'] is True and state['data']['room']['code'] is None
@@ -217,7 +224,7 @@ try:
             expect(da.get_by_text('合言葉は保存していません。',exact=False)).to_be_visible()
             db=enter(pb)
             db.locator('#mvOnlineRoomJoinPassphrase').tap()
-            db.locator('#mvOnlineRoomPassphraseInput').fill(canonical)
+            db.locator('#mvOnlineRoomPassphraseInput').fill(copied)
             db.locator('#mvOnlineRoomPassphraseNext').tap()
             db.locator('[data-online-card="2"]').tap()
             for d in (da,db):
