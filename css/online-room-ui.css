@@ -53,8 +53,8 @@ body.mv128Kids #mvOnlineRoomDialog{display:none!important}
 
 #mvOnlineRoomStage .mvOnlinePlayedHand{display:block;margin:.3rem auto 0;padding:.18em .4em;border:1px solid currentColor;border-radius:.5rem;background:#111c20;color:#fff;font-weight:800;text-align:center}
 #mvOnlineRoomDialog [data-hand="rock"],#mvOnlineRoomDialog [data-online-hand="rock"]{border-bottom:3px solid #ec776e}
-#mvOnlineRoomDialog [data-hand="scissors"],#mvOnlineRoomDialog [data-online-hand="scissors"]{border-bottom:3px solid #79b9ff}
-#mvOnlineRoomDialog [data-hand="paper"],#mvOnlineRoomDialog [data-online-hand="paper"]{border-bottom:3px solid #79dea3}
+#mvOnlineRoomDialog [data-hand="scissors"],#mvOnlineRoomDialog [data-online-hand="scissors"]{border-bottom:3px solid #f5cf52}
+#mvOnlineRoomDialog [data-hand="paper"],#mvOnlineRoomDialog [data-online-hand="paper"]{border-bottom:3px solid #79b9ff}
 @media(prefers-reduced-motion:no-preference){
  #mvOnlineRoomStage[data-special] [data-impact]::after{content:"";position:absolute;pointer-events:none;inset:12% 7%;border:3px solid #f4ca84;border-radius:50%;opacity:0;animation:mvOnlineImpactRing 460ms ease-out}
 }
