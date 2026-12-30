@@ -52,6 +52,11 @@ function close(){
  epoch++;stop();room=rankState=match=null;battleMode=null;joinCode=null;localPhrase=null;customMode=null;actor=null;busy=false;quietPolling=false;pendingAction=null;special=false;specialTurn=-1;rendered='';networkFailed=false;screen='menu';body?.replaceChildren();if(note)note.textContent='';if(dialog?.open)dialog.close()
 }
 function syncClock(r){const x=Date.parse(r?.serverNow);if(Number.isFinite(x)){clockAt=performance.now();serverTime=x}}
+function resultPauseSeconds(){
+ const start=Date.parse(match?.roundStartsAt);
+ if(match?.phase!=='playing'||match.awaitingReconnect||!Number.isFinite(start))return 0;
+ return Math.max(0,Math.ceil((start-serverTime-(performance.now()-clockAt))/1000));
+}
 function seconds(){
  const d=Date.parse(match?.reconnectDeadline??match?.deadline);
  return Number.isFinite(d)?Math.max(0,Math.ceil((d-serverTime-(performance.now()-clockAt))/1000)):null
@@ -61,7 +66,7 @@ function setBusy(on,quiet=false){busy=on;quietPolling=on&&quiet;for(const e of b
 // for this attempt; selecting a hand sends that preference, never a damage claim.
 function specialGauge(m){return Number.isFinite(m?.own?.gauge)?Math.max(0,Math.min(100,m.own.gauge)):0}
 function canArmSpecial(m){
- return m?.phase==='playing'&&specialGauge(m)>=100&&!m.selected&&!m.awaitingReconnect&&!networkFailed&&seconds()>0&&(!busy||quietPolling);
+ return m?.phase==='playing'&&specialGauge(m)>=100&&!m.selected&&!m.awaitingReconnect&&!networkFailed&&resultPauseSeconds()===0&&seconds()>0&&(!busy||quietPolling);
 }
 function syncSpecialControl(){
  const sp=body.querySelector('#mvOnlineRoomSpecial');if(!sp||!match)return;
@@ -79,9 +84,9 @@ function updateTimer(){
   if(c&&Number.isFinite(d)){const left=Math.max(0,Math.ceil((d-(serverTime+performance.now()-clockAt))/1000));const label=left?String(left):'BATTLE!';if(c.textContent!==label)c.textContent=label;}
   return
  }
- const sec=seconds(),c=body.querySelector('#mvOnlineRoomClock');
- if(c)c.textContent=sec===null?'':(match.awaitingReconnect?t('復帰猶予 ','Reconnect '):t('残り ','Time '))+sec+t(' 秒','s');
- for(const b of body.querySelectorAll('[data-online-hand]'))b.disabled=(busy&&!quietPolling)||networkFailed||!!match.selected||!!match.awaitingReconnect||sec===null||sec<=0;
+ const sec=seconds(),pause=resultPauseSeconds(),c=body.querySelector('#mvOnlineRoomClock');
+ if(c){c.dataset.resultPause=String(pause>0);c.textContent=pause?t('次のターンまで ','Next round in ')+pause+t(' 秒','s'):sec===null?'':(match.awaitingReconnect?t('復帰猶予 ','Reconnect '):t('残り ','Time '))+sec+t(' 秒','s');}
+ for(const b of body.querySelectorAll('[data-online-hand]'))b.disabled=(busy&&!quietPolling)||networkFailed||!!match.selected||!!match.awaitingReconnect||pause>0||sec===null||sec<=0;
  syncSpecialControl();
  const claim=body.querySelector('#mvOnlineRoomClaim');if(claim)claim.disabled=(busy&&!quietPolling)||networkFailed||sec===null||sec>0;
 }
@@ -253,6 +258,18 @@ function fighter(card,title){
  gaugeText.className='mvOnlineRoomSpecialGauge';gaugeText.dataset.onlineSpecialGauge=String(gauge);gaugeText.dataset.ready=String(gauge>=100);
  e.append(gaugeText);return e
 }
+// Only resolved server history may reveal a hand. Never render pending opponent picks.
+function roundReveal(own,foe,rr,seatA){
+ const icons={rock:'✊',scissors:'✌️',paper:'✋'};
+ if(!Object.hasOwn(icons,own)||!Object.hasOwn(icons,foe)||![0,1,-1].includes(rr.outcome))return null;
+ const row=node('div',null,'mvOnlineRoundReveal');
+ const choice=(title,key,role)=>{const el=node('div');el.className='mvOnlineRoundChoice';el.dataset.hand=key;el.dataset.seat=role;
+  const icon=node('span',icons[key]);icon.className='mvOnlineRoundHand';icon.setAttribute('aria-hidden','true');
+  el.append(node('small',title),icon,node('b',labels[key][ja()?0:1]));return el};
+ const verdict=rr.outcome===0?t('あいこ','Draw'):((rr.outcome===1)===seatA?t('勝ち！','Win!'):t('負け','Lose'));
+ const center=node('strong',verdict);center.className='mvOnlineRoundVerdict';center.dataset.outcome=rr.outcome===0?'draw':(rr.outcome===1)===seatA?'win':'lose';
+ row.append(choice(t('あなた','You'),own,'self'),center,choice(t('あいて','Opponent'),foe,'opponent'));return row;
+}
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
  if(screen==='match'&&rendered){
@@ -287,6 +304,7 @@ function renderMatch(){
  if(m.phase!=='playing'&&m.phase!=='finished'){body.append(node('p',t('対戦を準備中です。','Preparing the battle.')));return}
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
+  const reveal=roundReveal(own,foe,rr,a);if(reveal)body.append(reveal);
   const result=node('div',t('ターン ','Turn ')+rr.turn+' · '+(labels[own]?.[ja()?0:1]??'')+' × '+(labels[foe]?.[ja()?0:1]??'')+' · '+t('ダメージ ','Damage ')+rr.damage,'mvOnlineRoomResult');
   result.setAttribute('role','status');body.append(result);
   if(rr.skillUsed===true&&(rr.outcome===1||rr.outcome===-1)){
@@ -324,7 +342,7 @@ function renderMatch(){
   body.append(node('p',t('100%になったら必殺技を押してから手を選ぶ。じゃんけんに勝つと発動！','At 100%, tap Special, then choose a hand. Win the round to activate it!'),'mvOnlineRoomSpecialHint'));
   syncSpecialControl();
   const controls=node('div',null,'mvOnlineRoomHands');
-  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
+  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
  }
  if(battleMode==='private')body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));
  else body.append(node('p',t('対戦中に閉じても復帰できますが、切断猶予後は不戦敗になることがあります。','Closing during a battle allows reconnect, but a disconnect may be forfeited after the grace period.')));

@@ -25,3 +25,12 @@ test('pilot fails closed when ready response missing or inconsistent; legacy ign
  }
  const r=await privateDuel(()=>{throw Error('must not call')},a,{action:'ready',match:id});assert.deepEqual(r,{ok:false,reason:'invalid'});
 });
+
+test('resolved private pilot round has separate server start and full 10-second deadline',async()=>{
+ const game={player:[{hp:80}],cpu:[{hp:70}],history:[{turn:1,playerHand:'rock',cpuHand:'scissors',outcome:1,damage:26}]};
+ const response={ok:true,server_now:'2026-12-30T01:00:08Z',round_starts_at:'2026-12-30T01:00:10Z',match:{...m,status:'playing',turn:1,attempt_no:2,game,round_deadline:'2026-12-30T01:00:20Z'}};
+ const r=await privateDuel(async()=>response,a,input,options);
+ assert.equal(r.match.roundStartsAt,'2026-12-30T01:00:10Z');assert.equal(Date.parse(r.match.deadline)-Date.parse(r.match.roundStartsAt),10000);
+ assert.equal(r.match.lastRound.playerHand,'rock');assert.equal(r.match.lastRound.cpuHand,'scissors');
+ const legacy=await privateDuel(async()=>response,a,input);assert.equal(legacy.match.roundStartsAt,undefined);
+});

@@ -28,3 +28,10 @@ body.mv128Kids #mvOnlineRoomDialog{display:none!important}
 #mvOnlineRoomSpecialHint{margin:2px 0 10px;color:#fff5dd;text-align:center;font-size:.88rem;line-height:1.35}
 .mvOnlineRoomFighter .mvOnlineRoomSpecialGauge{padding:3px;border:1px solid #698675;border-radius:8px;font-weight:700}
 .mvOnlineRoomFighter .mvOnlineRoomSpecialGauge[data-ready="true"],#mvOnlineRoomSpecialResult{padding:6px;border:1px solid #ffe19a;border-radius:8px;background:#4b3517;color:#ffefb6;font-weight:800;text-align:center;margin:4px 0}
+
+/* The two resolved hands are visible together; never display unconfirmed hands. */
+#mvOnlineRoundReveal{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin:6px 0;padding:6px;background:#10281d;border:1px solid #bfa266;border-radius:12px;text-align:center}
+.mvOnlineRoundChoice{min-width:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;border:1px solid #cbb478;border-radius:8px;padding:4px 2px;background:#243c2d;color:#fff8e6}
+.mvOnlineRoundChoice[data-seat="opponent"]{background:#422b29;border-color:#d99885}
+.mvOnlineRoundChoice small,.mvOnlineRoundChoice b{font-size:.8rem;line-height:1.1}.mvOnlineRoundHand{font-size:clamp(1.9rem,8vw,2.7rem);line-height:1.05}.mvOnlineRoundVerdict{color:#ffeab2;font-size:.95rem}.mvOnlineRoundVerdict[data-outcome="win"]{color:#9ef6b6}.mvOnlineRoundVerdict[data-outcome="lose"]{color:#ffaf9c}
+#mvOnlineRoomClock[data-result-pause="true"]{border:1px solid #f1c66d;border-radius:8px;background:#463518;color:#fff0b8}
