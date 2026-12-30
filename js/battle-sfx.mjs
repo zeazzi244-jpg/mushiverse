@@ -3,7 +3,7 @@
 let context=null;
 let generation=0;
 const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set(),handVoices=new Map();
-let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
+let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null,voiceMixActive=false,shortDuckUntil=0,shortDuckDepth=1;
 const MAX_RARITY_VOICES=6;
 let musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
 let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPending=false,lastFailure=0;
@@ -103,18 +103,31 @@ function musicOutput(ctx){
   if(typeof bus.gain.setTargetAtTime!=='function'){musicBus=null;musicBusContext=ctx;return ctx.destination;}
   musicBus?.disconnect?.();
   musicBus=bus;musicBusContext=ctx;
-  bus.gain.setValueAtTime(1,ctx.currentTime);bus.connect(ctx.destination);
+  shortDuckUntil=0;shortDuckDepth=1;
+  bus.gain.setValueAtTime(voiceMixActive?.15:1,ctx.currentTime);bus.connect(ctx.destination);
   return bus;
  }catch{return ctx.destination;}
 }
+// Independent attenuation on the existing music bus. Maintain the remaining
+// short SFX duck when voice starts/stops; don't restore BGM during speech.
+const voiceDepth=()=>voiceMixActive?.15:1;
+globalThis.document?.addEventListener?.('mushiverse:kuromu-battle-mix',e=>{
+ voiceMixActive=e.detail?.active===true;
+ const p=nativeMusicPlugin();if(p)optionalNativeCall(p,'voiceMix',{active:voiceMixActive,command:nextNativeCommand()});
+ try{if(musicBus&&musicBusContext){const t=musicBusContext.currentTime,g=musicBus.gain;
+  g.cancelScheduledValues(t);g.setTargetAtTime(Math.min(voiceDepth(),t<shortDuckUntil?shortDuckDepth:1),t,.025);
+  if(t<shortDuckUntil)g.setTargetAtTime(voiceDepth(),shortDuckUntil,.065);
+ }}catch{}
+});
 function duckMusicFor(seconds,depth=.4){
  if(nativeMusic&&!nativeMusic.pending){optionalNativeCall(nativeMusic.plugin,'duck',{command:nativeMusic.command,seconds,depth});return;}
  if(!musicBus||!musicBusContext||musicBusContext.state!=='running')return;
  try{
   const t=musicBusContext.currentTime,g=musicBus.gain;
+  shortDuckUntil=t+seconds;shortDuckDepth=depth;
   g.cancelScheduledValues(t);
-  g.setTargetAtTime(depth,t,.018);
-  g.setTargetAtTime(1,t+seconds,.065);
+  g.setTargetAtTime(Math.min(depth,voiceDepth()),t,.018);
+  g.setTargetAtTime(voiceDepth(),t+seconds,.065);
  }catch{}
 }
 function restoreMusicMix(){
@@ -122,7 +135,8 @@ function restoreMusicMix(){
  if(!musicBus||!musicBusContext)return;
  try{
   const t=musicBusContext.currentTime,g=musicBus.gain;
-  g.cancelScheduledValues(t);g.setTargetAtTime(1,t,.025);
+  shortDuckUntil=0;shortDuckDepth=1;
+  g.cancelScheduledValues(t);g.setTargetAtTime(voiceDepth(),t,.025);
  }catch{}
 }
 
