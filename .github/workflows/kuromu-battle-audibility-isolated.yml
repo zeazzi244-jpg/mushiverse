@@ -32,6 +32,7 @@ jobs:
       - run: python3 tests/kuromu-voice-mobile.py
       - run: python3 tests/kuromu-navigator-mobile.py
       - run: python3 tests/battle-ko-narration-mobile.py
+      - run: python3 tests/kuromu-cpu-voice-mobile.py
       - run: python3 tests/gacha-cinematic-mobile.py
   ios-unsigned:
     runs-on: macos-26-intel
