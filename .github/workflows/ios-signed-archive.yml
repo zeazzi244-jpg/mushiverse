@@ -2,6 +2,10 @@ name: iOS signed archive (manual)
 on:
   workflow_dispatch:
     inputs:
+      online_fix_external_upload:
+        description: 'Owner approved 1.0.13 upload only; no external assignment, review or release'
+        type: boolean
+        default: false
       general_candidate_upload:
         description: 'Owner approved direct general candidate upload only, no review submission or release'
         type: boolean
@@ -487,6 +491,211 @@ jobs:
         run: node scripts/check-testflight-processing.mjs
       - name: Verify eligible candidate without review or external assignment
         run: node scripts/check-general-upload-asc.mjs post
+      - name: Remove upload API key
+        if: always()
+        shell: bash
+        run: rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+      - name: Remove API key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/signing-backup.zip" "$RUNNER_TEMP/signing-identity.p12" "$RUNNER_TEMP/signing.pem"
+
+  online-fix-external-upload:
+    if: github.ref == 'refs/heads/dev/rikuto2-online-1.0.13-upload-20261230' && github.event_name == 'workflow_dispatch' && inputs.online_fix_external_upload == true && inputs.general_candidate_upload != true && inputs.review_candidate_upload == true && inputs.battle_internal != true && inputs.net_receipt_internal != true && inputs.sandbox_refund_internal != true && inputs.review_candidate_version == '1.0.13'
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    concurrency:
+      group: mushiverse-ios-signed-archive
+      cancel-in-progress: false
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+      APPLE_TEAM_ID: 7Q5539YU7V
+      GENERAL_CANDIDATE: 'false'
+      ONLINE_FIX_UPLOAD: ${{ inputs.online_fix_external_upload && 'true' || 'false' }}
+      REVIEW_CANDIDATE: ${{ inputs.review_candidate_upload && 'true' || 'false' }}
+      REQUESTED_CANDIDATE_VERSION: ${{ inputs.review_candidate_version }}
+      NET_RECEIPT_INTERNAL: ${{ inputs.net_receipt_internal && 'true' || 'false' }}
+      TESTFLIGHT_INTERNAL: ${{ (inputs.battle_internal || inputs.net_receipt_internal || inputs.sandbox_refund_internal) && 'true' || 'false' }}
+      SANDBOX_REFUND_INTERNAL: ${{ inputs.sandbox_refund_internal && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact online fix product and signing guard CI
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {pathToFileURL}=require('url');
+            const {join}=require('path');
+            const {readFileSync}=require('fs');
+            const {execFileSync}=require('child_process');
+            const {verifyOnlineFix}=await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/check-online-fix-upload-guard.mjs')).href);
+            const checkoutSha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+            const project=readFileSync(join(process.env.GITHUB_WORKSPACE,'ios/App/App.xcodeproj/project.pbxproj'),'utf8');
+            const proof=await verifyOnlineFix({github,context,checkoutSha,project});
+            core.exportVariable('ONLINE_FIX_GUARD_SHA',proof.sha);
+            core.info('Exact 1.0.13 product CI and upload-only guard verified; new product not physically tested yet.');
+      - name: Allocate and validate signed build identity
+        run: node scripts/set-signed-build-number.mjs
+      - name: Check Apple upload-only audience and associations
+        run: node scripts/check-online-fix-upload-asc.mjs pre
+      - name: Guard signing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_API_KEY_P8_BASE64; do
+            if [[ -z "${!name:-}" ]]; then echo "::error::Missing $name in repository Actions secrets"; exit 1; fi
+          done
+          test "$(node -p "require('./capacitor.config.json').appId")" = "com.rikuto.mushiverse"
+          umask 077
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 -D > "$RUNNER_TEMP/AuthKey.p8"
+          grep -q -- 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/AuthKey.p8"
+          echo 'Apple signing credentials supplied. Authorization and provisioning will be tested by xcodebuild.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the iOS marketing version against App Store Connect
+        run: node scripts/check-ios-upload-version.mjs
+      - name: Install and generate native project
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run build:web
+          node scripts/verify-web.mjs
+          npx cap sync ios
+      - name: Run iOS release structure checks
+        run: npm run ios:check
+      - name: Declare iOS camera and location permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLIST="ios/App/App/Info.plist"
+          test -f "$PLIST"
+          set_usage() {
+            local key="$1" description="$2"
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Set :$key $description" "$PLIST"
+            else
+              /usr/libexec/PlistBuddy -c "Add :$key string $description" "$PLIST"
+            fi
+          }
+          set_usage NSCameraUsageDescription "昆虫の採集記録を撮影して投稿するためにカメラを使用します。"
+          set_usage NSLocationWhenInUseUsageDescription "採集場所を地図に表示するため、使用中のみ位置情報を利用します。"
+          set_usage NSPhotoLibraryUsageDescription "採集記録に添付する写真を選ぶために写真ライブラリを使用します。"
+      - name: Restore encrypted development signing identity
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {pathToFileURL}=require('url');
+            const {join}=require('path');
+            const {onlineFixMode}=await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/check-online-fix-upload-guard.mjs')).href);
+            if(!onlineFixMode({...process.env,GITHUB_REF:context.ref,GITHUB_EVENT_NAME:context.eventName,GITHUB_SHA:context.sha},{proof:true}))throw new Error('Unexpected online fix signing ref');
+            const run = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:42912429942})).data;
+            const current = (await github.rest.actions.getWorkflowRun({...context.repo,run_id:context.runId})).data;
+            if (run.workflow_id !== current.workflow_id || run.head_branch !== 'codex/verified-changes-20261028' || run.conclusion !== 'success') throw new Error('Unexpected signing backup source');
+            const {data:{artifacts}} = await github.rest.actions.listWorkflowRunArtifacts({...context.repo,run_id:run.id});
+            const backup = artifacts.find(item => item.id === 13806334711 && item.name === 'mushiverse-signing-identity' && !item.expired);
+            if (!backup) throw new Error('Encrypted signing backup unavailable');
+            const zip = await github.rest.actions.downloadArtifact({...context.repo,artifact_id:backup.id,archive_format:'zip'});
+            require('fs').writeFileSync(require('path').join(process.env.RUNNER_TEMP,'signing-backup.zip'),Buffer.from(zip.data),{mode:0o600});
+      - name: Import identity into temporary keychain
+        run: |
+          umask 077
+          unzip -p "$RUNNER_TEMP/signing-backup.zip" signing-identity.p12 > "$RUNNER_TEMP/signing-identity.p12"
+          node scripts/restore-ios-signing.mjs
+      - name: Archive signed iPhone app
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_flags=()
+          if [[ "$NET_RECEIPT_INTERNAL" == true && "$SANDBOX_REFUND_INTERNAL" == true ]]; then
+            echo 'Select only one internal test build mode.' >&2
+            exit 1
+          fi
+          if [[ "$REVIEW_CANDIDATE" == true && "$TESTFLIGHT_INTERNAL" == true ]]; then
+            echo 'Select either an App Store candidate or an internal test mode.' >&2
+            exit 1
+          fi
+          if [[ "$SANDBOX_REFUND_INTERNAL" == true ]]; then
+            build_flags+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) MUSHIVERSE_SANDBOX_REFUND_TEST')
+          fi
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Mushiverse.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            ${build_flags[@]+"${build_flags[@]}"} \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive
+          archive_plist="$RUNNER_TEMP/Mushiverse.xcarchive/Products/Applications/App.app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$archive_plist")" = "$SIGNED_MARKETING_VERSION"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$archive_plist")" = "$SIGNED_BUILD_NUMBER"
+      - name: Recheck exact online fix product and signing guard CI
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {pathToFileURL}=require('url');
+            const {join}=require('path');
+            const {readFileSync}=require('fs');
+            const {execFileSync}=require('child_process');
+            const {verifyOnlineFix}=await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/check-online-fix-upload-guard.mjs')).href);
+            const checkoutSha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+            const project=readFileSync(join(process.env.GITHUB_WORKSPACE,'ios/App/App.xcodeproj/project.pbxproj'),'utf8');
+            const proof=await verifyOnlineFix({github,context,checkoutSha,project});
+            if(process.env.ONLINE_FIX_GUARD_SHA!==proof.sha)throw Error('Online fix guard proof changed');
+            core.info('Exact 1.0.13 product CI and upload-only guard verified; new product not physically tested yet.');
+      - name: Recheck Apple upload-only audience and associations
+        run: node scripts/check-online-fix-upload-asc.mjs pre
+      - name: Export signed IPA for App Store distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          distribution_destination=export
+          if [[ "$TESTFLIGHT_INTERNAL" == true || "$REVIEW_CANDIDATE" == true ]]; then
+            distribution_destination=upload
+          fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$distribution_destination</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+          </dict></plist>
+          PLIST
+          if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
+            /usr/libexec/PlistBuddy -c 'Add :testFlightInternalTestingOnly bool true' "$RUNNER_TEMP/ExportOptions.plist"
+          fi
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Mushiverse.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/MushiverseIPA" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          if [[ "$TESTFLIGHT_INTERNAL" == true ]]; then
+            echo "Build uploaded as TestFlight Internal Only." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$REVIEW_CANDIDATE" == true ]]; then
+            echo "App Store candidate uploaded without a review submission." >> "$GITHUB_STEP_SUMMARY"
+          else
+            find "$RUNNER_TEMP/MushiverseIPA" -maxdepth 1 -name '*.ipa' -type f | grep -q .
+            echo "Signed IPA exported. No upload to TestFlight was performed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Verify TestFlight processing
+        run: node scripts/check-testflight-processing.mjs
+      - name: Verify eligible candidate without review or external assignment
+        run: node scripts/check-online-fix-upload-asc.mjs post
       - name: Remove upload API key
         if: always()
         shell: bash

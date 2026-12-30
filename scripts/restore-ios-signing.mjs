@@ -3,6 +3,7 @@ import {readFile, writeFile, rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {generalMode} from './check-general-upload-guard.mjs';
+import {onlineFixMode,ONLINE_FIX_BRANCH} from './check-online-fix-upload-guard.mjs';
 export function token(env=process.env) {
  const now=Math.floor(Date.now()/1000), part=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
  const body=part({alg:'ES256',kid:env.ASC_KEY_ID,typ:'JWT'})+'.'+part({iss:env.ASC_ISSUER_ID,iat:now,exp:now+120,aud:'appstoreconnect-v1'});
@@ -15,6 +16,7 @@ export async function apple(path,method='GET',data,fetcher=fetch) {
 }
 export function signingRefAllowed(env=process.env){
  const ref=env.GITHUB_REF;
+ if(ref==='refs/heads/'+ONLINE_FIX_BRANCH)return onlineFixMode(env,{proof:true});
  if(ref==='refs/heads/dev/rikuto2-general-candidate-20261229')return generalMode(env,{proof:true});
  if(ref==='refs/heads/main')return true;
  const internal=env.TESTFLIGHT_INTERNAL==='true' && env.REVIEW_CANDIDATE!=='true' && env.NET_RECEIPT_INTERNAL!=='true' && env.SANDBOX_REFUND_INTERNAL!=='true';
