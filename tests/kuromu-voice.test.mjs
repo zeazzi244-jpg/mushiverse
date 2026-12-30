@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url));
 const source=read('js/kuromu-voice.js').toString();
-function fixture({native=false,nativeReject=false,webAudio=false}={}){
+function fixture({native=false,nativeReject=false,nativeOutcomes=[],webAudio=false}={}){
  const handlers={},winHandlers={},values=new Map(),played=[],stopped=[],timers=new Map(),mix=[];let seq=0;
  const doc={hidden:false,body:{dataset:{screen:'gacha'}},guide:{open:true},dialogs:new Set(['battle','online']),
   getElementById:id=>id==='mvKuromuGuide'?doc.guide:null,
@@ -20,7 +20,7 @@ function fixture({native=false,nativeReject=false,webAudio=false}={}){
  const ls={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v))};
  const win={addEventListener:(n,f)=>{(winHandlers[n]??=[]).push(f)}};
  if(native)win.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{MushiverseKuromuVoice:{
-  play:p=>{played.push(p);return nativeReject?Promise.reject(Error('native unavailable')):Promise.resolve({playing:true,duration:1})},
+  play:p=>{played.push(p);return nativeReject?Promise.reject(Error('native unavailable')):Promise.resolve(nativeOutcomes.shift()??{playing:true,duration:1})},
   stop:p=>{stopped.push(p);return Promise.resolve()}
  }}};
  if(webAudio)win.AudioContext=class{constructor(){this.state='running';this.destination={}} resume(){return Promise.resolve()} decodeAudioData(bytes){return Promise.resolve(bytes)} createGain(){return{gain:{value:0},connect(){},disconnect(){}}} createBufferSource(){return{connect(){},disconnect(){},start(){played.push({cue:'web-buffer'})},stop(){stopped.push({cue:'web-buffer'})}}}};
@@ -102,4 +102,43 @@ test('only approved six local assets are included, exact bytes in published web 
  assert.match(swift,/baseVolume \* min\(duckDepth, voiceDepth\)/);
  assert.match(swift,/self\.setBattleMix\(scope == "battle" \|\| scope == "online"\)/);
  assert.match(swift,/audioPlayerDidFinishPlaying/);
+});
+
+test('native refusal recovers every new live cue, including a later match; stale/inactive commands never replay',async()=>{
+ const x=fixture({native:true,webAudio:true,nativeOutcomes:[{playing:true,duration:1},{playing:false},{playing:false},{playing:true,duration:1},{playing:false,reason:'stale'},{playing:false,reason:'inactive'}]});
+ const flush=()=>new Promise(r=>setImmediate(r));
+ x.doc.body.dataset.screen='collection';x.api.primeBattle();await flush();
+ x.api.play('battle_start','battle');await flush();x.advance();
+ x.api.play('special','battle');await flush();
+ assert.deepEqual(x.cue(),['battle_start','special','web-buffer']);
+ x.event('mushiverse:battle-audio-close');assert.deepEqual(x.mix,[true,false]);
+ x.api.primeBattle();await flush();
+ x.api.play('battle_start','battle');await flush();
+ assert.deepEqual(x.cue(),['battle_start','special','web-buffer','battle_start','web-buffer']);
+ x.api.play('victory','battle');await flush();x.advance();
+ x.api.play('battle_start','battle');await flush();
+ x.api.play('special','battle');await flush();
+ assert.deepEqual(x.cue(),['battle_start','special','web-buffer','battle_start','web-buffer','victory','battle_start','special']);
+ assert.deepEqual(x.mix,[true,false,true,false]);
+});
+test('refusal received after closing, muting or replacing the cue does not restart speech',async()=>{
+ for(const cancel of ['close','mute','replace']){
+  const x=fixture({native:true,webAudio:true,nativeOutcomes:[{playing:false}]});
+  x.doc.body.dataset.screen='collection';x.api.primeBattle();await new Promise(r=>setImmediate(r));
+  x.api.play('battle_start','battle');
+  if(cancel==='close')x.event('mushiverse:battle-audio-close');
+  if(cancel==='mute'){x.values.set('mushiverse-battle-mute','true');x.event('mushiverse:global-sound-settings')}
+  if(cancel==='replace')x.api.play('special','battle');
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(x.cue(),cancel==='replace'?['battle_start','special']:['battle_start']);
+  assert.deepEqual(x.mix,[]);
+ }
+});
+test('native voice retries session acquisition for fresh active cues; no latched interruption flag',()=>{
+ const swift=read('ios/App/App/MushiverseBridgeViewController.swift').toString().split('// One independent, optional character voice channel.')[1];
+ assert.match(swift,/applicationState == \.active/);
+ assert.match(swift,/try session\.setActive\(true\)/);
+ assert.doesNotMatch(swift,/!self\.interrupted|private var interrupted/);
+ assert.match(swift,/reason": "stale"/);
+ assert.match(swift,/reason": "inactive"/);
 });

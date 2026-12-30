@@ -110,8 +110,19 @@ function play(cue,scope,{delay=0,guard}={}){
   const p=native();
   if(!p){web(r);return;}
   r.plugin=p;
+  // A native refusal is not a completed cue. Recover via the already
+  // unlocked local player unless the command was stale or app inactive.
+  // Never fall back for success, or replay after a new cue/route/mute.
   const fallback=()=>{if(live(r)){r.plugin=null;web(r)}else release(r);};
-  void call(p,'play',{cue,scope,volume:volume(scope),command:nextCommand()}).then(v=>{if(v?.playing!==true)release(r);else if(record===r){r.timer=setTimeout(()=>release(r),Math.ceil((Number(v.duration)||4)*1000)+100);}},fallback);
+  void call(p,'play',{cue,scope,volume:volume(scope),command:nextCommand()}).then(v=>{
+   if(!live(r)){release(r);return;}
+   if(v?.playing!==true){
+    if(v?.reason==='stale'||v?.reason==='inactive')release(r);
+    else fallback();
+    return;
+   }
+   r.timer=setTimeout(()=>release(r),Math.ceil((Number(v.duration)||4)*1000)+100);
+  },fallback);
  };
  if(delay>0)r.timer=setTimeout(start,Math.min(4000,Math.max(0,delay)));else start();return true;
 }
