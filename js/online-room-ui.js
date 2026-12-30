@@ -180,6 +180,7 @@ function renderPassphrase(mode){
  node('p',t('日本語や絵文字も使えます。1〜64文字。大文字・小文字は区別されます。他のパスワードは使わず、長めにしましょう。','Japanese and emoji are allowed, 1–64 characters, case-sensitive. Use a longer unique phrase, not another password.')),
  input,next,button(t('もどる','Back'),renderEntry));
 }
+const cardDisplayRarity=card=>window.mushiverseCardDisplayRarity?.(card)??card?.rarity??'N';
 function art(parent,name,rarity){
  try{const a=window.mushiverseCardArt?.(name,rarity,true);if(a instanceof HTMLElement)parent.append(a)}catch{}
 }
@@ -198,7 +199,7 @@ async function loadCards(mode,fresh){
    joinCode=null;
    if(mode==='ranked')await consumeRank(out,f);else await consumeRoom(out,f);
   }));b.dataset.onlineCard=String(p.card_id);
-  art(b,c.name,p.rarity);b.append(node('span',c.name+' · '+p.rarity+' · ×'+p.copies));list.append(b)
+  art(b,c.name,cardDisplayRarity(c));b.append(node('span',c.name+' · '+cardDisplayRarity(c)+' · ×'+p.copies));list.append(b)
  }
  if(!list.children.length)body.append(node('p',t('サーバー確認済みカードがありません。端末保存のみのカードとLRは現在使えません。','No verified cards. Local-only and LR cards are unavailable.')));
  body.append(list,button(t('もどる','Back'),mode==='ranked'?renderRankEntry:customMode?()=>renderPassphrase(customMode):mode==='join'?renderCode:renderEntry))
@@ -259,11 +260,11 @@ async function cancel(fresh){const r=await lobby('cancel');if(!fresh())return;if
 function fighter(card,title){
  const e=node('section');e.className='mvOnlineRoomFighter';e.append(node('h3',title));
  if(!card||typeof card.id!=='string'||!['N','R','SR','SSR'].includes(card.rarity))return e;
- e.append(node('strong',card.id+' · '+card.rarity));
+ e.append(node('strong',card.id+' · '+cardDisplayRarity(card)));
  const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
  const bar=node('progress');bar.max=Math.max(1,Number(card.maxHp)||1);bar.value=Math.max(0,Number(card.hp)||0);
  bar.setAttribute('aria-label',title+' HP');e.append(bar,node('b','HP '+bar.value+' / '+bar.max));
- art(e,card.id,card.rarity);
+ art(e,card.id,cardDisplayRarity(card));
  const gauge=Number.isFinite(card.gauge)?Math.max(0,Math.min(100,card.gauge)):0;
  const gaugeText=node('p',t('必殺技 ','Special ')+gauge+'%');
  gaugeText.className='mvOnlineRoomSpecialGauge';gaugeText.dataset.onlineSpecialGauge=String(gauge);gaugeText.dataset.ready=String(gauge>=100);

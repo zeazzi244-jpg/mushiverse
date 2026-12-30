@@ -672,11 +672,12 @@
     }
     function tile(c, action, area, bonus, rival, showProgress=false, reduction=0, form=null, animate=false) {
       const node = action ? button('',action,'duelCard') : el('div',null,'duelCard');
-      const art = window.mushiverseCardArt(c.name,c.rarity);
+      const shownRarity=window.mushiverseCardDisplayRarity?.(c)??c.rarity;
+      const art = window.mushiverseCardArt(c.name,shownRarity);
       art.setAttribute('aria-hidden','true');
       const pic = el('div',null,'duelArt');
       pic.append(art);
-      node.append(pic,el('small',c.rarity + (c.loan ? ' · '+t[5] : '')),el('strong',c.name));
+      node.append(pic,el('small',shownRarity + (c.loan ? ' · '+t[5] : '')),el('strong',c.name));
       if(showProgress && owner && !c.loan){
         const {level,step,form}=cardProgress(Object.hasOwn(xpByCard||{},c.name)?xpByCard[c.name]:0);
         const label=cardLevelLabels[languages.indexOf(locale())]||cardLevelLabels[1];

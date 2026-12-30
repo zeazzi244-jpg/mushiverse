@@ -16,6 +16,23 @@
   }
   function strength(card){return strengthFromStats(fighter(card));}
   function assist(card){return card.name==='創世の白蝶・アルバセラフ'&&card.rarity==='LR'}
+  // A species' catalogue rarity is identity, not its acquired combat budget.
+  // Never mutate the server receipt, combat rarity, stats, growth or probability.
+  function displayRarity(card){
+    const key=card?.name??card?.id;
+    const classic=window.mushiverseClassicCard?.(key);
+    const catalogue=window.mushiverseGachaCatalogue;
+    const baseRarity=classic?.rarity??(Array.isArray(catalogue)?catalogue.find(row=>Array.isArray(row)&&row[0]===key)?.[1]:undefined);
+    const valid=t=>Object.prototype.hasOwnProperty.call(tiers,t);
+    if(key==='創世の白蝶・アルバセラフ'&&card?.rarity==='LR')return 'LR';
+    return valid(baseRarity)?baseRarity:valid(card?.rarity)?card.rarity:'N';
+  }
+  function collectionCombatCard(card,owned){
+    if(!owned||owned.name!==card.name||!Object.prototype.hasOwnProperty.call(tiers,owned.rarity)||!Number.isSafeInteger(owned.copies)||owned.copies<1)return {...card};
+    return {...card,rarity:owned.rarity,copies:owned.copies,stats:Array.isArray(owned.stats)?owned.stats.slice():card.stats};
+  }
+  window.mushiverseCardDisplayRarity=displayRarity;
+  window.mushiverseCollectionCombatCard=collectionCombatCard;
   window.mushiverseCardStrength=Object.freeze({tiers,level,fighter,strength,strengthFromStats,assist});
 })();
 
@@ -38,7 +55,7 @@ window.mushiverseBattleHudIdentity=(card,locale='ja',showRarity=true)=>{
  const ja=locale==='ja',box=document.createElement('span');box.className='mvBattleIdentity';
  const power=document.createElement('span');power.className='mvBattlePowerValue';
  const n=Number.isSafeInteger(card?.power)&&card.power>=0?String(card.power):'—';
- power.dataset.battlePower=n;power.textContent=(showRarity?(card?.rarity??'—')+' · ':'')+(ja?'つよさ ':'Power ')+n;
+ power.dataset.battlePower=n;power.textContent=(showRarity?(card?window.mushiverseCardDisplayRarity(card):'—')+' · ':'')+(ja?'つよさ ':'Power ')+n;
  const keys=['rock','scissors','paper'],icons=['✊','✌','✋'],names=ja?['グー','チョキ','パー']:['Rock','Scissors','Paper'];
  const trait=Number.isInteger(card?.trait)&&card.trait>=0&&card.trait<3?card.trait:-1;
  const preferred=document.createElement('span');preferred.className='mvBattlePreferredValue';preferred.dataset.battlePreferredHand=keys[trait]??'unknown';

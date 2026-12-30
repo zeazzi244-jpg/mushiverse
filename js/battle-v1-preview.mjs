@@ -36,6 +36,7 @@ function make(tag,value,cls){
  return node;
 }
 // Cosmetic battle-only finish. Rarity powers and card ownership are never read or changed here.
+const displayRarity=card=>globalThis.window?.mushiverseCardDisplayRarity?.(card)??card?.rarity??'N';
 const RARITY_SPARKLES=Object.freeze({N:0,R:2,SR:4,SSR:6,LR:8});
 function decorateRarity(frame,rarity){
  const tier=Object.prototype.hasOwnProperty.call(RARITY_SPARKLES,rarity)?rarity:'N';
@@ -279,7 +280,7 @@ export function mountBattleV1Preview(){
  // repeated rounds. The shared art loader normally shows a temporary SVG
  // while decoding; rebuilding it every turn would flash the lower-quality art.
  function duelArt(card,side){
-  const name=card.id??card.name,rarity=card.rarity;
+  const name=card.id??card.name,rarity=displayRarity(card);
   const cached=duelArtCache.get(side);
   if(cached?.name===name&&cached.rarity===rarity)return cached.art;
   const art=window.mushiverseCardArt?.(name,rarity,true);
@@ -292,8 +293,8 @@ export function mountBattleV1Preview(){
   box.append(make('strong',label,'soloCompareTitle'));
   if(!card){box.append(make('span',tr('カードを選ぶ','Choose a card')));return box;}
   const stats=soloCardStats(card),move=soloMove(card),profile=soloProfile(card);
-  box.append(make('strong',card.name,'soloName'),make('span',card.rarity+' · Lv.'+stats.level+' · '+(lang()==='ja'?profile.ja:profile.en)));
-  const art=duelArt(card,box.dataset.side);if(art){const frame=make('div',undefined,'soloCompareCardFrame');frame.append(art);decorateRarity(frame,card.rarity);box.append(frame);}
+  box.append(make('strong',card.name,'soloName'),make('span',displayRarity(card)+' · Lv.'+stats.level+' · '+(lang()==='ja'?profile.ja:profile.en)));
+  const art=duelArt(card,box.dataset.side);if(art){const frame=make('div',undefined,'soloCompareCardFrame');frame.append(art);decorateRarity(frame,displayRarity(card));box.append(frame);}
   box.append(make('b',tr('つよさ','Power')+' '+stats.power,'soloPower'));
   const values=make('div',undefined,'soloCompareValues');
   for(const [key,value] of [['HP',stats.hp],[tr('攻撃','Attack'),stats.attack*(boost?2:1)],[tr('防御','Defense'),stats.defense*(boost?3:1)]]){
@@ -401,14 +402,14 @@ export function mountBattleV1Preview(){
   list.replaceChildren(...filtered.slice(rosterPage*pageSize,(rosterPage+1)*pageSize).map(c=>{
    const row=button(undefined,()=>{demo=false;selectCard(c);},'soloRosterRow');
    const stats=soloCardStats(c);
-   row.dataset.rarity=c.rarity;
-   row.setAttribute('aria-label',c.name+' '+c.rarity+' '+tr('つよさ','Power')+' '+stats.power+' Lv.'+stats.level);
+   row.dataset.rarity=displayRarity(c);
+   row.setAttribute('aria-label',c.name+' '+displayRarity(c)+' '+tr('つよさ','Power')+' '+stats.power+' Lv.'+stats.level);
    const thumb=make('span',undefined,'soloRosterThumb');
-   const art=window.mushiverseCardArt?.(c.name,c.rarity);
+   const art=window.mushiverseCardArt?.(c.name,displayRarity(c));
    if(art){art.setAttribute('aria-hidden','true');thumb.append(art);}
    else thumb.append(make('span',tr('昆虫','Insect')));
    const caption=make('span',undefined,'soloRosterCaption');
-   caption.append(make('strong',c.name,'soloRosterName'),make('small',c.rarity+' · Lv.'+stats.level+' · ×'+(c.copies||1),'soloRosterMeta'),make('b',tr('つよさ ','Power ')+stats.power,'soloPower'));
+   caption.append(make('strong',c.name,'soloRosterName'),make('small',displayRarity(c)+' · Lv.'+stats.level+' · ×'+(c.copies||1),'soloRosterMeta'),make('b',tr('つよさ ','Power ')+stats.power,'soloPower'));
    row.append(thumb,caption);return row;
   }));
   if(!filtered.length)list.append(make('p',tr('該当するカードがありません','No matching cards'),'soloNotice'));
@@ -422,7 +423,7 @@ export function mountBattleV1Preview(){
   const box=make('section',undefined,'mvBattleV1Panel');box.dataset.side=side;
   const ratio=card.hp/card.maxHp;
   box.dataset.health=card.hp===0?'ko':ratio<=.35?'critical':ratio<=.5?'warning':'normal';
-  box.append(make('h3',side==='player'?w.you:game.boss?'BOSS':'CPU'),make('strong',card.id,'mvBattleV1CardName'),(window.mushiverseBattleHudIdentity?.(card,lang())??make('small',card.rarity+' · '+tr('つよさ','Power')+' '+card.power)));
+  box.append(make('h3',side==='player'?w.you:game.boss?'BOSS':'CPU'),make('strong',card.id,'mvBattleV1CardName'),(window.mushiverseBattleHudIdentity?.(card,lang())??make('small',displayRarity(card)+' · '+tr('つよさ','Power')+' '+card.power)));
   const hp=make('div',undefined,'rpsHp');hp.setAttribute('role','meter');hp.setAttribute('aria-label',card.id+' HP');hp.setAttribute('aria-valuemin','0');hp.setAttribute('aria-valuemax',String(card.maxHp));hp.setAttribute('aria-valuenow',String(card.hp));
   const fill=make('span');fill.style.transform='scaleX('+ratio+')';hp.dataset.condition=ratio<=.35?'low':ratio<=.5?'mid':'high';hp.append(fill);
   if(impactStep==='contact'&&impactBefore&&!quietMotion()){
@@ -439,13 +440,13 @@ export function mountBattleV1Preview(){
   return box;
  }
  function fighter(card,side,hit,w,pose='idle'){
-  const node=make('div',undefined,'rpsCard');node.dataset.side=side;node.dataset.rarity=card.rarity;
+  const node=make('div',undefined,'rpsCard');node.dataset.side=side;node.dataset.rarity=displayRarity(card);
   // Quality gate: the released duel uses the actual catalogue illustration
   // exclusively. Do not expose the experimental mesh renderer to players.
   node.dataset.art='true';
   const art=duelArt(card,side);
   if(art)node.append(art);else node.append(make('span',card.id,'soloArtMissing'));
-  decorateRarity(node,card.rarity);
+  decorateRarity(node,displayRarity(card));
   if(hit?.knockout)node.classList.add('rpsKnockout');
   if(pose==='victory')node.classList.add('soloVictor');if(pose==='knockout')node.classList.add('soloDefeated');
   const handReveal=impact||(game.guidedTutorial&&phase==='play'?guidedAttempt:null);
@@ -848,7 +849,7 @@ if(typeof window!=='undefined'){
   if(!art||!title||!tier)return null;
   const ja=locale==='ja',stats=soloCardStats(card),move=soloMove(card),assist=isAssist(card);
   const face=make(compact?'span':'article',undefined,'mvCardFace'+(compact?' mvCardFaceCompact':' mvCardFaceDetail'));
-  face.dataset.cardRarity=['N','R','SR','SSR','LR'].includes(card.rarity)?card.rarity:'N';
+  face.dataset.cardRarity=displayRarity(card);
   face.dataset.cardName=card.name;face.dataset.level=String(stats.level);face.dataset.copies=String(Math.max(0,Number.isSafeInteger(card.copies)?card.copies:0));
   const head=make('span',undefined,'mvCardFaceHead'),heading=make('span',undefined,'mvCardFaceHeading');
   const brand=make('span',undefined,'mvCardFaceBrand');brand.append(make('b','MUSHIVERSE'));

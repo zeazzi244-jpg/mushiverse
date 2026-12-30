@@ -4959,6 +4959,9 @@ function readCollectionOwnership(){
 }
 window.mushiverseCollectionOwnership=readCollectionOwnership;
 function readCards(){return readCollectionOwnership().cards}
+// Mirror the established owned battle roster, without changing counts or receipt data.
+function combatCardMap(){return new Map((window.mushiverseOwnedBattleCards?.()??[]).map(card=>[card.name,card]));}
+function collectionCombatCard(name,rarity,count,battleCards){const card={name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)};return window.mushiverseCollectionCombatCard?.(card,count>0?battleCards.get(name):null)??card;}
 
 let previousCollector;
 let levelCelebration;
@@ -4984,13 +4987,13 @@ function updateProfileRate(onDraw=false){
 }
 
 function emojiFor(name){return name.includes('チョウ')||(name.endsWith('ガ')&&!name.includes('クワガタ'))?'🦋':name.includes('テントウ')?'🐞':name.includes('トンボ')?'🪰':name.includes('セミ')?'🪲':name.includes('バッタ')?'🦗':name.includes('ハチ')?'🐝':name.includes('アリ')?'🐜':'🪲'}
-function detail(name,rarity,count,number,opener){const {lang,text,format}=copy();let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;
+function detail(name,rarity,count,number,opener){const {lang,text,format}=copy();const combat=collectionCombatCard(name,rarity,count,combatCardMap());let d=$('mv90Dialog');if(!d){d=document.createElement('dialog');d.id='mv90Dialog';d.className='mv90Dialog';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d)d.close()})}d.replaceChildren();d.lang=lang;
 d.onclose=()=>{
   if(d.open||$('mv90Gacha')?.hidden||$('mvBattleV2Overlay'))return;
   const tile=opener?.isConnected?opener:[...($('mv90CardList')?.querySelectorAll('.mv90Tile')??[])].find(item=>item.dataset.cardName===name);
   (tile??$('mv90Search'))?.focus();
 };
-const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;p.textContent+=' · '+(window.mushiverseCardStrength.assist({name,rarity})?text('assistOnly'):text('strength')+' '+format(window.mushiverseCardStrength.strength({name,rarity,copies:count})));p.id='mv90DialogSummary';d.setAttribute('aria-describedby',p.id);const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
+const close=document.createElement('button');close.type='button';close.className='mv90Close';close.setAttribute('aria-label',text('close'));close.textContent='×';close.onclick=()=>d.close();const h=document.createElement('h2');h.textContent=name;h.lang='ja';h.id='mv90DialogTitle';d.setAttribute('aria-labelledby',h.id);const p=document.createElement('p');p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;p.textContent+=' · '+(window.mushiverseCardStrength.assist({name,rarity})?text('assistOnly'):text('strength')+' '+format(window.mushiverseCardStrength.strength(combat)));p.id='mv90DialogSummary';d.setAttribute('aria-describedby',p.id);const note=document.createElement('p');note.textContent=text('fictional');const lore=window.mushiverseOriginalLore?.create(name,lang);const star=document.createElement('button');star.type='button';
 const key=favoritesKey();const tools=window.mushiverseCollectionTools;
 function paintStar(saved){star.textContent=(saved?'★ ':'☆ ')+text('favorite');star.setAttribute('aria-pressed',String(saved));}
 paintStar(tools.readFavorites(localStorage,key).has(name));
@@ -5013,7 +5016,7 @@ art.onclick=()=>{
 };
 const frontNumber=document.createElement('span');frontNumber.textContent='No.'+String(number).padStart(3,'0');
 const frontTier=document.createElement('span');frontTier.textContent=rarity;
-const front=window.mushiverseCardFront?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang,{art,title:h,numberLabel:frontNumber,tier:frontTier});
+const front=window.mushiverseCardFront?.(combat,lang,{art,title:h,numberLabel:frontNumber,tier:frontTier});
 if(front){front.dataset.zoomed='false';p.textContent=`No.${String(number).padStart(3,'0')} · ${text('rarity')}: ${rarity} · ${text('totalOwned')}: ${format(count)}`;d.append(close,front,p);}else d.append(close,h,p,art);
 // The catalogue no longer shows a duplicate full-width training launcher.
 // Use the existing owner-isolated training selection only from owned combat cards.
@@ -5027,7 +5030,7 @@ if(count>0&&!window.mushiverseCardStrength.assist({name,rarity})){
  };
  if(readCards().some(card=>card?.name===name))(front??art).before(train);
 }
-const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);if(!front){if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));}d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
+const soloPanel=window.mushiverseSoloCardPanel?.(combat,lang);if(!front){if(soloPanel)d.append(soloPanel);else if(window.mushiversePowerPanel)d.append(window.mushiversePowerPanel(combat,lang));}d.append(lore??note,star);if(window.mushiverseBattle?.scoutingPanel) d.append(window.mushiverseBattle.scoutingPanel(name,rarity,lang));if(!d.open)d.showModal();d.scrollTop=0;close.focus({preventScroll:true})}
 let galleryObserver;
 const favoritesKey=()=> 'mushiverse-card-favorites:'+(window.user?.id?'user:'+window.user.id:'guest');
 function render(){
@@ -5044,6 +5047,7 @@ function render(){
  },{rootMargin:'180px'}):null;
  const tools=window.mushiverseCollectionTools;
  const {cards,counts}=readCollectionOwnership();
+ const battleCards=combatCardMap();
  const displayTotal=[...counts.values()].reduce((sum,entry)=>sum+entry.count,0);
  const favorites=tools.readFavorites(localStorage,favoritesKey());
  const sort=$('mv90Sort').value;
@@ -5096,15 +5100,15 @@ function render(){
   const tier=document.createElement('span');tier.className='mv90Tier';
   tier.textContent=rarity+' · '+(count?format(count):text('unowned'));
   title.className='mv90CardName soloCollectionTitle';
-  const copies=count;
+  const combat=collectionCombatCard(name,rarity,count,battleCards);
   const badge=document.createElement('span');badge.className='mv90Tier';badge.textContent=rarity;
-  const front=window.mushiverseCardFront?.({name,rarity,copies,stats:window.mushiverseBattle?.ratings(name)},lang,{art,title,numberLabel:num,tier:badge,compact:true});
+  const front=window.mushiverseCardFront?.(combat,lang,{art,title,numberLabel:num,tier:badge,compact:true});
   if(front){tile.classList.add('mvCardFaceTile');tile.append(front);const ownership=document.createElement('span');ownership.className='mvCardFaceOwnership';ownership.textContent=count?format(count):text('unowned');tile.append(ownership);}
   else{
   tile.append(num,title,art,tier);
-  const soloPanel=window.mushiverseSoloCardPanel?.({name,rarity,copies:count,stats:window.mushiverseBattle?.ratings(name)},lang);
+  const soloPanel=window.mushiverseSoloCardPanel?.(combat,lang);
   if(soloPanel)tile.append(soloPanel);
-  else if(window.mushiversePowerPanel)tile.append(window.mushiversePowerPanel({name,rarity,copies:count},lang));
+  else if(window.mushiversePowerPanel)tile.append(window.mushiversePowerPanel(combat,lang));
   else if(window.mushiverseBattle){
    const strength=document.createElement('small');
    strength.textContent=window.mushiverseBattle.strongestStat(name,lang);
