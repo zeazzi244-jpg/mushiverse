@@ -918,7 +918,6 @@ final class MushiverseKuromuVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPla
     ]
     private var player: AVAudioPlayer?
     private var lastCommand: Double = 0
-    private var interrupted = false
     private var observers: [NSObjectProtocol] = []
     override func load() {
         let center = NotificationCenter.default
@@ -927,8 +926,7 @@ final class MushiverseKuromuVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPla
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
             object: nil, queue: .main) { [weak self] event in
             guard let self, let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
-            self.interrupted = raw == AVAudioSession.InterruptionType.began.rawValue
-            if self.interrupted { self.stopPlayer() }
+            if raw == AVAudioSession.InterruptionType.began.rawValue { self.stopPlayer() }
         })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
             object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
@@ -960,11 +958,14 @@ final class MushiverseKuromuVoicePlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPla
         }
         DispatchQueue.main.async { [weak self] in
             guard let self else { call.reject("Voice unavailable"); return }
-            guard command > self.lastCommand else { call.resolve(["playing": false]); return }
+            guard command > self.lastCommand else { call.resolve(["playing": false, "reason": "stale"]); return }
             self.lastCommand = command
             self.stopPlayer()
-            guard UIApplication.shared.applicationState == .active, !self.interrupted else {
-                call.resolve(["playing": false]); return
+            // A missing/late interruption-ended notification must not latch
+            // this channel off. Only a fresh cue on the active app may try
+            // to acquire the audio session; iOS still decides whether to allow it.
+            guard UIApplication.shared.applicationState == .active else {
+                call.resolve(["playing": false, "reason": "inactive"]); return
             }
             do {
                 guard let url = Bundle.main.url(forResource: clip.file, withExtension: nil,

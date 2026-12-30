@@ -1,0 +1,54 @@
+name: Kuromu voice recovery isolated validation
+on:
+  push:
+    branches: ['dev/rikuto2-kuromu-voice-recovery-20261230']
+permissions:
+  contents: read
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run test:release
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/kuromu-voice-mobile.py
+      - run: python3 tests/kuromu-navigator-mobile.py
+      - run: python3 tests/battle-ko-narration-mobile.py
+      - run: python3 tests/kuromu-cpu-voice-mobile.py
+      - run: python3 tests/gacha-cinematic-mobile.py
+  ios-unsigned:
+    runs-on: macos-26-intel
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-audit --no-fund
+          npm run ios:sync
+          node scripts/verify-web.mjs
+          npm run ios:check
+      - run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/unsigned" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          echo "Unsigned iPhone build verified; no upload."
