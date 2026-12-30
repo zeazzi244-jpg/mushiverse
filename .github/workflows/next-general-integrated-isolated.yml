@@ -142,3 +142,4 @@ jobs:
           echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
       - run: python3 tests/welcome-reward-mobile.py
       - run: python3 tests/home-announcements-mobile.py
+      - run: python3 tests/social-v2-mobile.py
