@@ -8,7 +8,7 @@ from threading import Thread
 from urllib.request import Request, urlopen
 from subprocess import Popen, PIPE
 from playwright.sync_api import sync_playwright, expect
-import json,re,hashlib,unicodedata
+import json,re,hashlib,unicodedata,time
 A='gacha-role-a';B='gacha-role-b'
 SETUP="""(uid)=>{
  qaGacha.setup();if(uid!=='gacha-role-a')qaGacha.switchOwner(uid);
@@ -195,8 +195,14 @@ try:
             expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
             assert da.locator('#mvOnlineRoomStage [data-battle-preferred-hand]').count()==2
             assert da.locator('#mvOnlineRoomStage [data-battle-power]').count()==2
+            # The newer exact clients animate the HP gauge over 460ms; do not
+            # mistake asynchronous presentation for disagreement in trusted KO state.
+            for player,index in ((pa,1),(pb,0)):
+                player.wait_for_function("i=>document.querySelectorAll('#mvOnlineRoomStage progress')[i]?.value===0",arg=index,timeout=1800)
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
+            assert da.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==db.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')
+            print('EXACT_PAIR_KO_MATCHES',flush=True)
             summary=ctl('summary');assert summary['active']==0 and summary['results']>0
             assert summary['earned']==2 and summary['paid']==1 and summary['follows']==1,summary
             # The legacy code path above remains unchanged. The explicit third gate
@@ -235,7 +241,31 @@ try:
             for d in (da,db):
                 expect(d.locator('#mvOnlineRoomStage')).to_be_visible()
                 expect(d.locator('#mvOnlineRoomPassphrase')).to_have_count(0)
-            da.locator('#mvOnlineRoomCancel').tap()
+            # Exercise the whole unforced 30-second selection window while both
+            # clients are live. A missing hand must expire as no contest, not award a result.
+            for d in (da,db):
+                expect(d.locator('#mvOnlineReadyConfirm')).to_be_visible()
+            da.locator('#mvOnlineReadyConfirm').tap()
+            db.locator('#mvOnlineReadyConfirm').tap()
+            for d in (da,db):
+                expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り',timeout=10000)
+                expect(d.locator('[data-online-hand="rock"]')).to_be_enabled()
+            timing=ctl('round-timing');assert timing['choiceSeconds']==30 and timing['pendingPicks']==0,timing
+            start=time.monotonic()
+            da.locator('[data-online-hand="rock"]').tap()
+            expect(db.locator('#mvOnlineRoomOpponent')).to_contain_text('非公開')
+            pa.wait_for_timeout(22000)
+            for d in (da,db):
+                expect(d.locator('#mvOnlineRoomEnd')).to_have_count(0)
+                expect(d.locator('#mvOnlineRoundReveal')).to_have_count(0)
+            for d in (da,db):
+                expect(d.locator('#mvOnlineRoomEnd')).to_contain_text('無効試合（勝敗なし）',timeout=13000)
+            elapsed=time.monotonic()-start
+            assert 25<=elapsed<=38,elapsed
+            timed=ctl('summary')
+            assert timed['results']==summary['results'] and timed['active']==0,timed
+            print('FULL_30_SECOND_TIMEOUT_NO_CONTEST',round(elapsed,2),flush=True)
+            da.get_by_role('button',name='もどる',exact=True).tap()
             expect(da.locator('#mvOnlineRoomCreate')).to_be_visible()
             # Custom creates cannot be used as an unlimited phrase-existence oracle.
             # Deterministically exercise shared rate limit with direct authenticated requests.
