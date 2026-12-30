@@ -35,3 +35,18 @@ body.mv128Kids #mvOnlineRoomDialog{display:none!important}
 .mvOnlineRoundChoice[data-seat="opponent"]{background:#422b29;border-color:#d99885}
 .mvOnlineRoundChoice small,.mvOnlineRoundChoice b{font-size:.8rem;line-height:1.1}.mvOnlineRoundHand{font-size:clamp(1.9rem,8vw,2.7rem);line-height:1.05}.mvOnlineRoundVerdict{color:#ffeab2;font-size:.95rem}.mvOnlineRoundVerdict[data-outcome="win"]{color:#9ef6b6}.mvOnlineRoundVerdict[data-outcome="lose"]{color:#ffaf9c}
 #mvOnlineRoomClock[data-result-pause="true"]{border:1px solid #f1c66d;border-radius:8px;background:#463518;color:#fff0b8}
+
+#mvOnlineRoomStage .mvOnlineRoomFighter{position:relative}
+.mvOnlineDamage{position:absolute;right:5%;top:32%;padding:.08em .24em;border-radius:.25em;background:#241112;color:#fff2cf;font:bold clamp(1.5rem,8vw,2.8rem)/1.1 system-ui;pointer-events:none}
+#mvOnlineRoundReveal .mvOnlineRoundVerdict{font-size:clamp(1.1rem,5vw,1.65rem)}
+#mvOnlineRoomStage[data-special] ~ #mvOnlineRoomSpecialResult{background:linear-gradient(110deg,#28173d,#573360,#30213b);border:2px solid #ffe5a0;font-size:1.25rem}
+#mvOnlineRoomStage [data-impact="ko"]{border-color:#ed805f}
+@media(prefers-reduced-motion:no-preference){
+ [data-strike="right"]{--mv-lunge:6px} [data-strike="left"]{--mv-lunge:-6px}
+ #mvOnlineRoomStage [data-strike]{animation:mvOnlineLunge 280ms ease-out}
+ #mvOnlineRoomStage [data-impact]{animation:mvOnlineContact 420ms ease-out}
+ #mvOnlineRoomStage[data-special] ~ #mvOnlineRoomSpecialResult{animation:mvOnlineCutIn 330ms ease-out}
+}
+@keyframes mvOnlineLunge{45%{transform:translateX(var(--mv-lunge))}}
+@keyframes mvOnlineContact{35%{box-shadow:inset 0 0 0 3px #ffe9a1}}
+@keyframes mvOnlineCutIn{from{transform:translateY(6px);opacity:.6}}

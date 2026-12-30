@@ -203,6 +203,10 @@ try:
             da.locator('#mvOnlineRoomPassphraseNext').tap()
             da.locator('[data-online-card="1"]').tap()
             expect(da.locator('#mvOnlineRoomPassphrase')).to_have_text(canonical)
+            pa.context.grant_permissions(['clipboard-read','clipboard-write'],origin=url.rstrip('/'))
+            da.locator('#mvOnlineRoomCopy').tap()
+            copied=pa.evaluate("navigator.clipboard.readText()")
+            assert copied==canonical
             expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
             state=post('/api',{'owner':A,'kind':'lobby','payload':{'p_action':'state','p_card':None,'p_code':None}})
             assert state['data']['room']['customPassphrase'] is True and state['data']['room']['code'] is None
@@ -217,7 +221,7 @@ try:
             expect(da.get_by_text('合言葉は保存していません。',exact=False)).to_be_visible()
             db=enter(pb)
             db.locator('#mvOnlineRoomJoinPassphrase').tap()
-            db.locator('#mvOnlineRoomPassphraseInput').fill(canonical)
+            db.locator('#mvOnlineRoomPassphraseInput').fill(copied)
             db.locator('#mvOnlineRoomPassphraseNext').tap()
             db.locator('[data-online-card="2"]').tap()
             for d in (da,db):
