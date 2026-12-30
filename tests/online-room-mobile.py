@@ -43,17 +43,20 @@ try:
             if self.path!='/online-room-api':self.send_error(404);return
             r=post('/api',json.loads(self.rfile.read(int(self.headers['Content-Length']))))
             raw=json.dumps(r).encode();self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
-    with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server:
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as server, ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=environ.get('ONLINE_FRIEND_WWW','www'))) as peer:
+        Thread(target=peer.serve_forever,daemon=True).start()
         Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_port}/'
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=environ.get('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+            def peer_url(uid):
+                return f'http://127.0.0.1:{peer.server_port}/' if uid==B and environ.get('ONLINE_FRIEND_WWW') else url
             def configure(page,uid):
-                page.goto(url,wait_until='domcontentloaded')
+                page.goto(peer_url(uid),wait_until='domcontentloaded')
                 page.wait_for_function("document.querySelector('#mvOnlineRoomDialog')&&window.mushiverseGachaCatalogue?.length===400")
                 page.evaluate(SETUP.replace("name!=='battle_private_lobby_v2'&&","").replace("service==='online-private-duel'||","") if environ.get('ONLINE_PILOT_FIXTURE')=='1' else SETUP.replace("&&name!=='online_pilot_lobby_v1'",""),uid)
             def new(uid,width=390,height=844):
                 context=browser.new_context(viewport={'width':width,'height':height},is_mobile=True,has_touch=True)
-                page=context.new_page();page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
+                page=context.new_page();page.route('**/*',lambda r:r.continue_() if r.request.url.startswith(peer_url(uid)) else r.abort())
                 page.add_init_script("localStorage.setItem('mushiverse-language-v1','ja');localStorage.setItem('mushiverse-screen-ambience','false')")
                 page.add_init_script(path='tests/fixtures/gacha-confirm-wallet.js')
                 configure(page,uid);return page
@@ -84,7 +87,8 @@ try:
                 d=p.locator('#mvOnlineRoomDialog');expect(d).to_be_visible()
                 d.locator('#mvOnlineRoomEnter').tap();return d
             da=enter(pa)
-            da.locator('#mvOnlineRoomCreate').tap()
+            public=environ.get('ONLINE_PUBLIC_FIXTURE')=='1'
+            da.locator('#mvPublicCreate' if public else '#mvOnlineRoomCreate').tap()
             expect(da.locator('[data-online-card]')).to_have_count(1)
             da.locator('[data-online-card="1"]').tap()
             expect(da.locator('#mvOnlineRoomCode')).to_be_visible()
@@ -97,9 +101,13 @@ try:
             pa.wait_for_function("window.onlineRoomAvailable===true")
             da=enter(pa);expect(da.locator('#mvOnlineRoomCode')).to_have_text(code)
             db=enter(pb)
-            db.locator('#mvOnlineRoomJoin').tap()
-            db.locator('#mvOnlineRoomCodeInput').fill(code)
-            db.locator('#mvOnlineRoomCodeNext').tap()
+            if public:
+                db.locator('#mvPublicBrowse').tap()
+                db.get_by_role('button',name=re.compile('参加する ·')).tap()
+            else:
+                db.locator('#mvOnlineRoomJoin').tap()
+                db.locator('#mvOnlineRoomCodeInput').fill(code)
+                db.locator('#mvOnlineRoomCodeNext').tap()
             expect(db.locator('[data-online-card]')).to_have_count(1)
             db.locator('[data-online-card="2"]').tap()
             if environ.get('ONLINE_READY_FIXTURE')=='1':
@@ -220,6 +228,9 @@ try:
             assert token not in json.dumps(state,ensure_ascii=False) and canonical not in json.dumps(state,ensure_ascii=False)
             duplicate=post('/api',{'owner':B,'kind':'lobby','payload':{'p_action':'create','p_card':2,'p_code':token}})
             assert duplicate['data']=={'ok':False,'reason':'ROOM_UNAVAILABLE'},duplicate
+            if public:
+                listing=post('/api',{'owner':B,'kind':'lobby','payload':{'p_action':'public-list','p_card':None,'p_code':None}})
+                assert listing['data']=={'ok':True,'rooms':[]},listing
             audit=ctl('passphrase-audit',token=token)
             assert audit=={'keyIsPeppered':True,'hasKey':True,'secretRls':True,'authRead':False,'serviceRead':False,'authRoomRead':False,'legacyBypass':False},audit
             configure(pa,A);pa.wait_for_function("window.onlineRoomAvailable===true")

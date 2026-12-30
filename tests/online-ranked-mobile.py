@@ -104,6 +104,7 @@ try:
                 expect(d.locator('#mvOnlineRoomStage progress')).to_have_count(2)
                 assert d.locator('#mvOnlineRoomStage img').count()>=2
                 expect(d.locator('#mvOnlineRoomCancel')).to_have_count(0)
+            expect(da.locator('#mvOnlineRoomClock')).to_contain_text(re.compile(r'(?:2[0-9]|30)'))
             # Actual ranked server adjudication, no pending opponent hand disclosure.
             da.locator('[data-online-hand="rock"]').tap()
             expect(db.locator('#mvOnlineRoomOpponent')).to_contain_text('非公開')
@@ -111,12 +112,14 @@ try:
             db.locator('[data-online-hand="scissors"]').tap()
             expect(da.locator('#mvOnlineRoomResult')).to_contain_text('ターン 1')
             expect(db.locator('#mvOnlineRoomResult')).to_contain_text('ターン 1')
+            expect(db.locator('#mvOnlineRoomClock')).to_have_attribute('data-result-pause','true')
             for turn in range(2,30):
                 if da.locator('#mvOnlineRoomEnd').count():break
                 da.locator('[data-online-hand="rock"]').tap();db.locator('[data-online-hand="scissors"]').tap()
                 expect(da.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
                 expect(db.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
             expect(da.locator('#mvOnlineRoomEnd')).to_contain_text('勝利');expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
+            pa.wait_for_function("document.querySelectorAll('#mvOnlineRoomStage progress')[1]?.value===0",timeout=1800)
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             after=ctl('rank-summary')
             assert after['rankedResults']==1 and after['ratingSum']==2000 and after['reservations']==0 and after['visibilityRows']==0,after

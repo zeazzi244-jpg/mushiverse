@@ -1,0 +1,187 @@
+name: Kuromu general 1.0.14 isolated validation
+on:
+  push:
+    branches: ['dev/online-public-room-20261231']
+permissions:
+  contents: read
+jobs:
+  off-and-matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [pilot, pilot-special, public, mixed, ranked]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build actual mobile app
+        run: npm run build:web
+      - name: Actual production-shaped schema in disposable PG only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          if psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql >/tmp/online-off-replay.log 2>&1; then
+            echo "ERROR: replay unexpectedly succeeded"; exit 1
+          fi
+          grep -F 'ONLINE_OFF_PREFLIGHT' /tmp/online-off-replay.log
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+      - name: Restore caller grants in disposable fixture ONLY
+        run: |
+          if [ "${{ matrix.mode }}" != ranked ]; then
+            psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_off_v1.sql
+            psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_ready_off_v2.sql
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-pilot-fixture.sql
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-ready-fixture.sql
+          else
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-fixture-activation.sql
+          fi
+      - name: Isolated ranked thirty-second rounds
+        if: matrix.mode == 'ranked'
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_round_timing.sql
+      - name: Enable opt-in directory in public fixture only
+        if: matrix.mode == 'public'
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_public_rooms_pilot.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $$begin if mushiverse_online_pilot.directory_enabled() then raise exception 'public directory must default OFF';end if;end$$;
+          create or replace function mushiverse_online_pilot.directory_enabled() returns boolean language sql stable set search_path='' as 'select true';
+          grant execute on function public.online_pilot_lobby_v1(text,integer,text) to authenticated;
+          SQL
+      - uses: actions/checkout@v5
+        if: matrix.mode == 'mixed'
+        with:
+          ref: c1ae286e0af0893d1b8b7ece857c6be5bfd8b139
+          path: friend-source
+          persist-credentials: false
+      - if: matrix.mode == 'mixed'
+        run: cd friend-source && npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Existing two-mobile full-path tests without old PVP tables
+        run: |
+          case "${{ matrix.mode }}" in mixed) ONLINE_FRIEND_WWW=friend-source/www ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-room-mobile.py ;; public) ONLINE_PUBLIC_FIXTURE=1 ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-room-mobile.py ;; pilot-special) ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-special-mobile.py ;; pilot) ONLINE_PILOT_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1 python3 tests/online-room-mobile.py ;; private) python3 tests/online-room-mobile.py ;; ranked) python3 tests/online-ranked-mobile.py ;; social) python3 tests/social-online-real-mobile.py ;; esac
+      - name: Confirm protected fixture unchanged after UI tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "do \$\$begin if fixture_audit.protected_fingerprints() is distinct from (select fingerprints from fixture_audit.snapshot) then raise exception 'protected rows changed';end if;end\$\$;"
+
+  full-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Existing release tests unchanged
+        run: npm run test:release
+
+  ios-unsigned:
+    runs-on: macos-26-intel
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated version and native bundle before unsigned build
+        run: |
+          test "$(grep -c 'MARKETING_VERSION = 1.0.14;' ios/App/App.xcodeproj/project.pbxproj)" = 2
+          npm install --no-audit --no-fund
+          npm run ios:sync
+          node scripts/verify-web.mjs
+          npm run ios:check
+      - name: Compile iPhone app without signing, archive export, upload or API key
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/unsigned" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          APP="$RUNNER_TEMP/unsigned/Build/Products/Release-iphoneos/App.app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP")" = com.rikuto.mushiverse
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP")" = 1.0.14
+          echo "Unsigned iPhone build verified; no upload."
+
+  fixed-species-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Install browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/fixed-species-rarity-mobile.py
+      - run: python3 tests/card-front-mobile.py
+      - run: python3 tests/battle-card-rarity-mobile.py
+
+  welcome-notice-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/welcome-reward-mobile.py
+      - run: python3 tests/home-announcements-mobile.py
+      - run: python3 tests/social-v2-mobile.py
+      - run: python3 tests/referral-rewards-mobile.py
+      - run: python3 tests/first-partner-tutorial-mobile.py
+
+  kuromu-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/kuromu-voice-mobile.py
+      - run: python3 tests/kuromu-navigator-mobile.py
+      - run: python3 tests/battle-ko-narration-mobile.py
+      - run: python3 tests/kuromu-cpu-voice-mobile.py
+      - run: python3 tests/gacha-cinematic-mobile.py
