@@ -186,6 +186,10 @@ try:
             # Both clients show the KO immediately and finish the 460 ms HP animation.
             for player,index in ((pa,1),(pb,0)):
                 player.wait_for_function("i=>document.querySelectorAll('#mvOnlineRoomStage progress')[i]?.value===0",arg=index,timeout=1800)
+            for duel,side in ((da,1),(db,0)):
+                loss=duel.locator('#mvOnlineRoomStage .mvOnlineHpTrack').nth(side).locator('.mvOnlineHpLoss')
+                expect(loss).to_be_visible()
+                assert loss.evaluate("e=>parseFloat(e.style.left)===0 && parseFloat(e.style.width)>0 && e.parentElement.offsetHeight>=18")
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
             summary=ctl('summary');assert summary['active']==0 and summary['results']>0

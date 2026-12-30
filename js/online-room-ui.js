@@ -262,7 +262,10 @@ function fighter(card,title){
  e.append(node('strong',card.id+' · '+card.rarity));
  const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
  const bar=node('progress');bar.max=Math.max(1,Number(card.maxHp)||1);bar.value=Math.max(0,Number(card.hp)||0);
- bar.setAttribute('aria-label',title+' HP');e.append(bar,node('b','HP '+bar.value+' / '+bar.max));
+ bar.setAttribute('aria-label',title+' HP');const track=node('div');track.className='mvOnlineHpTrack';
+ const ratio=bar.value/bar.max;
+ track.dataset.health=ratio<=.25?'low':ratio<=.5?'mid':'high';
+ track.append(bar);e.append(track,node('b','HP '+bar.value+' / '+bar.max));
  art(e,card.id,card.rarity);
  const gauge=Number.isFinite(card.gauge)?Math.max(0,Math.min(100,card.gauge)):0;
  const gaugeText=node('p',t('必殺技 ','Special ')+gauge+'%');
@@ -299,6 +302,13 @@ function showOnlineImpact(previous,current,stage){
  const bar=defender.querySelector('progress');
  function contact(){
   if(!stage.isConnected||document.hidden){if(bar)bar.value=after.hp;return}
+  if(bar){
+   const loss=node('span');loss.className='mvOnlineHpLoss';loss.setAttribute('aria-hidden','true');
+   const end=Math.min(bar.max,Math.max(0,after.hp));
+   loss.style.left=(100*end/bar.max)+'%';
+   loss.style.width=(100*(Math.min(bar.max,before.hp)-end)/bar.max)+'%';
+   bar.parentElement.prepend(loss);
+  }
   defender.dataset.impact=after.hp===0?'ko':'hit';
   const damage=node('strong','−'+(before.hp-after.hp));
   damage.className='mvOnlineDamage';damage.setAttribute('aria-hidden','true');defender.append(damage);
