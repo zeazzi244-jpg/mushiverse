@@ -420,3 +420,7 @@
 
 ## 76. 全400種の強さ上限・検証完了（2026-12-30 10:54 JST）
 - 最終 exact **134daf9809398c9e764dcde7793ad50914066f63** dev/rikuto2-rarity-power-cap-20261230 [CI52657651092](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52657651092) **5/5、1045/1045 fail/skip/cancel0**。全400species×100レベルの4万通り、種別下限上限、レベル単調性、100クラシックIDの一致、歴史SSR証明のN能力上書き阻止、400/400現実画像・全カード表面、2画面幅の図鑑・CPU選択/対戦準備、2端末相当pilot/pilot-special、未署名iOS成功。旧訓練iframeでも不正なレア度上書き防止、元テストの勝利判定/HP・偽tier拒否を維持。ロクサはN・Lv45・145、N155/R190/SR235/SSR300、SSR最小240、LR助っ人専用。本人へ完了報告済み。次版候補のみ、19641既存審査・署名枝・本番通信・配信・ガチャ確率・カード/資産/購入履歴変更なし。
+
+## 77. 強さ調整版の本人限定TestFlight署名開始（2026-12-30 11:03 JST）
+- 本人10:58明示選択「本人限定TestFlightを準備する」。製品134daf9809398c9e764dcde7793ad50914066f63の5/5・1045/1045・四万ケース合格を厳格検証。新署名専用隔離枝 dev/rikuto2-cap-owner-testflight-20261230 exact d2eb9123250ba0cd628780ee9c946eeec72cbd68、[run52659454550](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52659454550) #196実行中、19741見込み。cap-owner-guard成功、cap-owner-signed実行中、既存署名/一般job skipped。初回pushのみ・exact diff・元の製品CI5件・既存Appleグループおよび一般版紐付けhash維持・INTERNAL_ONLY必須、既存19641友人審査と旧グループに変更なし。通信OFFのまま。本人実機未確認。
+- 19741の実Apple ID確定後、19641外部ベータのread-only監視で新本人限定関係を厳密に除外する必要あり。旧グループ・新外部グループ、一般審査、通信/招待は触れず、19641の審査自然進行のみ確認。
