@@ -25,6 +25,7 @@ final class MushiverseBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(MushiverseHapticsPlugin())
         bridge?.registerPluginInstance(MushiverseBattleMusicPlugin())
         bridge?.registerPluginInstance(MushiverseScreenMusicPlugin())
+        bridge?.registerPluginInstance(MushiverseKuromuVoicePlugin())
         bridge?.registerPluginInstance(MushiverseAuthStoragePlugin())
         if let scrollView = webView?.scrollView {
             installViewportRecovery(on: scrollView)
@@ -865,6 +866,94 @@ final class MushiverseAuthStoragePlugin: CAPPlugin, CAPBridgedPlugin {
             // Replace the credential atomically with a tombstone, not a recoverable backup.
             try self.write(Data([0]), key: key)
             return [:]
+        }
+    }
+}
+
+
+// One independent, optional character voice channel. Fixed, local and
+// one-shot only. Never changes the active BGM or existing effects.
+@objc(MushiverseKuromuVoicePlugin)
+final class MushiverseKuromuVoicePlugin: CAPPlugin, CAPBridgedPlugin {
+    let identifier = "MushiverseKuromuVoicePlugin"
+    let jsName = "MushiverseKuromuVoice"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+    ]
+    private struct Clip { let file: String; let bytes: Int; let duration: TimeInterval }
+    private let clips: [String: Clip] = [
+        "battle_start": Clip(file: "kuromu-battle_start.mp3", bytes: 29895, duration: 2.448),
+        "special": Clip(file: "kuromu-special.mp3", bytes: 25282, duration: 2.064),
+        "victory": Clip(file: "kuromu-victory.mp3", bytes: 23842, duration: 1.944),
+        "gacha": Clip(file: "kuromu-gacha.mp3", bytes: 23840, duration: 1.944),
+        "ssr": Clip(file: "kuromu-ssr.mp3", bytes: 26142, duration: 2.136),
+        "lr": Clip(file: "kuromu-lr.mp3", bytes: 44285, duration: 3.648)
+    ]
+    private var player: AVAudioPlayer?
+    private var lastCommand: Double = 0
+    private var interrupted = false
+    private var observers: [NSObjectProtocol] = []
+    override func load() {
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIApplication.willResignActiveNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification,
+            object: nil, queue: .main) { [weak self] event in
+            guard let self, let raw = event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+            self.interrupted = raw == AVAudioSession.InterruptionType.began.rawValue
+            if self.interrupted { self.stopPlayer() }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: nil, queue: .main) { [weak self] _ in self?.stopPlayer() })
+    }
+    deinit { observers.forEach { NotificationCenter.default.removeObserver($0) }; player?.stop() }
+    private func stopPlayer() { player?.stop(); player = nil }
+    @objc func play(_ call: CAPPluginCall) {
+        guard let cue = call.getString("cue"), let clip = clips[cue],
+              let volume = call.getDouble("volume"), volume.isFinite, volume > 0, volume <= 1,
+              let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid Kuromu voice request"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { call.reject("Voice unavailable"); return }
+            guard command > self.lastCommand else { call.resolve(["playing": false]); return }
+            self.lastCommand = command
+            self.stopPlayer()
+            guard UIApplication.shared.applicationState == .active, !self.interrupted else {
+                call.resolve(["playing": false]); return
+            }
+            do {
+                guard let url = Bundle.main.url(forResource: clip.file, withExtension: nil,
+                    subdirectory: "public/assets/audio/kuromu"),
+                      let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size == clip.bytes else { call.reject("Bundled voice unavailable"); return }
+                let session = AVAudioSession.sharedInstance()
+                if session.category != .playback || session.mode != .default || !session.categoryOptions.contains(.mixWithOthers) {
+                    try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                }
+                try session.setActive(true)
+                let next = try AVAudioPlayer(contentsOf: url)
+                guard abs(next.duration - clip.duration) < 0.15 else {
+                    call.reject("Voice duration mismatch"); return
+                }
+                next.numberOfLoops = 0
+                next.volume = Float(volume)
+                guard next.prepareToPlay(), next.play(), next.isPlaying else {
+                    next.stop(); call.reject("Voice playback unavailable"); return
+                }
+                self.player = next
+                call.resolve(["playing": true, "duration": next.duration])
+            } catch { self.stopPlayer(); call.reject("Voice playback unavailable") }
+        }
+    }
+    @objc func stop(_ call: CAPPluginCall) {
+        guard let command = call.getDouble("command"), command.isFinite, command > 0 else {
+            call.reject("Invalid voice stop"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            if let self, command > self.lastCommand { self.lastCommand = command; self.stopPlayer() }
+            call.resolve()
         }
     }
 }

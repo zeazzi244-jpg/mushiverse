@@ -1,0 +1,45 @@
+{
+  "version": "D",
+  "source": "Kokoro-82M v1.0 Japanese jf_alpha, locally synthesized",
+  "sourceUrl": "https://huggingface.co/hexgrad/Kokoro-82M",
+  "license": "Apache-2.0",
+  "tempo": "model speed 0.92, pitch-preserving atempo 0.86, peak normalization",
+  "clips": {
+    "battle_start": {
+      "name": "kuromu-battle_start.mp3",
+      "bytes": 29895,
+      "sha256": "2649a996c12587b1273e23962cf5c491478b0195e73fc6bf67d744d33f8f4148",
+      "duration": 2.448
+    },
+    "gacha": {
+      "name": "kuromu-gacha.mp3",
+      "bytes": 23840,
+      "sha256": "6f3b04d149c80cff3cb5f0b63bfee424d180d9168178fd20bdc6df658745854c",
+      "duration": 1.944
+    },
+    "lr": {
+      "name": "kuromu-lr.mp3",
+      "bytes": 44285,
+      "sha256": "40ff5e4b643972687be9f20af29e50daf92b08ac8c10109bcab9a325b003a160",
+      "duration": 3.648
+    },
+    "special": {
+      "name": "kuromu-special.mp3",
+      "bytes": 25282,
+      "sha256": "40a7df146ef1910225b1a8df73cb11a36b388ffc9b9934b5499d6d252852a39b",
+      "duration": 2.064
+    },
+    "ssr": {
+      "name": "kuromu-ssr.mp3",
+      "bytes": 26142,
+      "sha256": "e27461c10639a3f688277723ba9feddd837c32ce0b25727d6fefbaf159356a0b",
+      "duration": 2.136
+    },
+    "victory": {
+      "name": "kuromu-victory.mp3",
+      "bytes": 23842,
+      "sha256": "bd74e9a4ecc8274414b7b15e5f54883666b0d514c8e74981fd58e2ef09fef9f6",
+      "duration": 1.944
+    }
+  }
+}

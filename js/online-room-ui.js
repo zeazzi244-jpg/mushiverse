@@ -60,6 +60,7 @@ async function check(){
 }
 function stop(){clearTimeout(poll);clearInterval(ticking);poll=ticking=null}
 function close(){
+ window.mushiverseKuromuVoice?.stop('online');
  epoch++;stop();room=rankState=match=null;battleMode=null;joinCode=null;localPhrase=null;customMode=null;actor=null;busy=false;quietPolling=false;pendingAction=null;special=false;specialTurn=-1;rendered='';networkFailed=false;screen='menu';body?.replaceChildren();if(note)note.textContent='';if(dialog?.open)dialog.close()
 }
 function syncClock(r){const x=Date.parse(r?.serverNow);if(Number.isFinite(x)){clockAt=performance.now();serverTime=x}}
@@ -118,10 +119,12 @@ async function run(fn,quiet=false){
 }
 function errorText(r){return ({CARD_NOT_OWNED:t('サーバーで確認できるカードを選んでね。','Choose a verified card.'),ALREADY_IN_BATTLE:t('すでに対戦中のため、新しい部屋には参加できません。','A match is already active.'),ROOM_UNAVAILABLE:t('合言葉を確認して、時間をおいてもう一度お試しください。','Check your code and try again later.'),SERVICE_BUSY:t('ただいま混み合っています。時間をおいてね。','The service is busy. Try again later.'),COUNTRY_UNAVAILABLE:t('確認済みの国情報がないため国内ランキングは利用できません。','Domestic ranking requires a verified country.'),MATCH_ALREADY_STARTED:t('試合が始まっています。対戦へ戻ってください。','The match has already started. Return to it.'),ended:t('対戦は終了しました。','The match ended.')})[r?.reason]??t('合言葉バトルに接続できません。','Unable to connect to the room battle.')}
 function fail(r){
+ window.mushiverseKuromuVoice?.stop('online');
  networkFailed=true;stop();rendered='';note.textContent=errorText(r);body.replaceChildren(button(t('再確認','Retry'),()=>void run(match?.id?f=>loadMatch('status',f):battleMode==='ranked'?loadRankState:loadState),'mvOnlineRoomRetry'));
  body.append(button(t('もどる','Back'),renderMenu,'mvOnlineRoomBack'))
 }
 function clearBody(next){
+ if(next!=='match')window.mushiverseKuromuVoice?.stop('online');
  stop();screen=next;networkFailed=false;rendered='';note.textContent='';body.replaceChildren()
 }
 function renderMenu(){
@@ -330,7 +333,10 @@ function showOnlineImpact(previous,current,stage){
    if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
     fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
     fx.battleSfx('hp-drain');
-   if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
+   if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko'){
+     fx.battleSfx('ko',.14);
+     if(dealt&&current.winner==='you')window.mushiverseKuromuVoice?.play('victory','online',{delay:750,guard:()=>dialog?.open&&match?.id===current.id&&match.phase==='finished'});
+    }else if(dealt&&round.skillUsed)window.mushiverseKuromuVoice?.play('special','online');
    }
   }).catch(()=>{});
  }
@@ -379,6 +385,7 @@ function renderMatch(){
  if(m.phase!=='playing'&&m.phase!=='finished'){body.append(node('p',t('対戦を準備中です。','Preparing the battle.')));return}
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
  showOnlineImpact(prev,m,stage);
+ if(m.phase==='playing'&&prev?.phase==='ready'&&prev.id===m.id&&m.turn===0)window.mushiverseKuromuVoice?.play('battle_start','online');
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
   const reveal=roundReveal(own,foe,rr,a);if(reveal){
    body.append(reveal);
