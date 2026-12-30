@@ -11,6 +11,25 @@ const number=(key,fallback,max)=>{const v=get(key);const x=v===null?fallback:Num
 const enabled=()=>get(pref)!=='false';
 let record=null,epoch=0,command=0,drawOpen=false;
 const spoken=new Set();
+// Warm a silent WebAudio fallback only from a real battle input. This avoids
+// relying on delayed HTMLAudio.play in iOS WebKit after READY/impact timers.
+let fallbackContext=null;
+const decoded=new Map();
+function primeBattle(){
+ if(!volume('battle')||!validScope('battle')&&!validScope('online'))return;
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  if(window.navigator?.audioSession&&window.Capacitor?.isNativePlatform?.())window.navigator.audioSession.type='playback';
+  if(!fallbackContext||fallbackContext.state==='closed'){fallbackContext=new C();decoded.clear();}
+  const ctx=fallbackContext;
+  if(ctx.state!=='running')void Promise.resolve(ctx.resume()).catch(()=>{});
+  for(const cue of ['battle_start','special','victory']){
+   if(decoded.has(cue))continue;
+   const pending=fetch('assets/audio/kuromu/'+FILES[cue]).then(r=>{if(!r.ok)throw Error('voice asset');return r.arrayBuffer()}).then(bytes=>ctx.decodeAudioData(bytes));
+   decoded.set(cue,pending);void pending.catch(()=>{if(decoded.get(cue)===pending)decoded.delete(cue)});
+  }
+ }catch{}
+}
 const nextCommand=()=>command=Math.max(command+1,Date.now()*1000);
 function native(){
  try{
@@ -25,7 +44,7 @@ function volume(scope){
  if(!enabled()||document.hidden||get('mushiverse-global-sfx-enabled-v1')==='false')return 0;
  if(scope==='battle'||scope==='online'){
   if(get('mushiverse-battle-mute')==='true')return 0;
-  return number('mushiverse-battle-volume',.75,1);
+  return Math.min(1,number('mushiverse-battle-volume',.75,1)*1.25);
  }
  const explicit=get('mushiverse-global-sfx-enabled-v1');
  if((explicit??get('mushiverse-tap-sounds-enabled'))==='false')return 0;
@@ -40,27 +59,48 @@ function validScope(scope){
  if(scope==='online')return !!document.querySelector('#mvOnlineRoomDialog[open]');
  return false;
 }
-function release(r){if(record===r){record=null;clearTimeout(r.timer);}}
+function release(r){if(record===r){record=null;clearTimeout(r.timer);if(r.mix)document.dispatchEvent(new CustomEvent('mushiverse:kuromu-battle-mix',{detail:{active:false}}));}}
 function stop(scope){
  if(scope&&record?.scope!==scope)return;
  epoch++;
  const r=record;record=null;if(!r)return;
  clearTimeout(r.timer);
  if(r.audio){try{r.audio.pause();r.audio.currentTime=0}catch{}}
+ if(r.source){try{r.source.stop();r.source.disconnect();r.gain?.disconnect()}catch{}}
+ if(r.mix)document.dispatchEvent(new CustomEvent('mushiverse:kuromu-battle-mix',{detail:{active:false}}));
  if(r.plugin)void call(r.plugin,'stop',{command:nextCommand()}).catch(()=>{});
 }
 function live(r){
  try{return record===r&&epoch===r.epoch&&volume(r.scope)>0&&validScope(r.scope)&&(!r.guard||r.guard())}catch{return false}
 }
-function web(r){
+function html(r){
  if(!live(r)){release(r);return;}
  try{
   const a=new Audio('assets/audio/kuromu/'+FILES[r.cue]);
   a.preload='auto';a.loop=false;a.volume=volume(r.scope);r.audio=a;
+  if((r.scope==='battle'||r.scope==='online')&&typeof CustomEvent==='function'){r.mix=true;document.dispatchEvent(new CustomEvent('mushiverse:kuromu-battle-mix',{detail:{active:true}}));}
   const finished=()=>release(r);
   a.addEventListener('ended',finished,{once:true});a.addEventListener('error',finished,{once:true});
   Promise.resolve(a.play()).catch(finished);
  }catch{release(r)}
+}
+function web(r){
+ if(!live(r)){release(r);return;}
+ const ctx=fallbackContext,pending=decoded.get(r.cue);
+ if((r.scope==='battle'||r.scope==='online')&&ctx?.state==='running'&&pending){
+  void pending.then(buffer=>{
+   if(!live(r)){release(r);return;}
+   if(ctx.state!=='running'){html(r);return;}
+   try{
+    const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=volume(r.scope);src.connect(gain);gain.connect(ctx.destination);
+    r.source=src;r.gain=gain;r.mix=true;
+    document.dispatchEvent(new CustomEvent('mushiverse:kuromu-battle-mix',{detail:{active:true}}));
+    src.onended=()=>{try{src.disconnect();gain.disconnect()}catch{}release(r)};
+    src.start();
+   }catch{try{r.source?.disconnect();r.gain?.disconnect()}catch{}r.source=null;r.gain=null;if(r.mix){r.mix=false;document.dispatchEvent(new CustomEvent('mushiverse:kuromu-battle-mix',{detail:{active:false}}));}html(r);}
+  },()=>html(r));return;
+ }
+ html(r);
 }
 function play(cue,scope,{delay=0,guard}={}){
  if(!Object.hasOwn(FILES,cue)||!SCOPES.has(scope)||!volume(scope)||!validScope(scope))return false;
@@ -71,7 +111,7 @@ function play(cue,scope,{delay=0,guard}={}){
   if(!p){web(r);return;}
   r.plugin=p;
   const fallback=()=>{if(live(r)){r.plugin=null;web(r)}else release(r);};
-  void call(p,'play',{cue,volume:volume(scope),command:nextCommand()}).then(v=>{if(v?.playing!==true)release(r);else if(record===r){r.timer=setTimeout(()=>release(r),Math.ceil((Number(v.duration)||4)*1000)+100);}},fallback);
+  void call(p,'play',{cue,scope,volume:volume(scope),command:nextCommand()}).then(v=>{if(v?.playing!==true)release(r);else if(record===r){r.timer=setTimeout(()=>release(r),Math.ceil((Number(v.duration)||4)*1000)+100);}},fallback);
  };
  if(delay>0)r.timer=setTimeout(start,Math.min(4000,Math.max(0,delay)));else start();return true;
 }
@@ -101,5 +141,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){closeGacha
 window.addEventListener('pagehide',()=>{closeGacha();stop()});
 window.addEventListener('storage',e=>{if(e.key===null||[pref,'mushiverse-global-sfx-enabled-v1','mushiverse-global-bgm-enabled-v1','mushiverse-tap-sounds-enabled','mushiverse-screen-ambience','mushiverse-gacha-mute','mushiverse-gacha-volume','mushiverse-battle-mute','mushiverse-battle-volume'].includes(e.key))stop()});
 if(typeof MutationObserver==='function'&&document.body)new MutationObserver(()=>{if(document.body.dataset.screen!=='gacha')closeGacha();if(record&&!validScope(record.scope))stop()}).observe(document.body,{attributes:true,attributeFilter:['data-screen']});
-window.mushiverseKuromuVoice=Object.freeze({play,stop,enabled,setEnabled});
+document.addEventListener('pointerdown',e=>{if(e.isTrusted)primeBattle()},{capture:true,passive:true});
+window.mushiverseKuromuVoice=Object.freeze({play,stop,enabled,setEnabled,primeBattle});
 })();

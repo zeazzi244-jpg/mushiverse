@@ -3,7 +3,7 @@
 let context=null;
 let generation=0;
 const voices=new Set(),musicVoices=new Set(),rarityVoices=new Set(),tensionVoices=new Set(),handVoices=new Map();
-let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null;
+let tensionGeneration=0,lastClockSecond=null,musicBus=null,musicBusContext=null,voiceMixBus=null,voiceMixActive=false;
 const MAX_RARITY_VOICES=6;
 let musicPending=false,musicGeneration=0,musicMode=null,musicOwnerContext=null;
 let musicSource=null,musicGain=null,musicAbort=null,resumePending=false,loadPending=false,lastFailure=0;
@@ -103,10 +103,20 @@ function musicOutput(ctx){
   if(typeof bus.gain.setTargetAtTime!=='function'){musicBus=null;musicBusContext=ctx;return ctx.destination;}
   musicBus?.disconnect?.();
   musicBus=bus;musicBusContext=ctx;
-  bus.gain.setValueAtTime(1,ctx.currentTime);bus.connect(ctx.destination);
+  bus.gain.setValueAtTime(1,ctx.currentTime);
+  voiceMixBus?.disconnect?.();voiceMixBus=ctx.createGain();
+  voiceMixBus.gain.setValueAtTime(voiceMixActive?.15:1,ctx.currentTime);
+  bus.connect(voiceMixBus);voiceMixBus.connect(ctx.destination);
   return bus;
  }catch{return ctx.destination;}
 }
+// A separate gain keeps a voice audible even if the normal impact duck restores.
+globalThis.document?.addEventListener?.('mushiverse:kuromu-battle-mix',e=>{
+ voiceMixActive=e.detail?.active===true;
+ const p=nativeMusicPlugin();if(p)optionalNativeCall(p,'voiceMix',{active:voiceMixActive,command:nextNativeCommand()});
+ // Do not touch the normal short SFX duck bus.
+ try{if(voiceMixBus&&musicBusContext){const t=musicBusContext.currentTime;voiceMixBus.gain.cancelScheduledValues(t);voiceMixBus.gain.setTargetAtTime(voiceMixActive?.15:1,t,.025);}}catch{}
+});
 function duckMusicFor(seconds,depth=.4){
  if(nativeMusic&&!nativeMusic.pending){optionalNativeCall(nativeMusic.plugin,'duck',{command:nativeMusic.command,seconds,depth});return;}
  if(!musicBus||!musicBusContext||musicBusContext.state!=='running')return;
