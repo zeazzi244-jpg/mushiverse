@@ -1,0 +1,2 @@
+Owner authorized App Store-eligible 1.0.14 upload and review submission; manual release retained. Actual review submission uses separate exact-build guard.
+Product 6087e80a28a60797441aeaeea20d55747e59008d
