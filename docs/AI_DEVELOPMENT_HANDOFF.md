@@ -452,3 +452,7 @@
 
 ## 85. 次一般版1.0.13の署名・審査提出開始（2026-12-30 12:04 JST）
 - 本人12:01明示選択「一般版の署名・審査提出を進める」、手動公開は本人、報酬/通信OFFを継続。製品 exact c1ae286e0af0893d1b8b7ece857c6be5bfd8b139（総合CI6/6・1045/1045）から新隔離 dev/rikuto2-general-1.0.13-upload-20261230 exact 3a53120c02d5bbd213091ef0bca6661edd8a5696、[署名run52667692648](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52667692648) #197（19841見込）。署名前のguardテスト、exact 6job/ファイル差分検証成功。署名/Appleアップロード実行中、一般審査未提出。App Store eligible専用、一回pushのみ、19841未存在、既存一般19041/live/手動・19741本人限定・19641/18241友人関係を厳格保護するGET事前後検証。署名後は独立して1.0.13 MANUAL draft、既存メタデータ/審査情報引継ぎの確認、exact 19841 attach→一般レビューのみ提出→独立GET待ちへ。既存Appleリリース・IAP・カード・報酬・通信への操作なし。本人への承認通知・監視登録済。
+
+## 86. 19841署名・アップロード完了、Apple処理待ち（2026-12-30 12:12 JST）
+- [run52667692648 #197](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52667692648) job162991285079 exact 3a53120c、署名前/直前監査合格、12:07:59 Archive成功、12:10:37 App Store eligible export/upload成功。現在Verify TestFlight processing実行中。再アップロード禁止。一般審査未提出、一般公開未実行。本人へ報告済み。
+- 一般審査用 exact commit 72024571659d1896bd4b78034920d25a95af46ab（未push）を準備。署名run全成功・Apple post監査を確認後のみ dev/rikuto2-general-1.0.13-review-19841-20261230 にpush。新規MANUAL 1.0.13 draftのみ、既存JA媒体/レビュー情報/全旧関係保護、正確19841紐付け・単独App Review項目・一回提出。Apple処理待ちのため現時点で未実行。友人審査監視は19841の確定IDと新MANUAL draftの承認済み差分のみ正規化更新予定。
