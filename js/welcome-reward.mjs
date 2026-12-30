@@ -32,6 +32,7 @@ const copy={
  fr:['🎁 Cadeau de bienvenue','100 Mushi Coins gratuits reçus !','Confirmation de tes 100 Mushi Coins gratuits.','Réessaie plus tard.','Vérifier'],
  de:['🎁 Willkommensgeschenk','100 kostenlose Mushi Coins erhalten!','100 kostenlose Mushi Coins werden bestätigt.','Bitte später erneut prüfen.','Erneut prüfen']
 };
+const claimLabels={ja:'100ムシコインを受け取る',en:'Claim 100 Mushi Coins',ko:'무시 코인 100개 받기','zh-Hans':'领取100枚虫币','zh-Hant':'領取100枚蟲幣',es:'Recibir 100 Mushi Coins',fr:'Recevoir 100 Mushi Coins',de:'100 Mushi Coins erhalten'};
 export function mountWelcomeReward(win=window,doc=document){
  const owner=()=>win.user?.is_anonymous===true?null:(win.user?.id||null);
  let active=null,epoch=0,busy=false,state=null,queued=false,lastCheck=0,announced=false;
@@ -41,40 +42,40 @@ export function mountWelcomeReward(win=window,doc=document){
   active=next;epoch++;busy=false;state=null;lastCheck=0;announced=false;hide();
  };
  const render=()=>{
-  if(active!==owner()||!['received','confirming','deferred'].includes(state)){hide();return;}
-  const host=doc.getElementById('mv86ProfileBody');if(!host)return;
+  if(active!==owner()||!['ready','received','confirming','deferred'].includes(state)){hide();return;}
+  const host=doc.getElementById('mvHomeAnnouncements');if(!host)return;
   const lang=typeof win.globalPreferredLanguage==='function'?win.globalPreferredLanguage():'ja';
   const words=copy[lang]||copy.en;
   let panel=doc.getElementById('mvWelcomeGift');
   if(!panel){panel=doc.createElement('section');panel.id='mvWelcomeGift';panel.setAttribute('aria-labelledby','mvWelcomeGiftTitle');
    const h=doc.createElement('h3');h.id='mvWelcomeGiftTitle';
    const message=doc.createElement('p');message.setAttribute('role','status');message.id='mvWelcomeGiftMessage';
-   const retry=doc.createElement('button');retry.type='button';retry.id='mvWelcomeGiftRetry';retry.className='btn';retry.addEventListener('click',()=>schedule(true));
+   const retry=doc.createElement('button');retry.type='button';retry.id='mvWelcomeGiftRetry';retry.className='btn';retry.addEventListener('click',()=>{if(active&&owner()===active)void check(true,true)});
    panel.append(h,message,retry);
-   const stats=doc.getElementById('mv86Stats');if(stats?.parentNode===host)stats.before(panel);else host.append(panel);
+   host.append(panel);
   }
   panel.querySelector('h3').textContent=words[0];
-  panel.querySelector('p').textContent=state==='received'?words[1]:state==='deferred'?words[3]:words[2];
-  const retry=panel.querySelector('button');retry.textContent=words[4];retry.hidden=state==='received';retry.disabled=busy;
+  panel.querySelector('p').textContent=state==='ready'?'':state==='received'?words[1]:state==='deferred'?words[3]:words[2];
+  const retry=panel.querySelector('button');retry.textContent=state==='ready'?(claimLabels[lang]||claimLabels.en):words[4];retry.hidden=state==='received';retry.disabled=busy;
  };
  const sync=()=>{
   const next=owner();
   if(next!==active)invalidate(next);
  };
- const check=async(force=false)=>{
+ const check=async(force=false,claim=false)=>{
   sync();
   if(!active||busy||doc.hidden||doc.body?.dataset.screen!=='profile')return;
   // Received/ineligible is terminal for this account and this app session.
   if(state==='received'||state==='ineligible'){render();return;}
   const now=Date.now();
-  if(lastCheck&&now-lastCheck<(force?5000:60000)){render();return;}
+  if(!claim&&lastCheck&&now-lastCheck<(force?5000:60000)){render();return;}
   lastCheck=now;
   const id=active,token=epoch;busy=true;render();
   const current=()=>active===id&&epoch===token&&owner()===id;
   try{
    let result=await welcomeRpc(win.db,id,'status',current);
    if(!current())return;
-   if(result==='ready'){
+   if(result==='ready'&&claim){
     state='confirming';render();
     result=await welcomeRpc(win.db,id,'claim',current);
    }
