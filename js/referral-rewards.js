@@ -28,7 +28,7 @@ const reasonText=reason=>({
  inviter_daily_limit:t('招待者の本日の受付上限です。明日再確認してください。','Inviter has reached the daily limit. Try tomorrow.'),
  inviter_monthly_limit:t('招待者は今月の招待報酬の上限（10人）に達しました。来月再確認してください。','The inviter has reached this month’s limit of 10 rewards. Try next month.')
 }[reason]??t('通信できません。あとで再確認してください。','Unable to connect. Try again later.'));
-let panel,homeCard,dialog,heading,description,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false,closing=false,protocol=1;
+let panel,homeCard,dialog,heading,description,firstHint,form,entry,claim,retry,skip,msg,ownCode,makeCode,copy,openOwner=null,origin='home',epoch=0,homeEpoch=0,busy=false,eligible=false,active=false,closing=false,protocol=1;
 function unavailable(reason='unavailable'){return {ok:false,reason}}
 function valid(id,version){return !!dialog?.open&&openOwner===id&&owner()===id&&epoch===version&&!kids()}
 async function request(action,code,id,requestedProtocol=1){
@@ -97,7 +97,9 @@ async function reload(){
 function show(id,from,result){
  if(!dialog||owner()!==id||kids()||dialog.open||document.querySelector('dialog[open]:not(#mvReferralDialog)'))return false;
  openOwner=id;origin=from;closing=false;epoch++;resetState();
- heading.textContent=t('友達招待ボーナス！','Friend referral bonus!');
+ heading.textContent=from==='first'?t('チュートリアル完了！','Tutorial complete!'):t('友達招待ボーナス！','Friend referral bonus!');
+ firstHint.hidden=from!=='first';
+ firstHint.textContent=t('招待コードは任意です。ホームではお知らせに新規プレゼントがあるとき、ベルから確認できます。','An invite code is optional. When a new player gift is available, check the bell on Home.');
  description.textContent=t('招待報酬の利用状況を確認します。今はスキップして、あとでホームから入力できます。','Check referral reward availability. You can skip and enter a code later from Home.');
  skip.textContent=from==='first'?t('あとで入力する','Enter later'):t('閉じる','Close');
  makeCode.hidden=copy.hidden=ownCode.hidden=from==='first';
@@ -110,7 +112,7 @@ function show(id,from,result){
 }
 async function close(goHome=false){
  if(!dialog?.open)return;
- const first=origin==='first';
+ const first=origin==='first',completedOwner=first&&goHome?openOwner:null;
  if(first&&goHome){
   if(closing)return;
   const id=openOwner,version=++epoch;
@@ -124,7 +126,10 @@ async function close(goHome=false){
  }
  epoch++;closing=false;openOwner=null;resetState();
  if(typeof dialog.close==='function')dialog.close();else dialog.removeAttribute('open');
- if(goHome){document.querySelector('nav [data-tab="profile"]')?.click();panel?.focus({preventScroll:true});}
+ if(goHome){document.querySelector('nav [data-tab="profile"]')?.click();panel?.focus({preventScroll:true});
+  // Only an authoritative, successfully completed first invite step can guide Home.
+  if(completedOwner&&owner()===completedOwner)document.dispatchEvent(new CustomEvent('mushiverse:onboarding-home-ready',{detail:{owner:completedOwner}}));
+ }
  else if(!first)panel?.focus({preventScroll:true})
 }
 async function checkHome(){
@@ -198,7 +203,7 @@ function mount(){
  const stats=by('mv86Stats');if(stats?.parentElement===home)stats.after(card);else home.append(card);
  dialog=make('dialog','mvReferralDialog');dialog.setAttribute('aria-labelledby','mvReferralTitle');dialog.setAttribute('aria-describedby','mvReferralDescription');
  heading=make('h2','mvReferralTitle');heading.tabIndex=-1;
- description=make('p','mvReferralDescription');form=make('form','mvReferralForm');
+ description=make('p','mvReferralDescription');firstHint=make('p','mvReferralFirstHint');firstHint.hidden=true;form=make('form','mvReferralForm');
  const label=make('label',null,t('招待コード','Referral code'));label.htmlFor='mvReferralCode';
  entry=make('input','mvReferralCode');entry.type='text';entry.autocomplete='off';entry.autocapitalize='characters';entry.spellcheck=false;entry.maxLength=24;entry.placeholder='MV-…';entry.setAttribute('aria-describedby','mvReferralStatus');
  claim=make('button','mvReferralClaim',t('確認する','Confirm'));claim.type='submit';claim.disabled=true;
@@ -206,7 +211,7 @@ function mount(){
  msg=make('p','mvReferralStatus');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');
  ownCode=make('output','mvReferralOwn');ownCode.setAttribute('aria-label',t('自分の招待コード','Your referral code'));
  makeCode=button('mvReferralMake',t('自分の招待コードを表示','Show my code'),own);copy=button('mvReferralCopy',t('コピーする','Copy'),copyCode);
- form.append(label,entry,claim,msg);dialog.append(heading,description,form,makeCode,ownCode,copy,retry,skip);document.body.append(dialog);
+ form.append(label,entry,claim,msg);dialog.append(heading,description,firstHint,form,makeCode,ownCode,copy,retry,skip);document.body.append(dialog);
  entry.addEventListener('input',paintControls);form.addEventListener('submit',submit);
  dialog.addEventListener('cancel',event=>{event.preventDefault();close(true)});
  document.addEventListener('mushiverse:first-tutorial-complete',openFirst);

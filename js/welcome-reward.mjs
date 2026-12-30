@@ -107,6 +107,7 @@ export function mountWelcomeReward(win=window,doc=document){
  doc.addEventListener('mushiverse:profile-account',()=>schedule());
  doc.addEventListener('mushiverse:home-opened',()=>schedule());
  doc.addEventListener('mushiverse:home-announcements-open',()=>schedule(true));
+ doc.addEventListener('mushiverse:onboarding-home-ready',event=>{if(event.detail?.owner===owner())schedule(true)});
  doc.addEventListener('mushiverse:language-changed',render);
  doc.addEventListener('visibilitychange',()=>{if(!doc.hidden)schedule();});
  win.addEventListener('online',()=>schedule());

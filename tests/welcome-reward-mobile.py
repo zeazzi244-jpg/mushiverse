@@ -48,14 +48,22 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                 badge=bell.locator('.mvHomeAnnouncementsBadge')
                 page.wait_for_function("qaWelcome.calls.length>=1")
                 if mode=='off':
+                    page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:onboarding-home-ready',{detail:{owner:'gacha-role-a'}}))")
                     page.wait_for_timeout(200);expect(panel).to_have_count(0)
+                    expect(bell).to_have_attribute('aria-expanded','false')
                     assert page.evaluate("qaWelcome.calls.every(c=>c[1]==='status')")
                     assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==24
                 elif mode=='ready':
                     expect(badge).to_have_text('1')
                     assert page.evaluate("qaWelcome.calls.every(c=>c[1]==='status')")
                     assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==24
-                    bell.tap();expect(panel).to_be_visible()
+                    expect(bell).to_have_attribute('aria-expanded','false')
+                    page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:onboarding-home-ready',{detail:{owner:'gacha-role-b'}}))")
+                    expect(bell).to_have_attribute('aria-expanded','false')
+                    page.evaluate("document.dispatchEvent(new CustomEvent('mushiverse:onboarding-home-ready',{detail:{owner:'gacha-role-a'}}))")
+                    expect(panel).to_be_visible()
+                    expect(bell).to_have_attribute('aria-expanded','true')
+                    assert page.evaluate("qaWelcome.calls.every(c=>c[1]==='status')")
                     assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==24
                     expect(panel.locator('#mvWelcomeGiftRetry')).to_have_text('100ムシコインを受け取る')
                     panel.locator('#mvWelcomeGiftRetry').tap()

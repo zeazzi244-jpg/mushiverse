@@ -93,7 +93,7 @@ function mount(){
  svg.append(path);
  const badge=make('span','mvHomeAnnouncementsBadge');badge.hidden=true;badge.setAttribute('aria-hidden','true');
  button.append(svg,badge);
- let key=homeAnnouncementReadKey(window.user?.id),expanded=false,records=[],lang='ja',welcome={owner:null,visible:false,ready:false};
+ let key=homeAnnouncementReadKey(window.user?.id),expanded=false,records=[],lang='ja',welcome={owner:null,visible:false,ready:false},onboarding=null;
  // Session fallback is isolated by the same key when storage is blocked.
  const inMemory=new Map();
  function readIds(){
@@ -123,9 +123,14 @@ function mount(){
  function render(){
   const nextKey=homeAnnouncementReadKey(window.user?.id);
   const changed=nextKey!==key;
-  if(changed){key=nextKey;expanded=false;contents.replaceChildren();if(welcome.owner!==window.user?.id)welcome={owner:null,visible:false,ready:false};}
+  if(changed){key=nextKey;expanded=false;contents.replaceChildren();if(welcome.owner!==window.user?.id)welcome={owner:null,visible:false,ready:false};if(onboarding?.owner!==window.user?.id)onboarding=null;}
   const home=onHome();
-  if(!home)expanded=false;
+  if(!home){expanded=false;onboarding=null;}
+  if(onboarding&&(Date.now()>onboarding.until||onboarding.owner!==window.user?.id))onboarding=null;
+  if(home&&onboarding&&welcome.ready&&welcome.owner===onboarding.owner&&!document.hidden&&!document.querySelector('dialog[open]')){
+   // One contextual view after successful onboarding; never call a claim.
+   expanded=true;onboarding=null;
+  }
   button.hidden=!home;button.inert=!home;
   // Normally collapsed behind the header bell. Retain the notice corner if
   // an older or partially loaded header has no button mount point.
@@ -159,7 +164,11 @@ function mount(){
   }
   updateBadge();
  }
- button.addEventListener('click',()=>{if(!onHome())return;expanded=!expanded;render();if(expanded)document.dispatchEvent(new Event('mushiverse:home-announcements-open'));});
+ button.addEventListener('click',()=>{if(!onHome())return;onboarding=null;expanded=!expanded;render();if(expanded)document.dispatchEvent(new Event('mushiverse:home-announcements-open'));});
+ document.addEventListener('mushiverse:onboarding-home-ready',event=>{
+  const owner=window.user?.id;if(!owner||event.detail?.owner!==owner||!onHome()||document.hidden)return;
+  onboarding={owner,until:Date.now()+15000};render();
+ });
  document.addEventListener('mushiverse:welcome-notice-state',event=>{
   const v=event.detail;if(!v||v.owner!==window.user?.id)return;
   const next={owner:v.owner,visible:v.visible===true,ready:v.visible===true&&v.ready===true};

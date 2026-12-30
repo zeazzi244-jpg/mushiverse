@@ -143,3 +143,5 @@ jobs:
       - run: python3 tests/welcome-reward-mobile.py
       - run: python3 tests/home-announcements-mobile.py
       - run: python3 tests/social-v2-mobile.py
+      - run: python3 tests/referral-rewards-mobile.py
+      - run: python3 tests/first-partner-tutorial-mobile.py

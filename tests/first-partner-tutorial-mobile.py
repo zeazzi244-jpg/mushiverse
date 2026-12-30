@@ -198,14 +198,18 @@ with ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory="www")) as serv
             assert page.evaluate("qaFirst.actions.filter(a=>a[0]==='first_partner_v1'&&a[1]==='finish_battle').length")==2
             assert page.evaluate("localStorage.getItem('mushiverse-solo-tutorial-v1:user:'+qaFirst.NEW)!=='done'")
             assert page.evaluate("qaFirst.grants(qaFirst.NEW)")==1
-            page.evaluate("qaFirst.blockInvite=true")
+            page.evaluate("window.qaOnboardingHome=[];document.addEventListener('mushiverse:onboarding-home-ready',e=>qaOnboardingHome.push(e.detail.owner));qaFirst.blockInvite=true")
+            expect(invite.locator('#mvReferralTitle')).to_have_text('チュートリアル完了！')
+            expect(invite.locator('#mvReferralFirstHint')).to_contain_text('招待コードは任意')
             invite.locator("#mvReferralSkip").tap()
             expect(invite.locator("#mvReferralStatus")).to_contain_text("通信できません")
             assert invite.is_visible()
+            assert page.evaluate('qaOnboardingHome.length')==0
             page.evaluate("qaFirst.blockInvite=false")
             invite.locator("#mvReferralSkip").tap()
             expect(invite).not_to_be_visible(timeout=15000)
             assert page.evaluate("qaFirst.partner(qaFirst.NEW).stage")== "home"
+            assert page.evaluate('qaOnboardingHome.length===1&&qaOnboardingHome[0]===qaFirst.NEW')
             assert page.evaluate("localStorage.getItem('mushiverse-solo-tutorial-v1:user:'+qaFirst.NEW)==='done'")
             assert_no_device_award(owner)
             page.reload(wait_until="domcontentloaded")
