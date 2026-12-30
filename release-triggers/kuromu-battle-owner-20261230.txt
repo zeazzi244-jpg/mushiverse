@@ -1,0 +1,1 @@
+Owner authorized Kuromu CPU battle voice audibility fix, internal-only TestFlight 2026-12-30 17:44 JST. Exact product f9728fe70f3c2747098f40d67722112438f98e4b. General review unchanged, no external distribution. One signed upload, read-only pre/post proof required.
