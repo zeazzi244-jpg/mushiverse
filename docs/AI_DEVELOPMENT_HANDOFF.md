@@ -403,3 +403,8 @@
 
 ## 72. 1.0.13（19641）本人限定TestFlight到着（2026-12-30 10:05 JST）
 - [run52649964712](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52649964712) job162932568140 success、他2job skipped。10:00:56 upload succeeded、10:03:02 Apple VALID、build19641 ID 0bc3e730-232d-4cc7-b593-c5b30fc25ef0、APP_STORE_ELIGIBLE、内部IN_BETA_TESTING、外部READY_FOR_BETA_SUBMISSION、deviceInstallationVerified=false。10:03:51 独立post GET のgroupHash/attachmentHashがpreと同一、ownerOnly=true、外部配布・審査・一般版紐付けなし。本人には更新を案内済み。既存対戦OFF、友人再試験用の新しい一名限定閉鎖グループ・ベータ審査は明示承認待ち。一般公開・通信再ON・追加費用・資産変更なし。
+
+## 73. 1.0.13（19641）友人用閉鎖ベータ審査提出（2026-12-30 10:12 JST）
+- 本人10:08選択承認。新規独立の閉鎖外部グループ MUSHIVERSE Online Pilot 19641 ID2501575e-7505-4628-8d8d-36d0eec2a48e、19641のみ・テスター0・公開リンクOFF・自動通知OFF。旧18241グループ、内部本人グループ、App Storeの1.0.12/19041と全一般紐付けの監査ハッシュ一致。2言語What’s New更新、6件の限定Apple操作以外なし。旧グループへの配信、一般公開、通信再ON、資産変更なし。
+- [run52652255832](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52652255832) exact 5dae4c03b36b4b42aa79b775bc96e365f4e98087 dev/rikuto2-beta-review-19641-20261230、job162940115084 success。10:11:32 GET確認 WAITING_FOR_REVIEW / WAITING_FOR_BETA_REVIEW。attempt1のみ書込み、以後同一runの再実行はGET限定。審査承認を監視、本人へ通知後のみ選択済み友人1名を招待、通信再ONは別承認。重複提出禁止。
+- 別ワークモードの独立PR125/4ab527d56141bb83b753285e5b18b876a0ff5a33 はHPゲージ約0.46秒、攻撃・被弾・必殺技SE・合言葉コピー、ローカル10/10。本人10:10からの指示として812fce8の1.0.13製品基準へ新規独立枝で安全統合、最大30秒/結果3秒、READY・手同時公開、再受信二重発火なし、既存素材・BGM/公式アイコン維持、全テスト・未署名iOSまで依頼するコピペを渡した。ワークモード直接送信不可、PR125未配信。19641の署名枝、審査、サーバーには干渉しない。
