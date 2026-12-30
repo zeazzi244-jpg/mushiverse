@@ -65,8 +65,8 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_public_rooms_pilot.sql
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          do $begin if mushiverse_online_pilot.directory_enabled() then raise exception 'public directory must default OFF';end if;end$;
-          create or replace function mushiverse_online_pilot.directory_enabled() returns boolean language sql stable set search_path='' as $select true$;
+          do $$begin if mushiverse_online_pilot.directory_enabled() then raise exception 'public directory must default OFF';end if;end$$;
+          create or replace function mushiverse_online_pilot.directory_enabled() returns boolean language sql stable set search_path='' as 'select true';
           grant execute on function public.online_pilot_lobby_v1(text,integer,text) to authenticated;
           SQL
       - uses: actions/checkout@v5

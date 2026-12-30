@@ -117,5 +117,5 @@ begin
  end if;
  return jsonb_build_object('ok',true,'match',mushiverse_online_v2.internal_match(m),'server_now',clock_timestamp(),
   'round_starts_at',case when p_mode='ranked' and m.status='playing' then m.round_deadline-interval '30 seconds' end);
-end$;
+end$$;
 commit;

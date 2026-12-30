@@ -5,7 +5,7 @@ create table mushiverse_online_pilot.listed_rooms(
 );
 revoke all on mushiverse_online_pilot.listed_rooms from public,anon,authenticated,service_role;
 create function mushiverse_online_pilot.directory_enabled() returns boolean
-language sql stable set search_path='' as $select false$;
+language sql stable set search_path='' as 'select false';
 revoke all on function mushiverse_online_pilot.directory_enabled() from public,anon,authenticated,service_role;
 alter function public.online_pilot_lobby_v1(text,integer,text) set schema mushiverse_online_pilot;
 revoke all on function mushiverse_online_pilot.online_pilot_lobby_v1(text,integer,text) from public,anon,authenticated,service_role;
