@@ -183,6 +183,9 @@ try:
             expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
             assert da.locator('#mvOnlineRoomStage [data-battle-preferred-hand]').count()==2
             assert da.locator('#mvOnlineRoomStage [data-battle-power]').count()==2
+            # Both clients show the KO immediately and finish the 460 ms HP animation.
+            for player,index in ((pa,1),(pb,0)):
+                player.wait_for_function("i=>document.querySelectorAll('#mvOnlineRoomStage progress')[i]?.value===0",arg=index,timeout=1800)
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             assert db.locator('#mvOnlineRoomStage progress').nth(0).evaluate('e=>e.value')==0
             summary=ctl('summary');assert summary['active']==0 and summary['results']>0
