@@ -10,6 +10,17 @@ let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=fa
 let customAvailable=false,localPhrase=null,customMode=null,pilotOwner=null;
 let room=null,rankState=null,match=null,battleMode=null,screen='menu',joinCode=null,specialTurn=-1,special=false,rendered='',clockAt=0,serverTime=0,networkFailed=false;
 const node=(tag,text,id)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(id)e.id=id;return e};
+function copyRoomKey(label,value){
+ const control=button(label,async()=>{
+  try{
+   await navigator.clipboard.writeText(value);
+   if(control.isConnected)note.textContent=t('コピーしました。友達に送ってね。','Copied. Send it to your friend.');
+  }catch{
+   if(control.isConnected)note.textContent=t('上の合言葉を長押ししてコピーしてください。','Touch and hold the code above to copy it.');
+  }
+ },'mvOnlineRoomCopy');
+ return control;
+}
 function button(label,fn,id){const e=node('button',label,id);e.type='button';e.addEventListener('click',fn);return e}
 const valid=(e,u)=>dialog?.open&&e===epoch&&actor===u&&owner()===u&&!kids();
 function gate(priv,rank,u,custom=false){customAvailable=!!priv&&custom===true;privateAvailable=!!priv;rankAvailable=!!rank;available=privateAvailable||rankAvailable;availableOwner=available?u:null;document.dispatchEvent(new CustomEvent('mushiverse:online-room-availability',{detail:{available,privateAvailable,rankAvailable}}))}
@@ -223,7 +234,7 @@ async function consumeRoom(r,fresh){
     // Preserve the exact user-entered phrase (including distinct emoji).
     const phrase=node('strong',localPhrase,'mvOnlineRoomPassphrase');
     phrase.dataset.userContent='true';
-    body.append(phrase);
+    body.append(phrase,copyRoomKey(t('合言葉をコピー','Copy passphrase'),localPhrase));
    }
    body.append(node('p',t('部屋は15分で期限切れになります。','The room expires in 15 minutes.')),
      button(t('部屋を取り消す','Cancel room'),()=>void run(cancel),'mvOnlineRoomCancel'));
@@ -234,7 +245,7 @@ async function consumeRoom(r,fresh){
   const previous=rendered;const sig=JSON.stringify(room);
   if(screen!=='waiting'||sig!==previous){
    clearBody('waiting');rendered=sig;
-   body.append(node('h3',t('相手を待っています','Waiting for your opponent')),node('strong',room.code,'mvOnlineRoomCode'),
+   body.append(node('h3',t('相手を待っています','Waiting for your opponent')),node('strong',room.code,'mvOnlineRoomCode'),copyRoomKey(t('合言葉をコピー','Copy room code'),room.code),
    node('p',t('この6文字を相手に伝えてね。部屋は15分で期限切れになります。','Tell your opponent this six-character code. The room expires in 15 minutes.')),
    button(t('部屋を取り消す','Cancel room'),()=>void run(cancel),'mvOnlineRoomCancel'))
   }
@@ -270,12 +281,44 @@ function roundReveal(own,foe,rr,seatA){
  const center=node('strong',verdict);center.className='mvOnlineRoundVerdict';center.dataset.outcome=rr.outcome===0?'draw':(rr.outcome===1)===seatA?'win':'lose';
  row.append(choice(t('あなた','You'),own,'self'),center,choice(t('あいて','Opponent'),foe,'opponent'));return row;
 }
+let onlineEffects;
+function loadOnlineEffects(){
+ if(!onlineEffects)onlineEffects=import('./battle-sfx.mjs').catch(()=>{onlineEffects=null;return null});
+ return onlineEffects;
+}
+function showOnlineImpact(previous,current,stage){
+ const round=current.lastRound;
+ if(!previous||previous.id!==current.id||previous.phase!=='playing'||!round||
+    previous.lastRound?.turn===round.turn||round.turn!==previous.turn||
+    ![1,-1].includes(round.outcome)||document.hidden)return;
+ const dealt=(round.outcome===1)===(current.seat==='a');
+ const side=dealt?'opponent':'own',before=previous[side],after=current[side];
+ if(!before||!after||before.id!==after.id||!Number.isFinite(before.hp)||!Number.isFinite(after.hp)||before.hp<=after.hp)return;
+ const bar=stage.children[dealt?1:0]?.querySelector('progress');
+ if(bar&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const start=performance.now(),duration=460;
+  function frame(now){
+   if(!bar.isConnected||document.hidden){bar.value=after.hp;return}
+   const t=Math.min(1,Math.max(0,(now-start)/duration));
+   bar.value=after.hp+(before.hp-after.hp)*(1-t)*(1-t);
+   if(t<1)requestAnimationFrame(frame);
+  }
+  bar.value=before.hp;
+  bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp);
+  requestAnimationFrame(frame);
+ }
+ void loadOnlineEffects().then(fx=>{
+  if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled())
+   fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
+ }).catch(()=>{});
+}
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
+ let prev;
  if(screen==='match'&&rendered){
-  let prev;try{prev=JSON.parse(rendered)}catch{}
+  try{prev=JSON.parse(rendered)}catch{}
   // Do not replace tap targets when only selection/revision changes in the same attempt.
-  if(rendered===sig||(m.phase==='playing'&&prev?.phase==='playing'&&prev.id===m.id&&prev.turn===m.turn&&prev.awaitingReconnect===m.awaitingReconnect)){
+  if(rendered===sig||(m.phase==='playing'&&prev?.phase==='playing'&&prev.id===m.id&&prev.turn===m.turn&&prev.lastRound?.turn===m.lastRound?.turn&&prev.awaitingReconnect===m.awaitingReconnect)){
    rendered=sig;note.textContent='';
    const lock=body.querySelector('#mvOnlineRoomLock'),foe=body.querySelector('#mvOnlineRoomOpponent');
    if(lock)lock.textContent=m.selected?t('あなたの手は確定済み','Your choice is locked'):t('手を選んでね','Choose your hand');
@@ -289,6 +332,7 @@ function renderMatch(){
   body.append(node('h2',t('無効試合（勝敗なし）','No contest'),'mvOnlineRoomEnd'),button(t('もどる','Back'),battleMode==='ranked'?renderRankEntry:renderEntry));return
  }
  if(m.phase==='ready'&&m.readyCheck&&battleMode==='private'){
+  void loadOnlineEffects();
   const check=m.readyCheck;
   const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
   const state=node('p',t('あなた：','You: ')+(check.selfReady?t('準備OK','Ready'):t('準備中','Not ready'))+' / '+t('あいて：','Opponent: ')+(check.opponentReady?t('準備OK','Ready'):t('準備中','Not ready')),'mvOnlineReadyStatus');state.setAttribute('role','status');body.append(state);
@@ -303,9 +347,16 @@ function renderMatch(){
  }
  if(m.phase!=='playing'&&m.phase!=='finished'){body.append(node('p',t('対戦を準備中です。','Preparing the battle.')));return}
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
+ showOnlineImpact(prev,m,stage);
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
   const reveal=roundReveal(own,foe,rr,a);if(reveal)body.append(reveal);
   const result=node('div',t('ターン ','Turn ')+rr.turn+' · '+(labels[own]?.[ja()?0:1]??'')+' × '+(labels[foe]?.[ja()?0:1]??'')+' · '+t('ダメージ ','Damage ')+rr.damage,'mvOnlineRoomResult');
+  if(rr.outcome===1||rr.outcome===-1){
+   const hitOpponent=(rr.outcome===1)===a;
+   const target=hitOpponent?m.opponent:m.own;
+   result.append(node('strong',' · '+(hitOpponent?t('あいてが被弾','Opponent hit'):t('あなたが被弾','You were hit'))+
+    (Number.isInteger(target?.hp)&&Number.isInteger(target?.maxHp)?' · HP '+target.hp+' / '+target.maxHp:'')));
+  }
   result.setAttribute('role','status');body.append(result);
   if(rr.skillUsed===true&&(rr.outcome===1||rr.outcome===-1)){
    const ownUsed=(rr.outcome===1)===a;
@@ -342,7 +393,7 @@ function renderMatch(){
   body.append(node('p',t('100%になったら必殺技を押してから手を選ぶ。じゃんけんに勝つと発動！','At 100%, tap Special, then choose a hand. Win the round to activate it!'),'mvOnlineRoomSpecialHint'));
   syncSpecialControl();
   const controls=node('div',null,'mvOnlineRoomHands');
-  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
+  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;void loadOnlineEffects().then(fx=>{if(!document.hidden&&match?.id===m.id&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled())fx.battleSfx('rps-'+key)}).catch(()=>{});const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
  }
  if(battleMode==='private')body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));
  else body.append(node('p',t('対戦中に閉じても復帰できますが、切断猶予後は不戦敗になることがあります。','Closing during a battle allows reconnect, but a disconnect may be forfeited after the grace period.')));
