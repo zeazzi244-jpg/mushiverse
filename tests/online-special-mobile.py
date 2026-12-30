@@ -84,6 +84,8 @@ try:
                 db.locator('#mvOnlineReadyConfirm').tap()
                 for d in (da,db):
                     expect(d.locator('#mvOnlineReadyCountdown')).to_be_visible()
+                    expect(d.locator('[data-online-hand]')).to_have_count(0)
+                for d in (da,db):
                     expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り',timeout=10000)
             def sp(d):return d.locator('#mvOnlineRoomSpecial')
             def gauge(d,n):expect(d.locator('#mvOnlineRoomStage [data-online-special-gauge]').nth(0)).to_have_attribute('data-online-special-gauge',str(n))
