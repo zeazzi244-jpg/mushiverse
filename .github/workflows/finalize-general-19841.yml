@@ -1,0 +1,42 @@
+name: Finalize existing 19841 general review
+on:
+  push:
+    branches: ['dev/rikuto2-general-19841-finalize-20261230']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  finalize:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general-19841-finalize-20261230' && github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: mushiverse-general-19841-review
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/finalize-general-19841.mjs
+      - name: Verify exact prior stopped review and approved build
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const base='2e82fcce630ba4e4443032ba3f539cd8d804154b';
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            if(diff.behind_by!==0||diff.ahead_by!==1||diff.merge_base_commit?.sha!==base||JSON.stringify(diff.files.map(x=>x.filename).sort())!==JSON.stringify(['.github/workflows/finalize-general-19841.yml','scripts/finalize-general-19841.mjs'].sort())||diff.files.some(x=>x.status!=='added'))throw Error('Unexpected changes');
+            const prior=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52670277973})).data;
+            if(prior.head_sha!==base||prior.status!=='completed'||prior.conclusion!=='failure'||prior.run_attempt!==1)throw Error('Prior finalization scope missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:prior.id})).data.jobs;
+            if(jobs.length!==1||!jobs.some(j=>j.id===162999615478&&j.steps.some(s=>s.name==='Exact successful signed upload proof'&&s.conclusion==='success')&&j.steps.some(s=>s.name==='Create only manual version and submit exact general build'&&s.conclusion==='failure')))throw Error('Prior proof incomplete');
+            core.exportVariable('EXACT_FINALIZE_PROOF','true');
+      - name: Verify exact existing item and submit once
+        run: node scripts/finalize-general-19841.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
