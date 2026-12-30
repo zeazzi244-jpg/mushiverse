@@ -319,7 +319,8 @@ function showOnlineImpact(previous,current,stage){
   void loadOnlineEffects().then(fx=>{
    if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
     fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
-    if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
+    fx.battleSfx('hp-drain');
+   if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
    }
   }).catch(()=>{});
  }
