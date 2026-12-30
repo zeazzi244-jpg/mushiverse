@@ -54,6 +54,20 @@ async function rpc(name,args,id){
  }catch{return null}finally{clearTimeout(timer)}
 }
 function signal(available){
+ const host=document.getElementById('mv86ProfileBody');
+ let entry=document.getElementById('mvProfileFriendsEntry');
+ if(available&&owner()&&host){
+  if(!entry){
+   entry=makeButton('',()=>void open('friends'),'mvProfileFriendsEntry');
+   entry.className='btn';
+   entry.style.minHeight='44px';
+   entry.setAttribute('aria-haspopup','dialog');
+   entry.setAttribute('aria-controls','mvSocialV2Dialog');
+   const bio=document.getElementById('mv86Bio');
+   if(bio?.parentElement===host)bio.after(entry);else host.prepend(entry);
+  }
+  entry.textContent=t('フレンド','Friends')+' ('+loaded.friends.length+')';
+ }else entry?.remove();
  document.dispatchEvent(new CustomEvent('mushiverse:social-v2-availability',{detail:{available,count:available?loaded.friends.length:0,pendingCount:available?loaded.incoming.length+loaded.battle_invites.filter(x=>x?.status==='pending'&&x.receiver_id===owner()&&Date.parse(x.expires_at)>now()).length:0}}));
 }
 function enableTabs(){for(const b of tabbar?.children??[])b.disabled=false;}
