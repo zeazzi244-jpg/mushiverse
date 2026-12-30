@@ -1,0 +1,43 @@
+name: Exact saved-data transition rehearsal
+on:
+  push:
+    branches: ['dev/rikuto2-saved-data-transition-qa-20261230']
+permissions:
+  contents: read
+jobs:
+  saved-data:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ['19041-19641','19041-19841','19841-19641']
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build exact source bundles, no signing or distribution
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.case }}" in
+            19041-19641) from=370e8eabddda14834550f9f9dea0668139c01bc7; to=812fce8e7b49da806b97d9fd1422bbf0dc4be5dc ;;
+            19041-19841) from=370e8eabddda14834550f9f9dea0668139c01bc7; to=3a53120c02d5bbd213091ef0bca6661edd8a5696 ;;
+            19841-19641) from=3a53120c02d5bbd213091ef0bca6661edd8a5696; to=812fce8e7b49da806b97d9fd1422bbf0dc4be5dc ;;
+            *) exit 1;;
+          esac
+          git worktree add --detach "$RUNNER_TEMP/from" "$from"
+          git worktree add --detach "$RUNNER_TEMP/to" "$to"
+          test "$(git -C "$RUNNER_TEMP/from" rev-parse HEAD)" = "$from"
+          test "$(git -C "$RUNNER_TEMP/to" rev-parse HEAD)" = "$to"
+          (cd "$RUNNER_TEMP/from"; npm run build:web)
+          (cd "$RUNNER_TEMP/to"; npm run build:web)
+          printf 'TRANSITION_FROM_DIR=%s\nTRANSITION_TO_DIR=%s\nTRANSITION_LABEL=%s\n' "$RUNNER_TEMP/from/www" "$RUNNER_TEMP/to/www" "${{ matrix.case }}" >> "$GITHUB_ENV"
+      - run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - run: python3 tests/saved-data-transition-mobile.py
