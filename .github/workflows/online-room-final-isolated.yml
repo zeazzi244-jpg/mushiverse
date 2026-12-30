@@ -57,6 +57,9 @@ jobs:
           else
             psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-fixture-activation.sql
           fi
+      - name: Isolated ranked thirty-second rounds
+        if: matrix.mode == 'ranked'
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_round_timing.sql
       - name: Enable opt-in directory in public fixture only
         if: matrix.mode == 'public'
         run: |

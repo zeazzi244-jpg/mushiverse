@@ -117,6 +117,7 @@ try:
                 expect(da.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
                 expect(db.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
             expect(da.locator('#mvOnlineRoomEnd')).to_contain_text('勝利');expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
+            pa.wait_for_function("document.querySelectorAll('#mvOnlineRoomStage progress')[1]?.value===0",timeout=1800)
             assert da.locator('#mvOnlineRoomStage progress').nth(1).evaluate('e=>e.value')==0
             after=ctl('rank-summary')
             assert after['rankedResults']==1 and after['ratingSum']==2000 and after['reservations']==0 and after['visibilityRows']==0,after

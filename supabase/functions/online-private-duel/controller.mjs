@@ -22,7 +22,7 @@ function view(m,uid,serverNow,readyCheck=null,roundStartsAt=null){
   winner:m.status==='finished'?(m.disconnect_winner?(m.disconnect_winner===uid?'you':'opponent'):g?.winner?((g.winner==='player')===a?'you':'opponent'):null):null,
   finishReason:m.status==='finished'?(m.disconnect_winner?'disconnect':'ko'):m.status==='expired'?'no_contest':null}};
 }
-export async function privateDuel(rpc,uid,input,{readyHandshake=false}={}){
+export async function privateDuel(rpc,uid,input,{readyHandshake=false,rankTiming=false}={}){
  if(!uuid.test(uid)||!input||typeof input!=='object'||Array.isArray(input)||!['status','heartbeat','claim_disconnect','hand',...(readyHandshake?['ready']:[])].includes(input.action)||typeof input.match!=='string'||!uuid.test(input.match))return reason('invalid');
  const action=input.action,keys=action==='hand'?['action','match','turn','hand','special']:['action','match'];
  if(Object.keys(input).some(k=>!keys.includes(k))||keys.some(k=>!(k in input)))return reason('invalid');
@@ -45,8 +45,8 @@ export async function privateDuel(rpc,uid,input,{readyHandshake=false}={}){
    }else if(m.status==='playing'&&!m.paused_for&&m.a_hand&&m.b_hand){
     const game=resolveSoloRound(m.game,m.a_hand,m.b_hand,{special:m.a_special===true,cpuSkill:m.b_special===true});
     r=await call('settle',{p_revision:m.revision,p_game:game});
-   }else return view(m,uid,r.server_now,null,readyHandshake?r.round_starts_at:null);
+   }else return view(m,uid,r.server_now,null,(readyHandshake||rankTiming)?r.round_starts_at:null);
   }
-  return r?.ok&&r.match&&(!readyHandshake||r.match.status!=='ready')?view(r.match,uid,r.server_now,null,readyHandshake?r.round_starts_at:null):reason();
+  return r?.ok&&r.match&&(!readyHandshake||r.match.status!=='ready')?view(r.match,uid,r.server_now,null,(readyHandshake||rankTiming)?r.round_starts_at:null):reason();
  }catch{return reason()}
 }
