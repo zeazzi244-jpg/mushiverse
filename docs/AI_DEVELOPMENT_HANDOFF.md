@@ -443,3 +443,6 @@
 
 ## 82. 専用HP削減音の統合（2026-12-30 11:40 JST）
 - 23ce1c5b0c7b697be105c7a1d794deabf8d02f0b [CI52663699997](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52663699997) 6/6成功、全回帰・iOS未署名・実画面各項目確認。Work本人指示は新規オリジナルHP減少効果音＋ゲージの視認性改善。Work 9dc03af306c850527849371bfd1543948210dcf6 [CI52663619580](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52663619580) success。6発の短い下降電子効果音を既存Audioエンジン・音量設定・停止条件に従って0.46秒で再生し、着弾音と連動。音楽や既存曲の再現ではない。battle-sfx.mjs元blob一致、online-room-ui.js対象関数一致確認し、既存レア度・強さ等保持で一般統合候補 exact 875fb2603cb404d16590508fbc0b3611eb024f61 [CI52664486086](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52664486086) 検証中。Workの追加ゲージ視認性修正完了待ち。実iPhoneの音量/音ズレ未確認。本番・署名・配信・一般審査は未操作。本人に新演出検証合格と効果音統合を報告済み。
+
+## 83. 視認できるHPゲージ統合（2026-12-30 11:45 JST）
+- Work 4dd80be4a2adf01f22d2423f9ae1ed902a1e9282 [CI52664156437](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52664156437) 4/4成功。太さ18px、50%以下黄・25%以下赤、0.46秒ゲージ減少、失ったHP分斜線表示、残HP数字維持。2端末KO時に双方の斜線表示とHP0を確認。元CSS/テストblob一致、JS対象ハンク一致、種別固定レア度を維持して次一般候補 exact c1ae286e0af0893d1b8b7ece857c6be5bfd8b139 へ統合。875fb260総合CIは5/6合格、iPhone未署名のみ進行中（11:45）。新候補の6ジョブを再確認。Work最新完了項目統合済、実iPhone・署名・一般審査・本番有効化は未確認か未実施。
