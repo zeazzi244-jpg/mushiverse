@@ -6,7 +6,10 @@ import {runInNewContext} from 'node:vm';
 test('collection artwork zoom and close controls work in all eight languages', () => {
   const html=readFileSync('www/index.html','utf8');
   const start=html.indexOf('function detail(name,rarity,count,number,opener)');
-  const script=html.slice(start,html.indexOf('let galleryObserver;',start));
+  const helperStart=html.indexOf('function combatCardMap()');
+  const helperEnd=html.indexOf('let previousCollector;',helperStart);
+  assert.ok(helperStart>=0&&helperEnd>helperStart);
+  const script=html.slice(helperStart,helperEnd)+html.slice(start,html.indexOf('let galleryObserver;',start));
   const dictionary=readFileSync('www/js/collection-language.js','utf8');
   for(const lang of ['ja','en','ko','zh-Hans','zh-Hant','es','fr','de']){
    const elements=new Map();
