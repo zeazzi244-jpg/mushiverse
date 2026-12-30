@@ -14,6 +14,7 @@ const actors={'gacha-role-a':'00000000-0000-4000-8000-000000000005','gacha-role-
 actors['00000000-0000-4000-8000-000000000005']=actors['gacha-role-a'];actors['00000000-0000-4000-8000-000000000006']=actors['gacha-role-b'];
 const offline=new Set();
 const pilot=process.env.ONLINE_PILOT_FIXTURE==='1';
+const readyHandshake=pilot&&process.env.ONLINE_READY_FIXTURE==='1';
 const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.'+(pilot?'online_pilot_combat_v1':'battle_private_combat_v2')+'('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedRpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_ranked_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedApi=async (u,kind,p)=>{
@@ -87,7 +88,7 @@ const server=http.createServer(async(req,res)=>{
   const u=actors[r.owner];
   if(r.kind==='lobby')return finish({data:await lobby(u,r.payload)});
   if(r.kind==='social')return finish({data:await socialApi(u,r.name,r.payload??{})});
-  if(r.kind==='combat')return finish({data:await privateDuel(rpc,u,r.payload)});
+  if(r.kind==='combat')return finish({data:await privateDuel(rpc,u,r.payload,{readyHandshake})});
   if(r.kind==='rankCombat')return finish({data:await rankedDuel(rankedRpc,u,r.payload)});
   if(['rankLobby','rankRead','rankVisibility','rankRematch'].includes(r.kind))return finish({data:await rankedApi(u,r.kind,r.payload)});
   throw Error('invalid request')

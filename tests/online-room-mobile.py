@@ -102,6 +102,25 @@ try:
             db.locator('#mvOnlineRoomCodeNext').tap()
             expect(db.locator('[data-online-card]')).to_have_count(1)
             db.locator('[data-online-card="2"]').tap()
+            if environ.get('ONLINE_READY_FIXTURE')=='1':
+                for d in (da,db):
+                    expect(d.locator('#mvOnlineReadyConfirm')).to_be_visible()
+                    expect(d.locator('#mvOnlineRoomStage progress')).to_have_count(2)
+                    expect(d.locator('[data-online-hand]')).to_have_count(0)
+                da.locator('#mvOnlineReadyConfirm').tap()
+                expect(da.locator('#mvOnlineReadyConfirm')).to_be_disabled()
+                expect(db.locator('#mvOnlineReadyStatus')).to_contain_text('あいて：準備OK')
+                pa.wait_for_timeout(3500)
+                expect(db.locator('#mvOnlineReadyConfirm')).to_be_visible()
+                expect(da.locator('[data-online-hand]')).to_have_count(0)
+                expect(da.locator('#mvOnlineReadyCountdown')).to_have_count(0)
+                db.locator('#mvOnlineReadyConfirm').tap()
+                for d in (da,db):
+                    expect(d.locator('#mvOnlineReadyCountdown')).to_be_visible()
+                    expect(d.locator('[data-online-hand]')).to_have_count(0)
+                for d in (da,db):
+                    expect(d.locator('#mvOnlineRoomClock')).to_contain_text('残り',timeout=10000)
+                    expect(d.locator('[data-online-hand="rock"]')).to_be_enabled()
             for d in (da,db):
                 expect(d.locator('#mvOnlineRoomStage')).to_be_visible()
                 expect(d.locator('#mvOnlineRoomStage progress')).to_have_count(2)

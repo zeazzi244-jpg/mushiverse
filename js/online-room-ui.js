@@ -59,6 +59,11 @@ function seconds(){
 function setBusy(on,quiet=false){busy=on;quietPolling=on&&quiet;for(const e of body.querySelectorAll('button,input'))e.disabled=(on&&!quiet)||e.dataset.unavailable==='true';updateTimer()}
 function updateTimer(){
  if(screen!=='match'||!match)return;
+ if(match.phase==='ready'&&match.readyCheck){
+  const c=body.querySelector('#mvOnlineReadyCountdown'),d=Date.parse(match.readyCheck.startsAt);
+  if(c&&Number.isFinite(d)){const left=Math.max(0,Math.ceil((d-(serverTime+performance.now()-clockAt))/1000));const label=left?String(left):'BATTLE!';if(c.textContent!==label)c.textContent=label;}
+  return
+ }
  const sec=seconds(),c=body.querySelector('#mvOnlineRoomClock');
  if(c)c.textContent=sec===null?'':(match.awaitingReconnect?t('復帰猶予 ','Reconnect '):t('残り ','Time '))+sec+t(' 秒','s');
  for(const b of body.querySelectorAll('[data-online-hand],#mvOnlineRoomSpecial'))b.disabled=(busy&&!quietPolling)||networkFailed||!!match.selected||!!match.awaitingReconnect||sec===null||sec<=0;
@@ -68,7 +73,7 @@ function schedule(){
  clearTimeout(poll);if(!dialog.open||document.hidden||networkFailed)return;
  if(screen==='waiting')poll=setTimeout(()=>void run(loadState,true),1200);
  else if(screen==='rankqueue')poll=setTimeout(()=>void run(loadRankState,true),1800);
- else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f),true),1200)
+ else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f),true),match.phase==='ready'&&match.readyCheck?.selfReady?500:1200)
 }
 async function run(fn,quiet=false){
  if(!valid(epoch,actor))return;
@@ -245,6 +250,19 @@ function renderMatch(){
  if(specialTurn!==m.turn){specialTurn=m.turn;special=false}
  if(m.phase==='expired'||m.phase==='cancelled'){
   body.append(node('h2',t('無効試合（勝敗なし）','No contest'),'mvOnlineRoomEnd'),button(t('もどる','Back'),battleMode==='ranked'?renderRankEntry:renderEntry));return
+ }
+ if(m.phase==='ready'&&m.readyCheck&&battleMode==='private'){
+  const check=m.readyCheck;
+  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
+  const state=node('p',t('あなた：','You: ')+(check.selfReady?t('準備OK','Ready'):t('準備中','Not ready'))+' / '+t('あいて：','Opponent: ')+(check.opponentReady?t('準備OK','Ready'):t('準備中','Not ready')),'mvOnlineReadyStatus');state.setAttribute('role','status');body.append(state);
+  if(check.selfReady&&check.opponentReady&&Number.isFinite(Date.parse(check.startsAt))){
+   const count=node('h2','', 'mvOnlineReadyCountdown');count.setAttribute('aria-live','polite');body.append(count);updateTimer();ticking=setInterval(updateTimer,125);
+  }else{
+   body.append(node('p',t('2人とも準備OKになったら、3秒後にバトル開始！','After both players are ready, the battle starts in three seconds.')));
+   const ready=button(check.selfReady?t('あいてを待っています','Waiting for opponent'):t('準備OK！','Ready!'),()=>void run(f=>{if(match?.id!==m.id||match.phase!=='ready'||match.readyCheck?.selfReady)return;return loadMatch('ready',f)}),'mvOnlineReadyConfirm');
+   if(check.selfReady){ready.dataset.unavailable='true';ready.disabled=true}body.append(ready);
+  }
+  body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));return
  }
  if(m.phase!=='playing'&&m.phase!=='finished'){body.append(node('p',t('対戦を準備中です。','Preparing the battle.')));return}
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
