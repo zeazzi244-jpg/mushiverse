@@ -10,6 +10,17 @@ let dialog,body,note,nav,available=false,privateAvailable=false,rankAvailable=fa
 let customAvailable=false,localPhrase=null,customMode=null,pilotOwner=null;
 let room=null,rankState=null,match=null,battleMode=null,screen='menu',joinCode=null,specialTurn=-1,special=false,rendered='',clockAt=0,serverTime=0,networkFailed=false;
 const node=(tag,text,id)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(id)e.id=id;return e};
+function copyRoomKey(label,value){
+ const control=button(label,async()=>{
+  try{
+   await navigator.clipboard.writeText(value);
+   if(control.isConnected)note.textContent=t('コピーしました。友達に送ってね。','Copied. Send it to your friend.');
+  }catch{
+   if(control.isConnected)note.textContent=t('上の合言葉を長押ししてコピーしてください。','Touch and hold the code above to copy it.');
+  }
+ },'mvOnlineRoomCopy');
+ return control;
+}
 function button(label,fn,id){const e=node('button',label,id);e.type='button';e.addEventListener('click',fn);return e}
 const valid=(e,u)=>dialog?.open&&e===epoch&&actor===u&&owner()===u&&!kids();
 function gate(priv,rank,u,custom=false){customAvailable=!!priv&&custom===true;privateAvailable=!!priv;rankAvailable=!!rank;available=privateAvailable||rankAvailable;availableOwner=available?u:null;document.dispatchEvent(new CustomEvent('mushiverse:online-room-availability',{detail:{available,privateAvailable,rankAvailable}}))}
@@ -223,7 +234,7 @@ async function consumeRoom(r,fresh){
     // Preserve the exact user-entered phrase (including distinct emoji).
     const phrase=node('strong',localPhrase,'mvOnlineRoomPassphrase');
     phrase.dataset.userContent='true';
-    body.append(phrase);
+    body.append(phrase,copyRoomKey(t('合言葉をコピー','Copy passphrase'),localPhrase));
    }
    body.append(node('p',t('部屋は15分で期限切れになります。','The room expires in 15 minutes.')),
      button(t('部屋を取り消す','Cancel room'),()=>void run(cancel),'mvOnlineRoomCancel'));
@@ -234,7 +245,7 @@ async function consumeRoom(r,fresh){
   const previous=rendered;const sig=JSON.stringify(room);
   if(screen!=='waiting'||sig!==previous){
    clearBody('waiting');rendered=sig;
-   body.append(node('h3',t('相手を待っています','Waiting for your opponent')),node('strong',room.code,'mvOnlineRoomCode'),
+   body.append(node('h3',t('相手を待っています','Waiting for your opponent')),node('strong',room.code,'mvOnlineRoomCode'),copyRoomKey(t('合言葉をコピー','Copy room code'),room.code),
    node('p',t('この6文字を相手に伝えてね。部屋は15分で期限切れになります。','Tell your opponent this six-character code. The room expires in 15 minutes.')),
    button(t('部屋を取り消す','Cancel room'),()=>void run(cancel),'mvOnlineRoomCancel'))
   }
