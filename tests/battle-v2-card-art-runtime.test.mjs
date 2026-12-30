@@ -133,10 +133,10 @@ test('rarity determines stepped practice strength, visible for both cards and no
   {name:'苔灯ルミフェル',rarity:'LR',stats:[0,0,0]}
  ]}});
  n.get('mainCard').value='0';n.get('reserveCard').value='1';n.get('applyDeck').onclick();h.begin();
- const s=h.window.testState();assert.equal(s.playerHp[0],100);assert.equal(s.playerHp[1],260);
- assert.equal(n.get('playerRarity').textContent,'N Lv.1');h.buttons[2].onclick();h.countdown();
- h.settle();assert.ok(s.enemyHp<190);assert.equal(s.playerHp[0],100);
- n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'LR Lv.1');
+ const s=h.window.testState();assert.equal(s.playerHp[0],125);assert.equal(s.playerHp[1],100); // Immutable R and N species resist spoofed rarity.
+ assert.equal(n.get('playerRarity').textContent,'R Lv.1');h.buttons[2].onclick();h.countdown();
+ h.settle();assert.ok(s.enemyHp<190);assert.equal(s.playerHp[0],125);
+ n.get('deck').children[1].onclick();assert.equal(n.get('playerRarity').textContent,'N Lv.1');
 });
 
 test('high rarity has clear HP, attack and special advantage while low rarity can win every correct hand',()=>{
@@ -155,7 +155,7 @@ test('high rarity has clear HP, attack and special advantage while low rarity ca
  }
  // An N card with 100 HP can defeat a higher-rarity opponent through repeated winning hands.
  h.listeners.get('message')({source:w.parent,origin:h.location.origin,data:{type:'mv-battle-owned-cards',cards:[
-  {name:'双隆角ヴァルト',rarity:'N',stats:[0,0,0]},{name:'苔灯ルミフェル',rarity:'N',stats:[0,0,0]}
+  {name:'紅玻璃ルーメル',rarity:'N',stats:[0,0,0]},{name:'苔灯ルミフェル',rarity:'N',stats:[0,0,0]}
  ]}});
  h.nodes.get('mainCard').value='0';h.nodes.get('reserveCard').value='1';h.nodes.get('applyDeck').onclick();h.begin();
  for(let i=0;i<20&&!w.testState().ended;i++){h.buttons[2].onclick();h.countdown();h.settle()}

@@ -27,7 +27,7 @@
   // Historical receipts remain unchanged, including acquired rarity and copies.
   function displayRarity(card){
     const key=card?.name??card?.id;
-    const classic=window.mushiverseClassicCard?.(key);
+    const classic=window.mushiverseClassicCard?.(key)??window.mushiverseArchivedCard?.(key)??window.mushiverseOriginalCard?.(key)??window.mushiverseOriginalCardById?.(key);
     const catalogue=window.mushiverseGachaCatalogue;
     const baseRarity=classic?.rarity??(Array.isArray(catalogue)?catalogue.find(row=>Array.isArray(row)&&row[0]===key)?.[1]:undefined);
     const valid=t=>Object.prototype.hasOwnProperty.call(tiers,t);

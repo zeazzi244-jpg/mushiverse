@@ -15,6 +15,9 @@ export const SPECIES_POWER_CAPS=Object.freeze({N:155,R:190,SR:235,SSR:300,LR:300
 export function fixedCombatRarity(card,catalogue=globalThis.window){
  const key=card?.name??card?.id, known=catalogue?.mushiverseCardDisplayRarity?.(card)
    ??catalogue?.mushiverseClassicCard?.(key)?.rarity
+   ??catalogue?.mushiverseArchivedCard?.(key)?.rarity
+   ??catalogue?.mushiverseOriginalCard?.(key)?.rarity
+   ??catalogue?.mushiverseOriginalCardById?.(key)?.rarity
    ??(Array.isArray(catalogue?.mushiverseGachaCatalogue)?catalogue.mushiverseGachaCatalogue.find(row=>row[0]===key)?.[1]:undefined);
  const valid=t=>Object.hasOwn(base,t);
  if(key===SERAPH&&card?.rarity==='LR')return 'LR';

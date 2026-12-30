@@ -515,7 +515,7 @@ function renderTrainingOptions(){
  select.disabled=rows.length===0;
 }
 function showOwnedCards(cards){
- ownedLoaded=true;ownedCards=Array.isArray(cards)?cards.filter(c=>c&&typeof c.name==='string'&&c.name.length<=120&&['N','R','SR','SSR','LR'].includes(c.rarity)&&Array.isArray(c.stats)&&c.stats.length===3&&c.stats.every(n=>Number.isFinite(n)&&n>=0&&n<=100)).slice(0,500).map(c=>({...c,copies:c.rarity==='LR'?1:Number.isSafeInteger(c.copies)&&c.copies>0?c.copies:1})):[];
+ ownedLoaded=true;ownedCards=Array.isArray(cards)?cards.filter(c=>c&&typeof c.name==='string'&&c.name.length<=120&&['N','R','SR','SSR','LR'].includes(c.rarity)&&Array.isArray(c.stats)&&c.stats.length===3&&c.stats.every(n=>Number.isFinite(n)&&n>=0&&n<=100)).slice(0,500).map(c=>{const rarity=window.mushiverseCardDisplayRarity?.(c)??c.rarity;return {...c,rarity,copies:rarity==='LR'?1:Number.isSafeInteger(c.copies)&&c.copies>0?c.copies:1}}):[];
  const main=el('mainCard'),reserve=el('reserveCard');
  const previousAssist=assistOwned;assistOwned=ownedCards.some(c=>isSeraph(c)&&c.rarity==='LR');
  el('assistOption').hidden=!assistOwned;el('assistToggle').disabled=!assistOwned;
