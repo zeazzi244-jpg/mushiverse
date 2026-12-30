@@ -333,10 +333,7 @@ function showOnlineImpact(previous,current,stage){
    if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
     fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
     fx.battleSfx('hp-drain');
-   if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko'){
-     fx.battleSfx('ko',.14);
-     if(dealt&&current.winner==='you')window.mushiverseKuromuVoice?.play('victory','online',{delay:750,guard:()=>dialog?.open&&match?.id===current.id&&match.phase==='finished'});
-    }else if(dealt&&round.skillUsed)window.mushiverseKuromuVoice?.play('special','online');
+   if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
    }
   }).catch(()=>{});
  }
@@ -407,10 +404,17 @@ function renderMatch(){
    const ownUsed=(rr.outcome===1)===a;
    const effect=node('p',ownUsed?t('あなたの必殺技 発動！','Your special activated!'):t('あいての必殺技 発動！','Opponent special activated!'),'mvOnlineRoomSpecialResult');
    effect.setAttribute('role','status');body.append(effect)
+   // A fresh server-confirmed round is authoritative even if a display animation is skipped.
+   if(ownUsed&&m.phase==='playing'&&prev?.phase==='playing'&&prev.id===m.id&&prev.lastRound?.turn!==rr.turn){
+    window.mushiverseKuromuVoice?.play('special','online');
+   }
   }
  }
  if(m.phase==='finished'){
   const won=m.winner==='you';
+  if(won&&m.finishReason==='ko'&&prev?.phase==='playing'&&prev.id===m.id){
+   window.mushiverseKuromuVoice?.play('victory','online',{delay:750,guard:()=>dialog?.open&&match?.id===m.id&&match.phase==='finished'});
+  }
   body.append(node('h2',m.finishReason==='disconnect'?(won?t('不戦勝','Disconnect win'):t('不戦敗','Disconnect loss')):(won?t('KO！ 勝利','KO! Victory'):t('KO！ 敗北','KO! Defeat')),'mvOnlineRoomEnd'),
    button(t('もどる','Back'),battleMode==='ranked'?renderRankEntry:renderEntry));
   if(battleMode==='private'&&room?.friendInvite===true&&m.finishReason==='ko'){

@@ -73,7 +73,7 @@ test('source hooks use confirmed battle transitions, not input guesses; and reta
  assert.match(cpu,/playKoNarration\(\{boss:game\.boss===true,enabled:audio\}\)/);
  assert.match(cpu,/play\('victory','battle',\{delay:2400,guard:.*!isKoNarrationPlaying\(\)/);
  assert.match(online,/current\.phase==='finished'&&current\.finishReason==='ko'/);
- assert.match(online,/dealt&&round\.skillUsed\)window\.mushiverseKuromuVoice\?\.play\('special','online'\)/);
+ assert.match(online,/ownUsed&&m\.phase==='playing'&&prev\?\.phase==='playing'&&prev\.id===m\.id&&prev\.lastRound\?\.turn!==rr\.turn/);assert.match(online,/play\('special','online'\)/);
  assert.match(online,/m\.phase==='playing'&&prev\?\.phase==='ready'/);
 });
 test('only approved six local assets are included, exact bytes in published web bundle',()=>{
