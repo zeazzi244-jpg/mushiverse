@@ -295,30 +295,41 @@ function showOnlineImpact(previous,current,stage){
  const side=dealt?'opponent':'own',before=previous[side],after=current[side];
  if(!before||!after||before.id!==after.id||!Number.isFinite(before.hp)||!Number.isFinite(after.hp)||before.hp<=after.hp)return;
  const attacker=stage.children[dealt?0:1],defender=stage.children[dealt?1:0];
- attacker.dataset.strike=dealt?'right':'left';
- defender.dataset.impact=after.hp===0?'ko':'hit';
- const damage=node('strong','−'+(before.hp-after.hp));
- damage.className='mvOnlineDamage';damage.setAttribute('aria-hidden','true');defender.append(damage);
- if(round.skillUsed)stage.dataset.special='true';
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  const bar=defender.querySelector('progress');
- if(bar&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const start=performance.now(),duration=460;
-  function frame(now){
-   if(!bar.isConnected||document.hidden){bar.value=after.hp;return}
-   const t=Math.min(1,Math.max(0,(now-start)/duration));
-   bar.value=after.hp+(before.hp-after.hp)*(1-t)*(1-t);
-   if(t<1)requestAnimationFrame(frame);
+ function contact(){
+  if(!stage.isConnected||document.hidden){if(bar)bar.value=after.hp;return}
+  defender.dataset.impact=after.hp===0?'ko':'hit';
+  const damage=node('strong','−'+(before.hp-after.hp));
+  damage.className='mvOnlineDamage';damage.setAttribute('aria-hidden','true');defender.append(damage);
+  if(round.skillUsed)stage.dataset.special='true';
+  if(bar&&!reduced){
+   const start=performance.now(),duration=460;
+   function frame(now){
+    if(!bar.isConnected||document.hidden){bar.value=after.hp;return}
+    const t=Math.min(1,Math.max(0,(now-start)/duration));
+    bar.value=after.hp+(before.hp-after.hp)*(1-t)*(1-t);
+    if(t<1)requestAnimationFrame(frame);
+   }
+   bar.value=before.hp;
+   bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp);
+   requestAnimationFrame(frame);
   }
-  bar.value=before.hp;
-  bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp);
-  requestAnimationFrame(frame);
+  void loadOnlineEffects().then(fx=>{
+   if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
+    fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
+    if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
+   }
+  }).catch(()=>{});
  }
- void loadOnlineEffects().then(fx=>{
-  if(stage.isConnected&&!document.hidden&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled()){
-   fx.battleContactSfx(round.skillUsed?'special':dealt?'hit-dealt':'hit-received',current[dealt?'own':'opponent']?.rarity);
-   if(after.hp===0&&current.phase==='finished'&&current.finishReason==='ko')fx.battleSfx('ko',.14);
-  }
- }).catch(()=>{});
+ if(reduced){contact();return}
+ // Show both confirmed hands before the lunge. Contact lands near its apex.
+ if(bar){bar.value=before.hp;bar.setAttribute('aria-valuetext',after.hp+' / '+after.maxHp)}
+ setTimeout(()=>{
+  if(!stage.isConnected||document.hidden){if(bar)bar.value=after.hp;return}
+  attacker.dataset.strike=dealt?'right':'left';
+  setTimeout(contact,120);
+ },280);
 }
 function renderMatch(){
  const m=match,sig=JSON.stringify(m);
