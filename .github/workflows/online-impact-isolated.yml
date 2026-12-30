@@ -1,7 +1,7 @@
 name: Online 1.0.13 unsigned candidate validation
 on:
   push:
-    branches: ['dev/online-impact-19641-20261230']
+    branches: ['dev/online-card-hand-reveal-20261230']
   workflow_dispatch:
 permissions:
   contents: read

@@ -270,8 +270,8 @@ function fighter(card,title){
  e.append(gaugeText);return e
 }
 // Only resolved server history may reveal a hand. Never render pending opponent picks.
+const icons={rock:'✊',scissors:'✌️',paper:'✋'};
 function roundReveal(own,foe,rr,seatA){
- const icons={rock:'✊',scissors:'✌️',paper:'✋'};
  if(!Object.hasOwn(icons,own)||!Object.hasOwn(icons,foe)||![0,1,-1].includes(rr.outcome))return null;
  const row=node('div',null,'mvOnlineRoundReveal');
  const choice=(title,key,role)=>{const el=node('div');el.className='mvOnlineRoundChoice';el.dataset.hand=key;el.dataset.seat=role;
@@ -357,7 +357,14 @@ function renderMatch(){
  const stage=node('div',null,'mvOnlineRoomStage');stage.append(fighter(m.own,t('あなた','You')),fighter(m.opponent,t('あいて','Opponent')));body.append(stage);
  showOnlineImpact(prev,m,stage);
  if(m.lastRound){const rr=m.lastRound,a=m.seat==='a',own=a?rr.playerHand:rr.cpuHand,foe=a?rr.cpuHand:rr.playerHand;
-  const reveal=roundReveal(own,foe,rr,a);if(reveal)body.append(reveal);
+  const reveal=roundReveal(own,foe,rr,a);if(reveal){
+   body.append(reveal);
+   for(const [index,hand] of [own,foe].entries()){
+    const badge=node('span',t('第'+rr.turn+'手','Turn '+rr.turn)+' · '+icons[hand]+' '+labels[hand][ja()?0:1]);
+    badge.className='mvOnlinePlayedHand';badge.dataset.hand=hand;
+    stage.children[index].append(badge);
+   }
+  }
   const result=node('div',t('ターン ','Turn ')+rr.turn+' · '+(labels[own]?.[ja()?0:1]??'')+' × '+(labels[foe]?.[ja()?0:1]??'')+' · '+t('ダメージ ','Damage ')+rr.damage,'mvOnlineRoomResult');
   if(rr.outcome===1||rr.outcome===-1){
    const hitOpponent=(rr.outcome===1)===a;
