@@ -531,3 +531,7 @@
 ## 103. クロム入り1.0.14一般版候補を準備（2026-12-31 08:24 JST）
 - 本人08:22:54「進めて」と承認。公開19841製品 c1ae286e0af0893d1b8b7ece857c6be5bfd8b139 の子孫、実機確認済み20141の製品 d74ec7365bdf772990defe089ed7bdcb1a50c84c を使用。隔離枝 dev/rikuto2-kuromu-general-1.0.14-20261231 exact **6087e80a28a60797441aeaeea20d55747e59008d** [draft PR134](https://github.com/zeazzi244-jpg/mushiverse/pull/134)。d74ec736との差分は Xcode MARKETING_VERSION 1.0.14の2行および隔離CI新規のみ。
 - [隔離CI run52861543271](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52861543271) 全7ジョブ実行中（全回帰、クロム音声/ガチャ実画面、カード/固定レア、歓迎/通知/招待/チュートリアル、PG隔離オンライン2種、署名なしiOS）。未完了のため合格とは未判定。終了後にログ確認、一般版署名・審査提出は別途本人承認。公開中の1.0.13、既存カード/コイン/購入/IAP7/確率/天井、BGM/SE、正式アイコン・4タブ、本番DB・課金/報酬/オンライン設定の変更なし。限定19641の招待・公開リンクOFF維持。
+
+## 104. クロム入り1.0.14一般版候補 CI全合格（2026-12-31 08:28 JST）
+- [PR134](https://github.com/zeazzi244-jpg/mushiverse/pull/134) exact **6087e80a28a60797441aeaeea20d55747e59008d**、[run52861543271](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52861543271) 全7/7 SUCCESS。full-regression job163644061158 1056/1056、fail/cancel/skip=0。kuromu-mobile job163644061051 Home・確定ガチャ、320/390/428各画面、通常/BOSS KO・消音、ガチャSSR/LR・未開封秘匿を合格。fixed-species job163644061194、welcome-notice job163644060743、PG隔離pilot jobs163644061102/163644061115（両端末・必殺ゲージ、10保護指紋を維持）全成功。ios-unsigned job163644061150 08:28:20 BUILD SUCCEEDED、bundle com.rikuto.mushiverse / version1.0.14確認、署名/アップロードなし。
+- 候補準備100%。本人限定20141の実機開始・必殺・勝利音声確認済、1.0.14の新ビルド自体は実機未確認。本人へ一般版の署名・審査提出を選択確認。一般公開1.0.13・限定19641保留・本番設定/資産/IAP7/コイン/カード/確率/天井の変更なし。一般版は手動公開、本人承認前に署名/Apple操作を開始しない。
