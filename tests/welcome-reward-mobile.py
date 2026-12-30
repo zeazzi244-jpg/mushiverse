@@ -44,14 +44,23 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                 page.wait_for_function("document.querySelector('#mv86ProfileBody')&&window.mushiverseGachaCatalogue?.length===400")
                 page.evaluate(setup,{'off':mode=='off','hold':mode=='race'})
                 panel=page.locator('#mvWelcomeGift')
+                bell=page.locator('#mvHomeAnnouncementsOpen')
+                badge=bell.locator('.mvHomeAnnouncementsBadge')
                 page.wait_for_function("qaWelcome.calls.length>=1")
                 if mode=='off':
                     page.wait_for_timeout(200);expect(panel).to_have_count(0)
                     assert page.evaluate("qaWelcome.calls.every(c=>c[1]==='status')")
                     assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==24
                 elif mode=='ready':
-                    expect(panel).to_be_visible()
+                    expect(badge).to_have_text('1')
+                    assert page.evaluate("qaWelcome.calls.every(c=>c[1]==='status')")
+                    assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==24
+                    bell.tap();expect(panel).to_be_visible()
+                    assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==24
+                    expect(panel.locator('#mvWelcomeGiftRetry')).to_have_text('100ムシコインを受け取る')
+                    panel.locator('#mvWelcomeGiftRetry').tap()
                     expect(panel).to_contain_text('無料ムシコイン100枚をプレゼントしました！')
+                    expect(badge).to_be_hidden()
                     assert panel.evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.width>0}")
                     assert page.evaluate("qaGacha.wallets['gacha-role-a'].free")==124
                     page.wait_for_function("document.getElementById('mvPaidCoinBalance')?.textContent?.includes('124')")
@@ -61,9 +70,14 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                     page.wait_for_function("qaWelcome.calls.some(c=>c[0]==='gacha-role-b')")
                     assert page.evaluate("qaGacha.wallets['gacha-role-b'].free")==24
                     page.evaluate("qaGacha.switchOwner('gacha-role-a')")
+                    bell.tap();expect(panel).to_be_visible()
                     expect(panel).to_contain_text('無料ムシコイン100枚をプレゼントしました！')
                     assert page.evaluate("qaWelcome.calls.filter(c=>c[1]==='claim').length")==1
                 else:
+                    expect(badge).to_have_text('1')
+                    assert page.evaluate("qaWelcome.calls.every(c=>c[1]==='status')")
+                    bell.tap();expect(panel).to_be_visible()
+                    panel.locator('#mvWelcomeGiftRetry').tap()
                     page.wait_for_function("qaWelcome.releases.length===1")
                     expect(panel).to_contain_text('受け取りを確認中')
                     page.evaluate("qaGacha.switchOwner('gacha-role-b')")
@@ -73,10 +87,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='www')) as serv
                     expect(panel).to_have_count(0)
                     assert page.evaluate("qaGacha.wallets['gacha-role-b'].free")==24
                     page.evaluate("qaGacha.switchOwner('gacha-role-a')")
+                    bell.tap();expect(panel).to_be_visible()
                     expect(panel).to_contain_text('無料ムシコイン100枚をプレゼントしました！')
                     assert page.evaluate("qaWelcome.calls.filter(c=>c[1]==='claim').length")==1
                 assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:gacha-role-a')).coins")==1500
                 assert page.evaluate("JSON.parse(localStorage.getItem('mushiverse-v77-game:user:gacha-role-b')).coins")==19
                 page.close()
         browser.close()
-print('PASS: 3 viewport home entry, OFF invisible, exact +100 receipt, server wallet refresh, account switch and late response isolation, local balances unchanged.')
+print('PASS: 3 viewport bell entry, OFF invisible, unread badge, explicit claim only, exact +100 receipt, server wallet refresh, account switch and late response isolation, local balances unchanged.')

@@ -93,7 +93,7 @@ function mount(){
  svg.append(path);
  const badge=make('span','mvHomeAnnouncementsBadge');badge.hidden=true;badge.setAttribute('aria-hidden','true');
  button.append(svg,badge);
- let key=homeAnnouncementReadKey(window.user?.id),expanded=false,records=[],lang='ja';
+ let key=homeAnnouncementReadKey(window.user?.id),expanded=false,records=[],lang='ja',welcome={owner:null,visible:false,ready:false};
  // Session fallback is isolated by the same key when storage is blocked.
  const inMemory=new Map();
  function readIds(){
@@ -103,7 +103,7 @@ function mount(){
   }catch{return inMemory.get(key)||[]}
  }
  function updateBadge(){
-  const n=countUnreadHomeAnnouncements(records,readIds()),label=COPY[lang][0];
+  const n=countUnreadHomeAnnouncements(records,readIds())+(welcome.ready&&welcome.owner&&welcome.owner===window.user?.id?1:0),label=COPY[lang][0];
   badge.textContent=n>0?String(n):'';badge.hidden=n===0;
   button.setAttribute('aria-label',n?label+' · '+UNREAD[lang](n):label);
   button.title=label;
@@ -123,7 +123,7 @@ function mount(){
  function render(){
   const nextKey=homeAnnouncementReadKey(window.user?.id);
   const changed=nextKey!==key;
-  if(changed){key=nextKey;expanded=false;contents.replaceChildren();}
+  if(changed){key=nextKey;expanded=false;contents.replaceChildren();if(welcome.owner!==window.user?.id)welcome={owner:null,visible:false,ready:false};}
   const home=onHome();
   if(!home)expanded=false;
   button.hidden=!home;button.inert=!home;
@@ -141,7 +141,7 @@ function mount(){
   if(!records.length){
    const empty=make('p','mvHomeAnnouncementsEmpty');empty.textContent=copy[1];
    const help=make('p','mvHomeAnnouncementsHint');help.textContent=copy[2];
-   contents.append(empty,help);return;
+   if(welcome.visible&&welcome.owner===window.user?.id)contents.append(help);else contents.append(empty,help);return;
   }
   for(const record of records){
    const detail=make('details','mvHomeAnnouncement');detail.dataset.noticeId=record.id;detail.open=opened.has(record.id);
@@ -159,7 +159,13 @@ function mount(){
   }
   updateBadge();
  }
- button.addEventListener('click',()=>{if(!onHome())return;expanded=!expanded;render();});
+ button.addEventListener('click',()=>{if(!onHome())return;expanded=!expanded;render();if(expanded)document.dispatchEvent(new Event('mushiverse:home-announcements-open'));});
+ document.addEventListener('mushiverse:welcome-notice-state',event=>{
+  const v=event.detail;if(!v||v.owner!==window.user?.id)return;
+  const next={owner:v.owner,visible:v.visible===true,ready:v.visible===true&&v.ready===true};
+  if(next.owner===welcome.owner&&next.visible===welcome.visible&&next.ready===welcome.ready)return;
+  welcome=next;render();
+ });
  function attachBell(){
   const profile=hud.querySelector('.mvHeaderTools [data-mv-header-action="profile"]');
   if(!profile)return false;
