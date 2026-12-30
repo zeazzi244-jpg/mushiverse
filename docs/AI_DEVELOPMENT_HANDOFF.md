@@ -456,3 +456,7 @@
 ## 86. 19841署名・アップロード完了、Apple処理待ち（2026-12-30 12:12 JST）
 - [run52667692648 #197](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52667692648) job162991285079 exact 3a53120c、署名前/直前監査合格、12:07:59 Archive成功、12:10:37 App Store eligible export/upload成功。現在Verify TestFlight processing実行中。再アップロード禁止。一般審査未提出、一般公開未実行。本人へ報告済み。
 - 一般審査用 exact commit 72024571659d1896bd4b78034920d25a95af46ab（未push）を準備。署名run全成功・Apple post監査を確認後のみ dev/rikuto2-general-1.0.13-review-19841-20261230 にpush。新規MANUAL 1.0.13 draftのみ、既存JA媒体/レビュー情報/全旧関係保護、正確19841紐付け・単独App Review項目・一回提出。Apple処理待ちのため現時点で未実行。友人審査監視は19841の確定IDと新MANUAL draftの承認済み差分のみ正規化更新予定。
+
+## 87. 19841 Apple処理完了、一般審査提出工程開始（2026-12-30 12:17 JST）
+- 署名run52667692648 全guard/signed成功、job162991285079 12:12:42 **19841 ID650b439c-ed13-4fc7-86ef-b49bad7fc974 VALID/APP_STORE_ELIGIBLE**、12:13:16 post GET owner group1/no external/individual/beta review/一般紐付け0、旧関係/一般版hash一致、19641 WAITING_FOR_REVIEW、write0。実機最新音量未確認。再アップロード禁止。
+- 本人12:01の承認に基づき準備済み exact 72024571659d1896bd4b78034920d25a95af46ab を新隔離枝 dev/rikuto2-general-1.0.13-review-19841-20261230 にpush、[run52669505183](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/52669505183) 実行開始。署名成功proof後にのみ1.0.13 MANUAL draft→媒体/JAメタデータ/審査情報確認→正確19841紐付け→唯一App Review項目→submit true。現時点一般審査提出結果未確認。公開は本人。本人へApple処理完了と提出開始を通知。
