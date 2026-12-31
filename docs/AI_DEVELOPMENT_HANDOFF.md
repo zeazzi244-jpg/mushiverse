@@ -568,3 +568,6 @@
 
 ## 112. 一般1.0.14（20241）本人手動公開完了（2026-12-31 15:19 JST）
 - 本人が15:19に手動リリース実行・配信準備完了を申告。GET-only run52867570147 latest job163820822339 SUCCESS 15:19:31 JST：version/included READY_FOR_DISTRIBUTION、submission COMPLETE、item APPROVED、manualRelease true、published true、oldVersionsUnchanged true、writes0。本人へ正式配信完了通知、JP listingの反映待ちは別。旧監視完了。限定20242は別の閉鎖ベータ審査待ち、招待・テスト有効化は未承認。次の一般版カテゴリ変更 (§108) を必須とする。
+
+## 113. 一般1.0.14のクロム音声実機確認（2026-12-31 15:28 JST）
+- 本人が一般版1.0.14への更新後にストーリー戦のクロム音声を確認するよう案内し、15:28「声聞こえます」と申告。一般版の音声再生を本人iPhoneで確認済み。個々のセリフ、ガチャ/オンライン音声、長時間再生、他端末までは別検証。限定20242は15:29:43 GET-only run52910150986 job163824763731 SUCCESS WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW、外部0、publicLink false、autoNotify false、writes0。引き続き監視。
