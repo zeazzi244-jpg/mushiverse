@@ -1,0 +1,37 @@
+name: Read-only general 20241 App Review status
+on:
+  push:
+    branches: ['dev/rikuto2-general20241-review-readonly-20261231']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general20241-review-readonly-20261231' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact submission proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const base='6ca452aecf4bc7345f8e7e075754469c00d1879a';
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            if(diff.behind_by!==0||diff.ahead_by!==1||diff.merge_base_commit?.sha!==base||JSON.stringify(diff.files.map(x=>x.filename).sort())!==JSON.stringify(['.github/workflows/general20241-readonly.yml','scripts/check-general20241-review-status.mjs'].sort())||diff.files.some(x=>x.status!=='added'))throw Error('Unexpected GET-only changes');
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52866704725})).data;
+            if(run.head_sha!==base||run.status!=='completed'||run.conclusion!=='success'||run.run_attempt!==1)throw Error('Exact submission proof missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id})).data.jobs;
+            if(jobs.length!==1||!jobs.some(j=>j.id===163661662210&&j.conclusion==='success'&&j.steps.some(s=>s.name==='Create only manual version and submit exact general build'&&s.conclusion==='success')))throw Error('Exact submission job missing');
+            core.exportVariable('EXACT_SUBMITTED_PROOF','true');
+      - run: node scripts/check-general20241-review-status.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
