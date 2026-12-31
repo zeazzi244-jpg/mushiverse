@@ -575,3 +575,7 @@
 ## 114. 次回一般版のApp Store素材刷新（2026-12-31 16:14 JST）
 - 本人より現App Store「プレビュー」が旧デザイン（旧ガチャ動画・旧ホーム画像）のため最新画像作成依頼。公開済み1.0.14 20241 の製品ソース 6087e80a28a60797441aeaeea20d55747e59008d を一切改変せず、完全オフライン・架空テストデータに限定してモバイル画面撮影。専用capture branch dev/rikuto2-appstore-screenshot-capture-20261231、run52921385332/52921603962 SUCCESS、実画面6枚。撮影画像を深緑・金の統一キャプションで組版したRGB JPEG 1320×2868 5枚を本人に納品。iPhone実機の新規スクリーン撮影ではなく正確な公開版WebViewソースの隔離表示。
 - 納品順: MUSHIVERSE_AppStore_01_battle.jpg、02_gacha.jpg、03_cards.jpg、04_detail.jpg、05_kuromu.jpg（いずれも同一接頭辞）。次回一般版準備の際に、現行機能との一致を再確認→旧スクリーンショット差し替え、旧App Preview動画を除去または新しい実操作映像に変更、カテゴリ Games/Card/Strategy（§108）を併せて更新。Apple規格1320×2868 RGBを検証済み。まだApp Store Connectには何も書き込んでいない。素材は本人とのチャットに添付済み、公開や審査提出は別途本人承認、手動公開維持。オンライン未公開を宣伝しない。
+
+## 115. 限定20242ベータ審査承認（2027-01-01 00:29 JST）
+- GET-only run52910150986 job164072557944 SUCCESS（2026-12-31 15:29:30 UTC）：review APPROVED、external BETA_APPROVED、assigned true、外部tester0、publicLink false、autoNotify false、ownerOnly true、旧groups/App Store変更なし、writes0。本人へ通知済み、審査監視終了。
+- 次は§110のサーバー接続先・隔離条件を再確認し、本人と指定テスターの2人専用テスト準備・閉鎖招待の明示承認を得る。承認前に招待・有効化・サーバー設定変更は行わない。2時間枠は同一ビルドと両端末の準備完了後に別途承認、期限切れ停止を検証。一般オンライン・公開ルーム・ランク戦OFF、既存資産・課金・確率・天井・一般配信保護。追加費用なし。
