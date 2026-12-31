@@ -1,0 +1,49 @@
+name: General 20241 review after verified history
+on:
+  push:
+    branches: ['dev/rikuto2-general-20241-review-verified-history-20261231']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  guard-and-submit:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.ref == 'refs/heads/dev/rikuto2-general-20241-review-verified-history-20261231' && github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: mushiverse-general-20241-review
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/submit-general-20241.mjs
+      - name: Exact successful signed upload proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const base='0480dcc194dd8d52ef4b1597d17e535d132a2d81';
+            const ref=(await github.rest.git.getRef({...context.repo,ref:'heads/dev/rikuto2-general-20241-review-verified-history-20261231'})).data;
+            if(ref.object?.sha!==context.sha)throw Error('Review branch changed');
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const names=['.github/workflows/general-review-20241.yml','scripts/submit-general-20241.mjs'].sort();
+            if(diff.status!=='ahead'||diff.behind_by!==0||diff.ahead_by!==1||diff.merge_base_commit?.sha!==base||diff.commits?.at(-1)?.sha!==context.sha||JSON.stringify(diff.files?.map(x=>x.filename).sort())!==JSON.stringify(names)||diff.files.some(f=>f.status!=='added'))throw Error('Review branch scope changed');
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52864592603})).data;
+            if(run.head_sha!==base||run.head_branch!=='dev/rikuto2-general-1.0.14-upload-20261231'||run.event!=='push'||run.run_number!==201||run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success')throw Error('Exact completed upload proof missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id,filter:'latest',per_page:100})).data.jobs;
+            if(jobs.length!==4||!jobs.some(j=>j.id===163654437849&&j.name==='next-general-guard'&&j.conclusion==='success')||!jobs.some(j=>j.id===163654598205&&j.name==='next-general-signed'&&j.conclusion==='success'&&['Check Apple general eligible audience and associations','Recheck Apple general eligible audience and associations','Archive signed iPhone app','Export signed IPA for App Store distribution','Verify TestFlight processing','Verify App Store eligible candidate without review or external assignment'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success')))||jobs.filter(j=>!['next-general-guard','next-general-signed'].includes(j.name)).some(j=>j.conclusion!=='skipped'))throw Error('Exact upload steps missing');
+            const audit=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52866565116})).data;
+            if(audit.head_sha!=='e9e76cc77ca3dfb9360c98f19b5bee7e2f172127'||audit.head_branch!=='dev/rikuto2-general-20241-review-history-readonly-20261231'||audit.status!=='completed'||audit.conclusion!=='success')throw Error('Exact read-only history proof missing');
+            const auditJobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:audit.id})).data.jobs;
+            if(auditJobs.length!==1||!auditJobs.some(j=>j.id===163661221622&&j.conclusion==='success'))throw Error('Exact history audit job missing');
+            core.exportVariable('EXACT_REVIEW_UPLOAD_PROOF','true');
+      - name: Create only manual version and submit exact general build
+        run: node scripts/submit-general-20241.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
