@@ -579,3 +579,9 @@
 ## 115. 限定20242ベータ審査承認（2027-01-01 00:29 JST）
 - GET-only run52910150986 job164072557944 SUCCESS（2026-12-31 15:29:30 UTC）：review APPROVED、external BETA_APPROVED、assigned true、外部tester0、publicLink false、autoNotify false、ownerOnly true、旧groups/App Store変更なし、writes0。本人へ通知済み、審査監視終了。
 - 次は§110のサーバー接続先・隔離条件を再確認し、本人と指定テスターの2人専用テスト準備・閉鎖招待の明示承認を得る。承認前に招待・有効化・サーバー設定変更は行わない。2時間枠は同一ビルドと両端末の準備完了後に別途承認、期限切れ停止を検証。一般オンライン・公開ルーム・ランク戦OFF、既存資産・課金・確率・天井・一般配信保護。追加費用なし。
+
+## 116. 限定20242 テスター招待・通知完了（2027-01-01 07:11 JST）
+- 本人07:06「2人限定の準備・招待を許可」。現行DB専用pilotのOFF維持・既存資産不変・2時間開始別承認を確認。事前read-onlyでpilot enabled0、active/valid allowlist0、normal/private/combat/passphrase/rank ON0、active players0、新pilot RPC callable0、過去の対象2認証済みアカウント（指定テスター1を照合）確認。サーバー設定DB書込み0。現行製品は同一mushi-logであり、別プロジェクトへの変更なし。
+- 閉鎖招待branch dev/rikuto2-beta20242-closed-invite-20270101 SHA6bec9bc813f09715f16956653d580c02983dd64f [run53046143231](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/53046143231) job164257158549 SUCCESS 07:09:18 JST：対象既存外部テスターの照合済み1名のみgroupに割当、publicLink false、autoNotify false、内部本人以外0、一般/旧群不変、Apple write1。メール・実テスターIDはログに出していない。
+- 通知branch dev/rikuto2-beta20242-closed-notify-20270101 SHA b2b3fe1b50ea81cb2bd6534cc2a223200a2e6d86 [run53046319711](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/53046319711) job164257742779 SUCCESS：07:10:51 exact build通知受付、07:11:01 APPROVED/IN_BETA_TESTING、外部1（指定者のみ）、内部本人のみ、公開リンクOFF/自動通知OFF、一般/旧群維持、Apple write1。再実行禁止。配信通知完了を本人に伝えた。事後SQL read-only pilot/allowlist/normal active0再確認。
+- 次は本人・指定テスターとも既存アプリ削除せずTestFlightから1.0.14(20242)へ上書き更新、設定の同じbuild番号とログイン・カード・残高の保持を両端末確認。双方準備完了して別の明示承認を受けるまで2時間開始禁止。§110の限定範囲でAPI/Edge/DBの厳密な2人・2時間ゲートを検証し一般/公開/rank OFF、資産・課金・確率・天井・追加費用なし。実機確認は未実施。
