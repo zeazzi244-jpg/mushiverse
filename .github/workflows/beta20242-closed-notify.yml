@@ -1,0 +1,40 @@
+name: Closed 20242 tester notification
+on:
+  push:
+    branches: ['dev/rikuto2-beta20242-closed-notify-20270101']
+    paths: ['.github/workflows/beta20242-closed-notify.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  closed-notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact closed assignment proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            if(context.ref!=='refs/heads/dev/rikuto2-beta20242-closed-notify-20270101'||context.eventName!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1')throw Error('wrong ref or attempt');
+            const base='6bec9bc813f09715f16956653d580c02983dd64f';
+            const r=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:53046143231})).data;
+            if(r.head_sha!==base||r.head_branch!=='dev/rikuto2-beta20242-closed-invite-20270101'||r.status!=='completed'||r.conclusion!=='success'||r.run_attempt!==1)throw Error('assignment proof missing');
+            const j=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:164257158549})).data;
+            if(j.run_id!==r.id||j.conclusion!=='success')throw Error('assignment job missing');
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const paths=['.github/workflows/beta20242-closed-notify.yml','scripts/notify-beta20242-closed.mjs'];
+            if(diff.behind_by!==0||diff.ahead_by!==2||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            core.exportVariable('BETA_NOTIFY_PROOF','true');
+      - run: node --check scripts/notify-beta20242-closed.mjs
+      - run: node scripts/notify-beta20242-closed.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
