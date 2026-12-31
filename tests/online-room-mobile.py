@@ -21,7 +21,12 @@ SETUP="""(uid)=>{
    if(service==='online-private-duel'||service==='online-private-pilot'){
      if(request.headers?.Authorization!=='Bearer fixture-only')throw Error('missing fixture auth');
      const r=await fetch('/online-room-api',{method:'POST',body:JSON.stringify({owner:window.user.id,kind:'combat',payload:request.body})});
-     return await r.json();
+     const response=await r.json();
+     if(request.body.action==='hand'&&window.qaDelayHandAck){
+       window.qaHandSendCount=(window.qaHandSendCount||0)+1;
+       await new Promise(resolve=>setTimeout(resolve,6600));
+     }
+     return response;
    }
    return raw(service,request);
  };
@@ -175,11 +180,20 @@ try:
             expect(da.locator('#mvOnlineRoomResult')).to_have_count(0)
             assert ctl('online',owner=A)['ok']
             da.locator('#mvOnlineRoomRetry').tap();expect(da.locator('#mvOnlineRoomStage')).to_be_visible()
+            pa.evaluate("window.qaDelayHandAck=true")
             # Real engine rounds, both hands hidden until atomic resolution; compare both screens.
             for turn in range(1,30):
                 if da.locator('#mvOnlineRoomEnd').count():break
                 expect(da.locator('[data-online-hand="rock"]')).to_be_enabled()
                 da.locator('[data-online-hand="rock"]').tap()
+                if turn==1:
+                    # Server accepted the pick; its delayed reply exceeds the six-second transport deadline.
+                    da.locator('[data-online-hand="rock"]').evaluate('b=>b.click()')
+                    expect(da.locator('#mvOnlineRoomRetry')).to_be_visible(timeout=10000)
+                    expect(da.locator('#mvOnlineRoomLock')).to_contain_text('確定済み',timeout=10000)
+                    assert pa.evaluate('window.qaHandSendCount')==1
+                    pa.evaluate('window.qaDelayHandAck=false')
+                    expect(db.locator('#mvOnlineRoomResult')).to_have_count(0)
                 expect(db.locator('[data-online-hand="scissors"]')).to_be_enabled()
                 db.locator('[data-online-hand="scissors"]').tap()
                 expect(da.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
