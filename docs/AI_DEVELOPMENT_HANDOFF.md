@@ -571,3 +571,7 @@
 
 ## 113. 一般1.0.14のクロム音声実機確認（2026-12-31 15:28 JST）
 - 本人が一般版1.0.14への更新後にストーリー戦のクロム音声を確認するよう案内し、15:28「声聞こえます」と申告。一般版の音声再生を本人iPhoneで確認済み。個々のセリフ、ガチャ/オンライン音声、長時間再生、他端末までは別検証。限定20242は15:29:43 GET-only run52910150986 job163824763731 SUCCESS WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW、外部0、publicLink false、autoNotify false、writes0。引き続き監視。
+
+## 114. 次回一般版のApp Store素材刷新（2026-12-31 16:14 JST）
+- 本人より現App Store「プレビュー」が旧デザイン（旧ガチャ動画・旧ホーム画像）のため最新画像作成依頼。公開済み1.0.14 20241 の製品ソース 6087e80a28a60797441aeaeea20d55747e59008d を一切改変せず、完全オフライン・架空テストデータに限定してモバイル画面撮影。専用capture branch dev/rikuto2-appstore-screenshot-capture-20261231、run52921385332/52921603962 SUCCESS、実画面6枚。撮影画像を深緑・金の統一キャプションで組版したRGB JPEG 1320×2868 5枚を本人に納品。iPhone実機の新規スクリーン撮影ではなく正確な公開版WebViewソースの隔離表示。
+- 納品順: MUSHIVERSE_AppStore_01_battle.jpg、02_gacha.jpg、03_cards.jpg、04_detail.jpg、05_kuromu.jpg（いずれも同一接頭辞）。次回一般版準備の際に、現行機能との一致を再確認→旧スクリーンショット差し替え、旧App Preview動画を除去または新しい実操作映像に変更、カテゴリ Games/Card/Strategy（§108）を併せて更新。Apple規格1320×2868 RGBを検証済み。まだApp Store Connectには何も書き込んでいない。素材は本人とのチャットに添付済み、公開や審査提出は別途本人承認、手動公開維持。オンライン未公開を宣伝しない。
