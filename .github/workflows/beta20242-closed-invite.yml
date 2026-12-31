@@ -1,0 +1,40 @@
+name: Closed 20242 approved tester assignment
+on:
+  push:
+    branches: ['dev/rikuto2-beta20242-closed-invite-20270101']
+    paths: ['.github/workflows/beta20242-closed-invite.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  closed-invite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact approved proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            if(context.ref!=='refs/heads/dev/rikuto2-beta20242-closed-invite-20270101'||context.eventName!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1')throw Error('wrong ref or attempt');
+            const base='99545964c380d6d1523afce0bfaeebd4a575a450';
+            const r=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52910150986})).data;
+            if(r.head_sha!==base||r.head_branch!=='dev/rikuto2-beta20242-readonly-20261231'||r.status!=='completed'||r.conclusion!=='success')throw Error('approval proof missing');
+            const j=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:164072557944})).data;
+            if(j.run_id!==r.id||j.conclusion!=='success')throw Error('approval job missing');
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const paths=['.github/workflows/beta20242-closed-invite.yml','scripts/invite-beta20242-closed.mjs'];
+            if(diff.behind_by!==0||diff.ahead_by!==2||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            core.exportVariable('BETA_INVITE_PROOF','true');
+      - run: node --check scripts/invite-beta20242-closed.mjs
+      - run: node scripts/invite-beta20242-closed.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
