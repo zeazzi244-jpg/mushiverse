@@ -102,8 +102,15 @@ function updateTimer(){
  syncSpecialControl();
  const claim=body.querySelector('#mvOnlineRoomClaim');if(claim)claim.disabled=(busy&&!quietPolling)||networkFailed||sec===null||sec>0;
 }
+let recoveryAttempts=0;
 function schedule(){
- clearTimeout(poll);if(!dialog.open||document.hidden||networkFailed)return;
+ clearTimeout(poll);if(!dialog.open||document.hidden)return;
+ if(networkFailed){
+  if(screen==='match'&&match?.id&&recoveryAttempts>0&&recoveryAttempts<=3){
+   poll=setTimeout(()=>void run(f=>loadMatch('status',f),true),1000*2**(recoveryAttempts-1));
+  }
+  return;
+ }
  if(screen==='waiting')poll=setTimeout(()=>void run(loadState,true),1200);
  else if(screen==='rankqueue')poll=setTimeout(()=>void run(loadRankState,true),1800);
  else if(screen==='match'&&['playing','ready'].includes(match?.phase))poll=setTimeout(()=>void run(f=>loadMatch('heartbeat',f),true),match.phase==='ready'&&match.readyCheck?.selfReady?500:1200)
@@ -119,11 +126,13 @@ async function run(fn,quiet=false){
 }
 function errorText(r){return ({CARD_NOT_OWNED:t('サーバーで確認できるカードを選んでね。','Choose a verified card.'),ALREADY_IN_BATTLE:t('すでに対戦中のため、新しい部屋には参加できません。','A match is already active.'),ROOM_UNAVAILABLE:t('合言葉を確認して、時間をおいてもう一度お試しください。','Check your code and try again later.'),SERVICE_BUSY:t('ただいま混み合っています。時間をおいてね。','The service is busy. Try again later.'),COUNTRY_UNAVAILABLE:t('確認済みの国情報がないため国内ランキングは利用できません。','Domestic ranking requires a verified country.'),MATCH_ALREADY_STARTED:t('試合が始まっています。対戦へ戻ってください。','The match has already started. Return to it.'),ended:t('対戦は終了しました。','The match ended.')})[r?.reason]??t('合言葉バトルに接続できません。','Unable to connect to the room battle.')}
 function fail(r){
+ if(r||screen!=='match')recoveryAttempts=0;
  window.mushiverseKuromuVoice?.stop('online');
  networkFailed=true;stop();rendered='';note.textContent=errorText(r);body.replaceChildren(button(t('再確認','Retry'),()=>void run(match?.id?f=>loadMatch('status',f):battleMode==='ranked'?loadRankState:loadState),'mvOnlineRoomRetry'));
  body.append(button(t('もどる','Back'),renderMenu,'mvOnlineRoomBack'))
 }
 function clearBody(next){
+ recoveryAttempts=0;
  if(next!=='match')window.mushiverseKuromuVoice?.stop('online');
  stop();screen=next;networkFailed=false;rendered='';note.textContent='';body.replaceChildren()
 }
@@ -484,9 +493,10 @@ async function loadMatch(action,fresh,extra={}){
  const mid=match?.id??(battleMode==='ranked'?rankState?.matchId:room?.id);
  if(!mid||!uuid.test(mid))return fail(null);
  const r=await combat({action,match:mid,...extra});if(!fresh())return;
+ if(!r){recoveryAttempts++;return fail(null)}
  if(r?.ok!==true||!r.match||r.match.id!==mid||r.match.mode!==battleMode||!['a','b'].includes(r.match.seat)||!['ready','playing','finished','expired','cancelled'].includes(r.match.phase))return fail(r);
  if(!Number.isFinite(Date.parse(r.serverNow)))return fail(null);
- syncClock(r);match=r.match;networkFailed=false;renderMatch()
+ recoveryAttempts=0;syncClock(r);match=r.match;networkFailed=false;renderMatch()
 }
 function renderRankEntry(){
  clearBody('rankentry');room=rankState=match=null;battleMode='ranked';specialTurn=-1;special=false;
