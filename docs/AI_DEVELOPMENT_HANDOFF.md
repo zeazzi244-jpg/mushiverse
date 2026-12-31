@@ -565,3 +565,6 @@
 
 ## 111. 一般1.0.14（20241）Apple承認、本人の手動公開待ち（2026-12-31 14:59 JST）
 - GET-only run52867570147 latest job163812794935 SUCCESS 14:59:56 JST：versionState/includedVersionState PENDING_DEVELOPER_RELEASE、submissionState COMPLETE、itemState APPROVED、manualRelease true、approvedForManualRelease true、published false、oldVersionsUnchanged true、writes0。本人へ公開可能をDM通知。公開は本人がApp Store Connectから実施、AIは公開しない。承認監視完了。本人公開申告後にGETでREADY_FOR_DISTRIBUTION確認。次回一般版の必須カテゴリ変更は§108、§110。限定20242はGET-only run52910150986 job163812562291 14:59:20 WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW、外部0、publicLink false、autoNotify false、writes0、監視継続。
+
+## 112. 一般1.0.14（20241）本人手動公開完了（2026-12-31 15:19 JST）
+- 本人が15:19に手動リリース実行・配信準備完了を申告。GET-only run52867570147 latest job163820822339 SUCCESS 15:19:31 JST：version/included READY_FOR_DISTRIBUTION、submission COMPLETE、item APPROVED、manualRelease true、published true、oldVersionsUnchanged true、writes0。本人へ正式配信完了通知、JP listingの反映待ちは別。旧監視完了。限定20242は別の閉鎖ベータ審査待ち、招待・テスト有効化は未承認。次の一般版カテゴリ変更 (§108) を必須とする。
