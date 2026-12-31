@@ -1,0 +1,38 @@
+name: Exact 20242 beta read-only status
+on:
+  push:
+    branches: ['dev/rikuto2-beta20242-readonly-20261231']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact submitted proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            if(context.ref!=='refs/heads/dev/rikuto2-beta20242-readonly-20261231'||context.eventName!=='push')throw Error('wrong ref');
+            const base='3ecb92397b0e23c00307f733dab210e3ed6e0cb7';
+            const run=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:52909972412})).data;
+            if(run.head_sha!==base||run.head_branch!=='dev/rikuto2-beta-review-20242-20261231'||run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success')throw Error('submission proof missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:run.id})).data.jobs;
+            if(jobs.length!==1||jobs[0].id!==163804799732||jobs[0].conclusion!=='success')throw Error('submission job missing');
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const paths=['.github/workflows/beta20242-readonly.yml','scripts/check-beta20242-readonly.mjs'];
+            if(diff.behind_by!==0||diff.ahead_by!==1||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            core.exportVariable('BETA_READ_PROOF','true');
+      - run: node scripts/check-beta20242-readonly.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
