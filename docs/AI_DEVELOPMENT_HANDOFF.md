@@ -552,3 +552,8 @@
 ## 108. 次の一般版の必須項目：App Storeカテゴリ修正（2026-12-31 14:29 JST、本人決定）
 - 現在ストアでライフスタイルとして表示されているとの本人報告。次回の一般アップデートではプライマリカテゴリを「ゲーム」、ゲームのサブカテゴリを「カード」「ストラテジー」に変更することを正式決定。Apple公式 https://developer.apple.com/jp/app-store/categories/ に沿って、App Store ConnectとXcodeのカテゴリを一致させ、実際に設定保存・公開ストア表示を確認。公開前のチェックリストに必須化する。
 - 審査中の一般1.0.14（20241）には変更せず、取り下げもしない。限定20242の署名・ベータ審査とは別作業。次回一般版の署名・審査提出許可時にカテゴリ修正を含め、本人の手動公開を維持する。税金カテゴリ、年齢13+、IAP・資産・本番オンライン設定は変更しない。
+
+## 109. 新オンライン限定版20242の署名とBeta App Review提出完了（2026-12-31 14:41 JST）
+- 本人が14:12に「2人限定の署名・審査を許可」。本人＋川ちゃん用。招待・2時間サーバー有効化・一般公開は未承認、サーバーOFF。PR #136 product c818c3294fd1b091ddd653273f020dfca5968d72、CI 52902933985 10/10成功、全1,056件合格・失敗/スキップ0。手順コミット69d5f63944048d96aff665601d415ffa62a4a90c。実機2台の通信・音声タイミング未確認。
+- 署名branch dev/rikuto2-online-20242-upload-20261231 SHA0399cf3bb0c854318a4411846bdb9bdfe30c6e47、run52907005815 guard163795116186/signed163795230325 SUCCESS。14:20:08 ARCHIVE成功、14:23:05 EXPORT成功、14:32:17 VALID APP_STORE_ELIGIBLE build 20242 ID e2aa7f16-bde3-49e4-b3cf-c7d73bda0656、14:33:17 post ownerOnly true, external0, noCandidateAppStoreAttachment, oldGroups/AppStore unchanged, writes0。再署名・再upload禁止。
+- 審査branch dev/rikuto2-beta-review-20242-20261231 SHA3ecb92397b0e23c00307f733dab210e3ed6e0cb7、run52909972412 job163804799732 SUCCESS、14:39:40 WAITING_FOR_REVIEW/WAITING_FOR_BETA_REVIEW。閉鎖group MUSHIVERSE Online Pilot 20242 ID5d09d01a-363f-46ad-ac8c-53e50a42f7b7、assigned true、外部tester0、publicLink false、autoNotify false、ja/en-US、writes6（対象限定審査準備のみ）、既存App Store/グループ不変。独立GET-only branch dev/rikuto2-beta20242-readonly-20261231 SHA99545964c380d6d1523afce0bfaeebd4a575a450、run52910150986 job163805393616 SUCCESS 14:41:09同状態、writes0。30分ごとに独立監視。審査・uploadの再実行禁止。承認後、別途本人承認で川ちゃん限定招待、双方20242を確認後に2時間テスト開始。一般版20241は別監視・本人手動公開。
