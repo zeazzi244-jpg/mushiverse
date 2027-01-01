@@ -18,6 +18,10 @@ jobs:
       - run: node --test tests/online-alba-assist.test.mjs
       - run: npm run build:web
   disposable-fixture:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [db, mobile]
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -52,4 +56,14 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tests/sql/online-alba-assist-fixture.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-fixture-activation.sql
       - name: Real trusted Edge + disposable PostgreSQL two-seat fixture
+        if: matrix.mode == 'db'
         run: node tests/online-alba-assist-db-fixture.mjs
+      - name: Actual two-mobile browser UI
+        if: matrix.mode == 'mobile'
+        run: |
+          npm run build:web
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          CHROMIUM=$(command -v google-chrome || command -v chromium) python3 tests/online-alba-assist-mobile.py
+      - name: Protected fixture assets unchanged
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "do \$\$begin if fixture_audit.protected_fingerprints() is distinct from (select fingerprints from fixture_audit.snapshot) or (select issued from public.albaseraph_inventory)<>2 then raise exception 'protected rows changed';end if;end\$\$;"
