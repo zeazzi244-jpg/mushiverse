@@ -1,11 +1,12 @@
 // 100-stage story mode. Device-local rewards never touch account or purchased wallets.
 import {practiceLevel} from './solo-progress.mjs';
-export const STORY_CHAPTERS=Object.freeze([{"number":1,"title":"深緑の森","slug":"forest"},{"number":2,"title":"月影の湿地","slug":"swamp"},{"number":3,"title":"灼熱の火山","slug":"volcano"},{"number":4,"title":"風鳴る峡谷","slug":"canyon"},{"number":5,"title":"氷晶の雪原","slug":"snow"},{"number":6,"title":"古代の遺跡","slug":"ruins"},{"number":7,"title":"雷鳴の高原","slug":"thunder"},{"number":8,"title":"幻光の洞窟","slug":"cave"},{"number":9,"title":"天空の樹海","slug":"sky"},{"number":10,"title":"創世の聖域","slug":"sanctuary"}]);
+export const STORY_CHAPTERS=Object.freeze([{"number":1,"title":"深緑の森","slug":"forest"},{"number":2,"title":"月影の湿地","slug":"swamp"},{"number":3,"title":"灼熱の火山","slug":"volcano"},{"number":4,"title":"風鳴る峡谷","slug":"canyon"},{"number":5,"title":"氷晶の雪原","slug":"snow"},{"number":6,"title":"古代の遺跡","slug":"ruins"},{"number":7,"title":"雷鳴の高原","slug":"thunder"},{"number":8,"title":"幻光の洞窟","slug":"cave"},{"number":9,"title":"天空の樹海","slug":"sky"},{"number":10,"title":"創世の聖域","slug":"sanctuary"},{"number":11,"title":"残響の森","slug":"echo"}]);
 const earlyTitles=["森の入口","樹液の争奪戦","夜のクワガタ","森の番人","森の関門"];
+const echoTitles=['消えた羽音','空洞の樹をたどれ','樹皮に残る爪痕','音を返す泉','沈黙の渡り枝','琥珀に眠る羽','樹洞の呼び声','二重に響く足音','夜明け前の共鳴','残響の番人'];
 const encounterTitles=['新たな足跡','縄張り争い','不意の襲撃','強敵の気配','試練の道','猛者との遭遇','逆襲の一手','最後の関門','決戦前夜','章の守護者'];
-export const STORY_STAGES=Object.freeze(Array.from({length:100},(_,i)=>{
+export const STORY_STAGES=Object.freeze(Array.from({length:STORY_CHAPTERS.length*10},(_,i)=>{
  const number=i+1,chapter=Math.floor(i/10)+1,step=i%10+1,boss=step===10;
- const title=number<=5?earlyTitles[number-1]:boss?STORY_CHAPTERS[chapter-1].title+'のボス':encounterTitles[step-1];
+ const title=chapter===11?echoTitles[step-1]:number<=5?earlyTitles[number-1]:boss?STORY_CHAPTERS[chapter-1].title+'のボス':encounterTitles[step-1];
  // Keep original first five IDs so previously recorded progress remains readable.
  const id=number<=5?'forest-0'+number:STORY_CHAPTERS[chapter-1].slug+'-'+String(step).padStart(2,'0');
  const level=number<=5?[1,2,3,5,7][i]:Math.min(90,Math.max(7,Math.floor((number-1)*.9)+1));
@@ -80,5 +81,5 @@ export function settleStoryVictory(storage,key,{stageId,battleId,winner,manualTu
  if(!Number.isSafeInteger(balance)||balance<0||balance>Number.MAX_SAFE_INTEGER-reward.coins)throw Error('Invalid balance');
  const next=normalizeStoryProgress({cleared:[...progress.cleared,stage.id],settled:[...progress.settled,battleId]});
  storage.setItem(key,JSON.stringify({...raw,coins:balance+reward.coins,storyProgress:next}));
- return {...reward,stage,next,complete:next.cleared.length===100};
+ return {...reward,stage,next,complete:reward.first&&stage.number===100};
 }
