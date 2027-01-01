@@ -24,8 +24,9 @@ try{
  const ios=versions.filter(v=>v.attributes?.platform==='IOS');
  const curr=ios.filter(v=>v.attributes?.versionString==='1.0.14');ok(curr.length===1,'current version mismatch');
  const v15=ios.filter(v=>v.attributes?.versionString==='1.0.15');
- const localizations=await list('appStoreVersions/'+curr[0].id+'/appStoreVersionLocalizations',fields('appStoreVersionLocalizations','locale'));
  const media=[];
+ for(const ver of [...curr,...v15]){
+ const localizations=await list('appStoreVersions/'+ver.id+'/appStoreVersionLocalizations',fields('appStoreVersionLocalizations','locale'));
  for(const loc of localizations){
   const screenshots=await list('appStoreVersionLocalizations/'+loc.id+'/appScreenshotSets',fields('appScreenshotSets','screenshotDisplayType'));
   const previews=await list('appStoreVersionLocalizations/'+loc.id+'/appPreviewSets',fields('appPreviewSets','previewType'));
@@ -38,9 +39,9 @@ try{
    const assets=await list('appPreviewSets/'+set.id+'/appPreviews',fields('appPreviews','assetDeliveryState','fileSize'));
    pv.push({display:set.attributes?.previewType,count:assets.length});
   }
-  media.push({locale:loc.attributes.locale,screenshots:sc,previews:pv});
- }
+  media.push({version:ver.attributes.versionString,locale:loc.attributes.locale,screenshots:sc,previews:pv});
+ }}
  const build=await one('appStoreVersions/'+curr[0].id+'/relationships/build');
  ok(build?.id==='bdaad45b-c8a0-4d23-8d7b-2320f9c54baa','live build mismatch');
- console.log(JSON.stringify({stage:'general15-store-preflight',liveVersion:'1.0.14',liveState:curr[0].attributes.appVersionState??curr[0].attributes.appStoreState,manual:curr[0].attributes.releaseType==='MANUAL',draft15:v15.map(x=>x.attributes.appVersionState??x.attributes.appStoreState),categoryRows,targetPrimary:games.id,targetSubcategories:target.map(c=>c.id).sort(),media,writes:0}));
+ console.log(JSON.stringify({stage:'general15-store-preflight',liveVersion:'1.0.14',liveState:curr[0].attributes.appVersionState??curr[0].attributes.appStoreState,manual:curr[0].attributes.releaseType==='MANUAL',draft15:await Promise.all(v15.map(async x=>({state:x.attributes.appVersionState??x.attributes.appStoreState,manual:x.attributes.releaseType==='MANUAL',buildAttached:(await one('appStoreVersions/'+x.id+'/relationships/build'))!==null}))),categoryRows,targetPrimary:games.id,targetSubcategories:target.map(c=>c.id).sort(),media,writes:0}));
 }catch(e){console.error('read-only status blocked: '+(String(e.message).match(/HTTP \d{3}$/)?.[0]??String(e.message).replace(/[^a-zA-Z0-9 ._-]/g,'').slice(0,80)));process.exitCode=1;}
