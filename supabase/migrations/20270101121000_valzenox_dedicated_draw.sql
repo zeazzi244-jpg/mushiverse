@@ -32,7 +32,7 @@ begin
   if exists (select from public.valzenox_editions where edition = 3) then
     return '{"ok":false,"reason":"sold_out"}'::jsonb;
   end if;
-  if pg_catalog.random() < 0.0001 then
+  if public.secure_gacha_uniform() < 0.0001 then
     serial := public.issue_valzenox(p_request_id,p_user_id);
   end if;
   insert into public.valzenox_draw_receipts(request_id,user_id,edition)

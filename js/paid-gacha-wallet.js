@@ -74,7 +74,7 @@
   function pendingSave(value) {
     missingReceipt=null;
     const key = pendingKey();
-    if (value) localStorage.setItem(key, JSON.stringify({id:value.id, count:value.count}));
+    if (value) localStorage.setItem(key, JSON.stringify({id:value.id, count:value.count,...(value.banner==='valzenox'?{banner:'valzenox'}:{})}));
     else {
       sessionStorage.removeItem(key);
       localStorage.removeItem(key);
@@ -755,7 +755,7 @@
       if(reset)starterOffer=readStarter(result.starter)|| (starterOffer?.draw?starterOffer:null);
       page=requestPage; hasMore=result.has_more===true;
       const pending=pendingRead();
-      if(pending && draws.some(row=>row?.draw_id===pending.id && row.draw_count===pending.count && Array.isArray(row.results) && row.results.length===pending.count)) pendingSave(null);
+      if(pending && !pending.banner && draws.some(row=>row?.draw_id===pending.id && row.draw_count===pending.count && Array.isArray(row.results) && row.results.length===pending.count)) pendingSave(null);
       message('');
     } catch(error) { if(isCurrent(user.id,epoch)){statusKnown=false;drawsEnabled=false;paidAvailable=false;message(error?.message || '残高情報を取得できませんでした。');} }
     finally { finishRequest(); }
@@ -798,7 +798,7 @@
     if(isCurrent(user.id,epoch))await refresh();
   }
 
-  async function draw(count, retry=false) {
+  async function draw(count, retry=false, banner='standard') {
     if(busy || kids() || !account || (!drawsEnabled && !retry)) return;
     const epoch=accountEpoch;
     const user=await sessionUser();
@@ -807,11 +807,12 @@
     let pending;
     try { pending=pendingRead(); } catch { message('未完了の抽選を確認できません。アプリを開き直してください。'); return; }
     if(!retry && (!drawsEnabled || usableBalance() < (count===1?50:450)))return;
+    if(pending && !retry && (pending.banner||'standard')!==banner){message('前回と同じガチャの結果を再確認してください。');return;}
     if(pending && !retry && !canResubmit(pending,count)) { message('未確認のガチャがあります。再確認を押してください。');render();return; }
     if(!pending && retry) { await refresh(); return; }
     if(!pending) {
       if(!window.crypto?.randomUUID) { message('安全な抽選IDを生成できませんでした。');return; }
-      pending={id:window.crypto.randomUUID(),count};
+      pending={id:window.crypto.randomUUID(),count,...(banner==='valzenox'?{banner}:{})};
       try { pendingSave(pending); } catch { message('抽選IDを保存できません。もう一度お試しください。'); return; }
     }
     if(![1,10].includes(pending.count) || typeof pending.id!=='string') { message('未完了の抽選IDを確認できません。データを保持して再確認してください。');return; }
@@ -819,13 +820,18 @@
     missingReceipt=null;
     busy=true;render();
     try {
-      const receipt=await invoke(retry
+      const receipt=pending.banner==='valzenox'
+        ? await invoke({action:retry?'valzenox_receipt':'valzenox_draw',draw_id:pending.id,count:pending.count})
+        : await invoke(retry
         ? {action:'unified_receipt',draw_id:pending.id,count:pending.count}
         : {action:'unified_draw',draw_id:pending.id,count:pending.count});
       if ((await sessionUser())?.id !== user.id || account !== user.id || !isCurrent(user.id,epoch)) return;
       if(retry && receipt.ok===false && receipt.error==='draw_receipt_not_found') {
         missingReceipt={owner:user.id,id:pending.id,count:pending.count};
         return;
+      }
+      if(receipt.error==='sold_out'){
+        pendingSave(null); message('世界限定3枚の発行が終了しました。'); return;
       }
       if(!retry && receipt.error==='insufficient_balance') {
         pendingSave(null); message('利用可能なコインが不足しています。'); return;
@@ -866,7 +872,8 @@
           if(cards.every(Boolean))window.mushiversePresentSettledGacha?.(cards,{confirmEffects:!retry&&receipt.replayed===false});
         }
       }catch{/* Presentation never changes a settled receipt. */}
-      message('ムシコインガチャ '+pending.count+'回の結果を確認しました。');
+      const editions=receipt.valzenox_editions;
+      message(editions?.length?'ヴァルゼノクス当選！ '+editions.map(n=>'No.00'+n+'/003').join('、'):'ムシコインガチャ '+pending.count+'回の結果を確認しました。');
     } catch(error) {
       if(isCurrent(user.id,epoch))message(error?.message || '結果を確認できませんでした。再確認してください。');
     } finally { finishRequest(); }
@@ -893,6 +900,19 @@
       const btn=document.createElement('button');btn.type='button';btn.id=id;btn.textContent=label;
       btn.addEventListener('click',handler);actions.append(btn);return btn;
     };
+    const banner=document.createElement('details');
+    const title=document.createElement('summary');
+    title.textContent='蝕月甲帝ヴァルゼノクス専用ガチャ';
+    const rules=document.createElement('p');
+    rules.textContent='通常カードに加え、在庫がある間は1枚ごとに0.01％でLRを追加。世界3枚で終了。';
+    banner.append(title,rules);
+    for(const [count,cost] of [[1,50],[10,450]]){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=count+'回 · '+cost+'コイン';
+      button.addEventListener('click',()=>{if(usableBalance()<cost){message('利用可能なコインが不足しています。');return;}void draw(count,false,'valzenox');});
+      banner.append(button);
+    }
+    actions.append(banner);
     const starterButton=make('mvStarterGacha','初回限定・無料で3回引く',claimStarter);starterButton.hidden=true;
     const starterInfo=document.createElement('p');starterInfo.id='mvStarterGachaInfo';starterInfo.hidden=true;
     starterButton.setAttribute('aria-describedby',starterInfo.id);

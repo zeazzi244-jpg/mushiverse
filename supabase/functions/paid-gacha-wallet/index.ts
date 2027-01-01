@@ -171,6 +171,20 @@ Deno.serve(async(request: Request)=>{
       return unifiedReply({...data,starter:welcome,draws_enabled:true,paid_draws_enabled:paidAllowed,
         refund_reconciliation_required:refundHeld});
     }
+    if(body.action==="valzenox_draw" || body.action==="valzenox_receipt"){
+      if(user.is_anonymous===true)return respond({error:"account_required"},403);
+      if(typeof body.draw_id!=="string"||!uuid.test(body.draw_id)||
+         ![1,10].includes(body.count as number)||
+         Object.keys(body).some(key=>!["action","draw_id","count"].includes(key)))
+        return respond({error:"invalid_draw"},400);
+      const {data,error}=await admin.rpc("draw_valzenox_wallet_v1",{
+        p_draw_id:body.draw_id,p_user_id:user.id,p_count:body.count,
+        p_paid_allowed:paidAllowed,p_receipt_only:body.action==="valzenox_receipt"
+      });
+      if(error||!data)return respond({error:"draw_unavailable"},503);
+      if(data.ok!==true)return respond({ok:false,error:data.reason});
+      return unifiedReply(data);
+    }
     if(body.action==="unified_draw"){
       if(typeof body.draw_id!=="string"||!uuid.test(body.draw_id)||
          ![1,10].includes(body.count as number)||
