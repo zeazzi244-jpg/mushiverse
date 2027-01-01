@@ -2,7 +2,7 @@
 #mvOnlineRoomDialog::backdrop{background:#040907ed}
 #mvOnlineRoomDialog button,#mvOnlineRoomDialog input{box-sizing:border-box;min-height:44px;max-width:100%;border:1px solid #d4b16f;border-radius:10px;padding:8px;color:#fff5dd;background:#153c2a;font-weight:700;overflow-wrap:anywhere}
 #mvOnlineRoomDialog button:disabled{opacity:.58}#mvOnlineRoomDialog button[hidden]{display:none}#mvOnlineRoomDialog input{width:100%;font-size:1.25rem;letter-spacing:.16em}
-#mvOnlineRoomBody>button{display:block;width:100%;margin:8px 0}#mvOnlineRoomClose{float:right}#mvOnlineRoomTitle{margin:.25em 0}
+#mvOnlineRoomBody>button{display:block;width:100%;margin:8px 0}#mvOnlineRoomHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;position:sticky;top:0;z-index:10;background:#081a13;padding:0 0 6px;box-sizing:border-box}#mvOnlineRoomClose{float:none;flex:0 0 auto;white-space:nowrap;min-width:44px}#mvOnlineRoomTitle{margin:.25em 0;min-width:0}#mvOnlineRoomBody{width:100%;min-width:0;clear:both}
 #mvOnlineRoomStatus:empty{display:none}#mvOnlineRoomStatus{color:#ffce90;overflow-wrap:anywhere}#mvOnlineRoomCode{display:block;text-align:center;font-size:2rem;letter-spacing:.14em;font-variant-numeric:tabular-nums;padding:12px 0;user-select:text;color:#ffe39c}
 #mvOnlineRoomRoster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #mvOnlineRoomRoster button{display:flex;align-items:center;flex-direction:column;min-width:0;overflow:hidden}#mvOnlineRoomRoster button span{display:block;overflow-wrap:anywhere}
@@ -68,3 +68,15 @@ body.mv128Kids #mvOnlineRoomDialog{display:none!important}
 .mvOnlineHpTrack progress::-webkit-progress-value{background:var(--hp-fill)}
 .mvOnlineHpTrack progress::-moz-progress-bar{background:var(--hp-fill)}
 .mvOnlineHpLoss{position:absolute;inset-block:0;background:repeating-linear-gradient(125deg,#983a27 0 4px,#ffe3a6 4px 7px);pointer-events:none}
+
+/* Distinct hand glyphs remain visible even when the app replaces decorative emoji. */
+#mvOnlineRoomDialog .mvOnlineHandGlyph{display:inline-block;flex:0 0 auto;font-size:1.15em;line-height:1;vertical-align:middle;white-space:nowrap;pointer-events:none}
+#mvOnlineRoomDialog .mvOnlineHandGlyph[data-online-glyph="rock"]::before{content:"✊"}
+#mvOnlineRoomDialog .mvOnlineHandGlyph[data-online-glyph="scissors"]::before{content:"✌️"}
+#mvOnlineRoomDialog .mvOnlineHandGlyph[data-online-glyph="paper"]::before{content:"✋"}
+#mvOnlineRoomDialog .mvOnlineRoundHand{font-size:clamp(1.9rem,8vw,2.7rem);line-height:1.05}
+#mvOnlineRoomDialog .mvOnlinePlayedHand{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.25em;max-width:100%;box-sizing:border-box;font-size:clamp(.76rem,3.1vw,.96rem);overflow-wrap:normal}
+#mvOnlineRoomDialog .mvOnlinePlayedHand>span,#mvOnlineRoomDialog .mvBattlePreferredValue>span{white-space:nowrap}
+#mvOnlineRoomDialog .mvBattlePreferredValue{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.15em;overflow-wrap:normal}
+#mvOnlineRoomDialog #mvOnlineRoomHands>button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.25em;white-space:normal;min-width:0}
+#mvOnlineRoomDialog #mvOnlineRoomHands>button>span{white-space:nowrap}
