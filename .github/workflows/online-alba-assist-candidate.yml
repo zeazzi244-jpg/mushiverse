@@ -1,0 +1,55 @@
+name: Online Alba assist isolated validation
+on:
+  push:
+    branches: ['dev/rikuto2-online-alba-assist-off-20270101']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run test:release
+      - run: node --test tests/online-alba-assist.test.mjs
+      - run: npm run build:web
+  disposable-fixture:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Apply only OFF candidates to a disposable fixture
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_ranked_round_timing.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_alba_assist_off_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-alba-assist-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-fixture-activation.sql
+      - name: Real trusted Edge + disposable PostgreSQL two-seat fixture
+        run: node tests/online-alba-assist-db-fixture.mjs
