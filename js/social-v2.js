@@ -213,10 +213,16 @@ async function chooseCards(mode,id){
  if(r?.ok!==true||!Array.isArray(r.cards)){setBusy(false);msg(errorText(r));return}
  const cards=body.querySelector('#mvSocialV2Cards');
  if(!cards){setBusy(false);return}
+ let useAlba=false;
+ if(r.albaAssistEligible===true){
+  const assist=makeButton('',()=>{useAlba=!useAlba;renderAssist()});
+  function renderAssist(){assist.setAttribute('aria-pressed',String(useAlba));assist.textContent=useAlba?t('アルバセラフ 助っ人：使う（攻撃×2・防御×3）','Alba Seraph assist: ON (ATK ×2 · DEF ×3)'):t('アルバセラフ 助っ人：使わない','Alba Seraph assist: OFF')}
+  assist.id='mvOnlineAlbaAssist';renderAssist();cards.before(assist);
+ }
  for(const c of r.cards){
   if(!Number.isInteger(c.card_id)||c.card_id<1||c.card_id>100||!['N','R','SR','SSR'].includes(c.rarity)||!Number.isInteger(c.copies)||c.copies<1)continue;
   const info=window.mushiverseClassicCard?.('mv-classic-'+String(c.card_id).padStart(3,'0'));if(!info?.name)continue;
-  const b=makeButton(info.name+' · '+c.rarity+' ×'+c.copies,()=>void run(mode==='send'?'invite_friend_to_battle':'respond_battle_invite',mode==='send'?{p_friend_id:id,p_card_id:c.card_id}:{p_invite_id:id,p_action:'accept',p_card_id:c.card_id},async out=>{
+  const b=makeButton(info.name+' · '+c.rarity+' ×'+c.copies,()=>void run(mode==='send'?'invite_friend_to_battle':'respond_battle_invite',mode==='send'?{p_friend_id:id,p_card_id:useAlba?-c.card_id:c.card_id}:{p_invite_id:id,p_action:'accept',p_card_id:useAlba?-c.card_id:c.card_id},async out=>{
     if(out.status==='accepted'&&UUID.test(out.roomId??'')){handoff(out.roomId);return}
     if(out.status==='pending'&&UUID.test(out.inviteId??'')){view='requests';selectedInvite=null;const snapshot=await rpc('get_social_overview',{},actor);if(!current(actor,e))return;
      if(valid(snapshot)){applyOverview(snapshot);signal(true);render();msg(t('対戦招待を送信しました。','Battle invite sent.'))}else msg(errorText(snapshot));return}
