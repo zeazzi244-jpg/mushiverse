@@ -8,9 +8,17 @@ function card(s){
  if(!Number.isSafeInteger(s?.card_id)||s.card_id<1||s.card_id>100||!['N','R','SR','SSR'].includes(s.rarity)||!Number.isSafeInteger(s.copies)||s.copies<1||s.copies>100)throw Error('invalid proof');
  return {name:classicNames[s.card_id-1],rarity:s.rarity,baseRarity:classicRarityForId(s.card_id),copies:s.copies};
 }
+// Verified proof is issued by the server and applied once at initialization.
+export function createOnlineSoloBattle(aProof,bProof){
+ const game=createSoloBattle(card(aProof),card(bProof));
+ for(const [proof,fighter] of [[aProof,game.player[0]],[bProof,game.cpu[0]]]){
+  if(proof.alba_assist===true){fighter.attack*=2;fighter.defense*=3;fighter.albaAssist=true}
+ }
+ return game;
+}
 function view(m,uid,serverNow,readyCheck=null,roundStartsAt=null){
  const a=m.a===uid;if(!a&&m.b!==uid)return reason();
- const g=m.game??(readyCheck?createSoloBattle(card(m.a_card),card(m.b_card)):null);
+ const g=m.game??(readyCheck?createOnlineSoloBattle(m.a_card,m.b_card):null);
  return {ok:true,serverNow,match:{id:m.id,mode:'private',seat:a?'a':'b',phase:m.status,turn:m.attempt_no-1,resolvedTurns:m.turn,revision:m.revision,
   deadline:m.status==='playing'?m.round_deadline:null,
   ...(m.status==='playing'&&typeof roundStartsAt==='string'&&Number.isFinite(Date.parse(roundStartsAt))?{roundStartsAt}:{}),
@@ -41,7 +49,7 @@ export async function privateDuel(rpc,uid,input,{readyHandshake=false,rankTiming
        !Number.isFinite(Date.parse(r.server_now)))return reason();
      if(!c.a_ready||!c.b_ready||Date.parse(r.server_now)<Date.parse(c.starts_at))return view(m,uid,r.server_now,c);
     }
-    r=await call('initialize',{p_revision:m.revision,p_game:createSoloBattle(card(m.a_card),card(m.b_card))});
+    r=await call('initialize',{p_revision:m.revision,p_game:createOnlineSoloBattle(m.a_card,m.b_card)});
    }else if(m.status==='playing'&&!m.paused_for&&m.a_hand&&m.b_hand){
     const game=resolveSoloRound(m.game,m.a_hand,m.b_hand,{special:m.a_special===true,cpuSkill:m.b_special===true});
     r=await call('settle',{p_revision:m.revision,p_game:game});
