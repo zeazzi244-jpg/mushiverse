@@ -1,0 +1,72 @@
+name: General 1.0.15 draft media refresh
+on:
+  push:
+    branches: ['dev/rikuto2-general15-store-media-20270101']
+    paths: ['.github/workflows/general15-store-media.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  draft-media:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    concurrency:
+      group: mushiverse-general15-draft
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/prepare-general15-media.mjs
+      - name: Exact media capture provenance
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            if(context.ref!=='refs/heads/dev/rikuto2-general15-store-media-20270101'||context.eventName!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1')throw Error('wrong ref or attempt');
+            const base='53716e37fdcd9e4583e419901f1b46bee09bbdfb';
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const paths=['.github/workflows/general15-store-media.yml','scripts/prepare-general15-media.mjs'];
+            if(diff.behind_by!==0||diff.ahead_by!==2||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            for(const [run_id,head_sha,artifactName] of [[53065420936,'ecfcea16b612584e966b668084c64f6002ac8ce6','actual-1.0.15-iphone-screenshots'],[53064098323,'b6c8efee50f0c55d5da0e0bc65f0f9458419144d','actual-1.0.15-ipad-screenshots']]){
+              const r=(await github.rest.actions.getWorkflowRun({...context.repo,run_id})).data;
+              if(r.head_sha!==head_sha||r.status!=='completed'||r.conclusion!=='success')throw Error('exact screenshot capture missing');
+              const ar=(await github.rest.actions.listWorkflowRunArtifacts({...context.repo,run_id})).data.artifacts.filter(a=>a.name===artifactName&&!a.expired);
+              if(ar.length!==1)throw Error('exact screenshot artifact missing');
+            }
+            core.exportVariable('MEDIA_PROOF','true');
+      - uses: actions/download-artifact@v4
+        with:
+          name: actual-1.0.15-iphone-screenshots
+          run-id: 53065420936
+          github-token: ${{ github.token }}
+          path: media/phone
+      - uses: actions/download-artifact@v4
+        with:
+          name: actual-1.0.15-ipad-screenshots
+          run-id: 53064098323
+          github-token: ${{ github.token }}
+          path: media/pad
+      - name: Verify image dimensions and format
+        run: |
+          python3 -m pip install --disable-pip-version-check Pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for path,size in [('media/phone/store-iphone',(1320,2868)),('media/pad/store-ipad',(2064,2752))]:
+              files=list(Path(path).glob('*.jpg'));assert len(files)==5,(path,len(files))
+              for f in files:
+                  with Image.open(f) as i:
+                      assert i.format=='JPEG' and i.mode=='RGB' and i.size==size,(f,i.size,i.mode)
+          print('10 verified JPEG files')
+          PY
+      - name: Replace only the editable version's media
+        run: node scripts/prepare-general15-media.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
