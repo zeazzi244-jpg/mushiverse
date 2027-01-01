@@ -1,0 +1,39 @@
+name: Exact general 20441 review read only
+on:
+  push:
+    branches: ['dev/rikuto2-general20441-review-readonly-20270101']
+    paths: ['.github/workflows/general20441-review-readonly.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact submitted proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            if(context.ref!=='refs/heads/dev/rikuto2-general20441-review-readonly-20270101'||context.eventName!=='push')throw Error('wrong ref');
+            const base='be980d05668a5a80637a8df8da99abc9a3ddb6ef';
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const paths=['.github/workflows/general20441-review-readonly.yml','scripts/check-general-20441-review-readonly.mjs'];
+            if(diff.behind_by!==0||diff.ahead_by!==2||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            const submitted=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:53066208741})).data;
+            if(submitted.head_sha!==base||submitted.head_branch!=='dev/rikuto2-general-20441-review-verified-history-20270101'||submitted.run_attempt!==1||submitted.status!=='completed'||submitted.conclusion!=='success')throw Error('submitted proof missing');
+            const job=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:164322708352})).data;
+            if(job.run_id!==submitted.id||job.conclusion!=='success')throw Error('submitted job missing');
+            core.exportVariable('EXACT_REVIEW_READ_PROOF','true');
+      - run: node scripts/check-general-20441-review-readonly.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
