@@ -1,0 +1,55 @@
+name: General 20441 review after verified history
+on:
+  push:
+    branches: ['dev/rikuto2-general-20441-review-verified-history-20270101']
+    paths: ['.github/workflows/general-review-20441.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'zeazzi244-jpg/mushiverse' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: mushiverse-general15-draft
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/submit-general-20441.mjs
+      - name: Exact signed upload and draft creative proof
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            if(context.ref!=='refs/heads/dev/rikuto2-general-20441-review-verified-history-20270101'||context.eventName!=='push'||process.env.GITHUB_RUN_ATTEMPT!=='1')throw Error('wrong ref or attempt');
+            const base='53716e37fdcd9e4583e419901f1b46bee09bbdfb';
+            const ref=(await github.rest.git.getRef({...context.repo,ref:'heads/dev/rikuto2-general-20441-review-verified-history-20270101'})).data;
+            if(ref.object?.sha!==context.sha)throw Error('review branch changed');
+            const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
+            const paths=['.github/workflows/general-review-20441.yml','scripts/submit-general-20441.mjs'];
+            if(diff.behind_by!==0||diff.ahead_by!==2||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            const signed=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:53064970345})).data;
+            if(signed.head_sha!==base||signed.head_branch!=='dev/rikuto2-general-1.0.15-upload-20270101'||signed.run_number!==203||signed.run_attempt!==1||signed.status!=='completed'||signed.conclusion!=='success')throw Error('exact signed upload missing');
+            const jobs=(await github.rest.actions.listJobsForWorkflowRun({...context.repo,run_id:signed.id})).data.jobs;
+            if(jobs.length!==2||!jobs.some(j=>j.id===164318689030&&j.conclusion==='success')||!jobs.some(j=>j.id===164318930282&&j.conclusion==='success'&&['Check Apple general eligible audience and associations','Recheck Apple general eligible audience and associations','Archive signed iPhone app','Export signed IPA for App Store distribution','Verify TestFlight processing','Verify App Store eligible candidate without review or external assignment'].every(n=>j.steps.some(s=>s.name===n&&s.conclusion==='success'))))throw Error('exact upload steps missing');
+            const media=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:53065587168})).data;
+            if(media.head_sha!=='5756da2920021e6b4fe23d5b0f2c629f1fa0c89e'||media.head_branch!=='dev/rikuto2-general15-store-media-20270101'||media.status!=='completed'||media.conclusion!=='success'||media.run_attempt!==1)throw Error('exact draft media proof missing');
+            const mj=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:164320715544})).data;
+            if(mj.run_id!==media.id||mj.conclusion!=='success')throw Error('draft media job incomplete');
+            const history=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:53066082228})).data;
+            if(history.head_sha!=='9b7223d90f70b05843227e262baabaf84a175832'||history.head_branch!=='dev/rikuto2-general15-review-history-readonly-20270101'||history.status!=='completed'||history.conclusion!=='success')throw Error('Exact history proof missing');
+            const hj=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:164322302853})).data;
+            if(hj.run_id!==history.id||hj.conclusion!=='success')throw Error('Exact history job missing');
+            core.exportVariable('EXACT_REVIEW_UPLOAD_PROOF','true');
+      - name: Submit only exact existing manual draft
+        run: node scripts/submit-general-20441.mjs
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
