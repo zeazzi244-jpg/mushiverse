@@ -2,7 +2,7 @@ name: General 1.0.15 store metadata inventory read only
 on:
   push:
     branches: ['dev/rikuto2-general15-store-readonly-20270101']
-    paths: ['.github/workflows/general15-store-readonly.yml']
+    paths: ['.github/workflows/general15-store-readonly.yml','scripts/check-general15-store-readonly.mjs']
 permissions:
   contents: read
 jobs:
