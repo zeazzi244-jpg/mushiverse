@@ -89,5 +89,5 @@ for name,(title,sub) in titles.items():
  bg.paste(sc,(x,y))
  assert y+sh < H
  bg.save(final/('MUSHIVERSE_AppStore_'+name+'.jpg'),quality=94,subsampling=0,optimize=True)
- assert Image.open(final/('MUSHIVERSE_iPad_'+name+'.jpg')).size==(W,H)
+ assert Image.open(final/('MUSHIVERSE_AppStore_'+name+'.jpg')).size==(W,H)
 print('STORE_IPHONE_READY',len(titles),'1320x2868 RGB JPEG')
