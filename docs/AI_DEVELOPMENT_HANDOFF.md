@@ -624,3 +624,10 @@
 
 ## 125. 1.0.15一般審査独立監視（2027-01-01 10:05 JST）
 - [GET-only run53066504268](https://github.com/zeazzi244-jpg/mushiverse/actions/runs/53066504268) branch dev/rikuto2-general20441-review-readonly-20270101 exact **06c5496b5a712cbb2208df44ac65e08b9ccbc3a7** job164323691395 SUCCESS、10:05:51 WAITING_FOR_REVIEW、includedVersion WAITING_FOR_REVIEW、submission WAITING_FOR_REVIEW、item READY_FOR_REVIEW、manualRelease true、approvedForManualRelease false、published false、新画像10、preview0、GAMES/CARD/STRATEGY、旧限定群不変、writes0。30分毎48hまでの独立GET-only監視を予約。承認時のみ本人へ手動リリース通知、公開は本人。署名/審査の再実行禁止。現行1.0.14と限定20242の状態、資産保護、一般オンライン/RP OFF維持。1.0.15申請にLR助っ人別候補は含めず。
+
+
+## 126. LRオンライン助っ人：次の実機テスト経路の受入条件（2027-01-01 14:44 JST）
+- §123の1058/1058は通常private/ranked/social候補の隔離検証であり、20242で本人と川ちゃんが使った専用限定pilotのLR検証ではない。候補9147ccaの `js/online-room-ui.js` L33–57はpilot capability成立時に `online_pilot_lobby_v1` / `online-private-pilot` を選び、rank gateをfalseにする。 `supabase/candidates/online_alba_assist_off_v1.sql` は通常private/ranked/socialの関数を変更し、専用pilot関数・Edgeは変更しない。専用CIもfoundation/ranked/Albaのみ。20242の旧pilotをそのまま再開しても助っ人追加の受入テストにならない。2台で完了済みの2試合51ターン・回線切替・基本同期は再確認不要。
+- 次の署名/招待を提案する前に、どの経路を実際に使用するかを確定する。通常private/rankedを本番OFFの隔離テスト用経路にするか、専用pilotに同等のサーバー所有照合・バフ・表示を別途実装する。選定した入口そのものから、実PG+Edge+2ブラウザで真正LR所有者と非所有者の試合を確認。正規LR所有者のみが通常主戦虫＋助っ人を使用可、非所有者・偽造・別シリアル・主戦虫としてLR選択は拒否。双方の画面に「アルバセラフ 助っ人 攻撃×2・防御×3」を表示し、再接続・重複送信・再戦で効果が二重化しないことを確認。フレンドとランク双方に対して同じ条件、rankの勝敗/RPにも回帰テスト。倍率は本人決定通り変更しない。現候補のHUD L299は倍率なしバッジ、選択UI L223だけ倍率あり。
+- 同SQL L30–37のselected_cardは-100〜100（classic100種、負IDは助っ人要求）限定で、全400種対応と報告しない。全体対応を主張する前に100超の正規カード所有・選択・戦闘・再接続をサーバー権威で検証。LR101は主戦虫対象外。既存カードデータを変更せず、未実装なら対象制限を見える化する。
+- 1.0.15（20441）の審査は14:31 JSTもWAITING_FOR_REVIEW。今回の経路確認は公開済み1.0.14や審査中1.0.15への変更ではない。本番/公開/rank/限定pilot OFF、正式LR候補の既定OFF、追加費用なし。署名/招待/本番有効化は別承認。本人の手動公開後にGames/Card/Strategy、iPhone/iPad新10画像、旧動画除去に加え、JPストアの説明文・サブタイトルが実際にバトルゲームの現状と一致するか確認する。台湾ストアにも古い情報のキャッシュがある場合、反映待ちと区別する。
