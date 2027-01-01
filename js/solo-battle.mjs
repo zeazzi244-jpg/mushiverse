@@ -102,7 +102,7 @@ export function createSoloBattle(own,opponent,{assist=false,boss=false}={}){
  if(!own||!opponent||isAssist(own)||isAssist(opponent))throw new Error('Select one combat insect');
  const fighter=c=>{
    const stats=soloCardStats(c),move=soloMove(c),profile=soloProfile(c);
-   return {id:String(c.name??c.id),hp:stats.hp,attack:stats.attack,defense:stats.defense,
+   return {id:String(c.name??c.id),...(isValzenox(c)?{edition:c.edition}:{}),hp:stats.hp,attack:stats.attack,defense:stats.defense,
     speed:0,trait:move.key,rarity:c.rarity,element:null,species:insectSpecies({...c,id:c.name}),power:stats.power,level:stats.level,profile:profile.key,effect:profile.effect,shield:0};
  };
  const a=fighter(own),b=fighter(opponent);

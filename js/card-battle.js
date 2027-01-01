@@ -1027,11 +1027,22 @@
         const hasSeraph=!!account&&window.mushiverseHasDuelSeraph?.()===true;
         const roster=pool(species,raw,hasSeraph,3,wallet).filter(c=>!c.loan&&c.name!==seraph)
           .map(c=>({...c,copies:(localCounts.get(c.name)||0)+(walletCounts.get(c.name)||0)}));
+        const valzenoxName='蝕月甲帝ヴァルゼノクス';
+        let valzenoxEdition;
+        if(account && !firstRecord && window.db?.from){
+          try {
+            const {data,error}=await window.db.from('valzenox_editions').select('edition').eq('user_id',account).order('edition').limit(1);
+            if(!error && [1,2,3].includes(data?.[0]?.edition))valzenoxEdition=data[0].edition;
+          } catch { /* Ordinary offline battles still use the available roster. */ }
+          if(window.user?.id!==account)return false;
+        }
+        if(valzenoxEdition)roster.push({name:valzenoxName,rarity:'LR',stats:[8,10,7],trait:1,copies:1,edition:valzenoxEdition,species:'stag'});
         const opponents=species.filter(([name,rarity])=>name!==seraph&&rarity!=='LR')
           .map(([name,rarity])=>({name,rarity,stats:ratings(name),copies:1,loan:true}));
         if(!opponents.length)throw Error('Battle catalogue unavailable');
         const stillOwned=name=>{
           if((window.user?.id??null)!==account)return false;
+          if(name===valzenoxName)return !!valzenoxEdition;
           return readCards().some(card=>card?.name===name)||(!!account&&window.mushiverseDuelCards?.()?.has(name)===true);
         };
         let firstPartner=firstRecord?{owner:account,name:firstRecord.card.name,legacy:firstRecord.source==='legacy-device',finish:status=>window.mushiverseFirstPartnerBattleFinish?.(account,status)}:null;

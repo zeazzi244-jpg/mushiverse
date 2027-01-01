@@ -299,7 +299,7 @@ export function mountBattleV1Preview(){
   const name=card.id??card.name,rarity=displayRarity(card);
   const cached=duelArtCache.get(side);
   if(cached?.name===name&&cached.rarity===rarity)return cached.art;
-  const art=window.mushiverseCardArt?.(name,rarity,true);
+  const art=window.mushiverseCardArt?.(name,rarity,true,card.edition);
   if(art)duelArtCache.set(side,{name,rarity,art});
   return art;
  }
@@ -421,7 +421,7 @@ export function mountBattleV1Preview(){
    row.dataset.rarity=displayRarity(c);
    row.setAttribute('aria-label',c.name+' '+displayRarity(c)+' '+tr('つよさ','Power')+' '+stats.power+' Lv.'+stats.level);
    const thumb=make('span',undefined,'soloRosterThumb');
-   const art=window.mushiverseCardArt?.(c.name,displayRarity(c));
+   const art=window.mushiverseCardArt?.(c.name,displayRarity(c),false,c.edition);
    if(art){art.setAttribute('aria-hidden','true');thumb.append(art);}
    else thumb.append(make('span',tr('昆虫','Insect')));
    const caption=make('span',undefined,'soloRosterCaption');
