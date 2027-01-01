@@ -1,0 +1,35 @@
+name: App Store iPad screenshots from 1.0.15 candidate
+on:
+  push:
+    branches: ['dev/rikuto2-general15-ipad-capture-20270101']
+    paths: ['.github/workflows/appstore-capture-ipad15.yml','tools/appstore-capture-ipad15.py']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: |
+          git diff --exit-code ca0c75a6b05c4a13dc8aaeb6b7ceea6c05e5c725 -- index.html js css assets ios
+          node scripts/build-web.mjs
+      - run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+          sudo apt-get install -y fonts-noto-cjk
+      - run: python3 tools/appstore-capture-ipad15.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-1.0.15-ipad-screenshots
+          path: |
+            captures/*.png
+            store-ipad/*.jpg
+          retention-days: 1
