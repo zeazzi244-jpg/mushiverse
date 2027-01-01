@@ -84,7 +84,7 @@
     return document.importNode(svg, true);
   }
 
-  window.mushiverseCardArt = (name, rarity, eager = false) => {
+  window.mushiverseCardArt = (name, rarity, eager = false, edition) => {
     const art = document.createElement('div');
     art.className = 'mvSharedCardArt';
     if (['N', 'R', 'SR', 'SSR', 'LR'].includes(rarity)) art.setAttribute('data-card-rarity', rarity);
@@ -110,6 +110,14 @@
       art.classList.add('mvCardArtUnavailable');
     };
 
+    if(rarity==='LR' && name==='蝕月甲帝ヴァルゼノクス' && [1,2,3].includes(edition)){
+      const image=document.createElement('img');
+      image.src=new URL('../assets/cards/valzenox/00'+edition+'.webp',scriptUrl).href;
+      image.alt=name+' No.00'+edition+'/003';
+      image.loading=eager?'eager':'lazy';
+      art.append(image);
+      return art;
+    }
     const isLegendary = rarity === 'LR' && name === '創世の白蝶・アルバセラフ';
     const original = window.mushiverseOriginalCard?.(name);
     const archived = window.mushiverseArchivedCard?.(name);

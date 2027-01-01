@@ -2,6 +2,8 @@ import {BATTLE_MODES,createSingleBattle,compareHands} from './battle-modes-engin
 import {specialMoveFor} from './battle-special-moves.mjs';
 import {insectSpecies} from './battle-insect-species.mjs';
 export const SERAPH='創世の白蝶・アルバセラフ';
+export const VALZENOX='蝕月甲帝ヴァルゼノクス';
+const isValzenox=card=>(card?.name??card?.id)===VALZENOX && card?.rarity==='LR';
 export const SOLO_TURN_MS=10_000;
 export const READY_MS=2000;
 export const BATTLE_MS=1000;
@@ -55,12 +57,14 @@ const effects=Object.freeze([
 ]);
 export function soloProfile(card){
  const id=String(card?.name??card?.id??'');
+ if(isValzenox(card))return {...styles[0],variation:0,effect:{...effects[3],magnitude:80,jaDetail:'相手防御を無視 80%',enDetail:'Defense ignored 80%'}};
  const value=hash(id), style=styles[value%styles.length], effect=effects[(value>>>7)%effects.length];
  const variation=(value>>>11)%4, magnitude=effect.key==='burst'?30+variation*5:effect.key==='shield'?25+variation*5:effect.key==='heal'?8+variation*2:60+variation*10;
  const suffix=effect.key==='burst'?['ダメージ','Damage']:effect.key==='shield'?['次の被ダメージ','Next damage']:effect.key==='heal'?['最大HP回復','Max HP restored']:['相手防御を無視','Defense ignored'];
  return {...style,effect:{...effect,magnitude,jaDetail:suffix[0]+' '+(effect.key==='burst'?'+':effect.key==='shield'?'−':'')+magnitude+'%',enDetail:suffix[1]+' '+(effect.key==='burst'?'+':effect.key==='shield'?'−':'')+magnitude+'%'},variation};
 }
 export function soloCardStats(card){
+ if(isValzenox(card))return {hp:250,attack:76,defense:24,level:1,power:300};
  const tier=fixedCombatRarity(card),level=tier==='LR'?1:Math.min(100,copies(card));
  const [hp,attack,defense]=statGrowth(tier,level);
  const basic={hp,attack,defense,level};
@@ -76,6 +80,7 @@ export function soloCardStats(card){
 }
 export function soloMove(card,catalogue=globalThis.window){
  const name=String(card?.name??card?.id??'');
+ if(isValzenox(card))return Object.freeze({...specialMoveFor({id:name,trait:1,rarity:'LR',species:'stag'}),name:'月蝕断',en:'Eclipse Cleave',description:'三日月の大アゴで相手の防御を貫く',effect:soloProfile(card).effect});
  const stats=Array.isArray(card?.stats)?card.stats:[0,0,0];
  const trait=name===SERAPH?3:stats.indexOf(Math.max(...stats));
  return Object.freeze({...specialMoveFor({name,id:name,rarity:card?.rarity,trait:card?.trait??trait,species:insectSpecies({...card,id:name},catalogue)}),effect:soloProfile(card).effect});
@@ -97,7 +102,7 @@ export function createSoloBattle(own,opponent,{assist=false,boss=false}={}){
  if(!own||!opponent||isAssist(own)||isAssist(opponent))throw new Error('Select one combat insect');
  const fighter=c=>{
    const stats=soloCardStats(c),move=soloMove(c),profile=soloProfile(c);
-   return {id:String(c.name??c.id),hp:stats.hp,attack:stats.attack,defense:stats.defense,
+   return {id:String(c.name??c.id),...(isValzenox(c)?{edition:c.edition}:{}),hp:stats.hp,attack:stats.attack,defense:stats.defense,
     speed:0,trait:move.key,rarity:c.rarity,element:null,species:insectSpecies({...c,id:c.name}),power:stats.power,level:stats.level,profile:profile.key,effect:profile.effect,shield:0};
  };
  const a=fighter(own),b=fighter(opponent);

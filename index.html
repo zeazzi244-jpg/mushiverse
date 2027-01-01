@@ -694,6 +694,20 @@ window.addEventListener('mushiverse:app-ready',function(){booted=true;if(recover
   <p data-mv-alba-count hidden></p>
   <button type="button" class="mvAlbaGuideLauncher" data-mv-alba-guide-open>アルバセラフの伝承を見る</button>
 </details>
+<details class="panel" id="valzenox">
+  <summary><strong>LR　蝕月甲帝ヴァルゼノクス</strong>　世界限定3枚</summary>
+  <p>つよさ 300　✌️ チョキ　必殺技「月蝕断」</p>
+  <p>専用ガチャ限定 · 1回の当選確率 0.01％（1万分の1）。世界で3枚目が出た時点で終了。</p>
+  <label>シリアル別の絵柄
+    <select id="valzenoxEdition">
+      <option value="001">No.001/003　月食の始まり</option>
+      <option value="002">No.002/003　皆既月食</option>
+      <option value="003">No.003/003　光の帰還</option>
+    </select>
+  </label>
+  <img id="valzenoxArt" src="assets/cards/valzenox/001.webp" alt="月食の始まり。白い複眼と虹色の大アゴを持つヴァルゼノクス" width="590" height="887" loading="lazy" style="display:block;width:min(100%,24rem);height:auto;margin:.75rem auto">
+</details>
+<script defer src="js/valzenox.js"></script>
 <div id="mv90Stats" class="mv90Stats" aria-live="polite"></div><button type="button" id="mvTrainingOpen" hidden style="width:100%;margin:8px 0;padding:12px;border-radius:12px;background:#173d2c;color:#f3e9bd;border:1px solid #b9a66b;font-weight:800">⬆ カード強化</button><div class="mv90Tools"><div class="mv90Field mv90FieldSearch"><label for="mv90Search">カード検索</label> <input id="mv90Search" type="search" maxlength="80" autocomplete="off" placeholder="名前・レア度・No."></div> <div class="mv90Field"><label for="mv90Sort">並び順</label> <select id="mv90Sort"><option value="newest">最近取得した順</option><option value="number">図鑑番号</option><option value="rarity">レア度</option><option value="copies">枚数が多い順</option><option value="copiesAsc">枚数が少ない順</option></select></div> <div class="mv90Field"><label for="mv90Filter">カード表示</label><select id="mv90Filter"><option value="all">すべてのカード</option><option value="owned">所持カードのみ</option><option value="missing">未所持のみ</option><option value="favorite">お気に入り</option></select></div> <div class="mv90Field"><label for="mv90Page">範囲</label> <select id="mv90Page"></select></div></div><div id="mv90CardList" class="mv90Grid" aria-live="polite"></div>
 <details id="mvCardMarket" class="panel" hidden>
   <summary>カード市場</summary>
