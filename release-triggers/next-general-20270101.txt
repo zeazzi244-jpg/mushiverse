@@ -1,0 +1,1 @@
+Owner approved 1.0.15 App Store-eligible signing and review preparation. No auto-release, no external tester assignment; reuse existing manual draft. Product ca0c75a6b05c4a13dc8aaeb6b7ceea6c05e5c725.
