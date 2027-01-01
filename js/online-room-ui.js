@@ -289,7 +289,12 @@ function fighter(card,title){
  const e=node('section');e.className='mvOnlineRoomFighter';e.append(node('h3',title));
  if(!card||typeof card.id!=='string'||!['N','R','SR','SSR'].includes(card.rarity))return e;
  e.append(node('strong',card.id+' · '+cardDisplayRarity(card)));
- const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity)e.append(identity);
+ const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity){
+  const preferred=identity.querySelector?.('[data-battle-preferred-hand]');
+  const hand=preferred?.dataset.battlePreferredHand;
+  if(preferred&&Object.hasOwn(labels,hand))preferred.replaceChildren(node('span',t('得意な手：','Preferred: ')),handGlyph(hand),node('span',labels[hand][ja()?0:1]));
+  e.append(identity);
+ }
  const bar=node('progress');bar.max=Math.max(1,Number(card.maxHp)||1);bar.value=Math.max(0,Number(card.hp)||0);
  bar.setAttribute('aria-label',title+' HP');const track=node('div');track.className='mvOnlineHpTrack';
  const ratio=bar.value/bar.max;
@@ -303,11 +308,13 @@ function fighter(card,title){
 }
 // Only resolved server history may reveal a hand. Never render pending opponent picks.
 const icons={rock:'✊',scissors:'✌️',paper:'✋'};
+// CSS-generated glyphs are immune to the global decorative-emoji replacement.
+function handGlyph(key,large=false){const e=node('span');e.className='mvOnlineHandGlyph'+(large?' mvOnlineRoundHand':'');e.dataset.onlineGlyph=key;e.setAttribute('aria-hidden','true');return e}
 function roundReveal(own,foe,rr,seatA){
  if(!Object.hasOwn(icons,own)||!Object.hasOwn(icons,foe)||![0,1,-1].includes(rr.outcome))return null;
  const row=node('div',null,'mvOnlineRoundReveal');
  const choice=(title,key,role)=>{const el=node('div');el.className='mvOnlineRoundChoice';el.dataset.hand=key;el.dataset.seat=role;
-  const icon=node('span',icons[key]);icon.className='mvOnlineRoundHand';icon.setAttribute('aria-hidden','true');
+  const icon=handGlyph(key,true);
   el.append(node('small',title),icon,node('b',labels[key][ja()?0:1]));return el};
  const verdict=rr.outcome===0?t('あいこ','Draw'):((rr.outcome===1)===seatA?t('勝ち！','Win!'):t('負け','Lose'));
  const center=node('strong',verdict);center.className='mvOnlineRoundVerdict';center.dataset.outcome=rr.outcome===0?'draw':(rr.outcome===1)===seatA?'win':'lose';
@@ -412,7 +419,7 @@ function renderMatch(){
   const reveal=roundReveal(own,foe,rr,a);if(reveal){
    body.append(reveal);
    for(const [index,hand] of [own,foe].entries()){
-    const badge=node('span',t('第'+rr.turn+'手','Turn '+rr.turn)+' · '+icons[hand]+' '+labels[hand][ja()?0:1]);
+    const badge=node('span');badge.append(node('span',t('第'+rr.turn+'手','Turn '+rr.turn)),handGlyph(hand),node('span',labels[hand][ja()?0:1]));
     badge.className='mvOnlinePlayedHand';badge.dataset.hand=hand;
     stage.children[index].append(badge);
    }
@@ -467,7 +474,7 @@ function renderMatch(){
   body.append(node('p',t('100%になったら必殺技を押してから手を選ぶ。じゃんけんに勝つと発動！','At 100%, tap Special, then choose a hand. Win the round to activate it!'),'mvOnlineRoomSpecialHint'));
   syncSpecialControl();
   const controls=node('div',null,'mvOnlineRoomHands');
-  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;void loadOnlineEffects().then(fx=>{if(!document.hidden&&match?.id===m.id&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled())fx.battleSfx('rps-'+key)}).catch(()=>{});const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;controls.append(b)}body.append(controls)
+  for(const [key,name] of Object.entries(labels)){const b=button(name[ja()?0:1],()=>{if(match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;void loadOnlineEffects().then(fx=>{if(!document.hidden&&match?.id===m.id&&fx?.battleAudioEnabled()&&fx.battleEffectsEnabled())fx.battleSfx('rps-'+key)}).catch(()=>{});const chosenSpecial=special&&specialGauge(match)>=100;void run(f=>{if(match?.id!==m.id||match?.turn!==m.turn||match.selected||match.awaitingReconnect||resultPauseSeconds()>0||seconds()<=0)return;return loadMatch('hand',f,{turn:m.turn,hand:key,special:chosenSpecial})})});b.dataset.onlineHand=key;b.replaceChildren(handGlyph(key),node('span',name[ja()?0:1]));controls.append(b)}body.append(controls)
  }
  if(battleMode==='private')body.append(button(t('対戦をやめる（無効試合）','Cancel (no contest)'),()=>void run(cancel),'mvOnlineRoomCancel'));
  else body.append(node('p',t('対戦中に閉じても復帰できますが、切断猶予後は不戦敗になることがあります。','Closing during a battle allows reconnect, but a disconnect may be forfeited after the grace period.')));
@@ -611,7 +618,8 @@ function mount(){
  if(dialog)return;nav=document.getElementById('mvBattleNav');if(!nav)return;
  dialog=node('dialog',null,'mvOnlineRoomDialog');dialog.setAttribute('aria-labelledby','mvOnlineRoomTitle');
  note=node('p','', 'mvOnlineRoomStatus');note.setAttribute('role','status');body=node('div',null,'mvOnlineRoomBody');
- dialog.append(node('h2',t('バトル','Battle'),'mvOnlineRoomTitle'),button(t('閉じる','Close'),()=>{close();void check()},'mvOnlineRoomClose'),note,body);
+ const header=node('div',null,'mvOnlineRoomHeader');header.append(node('h2',t('バトル','Battle'),'mvOnlineRoomTitle'),button(t('閉じる','Close'),()=>{close();void check()},'mvOnlineRoomClose'));
+ dialog.append(header,note,body);
  document.body.append(dialog);dialog.addEventListener('cancel',e=>{e.preventDefault();close();void check()});
  document.addEventListener('click',e=>{
   if(bypass||!available||availableOwner!==owner()||!owner()||kids()||!(e.target instanceof Element)||!e.target.closest('#mvBattleNav'))return;
