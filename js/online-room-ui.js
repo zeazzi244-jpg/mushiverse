@@ -217,12 +217,19 @@ async function loadCards(mode,fresh){
  if(r?.ok!==true||!Array.isArray(r.cards))return fail(r);
  clearBody('cards');const selectedCode=joinCode;
  body.append(node('h3',t('戦うカードを1枚選ぶ','Choose one server-verified card')));
+ let useAlba=false;
+ if(r.albaAssistEligible===true){
+  const assist=button('',()=>{useAlba=!useAlba;renderAssist()},'mvOnlineAlbaAssist');
+  function renderAssist(){assist.setAttribute('aria-pressed',String(useAlba));assist.textContent=useAlba?t('アルバセラフ 助っ人：使う（攻撃×2・防御×3）','Alba Seraph assist: ON (ATK ×2 · DEF ×3)'):t('アルバセラフ 助っ人：使わない','Alba Seraph assist: OFF')}
+  renderAssist();body.append(assist);
+ }
  const list=node('div',null,'mvOnlineRoomRoster');
  for(const p of r.cards){
   if(!Number.isSafeInteger(p.card_id)||p.card_id<1||p.card_id>100||!['N','R','SR','SSR'].includes(p.rarity)||!Number.isSafeInteger(p.copies)||p.copies<1||p.copies>100)continue;
   const c=window.mushiverseClassicCard?.('mv-classic-'+String(p.card_id).padStart(3,'0'));if(!c?.name)continue;
   const b=button('',()=>void run(async f=>{
-   const out=await (mode==='ranked'?rankLobby('enqueue',p.card_id):lobby(mode,p.card_id,mode==='public-join'||mode==='join'||(mode==='create'&&customMode==='create')?selectedCode:null));if(!f())return;
+   const selectedId=useAlba?-p.card_id:p.card_id;
+   const out=await (mode==='ranked'?rankLobby('enqueue',selectedId):lobby(mode,selectedId,mode==='public-join'||mode==='join'||(mode==='create'&&customMode==='create')?selectedCode:null));if(!f())return;
    if(out?.ok!==true){joinCode=null;localPhrase=null;customMode=null;return fail(out)}
    joinCode=null;
    if(mode==='ranked')await consumeRank(out,f);else await consumeRoom(out,f);
@@ -289,6 +296,7 @@ function fighter(card,title){
  const e=node('section');e.className='mvOnlineRoomFighter';e.append(node('h3',title));
  if(!card||typeof card.id!=='string'||!['N','R','SR','SSR'].includes(card.rarity))return e;
  e.append(node('strong',card.id+' · '+cardDisplayRarity(card)));
+ if(card.albaAssist===true){const assist=node('p',t('アルバセラフ 助っ人','Alba Seraph assist'));assist.className='mvOnlineAlbaBadge';e.append(assist)}
  const identity=window.mushiverseBattleHudIdentity?.(card,ja()?'ja':'en',false);if(identity){
   const preferred=identity.querySelector?.('[data-battle-preferred-hand]');
   const hand=preferred?.dataset.battlePreferredHand;
