@@ -143,6 +143,22 @@ try:
                 assert d.evaluate("e=>e.getBoundingClientRect().width<=innerWidth")
                 assert d.locator('[data-online-hand]').evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44)")
                 assert d.locator('#mvOnlineRoomStage img').count()>=2
+                # The header must own the close button; it may not float into either fighter.
+                if d is da or not environ.get('ONLINE_FRIEND_WWW'):
+                    assert d.locator('#mvOnlineRoomHeader > #mvOnlineRoomClose').count()==1
+                    for width in ([320,390] if d is da else [428]):
+                        (pa if d is da else pb).set_viewport_size({'width':width,'height':844 if d is da else 926})
+                        d.evaluate('e=>{e.scrollTop=0}')
+                        geometry=d.evaluate("""e=>{
+                          const box=id=>e.querySelector(id).getBoundingClientRect();
+                          const header=box('#mvOnlineRoomHeader'),title=box('#mvOnlineRoomTitle'),close=box('#mvOnlineRoomClose'),stage=box('#mvOnlineRoomStage'),body=box('#mvOnlineRoomBody');
+                          const fighters=Array.from(e.querySelectorAll('#mvOnlineRoomStage .mvOnlineRoomFighter')).map(x=>x.getBoundingClientRect());
+                          return close.left>=title.right-1 && close.top>=header.top-1 && close.bottom<=header.bottom+1 && close.height>=44 && header.bottom<=stage.top+1 && stage.width>=body.width-2 && fighters.length===2 && Math.abs(fighters[0].width-fighters[1].width)<2 && fighters[1].right<=stage.right+1
+                        }""")
+                        assert geometry, f'Header/stage geometry failed at {width}px'
+                    glyphs=d.locator('#mvOnlineRoomHands .mvOnlineHandGlyph').evaluate_all("els=>els.map(e=>getComputedStyle(e,'::before').content)")
+                    assert len(glyphs)==3 and len(set(glyphs))==3 and all(g not in ('none','normal','""') for g in glyphs),glyphs
+                    assert d.locator('#mvOnlineRoomStage [data-battle-preferred-hand] .mvOnlineHandGlyph').count()==2
             pa.wait_for_function("Array.from(document.querySelectorAll('#mvOnlineRoomStage img')).every(i=>i.complete&&i.naturalWidth>0)")
             expect(da.locator('#mvOnlineRoomCode')).to_have_count(0)
             # The friend handoff is only a navigation request; verify server membership and exact room.
@@ -200,6 +216,11 @@ try:
                 expect(db.locator('#mvOnlineRoomResult')).to_contain_text(f'ターン {turn}')
                 x=da.locator('#mvOnlineRoomResult').inner_text();y=db.locator('#mvOnlineRoomResult').inner_text()
                 assert re.search(r'ダメージ (\d+)',x).group(1)==re.search(r'ダメージ (\d+)',y).group(1)
+                for d in (da,db):
+                    if d is da or not environ.get('ONLINE_FRIEND_WWW'):
+                        assert d.locator('#mvOnlineRoundReveal .mvOnlineHandGlyph').count()==2
+                        assert d.locator('#mvOnlineRoomStage .mvOnlinePlayedHand .mvOnlineHandGlyph').count()==2
+                        assert d.locator('#mvOnlineRoundReveal .mvOnlineHandGlyph').evaluate_all("els=>els.every(e=>getComputedStyle(e,'::before').content!=='none')")
                 if da.locator('#mvOnlineRoomEnd').count():break
             expect(da.locator('#mvOnlineRoomEnd')).to_contain_text('勝利')
             expect(db.locator('#mvOnlineRoomEnd')).to_contain_text('敗北')
