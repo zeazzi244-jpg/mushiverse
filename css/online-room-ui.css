@@ -80,3 +80,5 @@ body.mv128Kids #mvOnlineRoomDialog{display:none!important}
 #mvOnlineRoomDialog .mvBattlePreferredValue{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.15em;overflow-wrap:normal}
 #mvOnlineRoomDialog #mvOnlineRoomHands>button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.25em;white-space:normal;min-width:0}
 #mvOnlineRoomDialog #mvOnlineRoomHands>button>span{white-space:nowrap}
+
+#mvOnlineAlbaAssist{border:1px solid #b28cee;color:#eddcff;background:#241b38;margin-bottom:8px;width:100%;min-height:44px}#mvOnlineAlbaAssist[aria-pressed=true]{border-color:#dbbbff;background:#593788}.mvOnlineAlbaBadge{font-size:.8rem;color:#e6c8ff;border:1px solid #b28cee;border-radius:6px;padding:4px;text-align:center}
