@@ -17,6 +17,23 @@ const status=(u,match)=>call(u,{action:'status',match});
 const hand=(u,match,turn,hand,special=false)=>call(u,{action:'hand',match,turn,hand,special});
 const count=async (table,id)=>Number(await psql('select count(*) from mushiverse_online_v2.'+table+' where match_id='+q(id)));
 
+// This transaction adds fixture receipts only; rollback restores the exact starting assets.
+const {readFileSync}=await import('node:fs');
+const {runInNewContext}=await import('node:vm');
+const window={};
+for(const kind of ['classic','original','archived']){
+ runInNewContext(readFileSync(new URL('../js/gacha-'+kind+'-cards.js',import.meta.url),'utf8'),{window,URL,document:{baseURI:'https://fixture.invalid/'}});
+}
+const all=Array.from({length:400},(_,i)=>window.mushiverseClassicCard('mv-classic-'+String(i+1).padStart(3,'0')));
+const inserts=all.map((card,i)=>'insert into public.gacha_earned_draws(draw_id,user_id,draw_count,coins_spent,results) values('+[q('ownership-'+i),q(i%2?a:b),1,50,q([{card_id:card.id,rarity:card.rarity}])].join(',')+')');
+const query='select jsonb_agg(jsonb_build_array(card_id,copies) order by card_id) from mushiverse_online_v2.private_roster';
+for(const [owner,parity] of [[a,1],[b,0]]){
+ const rows=JSON.parse(await psql(['begin',...inserts,query+'('+q(owner)+')','rollback'].join(';')));
+ const base=new Map(JSON.parse(await psql(query+'('+q(owner)+')')));
+ const expected=new Map(base);
+ all.forEach((_,i)=>{if(i%2===parity)expected.set(i+1,Math.min(100,(base.get(i+1)||0)+1));});
+ assert.deepEqual(rows,[...expected].sort((x,y)=>x[0]-y[0]));
+}
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 await psql("update mushiverse_online_v2.battle_system_config set private_enabled=true,combat_enabled=true,passphrase_enabled=true");
 for(const [user,card,rarity] of [[a,101,'N'],[b,400,'SSR']]){
