@@ -112,6 +112,223 @@ $$;
 -- Client RPC: input card is ID only, caller identity always derived from auth.uid().
 -- Existing card ownership proof is read-only trusted earned/paid and first-partner receipts; fail closed
 -- for any local-only/non-classic/LR card until authoritative all-400 ownership exists.
+-- Resolve stable species IDs from issuer-written receipts for this owner only.
+create function mushiverse_online_v2.private_roster(u uuid) returns table(card_id integer,copies integer,rarity text)
+language sql stable security invoker set search_path='' as $
+ with catalogue(id,species) as (
+  select n,'mv-classic-'||lpad(n::text,3,'0') from generate_series(1,100) n
+  union all select n+100,'AI-'||lpad(n::text,3,'0') from generate_series(1,100) n
+  union all values
+    (201,'mv-original-moss-swallowtail'),
+    (202,'mv-original-moss-moth'),
+    (203,'mv-original-moss-stag'),
+    (204,'mv-original-moss-rhinoceros'),
+    (205,'mv-original-moss-jewel'),
+    (206,'mv-original-moss-ladybird'),
+    (207,'mv-original-moss-longhorn'),
+    (208,'mv-original-moss-dragonfly'),
+    (209,'mv-original-moss-mantis'),
+    (210,'mv-original-moss-bee'),
+    (211,'mv-original-moss-cicada'),
+    (212,'mv-original-moss-grasshopper'),
+    (213,'mv-original-moss-cricket'),
+    (214,'mv-original-moss-firefly'),
+    (215,'mv-original-moss-pondskater'),
+    (216,'mv-original-dew-swallowtail'),
+    (217,'mv-original-dew-moth'),
+    (218,'mv-original-dew-stag'),
+    (219,'mv-original-dew-rhinoceros'),
+    (220,'mv-original-dew-jewel'),
+    (221,'mv-original-dew-ladybird'),
+    (222,'mv-original-dew-longhorn'),
+    (223,'mv-original-dew-dragonfly'),
+    (224,'mv-original-dew-mantis'),
+    (225,'mv-original-dew-bee'),
+    (226,'mv-original-dew-cicada'),
+    (227,'mv-original-dew-grasshopper'),
+    (228,'mv-original-dew-cricket'),
+    (229,'mv-original-dew-firefly'),
+    (230,'mv-original-dew-pondskater'),
+    (231,'mv-original-ember-swallowtail'),
+    (232,'mv-original-ember-moth'),
+    (233,'mv-original-ember-stag'),
+    (234,'mv-original-ember-rhinoceros'),
+    (235,'mv-original-ember-jewel'),
+    (236,'mv-original-ember-ladybird'),
+    (237,'mv-original-ember-longhorn'),
+    (238,'mv-original-ember-dragonfly'),
+    (239,'mv-original-ember-mantis'),
+    (240,'mv-original-ember-bee'),
+    (241,'mv-original-ember-cicada'),
+    (242,'mv-original-ember-grasshopper'),
+    (243,'mv-original-ember-cricket'),
+    (244,'mv-original-ember-firefly'),
+    (245,'mv-original-ember-pondskater'),
+    (246,'mv-original-frost-swallowtail'),
+    (247,'mv-original-frost-moth'),
+    (248,'mv-original-frost-stag'),
+    (249,'mv-original-frost-rhinoceros'),
+    (250,'mv-original-frost-jewel'),
+    (251,'mv-original-frost-ladybird'),
+    (252,'mv-original-frost-longhorn'),
+    (253,'mv-original-frost-dragonfly'),
+    (254,'mv-original-frost-mantis'),
+    (255,'mv-original-frost-bee'),
+    (256,'mv-original-frost-cicada'),
+    (257,'mv-original-frost-grasshopper'),
+    (258,'mv-original-frost-cricket'),
+    (259,'mv-original-frost-firefly'),
+    (260,'mv-original-frost-pondskater'),
+    (261,'mv-original-berry-swallowtail'),
+    (262,'mv-original-berry-moth'),
+    (263,'mv-original-berry-stag'),
+    (264,'mv-original-berry-rhinoceros'),
+    (265,'mv-original-berry-jewel'),
+    (266,'mv-original-berry-ladybird'),
+    (267,'mv-original-berry-longhorn'),
+    (268,'mv-original-berry-dragonfly'),
+    (269,'mv-original-berry-mantis'),
+    (270,'mv-original-berry-bee'),
+    (271,'mv-original-berry-cicada'),
+    (272,'mv-original-berry-grasshopper'),
+    (273,'mv-original-berry-cricket'),
+    (274,'mv-original-berry-firefly'),
+    (275,'mv-original-berry-pondskater'),
+    (276,'mv-original-tide-swallowtail'),
+    (277,'mv-original-tide-moth'),
+    (278,'mv-original-tide-stag'),
+    (279,'mv-original-tide-rhinoceros'),
+    (280,'mv-original-tide-jewel'),
+    (281,'mv-original-tide-ladybird'),
+    (282,'mv-original-tide-longhorn'),
+    (283,'mv-original-tide-dragonfly'),
+    (284,'mv-original-tide-mantis'),
+    (285,'mv-original-tide-bee'),
+    (286,'mv-original-tide-cicada'),
+    (287,'mv-original-tide-grasshopper'),
+    (288,'mv-original-tide-cricket'),
+    (289,'mv-original-tide-firefly'),
+    (290,'mv-original-tide-pondskater'),
+    (291,'mv-original-fern-swallowtail'),
+    (292,'mv-original-fern-moth'),
+    (293,'mv-original-fern-stag'),
+    (294,'mv-original-fern-rhinoceros'),
+    (295,'mv-original-fern-jewel'),
+    (296,'mv-original-fern-ladybird'),
+    (297,'mv-original-fern-longhorn'),
+    (298,'mv-original-fern-dragonfly'),
+    (299,'mv-original-fern-mantis'),
+    (300,'mv-original-fern-bee'),
+    (301,'mv-original-fern-cicada'),
+    (302,'mv-original-fern-grasshopper'),
+    (303,'mv-original-fern-cricket'),
+    (304,'mv-original-fern-firefly'),
+    (305,'mv-original-fern-pondskater'),
+    (306,'mv-original-honey-swallowtail'),
+    (307,'mv-original-honey-moth'),
+    (308,'mv-original-honey-stag'),
+    (309,'mv-original-honey-rhinoceros'),
+    (310,'mv-original-honey-jewel'),
+    (311,'mv-original-honey-ladybird'),
+    (312,'mv-original-honey-longhorn'),
+    (313,'mv-original-honey-dragonfly'),
+    (314,'mv-original-honey-mantis'),
+    (315,'mv-original-honey-bee'),
+    (316,'mv-original-honey-cicada'),
+    (317,'mv-original-honey-grasshopper'),
+    (318,'mv-original-honey-cricket'),
+    (319,'mv-original-honey-firefly'),
+    (320,'mv-original-honey-pondskater'),
+    (321,'mv-original-mist-swallowtail'),
+    (322,'mv-original-mist-moth'),
+    (323,'mv-original-mist-stag'),
+    (324,'mv-original-mist-rhinoceros'),
+    (325,'mv-original-mist-jewel'),
+    (326,'mv-original-mist-ladybird'),
+    (327,'mv-original-mist-longhorn'),
+    (328,'mv-original-mist-dragonfly'),
+    (329,'mv-original-mist-mantis'),
+    (330,'mv-original-mist-bee'),
+    (331,'mv-original-mist-cicada'),
+    (332,'mv-original-mist-grasshopper'),
+    (333,'mv-original-mist-cricket'),
+    (334,'mv-original-mist-firefly'),
+    (335,'mv-original-mist-pondskater'),
+    (336,'mv-original-amethyst-swallowtail'),
+    (337,'mv-original-amethyst-moth'),
+    (338,'mv-original-amethyst-stag'),
+    (339,'mv-original-amethyst-rhinoceros'),
+    (340,'mv-original-amethyst-jewel'),
+    (341,'mv-original-amethyst-ladybird'),
+    (342,'mv-original-amethyst-longhorn'),
+    (343,'mv-original-amethyst-dragonfly'),
+    (344,'mv-original-amethyst-mantis'),
+    (345,'mv-original-amethyst-bee'),
+    (346,'mv-original-amethyst-cicada'),
+    (347,'mv-original-amethyst-grasshopper'),
+    (348,'mv-original-amethyst-cricket'),
+    (349,'mv-original-amethyst-firefly'),
+    (350,'mv-original-amethyst-pondskater'),
+    (351,'mv-original-auspice-swallowtail'),
+    (352,'mv-original-auspice-moth'),
+    (353,'mv-original-auspice-stag'),
+    (354,'mv-original-auspice-rhinoceros'),
+    (355,'mv-original-auspice-jewel'),
+    (356,'mv-original-auspice-ladybird'),
+    (357,'mv-original-auspice-longhorn'),
+    (358,'mv-original-auspice-dragonfly'),
+    (359,'mv-original-auspice-mantis'),
+    (360,'mv-original-auspice-bee'),
+    (361,'mv-original-auspice-cicada'),
+    (362,'mv-original-auspice-grasshopper'),
+    (363,'mv-original-auspice-cricket'),
+    (364,'mv-original-auspice-firefly'),
+    (365,'mv-original-auspice-pondskater'),
+    (366,'mv-original-dusk-swallowtail'),
+    (367,'mv-original-dusk-moth'),
+    (368,'mv-original-dusk-stag'),
+    (369,'mv-original-dusk-rhinoceros'),
+    (370,'mv-original-dusk-jewel'),
+    (371,'mv-original-dusk-ladybird'),
+    (372,'mv-original-dusk-longhorn'),
+    (373,'mv-original-dusk-dragonfly'),
+    (374,'mv-original-dusk-mantis'),
+    (375,'mv-original-dusk-bee'),
+    (376,'mv-original-dusk-cicada'),
+    (377,'mv-original-dusk-grasshopper'),
+    (378,'mv-original-dusk-cricket'),
+    (379,'mv-original-dusk-firefly'),
+    (380,'mv-original-dusk-pondskater'),
+    (381,'mv-original-lichen-swallowtail'),
+    (382,'mv-original-lichen-moth'),
+    (383,'mv-original-lichen-stag'),
+    (384,'mv-original-lichen-rhinoceros'),
+    (385,'mv-original-lichen-jewel'),
+    (386,'mv-original-lichen-ladybird'),
+    (387,'mv-original-lichen-longhorn'),
+    (388,'mv-original-lichen-dragonfly'),
+    (389,'mv-original-lichen-mantis'),
+    (390,'mv-original-lichen-bee'),
+    (391,'mv-original-lichen-cicada'),
+    (392,'mv-original-lichen-grasshopper'),
+    (393,'mv-original-lichen-cricket'),
+    (394,'mv-original-lichen-firefly'),
+    (395,'mv-original-lichen-pondskater'),
+    (396,'mv-original-moonblade-stag'),
+    (397,'mv-original-celestial-moon-moth'),
+    (398,'mv-original-sunlight-empress-bee'),
+    (399,'mv-original-emerald-blade-mantis'),
+    (400,'mv-original-prism-star-jewel')
+ )
+ select c.id,least(count(*),100)::integer,
+ (array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]
+ from mushiverse_friend_duel.owned_receipt_items(u) item
+ join catalogue c on item->'card_id'=to_jsonb(c.id) or item->'card_id'=to_jsonb(c.species)
+ where item->>'rarity' in ('N','R','SR','SSR')
+ group by c.id
+$;
+revoke all on function mushiverse_online_v2.private_roster(uuid) from public,anon,authenticated,service_role;
+
 create function public.battle_private_lobby_v2(p_action text,p_card int default null,p_code text default null)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare u uuid:=auth.uid(); t timestamptz; r mushiverse_online_v2.battle_rooms%rowtype;
@@ -128,12 +345,7 @@ begin
   if p_card is not null or p_code is not null then return '{"ok":false,"reason":"INVALID"}';end if;
   if p_action='capabilities' then return jsonb_build_object('ok',true,'available',config.combat_enabled,'serverNow',t);end if;
   if not config.combat_enabled then return '{"ok":false,"reason":"UNAVAILABLE"}';end if;
-  return jsonb_build_object('ok',true,'serverNow',t,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
-   (select jsonb_build_object('card_id',(item->>'card_id')::integer,'copies',least(count(*),100),
-      'rarity',(array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]) s
-    from mushiverse_friend_duel.owned_receipt_items(u) item
-    where item->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(item->'card_id')='number' and item->>'rarity' in ('N','R','SR','SSR')
-    group by item->>'card_id') cards),'[]'::jsonb));
+  return jsonb_build_object('ok',true,'serverNow',t,'cards',coalesce((select jsonb_agg(to_jsonb(card) order by card.card_id) from mushiverse_online_v2.private_roster(u) card),'[]'::jsonb));
  end if;
  perform mushiverse_online_v2.sweep(t);
  if p_action in('state','cancel') then
@@ -150,7 +362,7 @@ begin
  if p_action='create' then
   if p_code is not null then return '{"ok":false,"reason":"INVALID"}';end if;
   if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
-  c:=mushiverse_friend_duel.owned(u,p_card);
+  c:=(select to_jsonb(card) from mushiverse_online_v2.private_roster(u) card where card.card_id=p_card);
   if c is null then return '{"ok":false,"reason":"CARD_NOT_OWNED"}';end if;
   if (select count(*) from mushiverse_online_v2.battle_rooms where status in('waiting','ready','playing'))>= config.max_active_matches then
    return '{"ok":false,"reason":"SERVICE_BUSY"}';end if;
@@ -178,7 +390,7 @@ begin
  or (select count(*) from mushiverse_online_v2.room_join_attempts where uid=u and at>t-interval '1 hour')>=20 then return unavailable;end if;
  insert into mushiverse_online_v2.room_join_attempts(uid,at) values(u,t);
  if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
- c:=mushiverse_friend_duel.owned(u,p_card);
+ c:=(select to_jsonb(card) from mushiverse_online_v2.private_roster(u) card where card.card_id=p_card);
  if c is null then return '{"ok":false,"reason":"CARD_NOT_OWNED"}';end if;
  select * into r from mushiverse_online_v2.battle_rooms m
   where m.code=p_code and p_code ~ '^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$'
@@ -186,7 +398,7 @@ begin
   and mushiverse_friends.eligible(m.a)
   and not exists(select 1 from mushiverse_friends.blocks b where (b.blocker=u and b.blocked=m.a) or(b.blocker=m.a and b.blocked=u))
   for update;
- if not found or mushiverse_friend_duel.owned(r.a,(r.a_card->>'card_id')::int) is null then
+ if not found or (select to_jsonb(card) from mushiverse_online_v2.private_roster(r.a) card where card.card_id=(r.a_card->>'card_id')::int) is null then
   insert into mushiverse_online_v2.room_join_cooldowns(uid,consecutive) values(u,1)
   on conflict(uid) do update set consecutive=mushiverse_online_v2.room_join_cooldowns.consecutive+1
   returning consecutive into fails;
@@ -195,7 +407,7 @@ begin
  end if;
  -- No active friend/legacy row can be inserted while room reservation exists:
  -- trigger shares the admission lock. Snapshot owner again at the actual join.
- update mushiverse_online_v2.battle_rooms set b=u,b_card=c,a_card=mushiverse_friend_duel.owned(r.a,(r.a_card->>'card_id')::int),status='ready'
+ update mushiverse_online_v2.battle_rooms set b=u,b_card=c,a_card=(select to_jsonb(card) from mushiverse_online_v2.private_roster(r.a) card where card.card_id=(r.a_card->>'card_id')::int),status='ready'
   where id=r.id returning * into r;
  insert into mushiverse_online_v2.battle_active_players(user_id,room_id) values(u,r.id);
  update mushiverse_online_v2.room_join_attempts set failed=false where uid=u and at=t;
