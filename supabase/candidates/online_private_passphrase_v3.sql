@@ -51,12 +51,7 @@ begin
   if p_card is not null or p_code is not null then return '{"ok":false,"reason":"INVALID"}';end if;
   if p_action='capabilities' then return jsonb_build_object('ok',true,'available',config.combat_enabled,'customPassphrase',config.passphrase_enabled,'serverNow',t);end if;
   if not config.combat_enabled then return '{"ok":false,"reason":"UNAVAILABLE"}';end if;
-  return jsonb_build_object('ok',true,'serverNow',t,'cards',coalesce((select jsonb_agg(s order by (s->>'card_id')::integer) from
-   (select jsonb_build_object('card_id',(item->>'card_id')::integer,'copies',least(count(*),100),
-      'rarity',(array_agg(item->>'rarity' order by array_position(array['N','R','SR','SSR'],item->>'rarity') desc))[1]) s
-    from mushiverse_friend_duel.owned_receipt_items(u) item
-    where item->>'card_id' in (select generate_series(1,100)::text) and jsonb_typeof(item->'card_id')='number' and item->>'rarity' in ('N','R','SR','SSR')
-    group by item->>'card_id') cards),'[]'::jsonb));
+  return jsonb_build_object('ok',true,'serverNow',t,'cards',coalesce((select jsonb_agg(to_jsonb(card) order by card.card_id) from mushiverse_online_v2.private_roster(u) card),'[]'::jsonb));
  end if;
  perform mushiverse_online_v2.sweep(t);
  if p_action in('state','cancel') then
@@ -87,7 +82,7 @@ begin
    if exists(select 1 from mushiverse_online_v2.battle_rooms m where m.status='waiting' and m.passphrase_key=lookup_key) then return unavailable;end if;
   end if;
   if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
-  c:=mushiverse_friend_duel.owned(u,p_card);
+  c:=(select to_jsonb(card) from mushiverse_online_v2.private_roster(u) card where card.card_id=p_card);
   if c is null then return '{"ok":false,"reason":"CARD_NOT_OWNED"}';end if;
   if (select count(*) from mushiverse_online_v2.battle_rooms where status in('waiting','ready','playing'))>= config.max_active_matches then
    return '{"ok":false,"reason":"SERVICE_BUSY"}';end if;
@@ -115,7 +110,7 @@ begin
  or (select count(*) from mushiverse_online_v2.room_join_attempts where uid=u and at>t-interval '1 hour')>=20 then return unavailable;end if;
  insert into mushiverse_online_v2.room_join_attempts(uid,at) values(u,t);
  if mushiverse_online_v2.occupied(u,t) then return '{"ok":false,"reason":"ALREADY_IN_BATTLE"}';end if;
- c:=mushiverse_friend_duel.owned(u,p_card);
+ c:=(select to_jsonb(card) from mushiverse_online_v2.private_roster(u) card where card.card_id=p_card);
  if c is null then return '{"ok":false,"reason":"CARD_NOT_OWNED"}';end if;
  if config.passphrase_enabled and p_code ~ '^v3:[0-9a-f]{64}$' then lookup_key:=mushiverse_online_v2.passphrase_key(p_code);end if;
  select * into r from mushiverse_online_v2.battle_rooms m
@@ -125,7 +120,7 @@ begin
   and mushiverse_friends.eligible(m.a)
   and not exists(select 1 from mushiverse_friends.blocks b where (b.blocker=u and b.blocked=m.a) or(b.blocker=m.a and b.blocked=u))
   for update;
- if not found or mushiverse_friend_duel.owned(r.a,(r.a_card->>'card_id')::int) is null then
+ if not found or (select to_jsonb(card) from mushiverse_online_v2.private_roster(r.a) card where card.card_id=(r.a_card->>'card_id')::int) is null then
   insert into mushiverse_online_v2.room_join_cooldowns(uid,consecutive) values(u,1)
   on conflict(uid) do update set consecutive=mushiverse_online_v2.room_join_cooldowns.consecutive+1
   returning consecutive into fails;
@@ -134,7 +129,7 @@ begin
  end if;
  -- No active friend/legacy row can be inserted while room reservation exists:
  -- trigger shares the admission lock. Snapshot owner again at the actual join.
- update mushiverse_online_v2.battle_rooms set b=u,b_card=c,a_card=mushiverse_friend_duel.owned(r.a,(r.a_card->>'card_id')::int),status='ready'
+ update mushiverse_online_v2.battle_rooms set b=u,b_card=c,a_card=(select to_jsonb(card) from mushiverse_online_v2.private_roster(r.a) card where card.card_id=(r.a_card->>'card_id')::int),status='ready'
   where id=r.id returning * into r;
  insert into mushiverse_online_v2.battle_active_players(user_id,room_id) values(u,r.id);
  update mushiverse_online_v2.room_join_attempts set failed=false where uid=u and at=t;
