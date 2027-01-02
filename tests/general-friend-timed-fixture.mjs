@@ -59,5 +59,19 @@ for(let i=0;i<100 && state.phase==='playing';i++){
 }
 assert.equal(state.phase,'finished');
 assert.equal(state.finishReason,'ko');
-assert.notEqual(await enter(),id);
+const timeoutMatch=await enter();
+assert.notEqual(timeoutMatch,id);
+await call(a,{action:'ready',match:timeoutMatch});
+const timeoutStart=Date.parse(take(await call(b,{action:'ready',match:timeoutMatch})).readyCheck.startsAt);
+await pause(Math.max(0,timeoutStart-Date.now()+20));
+const first=take(await status(a,timeoutMatch));
+assert.equal(take(await hand(a,timeoutMatch,first.turn,'rock')).selected,true);
+while(Date.now()<Date.parse(first.deadline)){
+ await Promise.all([status(a,timeoutMatch),status(b,timeoutMatch)]);
+ await pause(500);
+}
+const expired=take(await status(b,timeoutMatch));
+assert.equal(expired.phase,'expired');
+assert.equal(expired.winner,null);
+assert.equal(await count('battle_round_results',timeoutMatch),0);
 console.log('PASS timed general friend RPC: countdown ms',countdown,'KO turns',state.resolvedTurns,'new private match admitted');
