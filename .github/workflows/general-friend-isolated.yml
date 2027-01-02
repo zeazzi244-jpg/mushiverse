@@ -48,6 +48,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/general_friend_timing.sql
       - name: V2 private phase2 two-account combat/reconnect fixture
         run: node tests/online-private-phase2-fixture.mjs
+      - name: Time general friend rounds through KO and repeat admission
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_passphrase_v3.sql
+          node tests/general-friend-timed-fixture.mjs
   edge-bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 10
