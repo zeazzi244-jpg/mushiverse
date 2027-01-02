@@ -26,7 +26,9 @@ jobs:
             const base='be980d05668a5a80637a8df8da99abc9a3ddb6ef';
             const diff=(await github.rest.repos.compareCommitsWithBasehead({...context.repo,basehead:base+'...'+context.sha})).data;
             const paths=['.github/workflows/general20441-review-readonly.yml','scripts/check-general-20441-review-readonly.mjs'];
-            if(diff.behind_by!==0||diff.ahead_by!==2||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            if(diff.behind_by!==0||diff.ahead_by!==3||diff.files?.length!==2||!diff.files.every(f=>paths.includes(f.filename)&&f.status==='added'))throw Error('wrong diff');
+            const scriptFile=(await github.rest.repos.getContent({...context.repo,path:paths[1],ref:context.sha})).data;
+            if(scriptFile.sha!=='246a10085e05a033428d7628498cbf8501c1aa53')throw Error('read-only script changed');
             const submitted=(await github.rest.actions.getWorkflowRun({...context.repo,run_id:53066208741})).data;
             if(submitted.head_sha!==base||submitted.head_branch!=='dev/rikuto2-general-20441-review-verified-history-20270101'||submitted.run_attempt!==1||submitted.status!=='completed'||submitted.conclusion!=='success')throw Error('submitted proof missing');
             const job=(await github.rest.actions.getJobForWorkflowRun({...context.repo,job_id:164322708352})).data;
