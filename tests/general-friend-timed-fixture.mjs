@@ -1,0 +1,63 @@
+// Private phase2 actual PostgreSQL + trusted solo-engine adapter. No production keys.
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {privateDuel} from '../supabase/functions/online-private-duel/controller.mjs';
+const run=promisify(execFile);
+const psql=async sql=>(await run('psql',['-v','ON_ERROR_STOP=1','-q','-A','-t','-c',sql])).stdout.trim();
+const q=x=>x==null?'null':typeof x==='number'||typeof x==='boolean'?String(x):"'"+String(typeof x==='object'?JSON.stringify(x):x).replaceAll("'","''")+"'";
+const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const [a,b,c]=[uid(5),uid(6),uid(3)];
+const lobby=async (u,act,card=null,code=null)=>JSON.parse(await psql(
+ 'SET ROLE authenticated; SET request.jwt.claim.sub='+q(u)+'; SELECT public.battle_private_lobby_v2('+[act,card,code].map(q).join(',')+');'));
+const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.general_friend_combat_v1('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
+const call=(uid,input,fn=rpc)=>privateDuel(fn,uid,input,{readyHandshake:true,extendedRoster:true});
+const take=r=>{assert.equal(r.ok,true,JSON.stringify(r));return r.match};
+const status=(u,match)=>call(u,{action:'status',match});
+const hand=(u,match,turn,hand,special=false)=>call(u,{action:'hand',match,turn,hand,special});
+const count=async (table,id)=>Number(await psql('select count(*) from mushiverse_online_v2.'+table+' where match_id='+q(id)));
+
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+await psql("update mushiverse_online_v2.battle_system_config set private_enabled=true,combat_enabled=true,passphrase_enabled=true");
+for(const [user,card,rarity] of [[a,101,'N'],[b,400,'SSR']]){
+ await psql('insert into public.gacha_earned_draws(draw_id,user_id,draw_count,coins_spent,results) values('+[q('regular-'+card),q(user),1,50,q([{card_id:card,rarity}])].join(',')+')');
+}
+const {createHash}=await import('node:crypto');
+const code='v3:'+createHash('sha256').update('森のフレンド勝負').digest('hex');
+async function enter(){
+ const created=await lobby(a,'create',101,code);
+ assert.ok(created.ok,JSON.stringify(created));
+ const joined=await lobby(b,'join',400,code);
+ assert.ok(joined.ok,JSON.stringify(joined));
+ assert.equal(joined.room.id,created.room.id);
+ return created.room.id;
+}
+assert.equal((await lobby(a,'create',400,code)).ok,false);
+const id=await enter();
+assert.equal(take(await call(a,{action:'ready',match:id})).readyCheck.opponentReady,false);
+const second=await call(b,{action:'ready',match:id});
+const starts=Date.parse(take(second).readyCheck.startsAt);
+const countdown=starts-Date.parse(second.serverNow);
+assert.ok(countdown>2750 && countdown<=3001);
+await pause(Math.max(0,starts-Date.now()+20));
+let state=take(await status(a,id));
+assert.equal(state.phase,'playing');
+assert.equal(Date.parse(state.deadline)-Date.parse(state.roundStartsAt),30000);
+for(let i=0;i<100 && state.phase==='playing';i++){
+ await pause(Math.max(0,Date.parse(state.roundStartsAt)-Date.now()+20));
+ const turn=state.turn;
+ assert.equal(take(await hand(a,id,turn,'rock')).selected,true);
+ state=take(await hand(b,id,turn,'scissors'));
+ const peer=take(await status(a,id));
+ assert.equal(peer.own.hp,state.opponent.hp);
+ assert.equal(peer.opponent.hp,state.own.hp);
+ if(state.phase==='playing'){
+  const remaining=Date.parse(state.roundStartsAt)-Date.now();
+  assert.ok(remaining>2000 && remaining<=3000);
+  assert.equal(Date.parse(state.deadline)-Date.parse(state.roundStartsAt),30000);
+ }
+}
+assert.equal(state.phase,'finished');
+assert.equal(state.finishReason,'ko');
+assert.notEqual(await enter(),id);
+console.log('PASS timed general friend RPC: countdown ms',countdown,'KO turns',state.resolvedTurns,'new private match admitted');
