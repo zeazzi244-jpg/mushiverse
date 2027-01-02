@@ -1,11 +1,16 @@
 // Supabase Edge trusted controller. Raw pending picks never leave this module.
 import {createSoloBattle,resolveSoloRound} from '../../../js/solo-battle.mjs';
 import {classicNames,classicRarityForId} from '../friend-duel/catalogue.mjs';
+import {extendedSpecies} from './regular-catalogue.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hands=new Set(['rock','scissors','paper']);
 const reason=(reason='unavailable')=>({ok:false,reason});
-function card(s){
- if(!Number.isSafeInteger(s?.card_id)||s.card_id<1||s.card_id>100||!['N','R','SR','SSR'].includes(s.rarity)||!Number.isSafeInteger(s.copies)||s.copies<1||s.copies>100)throw Error('invalid proof');
+function card(s,extended=false){
+ if(!Number.isSafeInteger(s?.card_id)||s.card_id<1||s.card_id>(extended?400:100)||!['N','R','SR','SSR'].includes(s.rarity)||!Number.isSafeInteger(s.copies)||s.copies<1||s.copies>100)throw Error('invalid proof');
+ if(s.card_id>100){
+  const [name,baseRarity]=extendedSpecies[s.card_id-101];
+  return {name,rarity:s.rarity,baseRarity,copies:s.copies};
+ }
  return {name:classicNames[s.card_id-1],rarity:s.rarity,baseRarity:classicRarityForId(s.card_id),copies:s.copies};
 }
 function view(m,uid,serverNow,readyCheck=null,roundStartsAt=null){
@@ -22,7 +27,7 @@ function view(m,uid,serverNow,readyCheck=null,roundStartsAt=null){
   winner:m.status==='finished'?(m.disconnect_winner?(m.disconnect_winner===uid?'you':'opponent'):g?.winner?((g.winner==='player')===a?'you':'opponent'):null):null,
   finishReason:m.status==='finished'?(m.disconnect_winner?'disconnect':'ko'):m.status==='expired'?'no_contest':null}};
 }
-export async function privateDuel(rpc,uid,input,{readyHandshake=false,rankTiming=false}={}){
+export async function privateDuel(rpc,uid,input,{readyHandshake=false,rankTiming=false,extendedRoster=false}={}){
  if(!uuid.test(uid)||!input||typeof input!=='object'||Array.isArray(input)||!['status','heartbeat','claim_disconnect','hand',...(readyHandshake?['ready']:[])].includes(input.action)||typeof input.match!=='string'||!uuid.test(input.match))return reason('invalid');
  const action=input.action,keys=action==='hand'?['action','match','turn','hand','special']:['action','match'];
  if(Object.keys(input).some(k=>!keys.includes(k))||keys.some(k=>!(k in input)))return reason('invalid');
@@ -41,7 +46,7 @@ export async function privateDuel(rpc,uid,input,{readyHandshake=false,rankTiming
        !Number.isFinite(Date.parse(r.server_now)))return reason();
      if(!c.a_ready||!c.b_ready||Date.parse(r.server_now)<Date.parse(c.starts_at))return view(m,uid,r.server_now,c);
     }
-    r=await call('initialize',{p_revision:m.revision,p_game:createSoloBattle(card(m.a_card),card(m.b_card))});
+    r=await call('initialize',{p_revision:m.revision,p_game:createSoloBattle(card(m.a_card,extendedRoster),card(m.b_card,extendedRoster))});
    }else if(m.status==='playing'&&!m.paused_for&&m.a_hand&&m.b_hand){
     const game=resolveSoloRound(m.game,m.a_hand,m.b_hand,{special:m.a_special===true,cpuSkill:m.b_special===true});
     r=await call('settle',{p_revision:m.revision,p_game:game});
