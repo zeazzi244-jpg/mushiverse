@@ -44,6 +44,8 @@ jobs:
         run: node tests/online-private-phase1-fixture.mjs
       - name: Apply phase2 only to disposable fixture
         run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_phase2_v2.sql
+      - name: Install general friend timing in disposable database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/candidates/general_friend_timing.sql
       - name: V2 private phase2 two-account combat/reconnect fixture
         run: node tests/online-private-phase2-fixture.mjs
   edge-bundle:
