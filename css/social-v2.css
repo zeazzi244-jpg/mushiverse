@@ -29,3 +29,11 @@
 #mvSocialV2Dialog #mvSocialV2Cards img{width:70px!important;height:88px!important;object-fit:contain}
 #mvSocialV2Dialog #mvSocialV2Refresh{width:100%;margin-top:8px}
 body.mv128Kids #mvSocialV2Dialog{display:none!important}
+
+/* Keep the collection figures in the left column and the friend action on the right. */
+html body #profile #mv86ProfileBody #mv86Stats:has(>#mvProfileFriendsEntry){
+ display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,1fr)!important
+}
+#mv86Stats:has(>#mvProfileFriendsEntry)>:not(#mvProfileFriendsEntry){grid-column:1}
+#mv86Stats>#mvProfileFriendsEntry{grid-column:2;grid-row:1 / span 3;align-self:stretch;min-width:0;white-space:normal;overflow-wrap:anywhere;background:#194431;color:#fff2ca;border:1px solid #ad955b;border-radius:10px}
+.socialV2FriendProfile summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;cursor:pointer}

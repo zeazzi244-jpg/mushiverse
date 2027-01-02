@@ -54,7 +54,7 @@ async function rpc(name,args,id){
  }catch{return null}finally{clearTimeout(timer)}
 }
 function signal(available){
- const host=document.getElementById('mv86ProfileBody');
+ const host=document.getElementById('mv86Stats');
  let entry=document.getElementById('mvProfileFriendsEntry');
  if(available&&owner()&&host){
   if(!entry){
@@ -63,8 +63,7 @@ function signal(available){
    entry.style.minHeight='44px';
    entry.setAttribute('aria-haspopup','dialog');
    entry.setAttribute('aria-controls','mvSocialV2Dialog');
-   const bio=document.getElementById('mv86Bio');
-   if(bio?.parentElement===host)bio.after(entry);else host.prepend(entry);
+   host.append(entry);
   }
   entry.textContent=t('フレンド','Friends')+' ('+loaded.friends.length+')';
  }else entry?.remove();
@@ -156,7 +155,12 @@ function friends(){
  visibility.append(select,makeButton(t('保存する','Save'),()=>void run('update_presence_visibility',{p_visibility:select.value})));body.append(visibility);
  const list=panel(t('フレンド一覧','Friends')+' '+loaded.friends.length);
  for(const r of loaded.friends.filter(rowValid)){
-  const card=person(presence(r),r);card.append(actionRow(
+  const card=panel(displayName(r));
+  const details=el('details'), summary=el('summary',t('プロフィールを見る','View profile'));
+  summary.setAttribute('aria-label',displayName(r)+' · '+summary.textContent);
+  details.className='socialV2FriendProfile';
+  details.append(summary,el('p',t('フレンドID','Friend ID')+' · '+r.friend_code),el('p',presence(r)));
+  card.append(details,actionRow(
    battleAvailable?makeButton(t('対戦を申し込む','Invite to battle'),()=>chooseCards('send',r.user_id)):el('small',t('対戦は準備中','Battle in development')),
    makeButton(t('解除する','Remove'),()=>{if(confirm(t('フレンドを解除しますか？','Remove this friend?')))void run('remove_friend',{p_friend_id:r.user_id})}),
    makeButton(t('ブロック','Block'),()=>confirmBlock(r.user_id))));
