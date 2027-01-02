@@ -14,8 +14,9 @@ const actors={'gacha-role-a':'00000000-0000-4000-8000-000000000005','gacha-role-
 actors['00000000-0000-4000-8000-000000000005']=actors['gacha-role-a'];actors['00000000-0000-4000-8000-000000000006']=actors['gacha-role-b'];
 const offline=new Set();
 const pilot=process.env.ONLINE_PILOT_FIXTURE==='1';
-const readyHandshake=pilot&&process.env.ONLINE_READY_FIXTURE==='1';
-const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.'+(pilot?'online_pilot_combat_v1':'battle_private_combat_v2')+'('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
+const general=process.env.ONLINE_GENERAL_FIXTURE==='1';
+const readyHandshake=(pilot||general)&&process.env.ONLINE_READY_FIXTURE==='1';
+const rpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.'+(pilot?'online_pilot_combat_v1':general?'general_friend_combat_v1':'battle_private_combat_v2')+'('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedRpc=async args=>JSON.parse(await psql('SET ROLE service_role; SELECT public.battle_ranked_combat_v2('+['p_uid','p_action','p_match','p_turn','p_hand','p_special','p_revision','p_game'].map(k=>q(args[k])).join(',')+');'));
 const rankedApi=async (u,kind,p)=>{
  const definitions={rankLobby:['ranked_lobby_v2',['p_action','p_card']],rankRead:['ranked_read_v2',['p_scope','p_limit']],rankVisibility:['ranked_visibility_v2',['p_action','p_share_world','p_share_domestic']],rankRematch:['ranked_rematch_v2',['p_previous']]};
@@ -75,7 +76,7 @@ async function control(r){
   return {ok:true}
  }
  if(r.action==='round-timing'&&readyHandshake){
-  return JSON.parse(await psql("select jsonb_build_object('choiceSeconds',extract(epoch from r.round_deadline-c.round_starts_at),'resultSecondsLeft',greatest(0,extract(epoch from c.round_starts_at-clock_timestamp())),'pendingPicks',(select count(*) from mushiverse_online_v2.battle_round_picks p where p.match_id=r.id and p.round_no=r.attempt_no)) from mushiverse_online_v2.battle_rooms r join mushiverse_online_pilot.ready_checks c on c.match_id=r.id where r.status='playing'"));
+  return JSON.parse(await psql("select jsonb_build_object('choiceSeconds',extract(epoch from r.round_deadline-c.round_starts_at),'resultSecondsLeft',greatest(0,extract(epoch from c.round_starts_at-clock_timestamp())),'pendingPicks',(select count(*) from mushiverse_online_v2.battle_round_picks p where p.match_id=r.id and p.round_no=r.attempt_no)) from mushiverse_online_v2.battle_rooms r join "+(general?'mushiverse_online_v2.private_ready_checks':'mushiverse_online_pilot.ready_checks')+" c on c.match_id=r.id where r.status='playing'"));
  }
  if(r.action==='summary')return {ok:true,earned:Number(await psql('select count(*) from public.gacha_earned_draws')),paid:Number(await psql('select count(*) from public.gacha_paid_draws')),follows:Number(await psql('select count(*) from public.user_follows')),active:Number(await psql('select count(*) from mushiverse_online_v2.battle_active_players')),results:Number(await psql('select count(*) from mushiverse_online_v2.battle_round_results'))};
  throw Error('invalid control')
@@ -91,7 +92,7 @@ const server=http.createServer(async(req,res)=>{
   const u=actors[r.owner];
   if(r.kind==='lobby')return finish({data:await lobby(u,r.payload)});
   if(r.kind==='social')return finish({data:await socialApi(u,r.name,r.payload??{})});
-  if(r.kind==='combat')return finish({data:await privateDuel(rpc,u,r.payload,{readyHandshake})});
+  if(r.kind==='combat')return finish({data:await privateDuel(rpc,u,r.payload,{readyHandshake,extendedRoster:general})});
   if(r.kind==='rankCombat')return finish({data:await rankedDuel(rankedRpc,u,r.payload)});
   if(['rankLobby','rankRead','rankVisibility','rankRematch'].includes(r.kind))return finish({data:await rankedApi(u,r.kind,r.payload)});
   throw Error('invalid request')
