@@ -107,8 +107,8 @@ begin
   end if;
  elsif p_action='initialize' then
   if m.status='ready' and p_revision=m.revision then
-   if mushiverse_friend_duel.owned(m.a,(m.a_card->>'card_id')::int) is null
-    or mushiverse_friend_duel.owned(m.b,(m.b_card->>'card_id')::int) is null then
+   if not exists(select 1 from mushiverse_online_v2.private_roster(m.a) c where c.card_id=(m.a_card->>'card_id')::int)
+    or not exists(select 1 from mushiverse_online_v2.private_roster(m.b) c where c.card_id=(m.b_card->>'card_id')::int) then
     update mushiverse_online_v2.battle_rooms set status='cancelled',revision=revision+1 where id=m.id returning * into m;
     delete from mushiverse_online_v2.battle_active_players where room_id=m.id;
    else
