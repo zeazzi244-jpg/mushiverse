@@ -22,7 +22,7 @@ begin
  if p_action='ready' and (p_turn is not null or p_hand is not null or p_special is not null or p_revision is not null or p_game is not null) then return invalid;end if;
  -- consume holds the shared xact lock; core also holds it. All ready transitions and initialize are serialized.
  perform pg_advisory_xact_lock(726061,1);
- select * into r from mushiverse_online_v2.battle_rooms where id=p_match and mode='private' and p_uid in(a,b) for update;
+ select * into r from mushiverse_online_v2.battle_rooms where id=p_match and coalesce(to_jsonb(battle_rooms)->>'mode','private')='private' and p_uid in(a,b) for update;
  if not found or r.b is null then return denied;end if;
  t:=clock_timestamp();prior_turn:=r.turn;prior_attempt:=r.attempt_no;prior_status:=r.status;prior_paused:=r.paused_for;
  if p_action='hand' and r.status='playing' then
