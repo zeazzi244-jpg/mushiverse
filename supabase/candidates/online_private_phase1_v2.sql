@@ -114,7 +114,7 @@ $$;
 -- for any local-only/non-classic/LR card until authoritative all-400 ownership exists.
 -- Resolve stable species IDs from issuer-written receipts for this owner only.
 create function mushiverse_online_v2.private_roster(u uuid) returns table(card_id integer,copies integer,rarity text)
-language sql stable security invoker set search_path='' as $
+language sql stable security invoker set search_path='' as $$
  with catalogue(id,species) as (
   select n,'mv-classic-'||lpad(n::text,3,'0') from generate_series(1,100) n
   union all select n+100,'AI-'||lpad(n::text,3,'0') from generate_series(1,100) n
@@ -326,7 +326,7 @@ language sql stable security invoker set search_path='' as $
  join catalogue c on item->'card_id'=to_jsonb(c.id) or item->'card_id'=to_jsonb(c.species)
  where item->>'rarity' in ('N','R','SR','SSR')
  group by c.id
-$;
+$$;
 revoke all on function mushiverse_online_v2.private_roster(uuid) from public,anon,authenticated,service_role;
 
 create function public.battle_private_lobby_v2(p_action text,p_card int default null,p_code text default null)
