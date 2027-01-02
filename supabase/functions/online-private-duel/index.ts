@@ -28,6 +28,6 @@ Deno.serve(async(request:Request)=>{
   if(error||!user||user.is_anonymous===true||!user.email_confirmed_at||user.app_metadata?.mushiverse_friends_eligible!==true)return respond({ok:false,reason:"unavailable"});
   const input=await requestBody(request);
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  return respond(await privateDuel(async (args:Record<string,unknown>)=>{const {data,error}=await admin.rpc("battle_private_combat_v2",args);if(error)throw Error("RPC failed");return data},user.id,input,{extendedRoster:true}));
+  return respond(await privateDuel(async (args:Record<string,unknown>)=>{const {data,error}=await admin.rpc("general_friend_combat_v1",args);if(error)throw Error("RPC failed");return data},user.id,input,{extendedRoster:true,readyHandshake:true}));
  } catch {return respond({ok:false,reason:"unavailable"},503);}
 });
