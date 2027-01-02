@@ -81,3 +81,93 @@ jobs:
           npm exec --yes --package=deno@2.9.6 -- deno bundle --node-modules-dir=manual --no-lock --platform=deno -o bundles/online-private-duel.mjs supabase/functions/online-private-duel/index.ts
           test -s bundles/online-private-duel.mjs
           npm exec --yes --package=deno@2.9.6 -- deno run --no-lock --allow-env --allow-read=bundles online-private-edge-bundled-fixture.mjs
+
+  general-mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [private, special]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: fixture
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: fixture
+      PGPASSWORD: testonly
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build actual mobile app
+        run: npm run build:web
+      - name: Actual production-shaped schema in disposable PG only
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+          if psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_foundation_off_production_v1.sql >/tmp/online-off-replay.log 2>&1; then
+            echo "ERROR: replay unexpectedly succeeded"; exit 1
+          fi
+          grep -F 'ONLINE_OFF_PREFLIGHT' /tmp/online-off-replay.log
+          psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-off-check.sql
+      - name: Restore caller grants in disposable fixture ONLY
+        run: |
+          if [ "${{ matrix.mode }}" = pilot ] || [ "${{ matrix.mode }}" = pilot-special ]; then
+            psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_off_v1.sql
+            psql -v ON_ERROR_STOP=1 -f supabase/candidates/online_private_pilot_ready_off_v2.sql
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-pilot-fixture.sql
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-private-ready-fixture.sql
+          else
+            psql -v ON_ERROR_STOP=1 -f tests/sql/online-foundation-fixture-activation.sql
+            psql -v ON_ERROR_STOP=1 -f supabase/candidates/general_friend_timing.sql
+          fi
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0 Pillow
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Existing two-mobile full-path tests without old PVP tables
+        run: |
+          export ONLINE_GENERAL_FIXTURE=1 ONLINE_READY_FIXTURE=1 ONLINE_ROUND_PAUSE_FIXTURE=1
+          if [ "${{ matrix.mode }}" = special ]; then python3 tests/online-special-mobile.py; else python3 tests/online-room-mobile.py; fi
+      - name: Confirm protected fixture unchanged after UI tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "do \$\$begin if fixture_audit.protected_fingerprints() is distinct from (select fingerprints from fixture_audit.snapshot) then raise exception 'protected rows changed';end if;end\$\$;"
+
+  ios-unsigned:
+    runs-on: macos-26-intel
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated version and native bundle before unsigned build
+        run: |
+          npm install --no-audit --no-fund
+          npm run ios:sync
+          node scripts/verify-web.mjs
+          npm run ios:check
+      - name: Compile iPhone app without signing, archive export, upload or API key
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/unsigned" MARKETING_VERSION=1.0.16 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          APP="$RUNNER_TEMP/unsigned/Build/Products/Release-iphoneos/App.app/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP")" = com.rikuto.mushiverse
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP")" = 1.0.16
+          echo "Unsigned iPhone build verified; no upload."
