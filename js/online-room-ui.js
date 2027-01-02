@@ -218,8 +218,10 @@ async function loadCards(mode,fresh){
  clearBody('cards');const selectedCode=joinCode;
  body.append(node('h3',t('戦うカードを1枚選ぶ','Choose one server-verified card')));
  const list=node('div',null,'mvOnlineRoomRoster');
+ const regularFriendRoom=(mode==='create'||mode==='join')&&pilotOwner!==actor;
+ const maxCardId=regularFriendRoom?400:100;
  for(const p of r.cards){
-  if(!Number.isSafeInteger(p.card_id)||p.card_id<1||p.card_id>100||!['N','R','SR','SSR'].includes(p.rarity)||!Number.isSafeInteger(p.copies)||p.copies<1||p.copies>100)continue;
+  if(!Number.isSafeInteger(p.card_id)||p.card_id<1||p.card_id>maxCardId||!['N','R','SR','SSR'].includes(p.rarity)||!Number.isSafeInteger(p.copies)||p.copies<1||p.copies>100)continue;
   const c=window.mushiverseClassicCard?.('mv-classic-'+String(p.card_id).padStart(3,'0'));if(!c?.name)continue;
   const b=button('',()=>void run(async f=>{
    const out=await (mode==='ranked'?rankLobby('enqueue',p.card_id):lobby(mode,p.card_id,mode==='public-join'||mode==='join'||(mode==='create'&&customMode==='create')?selectedCode:null));if(!f())return;
