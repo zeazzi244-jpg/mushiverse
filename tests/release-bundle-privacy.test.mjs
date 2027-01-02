@@ -7,7 +7,8 @@ import { join, relative, extname } from 'node:path';
 // Only distributable assets belong inside the offline iOS WebView bundle.
 test('release bundle contains no private files, source maps or symlinks', () => {
   assert.ok(existsSync('www/index.html'), 'Run npm run build:web first');
-  const allowed = new Set(['.html','.js','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
+  assert.ok(existsSync('www/js/developer-tutorial-replay.mjs'),'authorized replay runtime ships offline');
+  const allowed = new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.webmanifest']);
   const privateName = /(?:^|[._-])(secret|private|backup|credential|credentials)(?:[._-]|$)/i;
   let scanned = 0;
   const walk = dir => {
@@ -26,6 +27,9 @@ test('release bundle contains no private files, source maps or symlinks', () => 
     }
   };
   walk('www');
+  for (const name of ['online-friend-rooms.mjs','online-friend-gateway.mjs']) {
+    assert.ok(!existsSync(join('www','js',name)), 'Server-only battle code packaged: '+name);
+  }
   assert.ok(scanned >= 2, 'Offline bundle unexpectedly empty');
 });
 

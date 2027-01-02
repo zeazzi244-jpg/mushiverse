@@ -2089,11 +2089,11 @@ function renderWorldPreview(restoreFocus=false){
 }
 
 function renderCreatorGateV31(){
- ensureV31UI();const el=$('creatorGateV31');if(!el)return;const creator=typeof isCreatorMode==='function'&&isCreatorMode();el.classList.toggle('show',creator);if(!creator)return;const en=globalLang()==='en';const backend=[['🗄️','Global DB columns',globalDbCapabilityV30.available],['🚨','Server-side reports',false],['🧹','Full account deletion',false],['💳','Production billing',MONETIZATION?.billingEnabled===true],['🍎','Apple IAP / native shell',NATIVE_SHELL&&false],['🔔','Push notifications',false],['🧪','TestFlight / App Review',false]];const ready=backend.filter(x=>x[2]).length;const pct=Math.round(ready/backend.length*100);
+ ensureV31UI();const el=$('creatorGateV31');if(!el)return;const creator=typeof isCreatorMode==='function'&&isCreatorMode();el.classList.toggle('show',creator);if(!creator)return;const en=globalLang()==='en';const backend=[['🗄️','Global DB columns',window.globalDbCapabilityV30?.available],['🚨','Server-side reports',false],['🧹','Full account deletion',false],['💳','Production billing',MONETIZATION?.billingEnabled===true],['🍎','Apple IAP / native shell',NATIVE_SHELL&&false],['🔔','Push notifications',false],['🧪','TestFlight / App Review',false]];const ready=backend.filter(x=>x[2]).length;const pct=Math.round(ready/backend.length*100);
  el.innerHTML=`<div class="v31Badge">🚦 CREATOR LAUNCH GATE</div><h2 style="margin:8px 0 3px">${en?'Backend launch blockers':'本番公開の残りブロッカー'}</h2><div class="v31Lead">${en?'Client-side readiness is high, but these server/App Store items must be completed before a full commercial iOS launch.':'画面側の完成度は高くなっていますが、商用・App Store本番公開には下のサーバー／iOS工程を完了する必要があります。'}</div><div style="display:flex;justify-content:space-between;align-items:end;margin-top:12px"><b>${en?'Backend gate progress':'本番接続進捗'}</b><strong style="font-size:24px">${pct}%</strong></div><div class="v31Progress"><i style="width:${pct}%"></i></div><div class="v31Blockers">${backend.map(x=>`<div class="v31Blocker"><b>${x[0]} ${x[1]}</b>${x[2]?(en?'Connected / detected':'接続済み・検出済み'):(en?'Not live yet — keep gated':'未本番化。公開前に接続する')}</div>`).join('')}</div><div class="v31Note">${en?'This gate is intentionally strict. UI placeholders do not count as server completion.':'この判定は意図的に厳しめです。画面だけ用意されていても、サーバー実装が未完了なら「完成」には数えません。'}</div>`;
 }
-function renderV31(){v31RenderCount++;ensureV31UI();if(!v31Smoke.ran)runSmokeTestsV31();else{renderLaunchShieldV31();renderCreatorGateV31()}}
-window.addEventListener('online',()=>{runSmokeTestsV31()});window.addEventListener('offline',()=>{runSmokeTestsV31()});
+function renderV31(){if(typeof ensureV31UI!=='function'||typeof runSmokeTestsV31!=='function'||typeof v31Smoke==='undefined')return;v31RenderCount++;ensureV31UI();if(!v31Smoke.ran)runSmokeTestsV31();else{renderLaunchShieldV31();renderCreatorGateV31()}}
+window.addEventListener('online',()=>{if(typeof runSmokeTestsV31==='function')runSmokeTestsV31()});window.addEventListener('offline',()=>{if(typeof runSmokeTestsV31==='function')runSmokeTestsV31()});
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-v31-smoke]')){runSmokeTestsV31();toast(globalLang()==='en'?'Launch checks complete':'起動テストが完了しました');return}if(e.target.closest?.('[data-v31-checkpoint]')){saveSnapshotV31();renderLaunchShieldV31();toast(globalLang()==='en'?'Safe checkpoint saved':'安全チェックポイントを保存しました');return}if(e.target.closest?.('[data-v31-report]')){exportLaunchReportV31();return}});
 
 // ===== MUSHIVERSE v29: release readiness + global region intelligence =====
@@ -2248,11 +2248,11 @@ function v32Integrity(){
  return {score,critical,warnings,dupeIds:dupeIds.size,invalidDate,missingName,missingCategory,missingArea,missingPhoto};
 }
 function v32HealthScore(){
- const i=v32Integrity();let score=100;if(!navigator.onLine)score-=15;if(window.runtimeErrorsV30?.length)score-=Math.min(25,window.runtimeErrorsV30.length*5);if(globalDbCapabilityV30?.checked&&!globalDbCapabilityV30.available)score-=8;if(!window.user)score-=3;score=Math.min(score,i.score);return Math.max(0,score)
+ const i=v32Integrity();let score=100;if(!navigator.onLine)score-=15;if(window.runtimeErrorsV30?.length)score-=Math.min(25,window.runtimeErrorsV30.length*5);if(window.globalDbCapabilityV30?.checked&&!window.globalDbCapabilityV30?.available)score-=8;if(!window.user)score-=3;score=Math.min(score,i.score);return Math.max(0,score)
 }
 function renderV32Release(){
  const el=document.getElementById('v32ReleaseCenter');if(!el)return;const en=globalLang?.()==='en';const integrity=v32Integrity(),health=v32HealthScore();const changed=v32PrevVersion&&v32PrevVersion!==APP_VERSION;
- el.innerHTML=`<div class="v32Hero"><span class="v32Badge">🛡️ RELEASE CONFIDENCE v32</span><h3>${en?'Public beta readiness':'公開前の信頼度チェック'}</h3><div class="fineprint">${en?'Checks runtime health and record consistency without changing your posts.':'投稿データを変更せず、動作状態とデータ整合性をまとめて確認します。'}</div><div class="v32Meter"><i style="width:${health}%"></i></div><div class="row"><b style="font-size:24px">${health}%</b><span class="tag">${health>=90?'READY':health>=75?'GOOD':'CHECK'}</span></div></div><div class="v32Grid"><div class="v32Cell"><small>${en?'Network':'通信'}</small><b>${navigator.onLine?'✅ ONLINE':'⚠️ OFFLINE'}</b></div><div class="v32Cell"><small>${en?'Runtime errors':'実行エラー'}</small><b>${window.runtimeErrorsV30?.length||0}</b></div><div class="v32Cell"><small>${en?'Record integrity':'投稿整合性'}</small><b>${integrity.score}%</b></div><div class="v32Cell"><small>${en?'Global DB':'世界DB互換'}</small><b>${globalDbCapabilityV30?.available?'✅ READY':globalDbCapabilityV30?.checked?'準備待ち':'未確認'}</b></div></div>${changed?`<div class="v32Update">✨ ${en?`Updated from ${v32PrevVersion} to ${APP_VERSION}.`:`${v32PrevVersion} → ${APP_VERSION} に更新されました。`} ${en?'Existing posts were not modified.':'既存の投稿データは変更していません。'}</div>`:''}<div class="v32Tools"><button class="btn" type="button" data-v32-resync>🔄 ${en?'Re-sync':'再同期'}</button><button class="btn outline" type="button" data-v32-recheck>🧪 ${en?'Re-check':'再チェック'}</button></div>`;
+ el.innerHTML=`<div class="v32Hero"><span class="v32Badge">🛡️ RELEASE CONFIDENCE v32</span><h3>${en?'Public beta readiness':'公開前の信頼度チェック'}</h3><div class="fineprint">${en?'Checks runtime health and record consistency without changing your posts.':'投稿データを変更せず、動作状態とデータ整合性をまとめて確認します。'}</div><div class="v32Meter"><i style="width:${health}%"></i></div><div class="row"><b style="font-size:24px">${health}%</b><span class="tag">${health>=90?'READY':health>=75?'GOOD':'CHECK'}</span></div></div><div class="v32Grid"><div class="v32Cell"><small>${en?'Network':'通信'}</small><b>${navigator.onLine?'✅ ONLINE':'⚠️ OFFLINE'}</b></div><div class="v32Cell"><small>${en?'Runtime errors':'実行エラー'}</small><b>${window.runtimeErrorsV30?.length||0}</b></div><div class="v32Cell"><small>${en?'Record integrity':'投稿整合性'}</small><b>${integrity.score}%</b></div><div class="v32Cell"><small>${en?'Global DB':'世界DB互換'}</small><b>${window.globalDbCapabilityV30?.available?'✅ READY':window.globalDbCapabilityV30?.checked?'準備待ち':'未確認'}</b></div></div>${changed?`<div class="v32Update">✨ ${en?`Updated from ${v32PrevVersion} to ${APP_VERSION}.`:`${v32PrevVersion} → ${APP_VERSION} に更新されました。`} ${en?'Existing posts were not modified.':'既存の投稿データは変更していません。'}</div>`:''}<div class="v32Tools"><button class="btn" type="button" data-v32-resync>🔄 ${en?'Re-sync':'再同期'}</button><button class="btn outline" type="button" data-v32-recheck>🧪 ${en?'Re-check':'再チェック'}</button></div>`;
 }
 function renderV32Feedback(){
  const el=document.getElementById('v32FeedbackCenter');if(!el)return;const en=globalLang?.()==='en';let saved={type:'bug',text:''};try{saved=JSON.parse(localStorage.getItem(V32_FEEDBACK_KEY)||'null')||saved}catch{}
@@ -2263,7 +2263,7 @@ function renderV32Integrity(){
  el.innerHTML=`<span class="v32Badge">🔎 DATA INTEGRITY GUARD</span><h3 style="margin:8px 0 4px">${en?'Pre-release data audit':'公開前データ監査'}</h3><div class="row"><div><div class="fineprint">${en?'Read-only audit. Nothing is deleted or edited.':'読み取り専用の監査です。削除・自動修正はしません。'}</div></div><b style="font-size:25px">${x.score}%</b></div><div class="v32Meter"><i style="width:${x.score}%"></i></div><div>${rows.map(([n,v])=>`<div class="v32Issue"><span>${n}</span><span class="v32State">${v||0}</span></div>`).join('')}</div>`;
 }
 function v32FeedbackReport(){
- const type=document.getElementById('v32FeedbackType')?.value||'bug';const text=(document.getElementById('v32FeedbackText')?.value||'').trim();const i=v32Integrity();return [`MUSHIVERSE Beta Report`,`Version: ${APP_VERSION}`,`Runtime: ${runtimeMode()}`,`Online: ${navigator.onLine?'yes':'no'}`,`Type: ${type}`,`Runtime errors: ${window.runtimeErrorsV30?.length||0}`,`Record integrity: ${i.score}%`,`Global DB: ${globalDbCapabilityV30?.available?'available':'not-ready'}`,`Note: ${text||'(none)'}`].join('\n')
+ const type=document.getElementById('v32FeedbackType')?.value||'bug';const text=(document.getElementById('v32FeedbackText')?.value||'').trim();const i=v32Integrity();return [`MUSHIVERSE Beta Report`,`Version: ${APP_VERSION}`,`Runtime: ${runtimeMode()}`,`Online: ${navigator.onLine?'yes':'no'}`,`Type: ${type}`,`Runtime errors: ${window.runtimeErrorsV30?.length||0}`,`Record integrity: ${i.score}%`,`Global DB: ${window.globalDbCapabilityV30?.available?'available':'not-ready'}`,`Note: ${text||'(none)'}`].join('\n')
 }
 async function v32Resync(){try{if(typeof load==='function')await load();else render()}catch(e){toast('再同期に失敗しました: '+String(e?.message||e).slice(0,100))}}
 function renderV32(){ensureV32UI();renderV32Release();renderV32Feedback();renderV32Integrity()}
@@ -2298,7 +2298,7 @@ function v33ClientChecks(){
  const supabaseReady=!!window.supabase&&!!window.db;
  const noSecret=!v33HasServiceRoleLeak();
  const authReady=!!window.db?.auth;
- const globalDb=!!globalDbCapabilityV30?.available;
+ const globalDb=!!window.globalDbCapabilityV30?.available;
  const serverEndpoints=Object.values(V33_ENDPOINTS).filter(Boolean).length;
  const scoreParts=[secure,storage,supabaseReady,noSecret,authReady];
  const score=Math.round(scoreParts.filter(Boolean).length/scoreParts.length*100);
@@ -2324,7 +2324,7 @@ function v33ServerPlan(){
   {name:en?'Full account deletion':'完全アカウント削除',ready:!!V33_ENDPOINTS.deleteAccount,detail:en?'Delete owned data + auth account on server':'本人データとAuthアカウントをサーバー側で削除'},
   {name:en?'Premium entitlement':'Premium権限同期',ready:!!V33_ENDPOINTS.premiumStatus,detail:en?'Stripe / Apple purchase status merged server-side':'Stripe / Apple課金状態をサーバーで統合'},
   {name:en?'Push notifications':'Push通知',ready:!!V33_ENDPOINTS.pushRegister,detail:en?'Permission + token registration + notification sender':'許可取得＋トークン登録＋配信基盤'},
-  {name:en?'Global DB migration':'世界DB正式移行',ready:!!globalDbCapabilityV30?.available,detail:en?'country / region / locality / English & scientific names':'国・地域・英名・学名を正式DB保存'}
+  {name:en?'Global DB migration':'世界DB正式移行',ready:!!window.globalDbCapabilityV30?.available,detail:en?'country / region / locality / English & scientific names':'国・地域・英名・学名を正式DB保存'}
  ];
 }
 function renderV33Creator(){
@@ -2506,7 +2506,7 @@ function v36ReleaseScore(){
  checks.push(['health',Boolean(backend?.ok&&backend?.features?.health)]);
  checks.push(['reports',Boolean(backend?.ok&&backend?.features?.reports)]);
  checks.push(['delete',Boolean(backend?.ok&&backend?.features?.account_deletion)]);
- try{checks.push(['world-db',Boolean(globalDbCapabilityV30?.available)])}catch{checks.push(['world-db',false])}
+ try{checks.push(['world-db',Boolean(window.globalDbCapabilityV30?.available)])}catch{checks.push(['world-db',false])}
  const passed=checks.filter(x=>x[1]).length;return{checks,score:Math.round(passed/checks.length*100)};
 }
 function v36RenderBackend(){const el=document.getElementById('v36BackendStatus');if(!el)return;const en=v36Lang(),b=v36ReadBackend(),live=Boolean(b?.ok),ago=b?.checked_at?new Date(b.checked_at).toLocaleString(en?'en-US':'ja-JP'):'—';const rows=[
@@ -2537,7 +2537,7 @@ function v37Creator(){return new URLSearchParams(location.search).get('creator')
 function v37Backend(){try{return typeof v36ReadBackend==='function'?v36ReadBackend():null}catch{return null}}
 function v37BackendFresh(maxAge=6*60*60*1000){const b=v37Backend();if(!b?.checked_at)return false;const t=Date.parse(b.checked_at);return Number.isFinite(t)&&Date.now()-t<maxAge}
 function v37LocalPending(){try{return (typeof readLocalReports==='function'?readLocalReports():[]).filter(x=>x&&x.status==='local_pending')}catch{return []}}
-function v37GlobalDb(){try{return Boolean(globalDbCapabilityV30?.available||GLOBAL_DB_COMPAT)}catch{return false}}
+function v37GlobalDb(){try{return Boolean(window.globalDbCapabilityV30?.available||GLOBAL_DB_COMPAT)}catch{return false}}
 function v37CoreState(){return{online:navigator.onLine,secure:location.protocol==='https:'||location.hostname==='localhost',supabase:Boolean(window.db),auth:Boolean(window.db?.auth),backend:Boolean(v37Backend()?.ok),reports:Boolean(v36FeatureState?.('reports')),deletion:Boolean(v36FeatureState?.('account_deletion')),world:v37GlobalDb(),pending:v37LocalPending().length,errors:Array.isArray(window.runtimeErrorsV30)?window.runtimeErrorsV30.length:0}}
 function v37Score(){const c=v37CoreState();const weighted=[[c.secure,15],[c.supabase,15],[c.auth,10],[c.online,5],[c.backend,15],[c.reports,10],[c.deletion,10],[c.world,10],[c.errors===0,5],[c.pending===0,5]];return Math.round(weighted.reduce((n,[ok,w])=>n+(ok?w:0),0))}
 function v37EnsureUI(){const p=document.getElementById('profile');if(!p)return;if(!document.getElementById('v37Reliability')){const x=document.createElement('div');x.id='v37Reliability';x.className='panel';x.style.marginTop='16px';p.appendChild(x)}if(!document.getElementById('v37PendingQueue')){const x=document.createElement('div');x.id='v37PendingQueue';x.className='panel';x.style.marginTop='16px';p.appendChild(x)}if(v37Creator()&&!document.getElementById('v37LaunchControl')){const x=document.createElement('div');x.id='v37LaunchControl';x.className='panel creatorRevenue';x.style.marginTop='16px';p.appendChild(x)}}
@@ -2696,7 +2696,7 @@ function v41State(){
     secure:location.protocol==='https:'||location.hostname==='localhost',
     db:Boolean(window.db),
     auth:Boolean(window.db?.auth),
-    globalDb:Boolean(globalDbCapabilityV30?.available),
+    globalDb:Boolean(window.globalDbCapabilityV30?.available),
     health:Boolean(backend?.ok&&backend?.features?.health),
     reports:Boolean(backend?.ok&&backend?.features?.reports),
     deletionDeployed:Boolean(backend?.ok&&backend?.features?.account_deletion),
@@ -2762,7 +2762,7 @@ setTimeout(async()=>{try{await v41Recheck();v41Render()}catch(e){console.warn('v
 function v42Lang(){try{return typeof globalLang==='function'&&globalLang()==='en'}catch{return false}}
 function v42State(){
  const b=(()=>{try{return typeof v36ReadBackend==='function'?v36ReadBackend():null}catch{return null}})();
- let globalDb=false;try{globalDb=Boolean(globalDbCapabilityV30?.available)}catch{}
+ let globalDb=false;try{globalDb=Boolean(window.globalDbCapabilityV30?.available)}catch{}
  const runtimeErrors=Array.isArray(window.runtimeErrorsV30)?window.runtimeErrorsV30.length:0;
  return {
   secure:location.protocol==='https:'||location.hostname==='localhost',
@@ -2804,7 +2804,7 @@ function v43Save(x){v43Last=x;try{localStorage.setItem(V43_KEY,JSON.stringify(x)
 function v43Load(){try{const x=JSON.parse(localStorage.getItem(V43_KEY)||'null');if(x&&typeof x==='object')v43Last={...v43Last,...x}}catch{}return v43Last}
 function v43Timeout(p,ms=6500){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))])}
 function v43CoreUi(){const ids=['home','collection','record','map','profile','detailModal'];return ids.every(id=>document.getElementById(id))}
-function v43Global(){try{return Boolean(globalDbCapabilityV30?.available)}catch{return false}}
+function v43Global(){try{return Boolean(window.globalDbCapabilityV30?.available)}catch{return false}}
 function v43Backend(){try{const x=typeof v36ReadBackend==='function'?v36ReadBackend():null;return Boolean(x?.ok&&x?.features?.health)}catch{return false}}
 function v43RuntimeClean(){try{return (window.runtimeErrorsV30?.length||0)===0}catch{return true}}
 async function v43DbRead(){
@@ -2893,7 +2893,7 @@ const V45_KEY='mushiverse_v45_public_beta_gate';
 function v45En(){try{return typeof globalLang==='function'&&globalLang()==='en'}catch{return false}}
 function v45RuntimeErrors(){try{return window.runtimeErrorsV30?.length||window.MUSHIVERSE_RUNTIME_ERRORS?.length||window.runtimeErrors?.length||0}catch{return 0}}
 function v45Backend(){try{return typeof v36ReadBackend==='function'?v36ReadBackend():null}catch{return null}}
-function v45GlobalReady(){try{return !!globalDbCapabilityV30?.available}catch{return false}}
+function v45GlobalReady(){try{return !!window.globalDbCapabilityV30?.available}catch{return false}}
 function v45Base(){const b=v45Backend();return {
  https:location.protocol==='https:'||location.hostname==='localhost',
  supabase:!!(typeof db!=='undefined'&&db?.from&&db?.functions?.invoke),
@@ -3031,7 +3031,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 const V48_RELEASE='1.0-public-beta';
 function v48En(){try{return typeof globalLang==='function'&&globalLang()==='en'}catch{return false}}
 function v48Backend(){try{return typeof v36ReadBackend==='function'?v36ReadBackend():null}catch{return null}}
-function v48Global(){try{return !!globalDbCapabilityV30?.available}catch{return false}}
+function v48Global(){try{return !!window.globalDbCapabilityV30?.available}catch{return false}}
 function v48Errors(){try{return window.runtimeErrorsV30?.length||window.MUSHIVERSE_RUNTIME_ERRORS?.length||window.runtimeErrors?.length||0}catch{return 0}}
 function v48Status(){const b=v48Backend();return {
  online:navigator.onLine,
@@ -3125,7 +3125,7 @@ function appStoreDraft(){return {
 }}
 function downloadJson(name,obj){try{const b=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}catch(e){alert('JSON export failed')}}
 function ensure(){const p=document.getElementById('profile');if(!p)return null;let el=document.getElementById('v49AppStore');if(!el){el=document.createElement('div');el.id='v49AppStore';el.className='v49Card';p.appendChild(el)}return el}
-function render(){const el=ensure();if(!el)return;const E=en(),isCreator=new URLSearchParams(location.search).get('creator')==='1';const nat=nativeAvailable();const backend=(()=>{try{return typeof v36ReadBackend==='function'?v36ReadBackend():null}catch{return null}})();const global=(()=>{try{return !!globalDbCapabilityV30?.available}catch{return false}})();
+function render(){const el=ensure();if(!el)return;const E=en(),isCreator=new URLSearchParams(location.search).get('creator')==='1';const nat=nativeAvailable();const backend=(()=>{try{return typeof v36ReadBackend==='function'?v36ReadBackend():null}catch{return null}})();const global=(()=>{try{return !!window.globalDbCapabilityV30?.available}catch{return false}})();
  el.innerHTML=`<div class="v49Top"><span class="v49Badge"> ${E?'APP STORE HANDOFF':'APP STORE移行準備'}</span><span class="v49Version">v49</span></div><h3>${E?'Native handoff foundation is ready':'iOSネイティブ移行の受け渡し基盤を準備'}</h3><p>${E?'The web beta remains usable while the native shell, StoreKit purchases, push notifications and TestFlight are built separately.':'Web公開ベータをそのまま維持しながら、iOSの器・StoreKit課金・Push通知・TestFlightを別工程で接続できる構造にしました。'}</p><div class="v49Grid"><div class="v49Item"><small>${E?'Web beta':'Web版'}</small><b>READY</b></div><div class="v49Item"><small>${E?'Global DB':'世界DB'}</small><b>${global?'READY':'CHECK'}</b></div><div class="v49Item"><small>${E?'Safety backend':'安全バックエンド'}</small><b>${backend?.ok?'READY':'CHECK'}</b></div><div class="v49Item"><small>${E?'Native bridge':'iOSブリッジ'}</small><b>${nat?'CONNECTED':'PREPARED'}</b></div></div>${isCreator?`<div class="v49Rows"><div class="v49Row"><strong>StoreKit / Apple IAP</strong><span class="v49State next">NEXT</span></div><div class="v49Row"><strong>Push Notifications</strong><span class="v49State next">NEXT</span></div><div class="v49Row"><strong>TestFlight</strong><span class="v49State next">NEXT</span></div><div class="v49Row"><strong>App Store Connect metadata</strong><span class="v49State ok">DRAFT READY</span></div></div><div class="v49Actions"><button class="v49Primary" id="v49MetaBtn">${E?'Export App Store draft':'App Store原稿を書き出す'}</button><button class="v49Ghost" id="v49PrivacyBtn">${E?'Export privacy inventory':'プライバシー項目を書き出す'}</button></div>`:''}<div class="v49Note">${E?'No Apple payment is enabled by this update. The native bridge only defines safe connection points for the future iOS shell.':'この更新だけでApple課金が始まることはありません。iOSネイティブ版から安全に接続するための入口だけを定義しています。'}</div>`;
  document.getElementById('v49MetaBtn')?.addEventListener('click',()=>downloadJson('mushiverse-app-store-draft-v49.json',appStoreDraft()));
  document.getElementById('v49PrivacyBtn')?.addEventListener('click',()=>downloadJson('mushiverse-privacy-inventory-v49.json',privacyInventory()));
@@ -4074,7 +4074,8 @@ window.mushiverseLegacyGachaNames = legacyNames;
 const pools = Object.fromEntries(['N', 'R', 'SR', 'SSR'].map(rarity => [
   rarity, INSECTS.filter(entry => entry[1] === rarity)
 ]));
-const displayCards = entries => window.mushiverseDisplayGachaCards?.(entries) ?? entries;
+window.mushiverseWithFirstPartner=entries=>window.mushiverseMergeFirstPartnerCards?.(entries)??entries;
+const displayCards = entries => {const owned=window.mushiverseWithFirstPartner(entries);return window.mushiverseDisplayGachaCards?.(owned)??owned;};
 function openCardDetail(name){const cards=displayCards(state.cards);const found=INSECTS.find(x=>x[0]===name);const rarity=found?.[1]||cards.find(x=>x?.name===name)?.rarity;if(!rarity)return;const count=cards.filter(x=>x?.name===name).length;const original=window.mushiverseOriginalCard?.(name);const archived=window.mushiverseArchivedCard?.(name);const info=original?['オリジナル昆虫','—',original.habitat,original.description]:archived?['架空のAI昆虫','—','ムシバース','第一弾の幻想昆虫カード。']:['架空のAI昆虫','—','ムシバース','幻想の森で出会えるカード。'];let dialog=el('mv80Dialog');if(!dialog){dialog=document.createElement('dialog');dialog.id='mv80Dialog';dialog.className='mv80Dialog';dialog.innerHTML='<div class="mv80Modal"><button type="button" class="mv80Close" aria-label="閉じる">×</button><div class="mv80Body"></div></div>';document.body.append(dialog);dialog.querySelector('.mv80Close').addEventListener('click',()=>dialog.close());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})}const body=dialog.querySelector('.mv80Body');body.replaceChildren();const heading=document.createElement('h2');heading.textContent='🪲 '+name;const badge=document.createElement('p');badge.textContent='レア度 '+rarity+' ／ 所持 '+count+'枚';const data=document.createElement('dl');[['分類',info[0]],['見られる時期',info[1]],['主な生息環境',info[2]],['特徴',info[3]]].forEach(([k,v])=>{const dt=document.createElement('dt');dt.textContent=k;const dd=document.createElement('dd');dd.textContent=v;data.append(dt,dd)});const note=document.createElement('p');note.className='mv80Disclaimer';note.textContent='ムシバースの世界に登場する架空の昆虫です。';body.append(heading,badge,window.mushiverseCardArt(name,rarity,true),data,note);if(window.mushiverseBattle?.scoutingPanel)body.append(window.mushiverseBattle.scoutingPanel(name,rarity,typeof globalPreferredLanguage==='function'?globalPreferredLanguage():'ja'));if(!dialog.open)dialog.showModal();dialog.querySelector('.mv80Close').focus()}
 let lastUserKey='',state=null,working=false;
 const el=id=>document.getElementById(id);
@@ -4582,6 +4583,7 @@ window.addEventListener('pageshow',clean);
 <link rel="stylesheet" href="css/card-battle.css">
 <script defer src="js/duel-sound.js"></script>
 <script defer src="js/card-battle.js"></script>
+<link rel="stylesheet" href="css/battle-v1-preview.css"><link rel="stylesheet" href="css/online-room-ui.css"><script type="module" src="js/battle-v1-preview.mjs"></script><script defer src="js/online-room-ui.js"></script>
 <script id="mv90-collection-script">
 (function(){'use strict';
 const species=window.mushiverseGachaCatalogue || [];
@@ -4606,7 +4608,7 @@ function translateControls(){
   for(const option of $(id).options)option.textContent=option.value==='newest'?(lang==='ja'?'最近取得した順':'Recently acquired'):text(option.value);
  }
 }
-function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];return window.mushiverseDisplayGachaCards?.(cards)??cards}catch{return []}}
+function readCards(){try{const key='mushiverse-v77-game:'+(window.user?.id?'user:'+window.user.id:'guest');const v=JSON.parse(localStorage.getItem(key)||'{}');const cards=Array.isArray(v.cards)?v.cards:[];const owned=window.mushiverseWithFirstPartner(cards);return window.mushiverseDisplayGachaCards?.(owned)??owned}catch{return []}}
 let previousCollector;
 let levelCelebration;
 function updateProfileRate(onDraw=false){
@@ -4752,6 +4754,7 @@ function init(){if(!$('mv90WildTab'))return;
   updateProfileRate();
   if(!$('mv90Gacha').hidden)render();
  });
+ document.addEventListener('mushiverse:first-partner-changed',()=>{updateProfileRate();if(!$('mv90Gacha').hidden)render()});
  updateProfileRate();for(const event of ['mushiverse:gacha-drawn','mushiverse:profile-account'])document.addEventListener(event,()=>{updateProfileRate(event==='mushiverse:gacha-drawn');if(event==='mushiverse:profile-account'&&$('mv90Dialog')?.open)$('mv90Dialog').close();if(!$('mv90Gacha').hidden)render()});activate();for(const id of ['mv90Filter','mv90Sort','mv90Search'])$(id).addEventListener(id==='mv90Search'?'input':'change',()=>{$('mv90Page').value='0';render()});$('mv90Page').addEventListener('change',render);window.addEventListener('storage',event=>{if(event.key!==null&&!event.key.startsWith('mushiverse-v77-game:')&&!event.key.startsWith('mushiverse-card-favorites:')&&!event.key.startsWith('mushiverse-show-favorites:'))return;updateProfileRate();if(!$('mv90Gacha').hidden)render()});window.addEventListener('focus',()=>{if(!$('mv90Gacha').hidden)render()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('mv90Gacha').hidden)render()});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
@@ -5495,4 +5498,4 @@ html body[data-game-mode="gacha-battle"] #mvCollectorPanel > :not(#authArea),
 html body[data-game-mode="gacha-battle"] :is(#mv82Quest,#mvDailyFieldMission,#missionBoard,#weeklyQuest,#mvWinterFieldEvent,#mv110FollowFeed) {display:none!important;visibility:hidden!important}
 html body[data-game-mode="gacha-battle"] #profile > .mvSectionIntro {display:block!important;visibility:visible!important}
 html body[data-game-mode="gacha-battle"] #profile:not(.mv86Expanded) > :is(#mvCollectorPanel,#globalSettings,#appSettings,#legalCenter,#accountControl,#privacyCenter,#dataTransparency,#releaseNotes) {display:none!important}
-</style><script src="js/cinematic-bgm.js" defer></script><script src="js/home-recent-cards.js" defer></script></body></html>
+</style><script src="js/cinematic-bgm.js" defer></script><script src="js/home-recent-cards.js" defer></script><link rel="stylesheet" href="css/first-partner-tutorial.css"><link rel="stylesheet" href="css/referral-rewards.css"><script defer src="js/referral-rewards.js"></script><script type="module" src="js/first-partner-tutorial.mjs"></script></body></html>

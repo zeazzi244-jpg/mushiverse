@@ -1,0 +1,39 @@
+name: First tutorial full app QA
+on:
+  push:
+    branches: ['dev/tutorial-complete-integration-20261228']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Full existing release regression tests
+        run: npm run test:release
+      - name: Native identity and safety checks
+        run: npm run ios:check
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm run build:web
+      - name: Browser harness
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.62.0
+          echo "CHROMIUM=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
+      - name: Actual integrated onboarding, retry and account isolation at two phone sizes
+        run: python3 tests/first-partner-server-mobile.py

@@ -10,6 +10,7 @@ const out = join(root, 'www');
 const staging = join(root, 'www-build-staging');
 const allowedExtensions = new Set(['.html','.js','.mjs','.css','.json','.svg','.png','.jpg','.jpeg','.webp','.gif','.ico','.woff','.woff2','.mp3','.wav','.m4a','.aac','.ogg','.mp4','.webm','.webmanifest']);
 const excluded = new Set(['node_modules','ios','android','www','www-build-staging','www-build-previous','.git','.github','scripts']);
+const serverOnlyModules = new Set(['online-friend-rooms.mjs','online-friend-gateway.mjs']);
 const publicFolders = new Set(['assets','images','img','css','js','fonts','media','audio','sounds','video']);
 
 function allowedName(name) {
@@ -25,6 +26,7 @@ function allowedFile(path) {
     !['package.json','capacitor.config.json'].includes(name.toLowerCase());
 }
 function safeAsset(source) {
+  if (serverOnlyModules.has(basename(source))) return false;
   const info = lstatSync(source);
   // Do not follow links into the user's filesystem or copy unexpected file types.
   if (info.isSymbolicLink()) return false;

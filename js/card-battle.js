@@ -640,6 +640,15 @@
     }
     entry.onclick=()=>{
       if (dialog.open) return;
+      if (typeof window.mushiverseOpenBattlePreview === 'function') {
+        const roster = () => pool(species, readCards(), window.mushiverseHasDuelSeraph?.() === true);
+        const owned = roster().filter(card => !card.loan);
+        window.mushiverseOpenBattlePreview(owned, {
+          opponents: Array.from(species, ([name, rarity]) => ({name, rarity, stats: ratings(name)})),
+          stillOwned: name => roster().some(card => !card.loan && card.name === name)
+        });
+        return;
+      }
       dailyDate=null;deckSize=3;
       owner=window.user?.id; weekly=false;guide=0;reopenGuide=false;record=readRecord();
       try { scores=bests(JSON.parse(localStorage.getItem(scoreKey()))); }
