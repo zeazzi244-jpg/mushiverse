@@ -148,7 +148,7 @@ function renderMenu(){
 function renderEntry(){
  clearBody('entry');room=match=null;battleMode='private';joinCode=null;localPhrase=null;customMode=null;
  body.append(node('h3',t('合言葉バトル','Room-code battle')),
- node('p',pilotOwner===actor?t('1枚・1対1じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1. No entry fee, rewards or rating change.'):t('1枚・1対1・10秒じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1, 10-second choices. No entry fee, rewards or rating change.')),
+ node('p',pilotOwner===actor?t('1枚・1対1じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1. No entry fee, rewards or rating change.'):t('1枚・1対1・30秒じゃんけん。参加費・報酬・レート変動なし。','One card, 1v1, 30-second choices. No entry fee, rewards or rating change.')),
  ...(pilotOwner===actor?[node('p',t('本人・許可済みテスター限定。サーバー確認済みの100種のカードのみ使えます。ほかのカードは失われません。','Owner and approved testers only. Server-proven cards from 100 classic species only; other cards are unchanged.'))]:[]),
  button(t('部屋を作る','Create room'),()=>void run(f=>loadCards('create',f)),'mvOnlineRoomCreate'),
  button(t('部屋に入る','Join room'),renderCode,'mvOnlineRoomJoin'),
