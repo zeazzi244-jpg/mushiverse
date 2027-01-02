@@ -20,7 +20,7 @@ globalThis.fetch=async(input,init)=>{
  assert.match(url.pathname,/^\/rest\/v1\/rpc\//);
  assert.equal(req.headers.get('authorization'),'Bearer fixture-service');
  const body=await req.json();rpc.push({path:url.pathname,body});
- if(url.pathname.endsWith('/battle_private_combat_v2'))return json({ok:true,server_now:'2026-12-26T00:00:00Z',match:{id:match,a:uid,b:'00000000-0000-4000-8000-000000000002',status:'playing',attempt_no:1,turn:0,revision:1,round_deadline:'2026-12-26T00:00:10Z',paused_for:null,a_hand:null,b_hand:'rock',game:null,private:'must not leak'}});
+ if(url.pathname.endsWith('/general_friend_combat_v1'))return json({ok:true,server_now:'2026-12-26T00:00:00Z',match:{id:match,a:uid,b:'00000000-0000-4000-8000-000000000002',status:'playing',attempt_no:1,turn:0,revision:1,round_deadline:'2026-12-26T00:00:30Z',paused_for:null,a_hand:null,b_hand:'rock',game:null,private:'must not leak'}});
  throw Error('unexpected RPC');
 };
 function verified(extra={}){return {id:uid,aud:'authenticated',role:'authenticated',email:'fixture@example.invalid',email_confirmed_at:'2026-12-26T00:00:00Z',is_anonymous:false,app_metadata:{mushiverse_friends_eligible:true},user_metadata:{},created_at:'2026-12-26T00:00:00Z',...extra}}
@@ -47,7 +47,8 @@ user=verified();assert.equal((await call({...request,user_id:'00000000-0000-4000
 assert.equal(rpc.length,0);
 const result=await call(request);
 assert.equal(result.body.ok,true);
-assert.equal(rpc.length,1);assert.ok(rpc[0].path.endsWith('/battle_private_combat_v2'));
+assert.equal(Date.parse(result.body.match.deadline)-Date.parse(result.body.serverNow),30000);
+assert.equal(rpc.length,1);assert.ok(rpc[0].path.endsWith('/general_friend_combat_v1'));
 assert.equal(rpc[0].body.p_uid,uid);assert.equal(rpc[0].body.p_action,'status');
 assert.equal(result.body.match.opponentSelected,true);assert.equal(result.body.match.seat,'a');
 assert.ok(!JSON.stringify(result.body).includes('rock'));assert.ok(!JSON.stringify(result.body).includes('must not leak'));
